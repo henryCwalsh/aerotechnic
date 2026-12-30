@@ -29,6 +29,9 @@ const ENEMY_MASK: int = 2
 const MIN_HOVER_FUEL: float = 0.1
 ## A blink shorter than this does not happen, and costs nothing.
 const MIN_BLINK_DISTANCE: float = 0.5
+## Between the lines the aim help looks along, in degrees. A floating block is
+## at least twice this wide at full range.
+const AIM_STEP: float = 1.25
 
 @export var sword_tuning: SwordMovementTuning
 @export var gun_tuning: GunMovementTuning
@@ -124,11 +127,11 @@ func can_grapple() -> bool:
 
 
 func grapple_range() -> float:
-	return updraft_tuning.grapple_range if mobility.swing else sword_tuning.grapple_range
+	return updraft_tuning.grapple_range if mobility.fast_harpoon else sword_tuning.grapple_range
 
 
 func grapple_cooldown() -> float:
-	return updraft_tuning.grapple_cooldown if mobility.swing else sword_tuning.grapple_cooldown
+	return updraft_tuning.grapple_cooldown if mobility.fast_harpoon else sword_tuning.grapple_cooldown
 
 
 func can_updraft() -> bool:
@@ -377,10 +380,38 @@ func _press_grapple(command: InputCommand) -> void:
 		return
 	data.harpoon = AbilityData.Harpoon.FLYING
 	data.harpoon_position = _motor.eye_position()
-	data.harpoon_direction = Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)) * Vector3.FORWARD
+	data.harpoon_direction = _help_aim(Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)))
 	data.harpoon_distance = 0.0
 	data.harpoon_ticks = 0
 	grapple_fired.emit()
+
+
+## Straight ahead if that hits anything. Otherwise looks in growing circles
+## around the crosshair and takes the nearest surface of the first with any.
+func _help_aim(look: Basis) -> Vector3:
+	var ahead := look * Vector3.FORWARD
+	var from := _motor.eye_position()
+	if not mobility.fast_harpoon or not _find_hook(from, ahead, grapple_range()).is_empty():
+		return ahead
+	var space := _body.get_world_3d().direct_space_state
+	var angle := AIM_STEP
+	while angle <= updraft_tuning.aim_help:
+		var best := ahead
+		var nearest := INF
+		var count := ceili(TAU * angle / AIM_STEP)
+		for i: int in count:
+			var tilt := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(angle)).rotated(Vector3.FORWARD, TAU * i / count)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					from, from + look * tilt * grapple_range(), MovementMotor.WORLD_MASK))
+			if hit.is_empty() or _motor.is_walkable(hit.normal as Vector3):
+				continue  # Nobody misses the floor by accident.
+			if from.distance_to(hit.position as Vector3) < nearest:
+				nearest = from.distance_to(hit.position as Vector3)
+				best = look * tilt
+		if nearest < INF:
+			return best
+		angle += AIM_STEP
+	return ahead
 
 
 func _simulate_harpoon(command: InputCommand) -> void:

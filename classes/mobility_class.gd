@@ -40,6 +40,6 @@ extends Resource
 @export_group("Height")
 ## Launches straight up from the ground.
 @export var updraft: bool = false
-## A longer, quicker grapple that swings you around what it hooked, with a
-## bunny hop after. See updraft.tres.
-@export var swing: bool = false
+## A longer, quicker grapple that builds speed with every hook and helps you
+## aim, with a bunny hop after. See updraft.tres.
+@export var fast_harpoon: bool = false

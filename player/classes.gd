@@ -40,7 +40,7 @@ const ALL: Array[Dictionary] = [
 		"name": "Falcon", "loadout": 2, "kit": WeaponHolder.Kit.SNIPER, "take": InputCommand.Action.TAKE_SNIPER,
 		"about": "Sniper that owns the high ground",
 		"moves": [[&"fire", "Shoot"], [&"block", "Scope"], [&"reload", "Reload"],
-			[&"dash", "Updraft from the ground"], [&"grapple", "Swing from the grapple"]],
+			[&"dash", "Updraft from the ground"], [&"grapple", "Grapple to build speed"]],
 		"picture": "res://ui/class_pictures/falcon.png",
 	},
 ]

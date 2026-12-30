@@ -500,14 +500,14 @@ func _falcon() -> void:
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: FALCON})
 	var hook := _block_in_sight(near + Vector3.UP * 1.6)
 	_bench.order.rpc_id(id, {"at": hook, "move": Vector2(0, 1), "hold": GRAPPLE})
-	var swung := 0
+	var pulled := 0
 	var quickest := 0.0
 	for i: int in 50:
 		await _wait(0.05)
-		swung += 1 if _who(id).motor.data.state == MovementMotor.StateId.GRAPPLE else 0
+		pulled += 1 if _who(id).motor.data.state == MovementMotor.StateId.GRAPPLE else 0
 		quickest = maxf(quickest, _who(id).motor.data.velocity.length())
 	there = await _ask(id)
-	_check("a client swings without corrections", swung >= 5 and quickest > 14.0 and there.corrections == 0, "%d looks, %.1f m/s, %d corrections" % [swung, quickest, there.corrections])
+	_check("a client is pulled without corrections", pulled >= 3 and quickest > 14.0 and there.corrections == 0, "%d looks, %.1f m/s, %d corrections" % [pulled, quickest, there.corrections])
 
 
 ## The nearest floating block that can be hooked from a point.

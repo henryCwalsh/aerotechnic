@@ -1,6 +1,6 @@
 extends GameTest
-## Checks the updraft and the grapple you swing from.
-## Groups: updraft swing ways reach blocks loadout chaos
+## Checks the updraft and the grapple that builds speed.
+## Groups: updraft pull chain aim ways reach blocks loadout chaos
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ const CLASS: String = "res://classes/falcon.tres"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"updraft": _updraft, "swing": _swing, "ways": _ways, "reach": _reach, "blocks": _blocks, "loadout": _loadout, "chaos": _chaos}
+	return {"updraft": _updraft, "pull": _pull, "chain": _chain, "aim": _aim, "ways": _ways, "reach": _reach, "blocks": _blocks, "loadout": _loadout, "chaos": _chaos}
 
 
 func _become() -> void:
@@ -62,30 +62,80 @@ func _updraft() -> void:
 	_check("and works again", _state("Air"), "%d ticks later" % ticks)
 
 
-## A block hangs ahead. The swing must stay on the rope, pass under it and come
-## out forward and faster, never touching the floor.
-func _swing() -> void:
-	for case: Array in [[9.0, 12.0, FORWARD], [9.0, 12.0, NONE], [9.0, 25.0, FORWARD], [14.0, 12.0, FORWARD], [6.0, 10.0, Vector2(1.0, 1.0)]]:
+## A block hangs ahead. The pull must go past it and lose nothing.
+func _pull() -> void:
+	for case: Array in [[9.0, 12.0, FORWARD], [9.0, 12.0, NONE], [9.0, 25.0, FORWARD], [14.0, 8.0, FORWARD], [4.0, 15.0, FORWARD]]:
 		var hook := Vector3(0, case[0], -case[1])
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(300, 1, 300)), _box(hook, Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
 		_become()
 		_hook_block(hook, case[2])
-		var longest := 0.0
-		var lowest := INF
 		var ticks := 0
-		while _state("Grapple") and ticks < 300:
-			var rope := (_player.global_position + Vector3.UP * 0.9).distance_to(_data().grapple_point)
-			longest = maxf(longest, rope - _data().rope_length)
-			if ticks > 30:
-				lowest = minf(lowest, _player.global_position.y)
+		while _state("Grapple") and ticks < 200:
 			_step(case[2])
 			ticks += 1
+		_steps(5, case[2])
 		var velocity := _player.motor.data.velocity
+		var flat := MovementMotor.flatten(velocity).length()
 		var label := "block %d m up, %d m away" % [case[0], case[1]]
-		_check("%s: swings on the rope, clear of the floor" % label, _state("Air") and longest < 1.0 and lowest > 0.5, "%.2f m too long, %.2f m up" % [longest, lowest])
-		_check("%s: comes out fast and forward" % label, MovementMotor.flatten(velocity).length() > 12.0 and velocity.y < MovementMotor.flatten(velocity).length(), velocity)
-		if case[2].x == 0.0:
-			_check("%s: past the block" % label, _player.global_position.z < hook.z - 1.5, _player.global_position)
+		_check("%s: pulled past it at speed" % label, ticks < 90 and _player.global_position.z < hook.z and flat > 14.0, "%d ticks, %s" % [ticks, velocity])
+		_check("%s: no launch upward" % label, velocity.y < 9.1, velocity.y)
+
+
+## Hook after hook, each must be faster than the last until the limit.
+func _chain() -> void:
+	var blocks: Array[GrayboxBlock] = [_box(Vector3(0, -1, 0), Vector3(600, 1, 600))]
+	for i: int in 10:
+		blocks.append(_box(Vector3(0, 8, -14 - 22 * i), Vector3(1.5, 1, 1.5)))
+	await _new_world(blocks, Vector3(0, 0.02, 0))
+	_become()
+	var speeds: Array[float] = []
+	var pulling := false
+	for i: int in 500:
+		var eye := _player.motor.eye_position()
+		var next := 0
+		while next < 9 and -13.25 - 22 * next > eye.z - 6.0:
+			next += 1
+		var pitch := atan2(8.5 - eye.y, eye.z + 13.25 + 22 * next)
+		var ready := _data().harpoon == AbilityData.Harpoon.STOWED and not pulling and i % 2 == 0
+		_step(FORWARD, GRAPPLE if ready else 0, 0.0, pitch)
+		if pulling and not _state("Grapple"):
+			speeds.append(snappedf(_player.motor.data.velocity.length(), 0.1))
+			if speeds.size() == 6:
+				break
+		pulling = _state("Grapple")
+	var rising := speeds.size() == 6
+	for i: int in range(1, speeds.size()):
+		rising = rising and (speeds[i] > speeds[i - 1] + 2.0 or speeds[i] > 38.0)
+	_check("a chain of hooks keeps building speed", rising and speeds[-1] > 36.0 and speeds[-1] < 43.0, speeds)
+
+
+## The crosshair is this many degrees off the block.
+func _aim() -> void:
+	var hook := Vector3(0, 9, -20)
+	for case: Array in [[CLASS, 6.0, true], [CLASS, -9.0, true], [CLASS, 25.0, false], ["res://classes/original.tres", 6.0, false]]:
+		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(hook, Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
+		_player.set_class(load(case[0]))
+		_step(NONE, InputCommand.Action.TAKE_SWORD)
+		_steps(30, NONE)
+		_step(NONE, GRAPPLE, deg_to_rad(case[1]), 0.4)
+		var hooked := false
+		for i: int in 60:
+			_step(NONE)
+			hooked = hooked or _state("Grapple")
+		_check("%s, %d degrees off a block: hooks it %s" % [_player.abilities.mobility.display_name, case[1], case[2]], hooked == case[2], _data().grapple_point)
+
+	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 5, -20), Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
+	_become()
+	_step(NONE, GRAPPLE)
+	_steps(30, NONE)
+	_check("aim help prefers a block to the nearer floor", _data().grapple_point.y > 4.9, _data().grapple_point)
+
+	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -20), Vector3(40, 12, 1)), _box(Vector3(1, 3, -6), Vector3(1, 1, 1))], Vector3(0, 0.02, 0))
+	_become()
+	var straight := _player.abilities.find_grapple_target(0.0, 0.3)
+	_step(NONE, GRAPPLE, 0.0, 0.3)
+	_steps(20, NONE)
+	_check("aiming at something hooks exactly that", _data().grapple_point.distance_to(straight.point) < 0.05, _data().grapple_point)
 
 
 func _hook_block(hook: Vector3, move: Vector2) -> void:
@@ -110,7 +160,7 @@ func _ways() -> void:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(hook, Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
 		_become()
 		_hook_block(hook, FORWARD)
-		_steps(35, FORWARD)
+		_steps(15, FORWARD)
 		var before := MovementMotor.flatten(_player.motor.data.velocity).length()
 		_step(FORWARD, button)
 		var velocity := _player.motor.data.velocity
@@ -120,16 +170,7 @@ func _ways() -> void:
 	_become()
 	_step(NONE, GRAPPLE, 0.0, 0.4)
 	_steps(270, NONE)
-	_check("hanging on a wall ends by itself", not _state("Grapple"), _player.motor.state_name())
-
-	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -5), Vector3(10, 3, 1)), _box(hook, Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
-	_become()
-	_hook_block(hook, FORWARD)
-	var over := 0
-	for i: int in 200:
-		_step(FORWARD)
-		over += 1 if _state("Grapple") and _player.global_position.z < -6.0 else 0
-	_check("swings up and over cover in the way", over > 0 and _player.global_position.z < hook.z - 5.0, "%d ticks, %s" % [over, _player.global_position])
+	_check("the pull ends at a wall", not _state("Grapple"), _player.motor.state_name())
 
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -20), Vector3(20, 10, 1))], Vector3(0, 0.02, 0))
 	_player.set_class(load("res://classes/original.tres"))
@@ -137,7 +178,7 @@ func _ways() -> void:
 	_steps(30, NONE)
 	_step(NONE, GRAPPLE, 0.0, 0.3)
 	_steps(40, NONE)
-	_check("the katana's grapple still pulls straight in", _data().rope_length == 0.0 and _player.global_position.y > 2.0, _player.global_position)
+	_check("the katana's grapple still pulls straight in", _data().pull_speed == 0.0 and _player.global_position.y > 2.0, _player.global_position)
 
 
 ## A wall 30 m away: beyond the katana, within reach for Falcon.
@@ -154,7 +195,7 @@ func _reach() -> void:
 			ticks += 1
 		_check("%s reaches 30 m: %s" % [_player.abilities.mobility.display_name, case[1]], (_data().grapple_cooldown_ticks > 0) == case[1], _data().harpoon)
 		if case[1]:
-			_check("ready again 1 s after the shot", ticks + _data().grapple_cooldown_ticks <= 62, ticks + _data().grapple_cooldown_ticks)
+			_check("ready again 0.2 s after the shot, once hooked", _data().grapple_cooldown_ticks <= 12, _data().grapple_cooldown_ticks)
 	for held: int in [0, JUMP]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -20), Vector3(20, 10, 1))], Vector3(0, 0.02, 0))
 		_become()

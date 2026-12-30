@@ -383,10 +383,9 @@ func is_floor_within(distance: float) -> bool:
 	return _body.test_move(_body.global_transform, Vector3.DOWN * distance)
 
 
-## Height of the floor under a point, or -INF if there is none near.
-func floor_below(point: Vector3) -> float:
-	var hit := _ray(point, point + Vector3.DOWN * 40.0)
-	return -INF if hit.is_empty() else (hit.position as Vector3).y
+## Whether the body fits at these feet and can fly this far from there.
+func is_way_free(feet: Vector3, way: Vector3) -> bool:
+	return has_room(feet, data.body_height) and not _body.test_move(Transform3D(_body.global_basis, feet), way)
 
 
 ## Finds a ledge to climb in the given flat direction.
