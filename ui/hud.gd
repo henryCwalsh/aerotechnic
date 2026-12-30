@@ -25,6 +25,14 @@ const OUTLINE: Color = Color(0, 0, 0, 0.6)
 @export var player: Player
 
 const LAUNCHER_GAP: float = 10.0
+const HOPPING: Color = Color(1.0, 0.92, 0.2)
+## An Avatar's fastest speed stays readable this long after slowing down.
+const BEST_TIME: float = 2.5
+const LINES_FROM: float = 13.0
+const LINES_FULL: float = 32.0
+
+## Whether an Avatar sees their speed. Changed on the Avatar screen.
+static var speedometer: bool = true
 
 var _hit_time_left: float = 0.0
 var _hit_color: Color = Color.WHITE
@@ -35,9 +43,12 @@ var _hurt_time_left: float = 0.0
 var _reach: float = 0.0
 var _rush_time_left: float = 0.0
 var _enemy_in_reach: bool = false
+var _best_speed: float = 0.0
+var _best_time_left: float = 0.0
 
 
 func _ready() -> void:
+	speedometer = AvatarBuild.settings().get_value("hud", "speedometer", true) == true
 	var scope := ScopeOverlay.new()
 	scope.player = player
 	add_child(scope)
@@ -46,6 +57,8 @@ func _ready() -> void:
 	player.weapons.fired.connect(_on_fired)
 	player.weapons.volley_fired.connect(_on_volley_fired)
 	player.abilities.satchel_exploded.connect(
+			func(_center: Vector3, hurt: bool, killed: bool) -> void: if hurt: _mark_hit(killed))
+	player.abilities.pounded.connect(
 			func(_center: Vector3, hurt: bool, killed: bool) -> void: if hurt: _mark_hit(killed))
 	player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _mark_hit(hit.killed))
 	player.weapons.projectile_hit.connect(func(hit: ProjectileHit) -> void:
@@ -69,6 +82,7 @@ func _process(delta: float) -> void:
 	_hit_time_left = maxf(0.0, _hit_time_left - delta)
 	_hurt_time_left = maxf(0.0, _hurt_time_left - delta)
 	_rush_time_left = maxf(0.0, _rush_time_left - delta)
+	_follow_best_speed(delta)
 	_reach = move_toward(_reach, 1.0 if _enemy_in_reach else 0.0, delta / 0.08)
 	_gap = lerpf(_gap, _spread_pixels(), 1.0 - exp(-25.0 * delta))
 	queue_redraw()
@@ -80,9 +94,9 @@ func _draw() -> void:
 	var crosshair := 1.0 - smoothstep(0.35, 0.75, player.weapons.data.aim)
 	if crosshair <= 0.0:
 		pass
-	elif kit == WeaponHolder.Kit.GUN and player.abilities.mobility.shotgun:
+	elif player.weapons.holds_shotgun():
 		_draw_pellet_circle(center, crosshair)
-	elif kit in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.LAUNCHER, WeaponHolder.Kit.SNIPER]:
+	elif player.weapons.holds_gun() or kit == WeaponHolder.Kit.LAUNCHER:
 		var gap := LAUNCHER_GAP if kit == WeaponHolder.Kit.LAUNCHER else maxf(3.0, _gap)
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			var start := center + direction * gap
@@ -95,14 +109,16 @@ func _draw() -> void:
 			_draw_grapple_ring(center)
 		else:
 			_draw_bow_ring(center)
-	if crosshair < 1.0 and kit == WeaponHolder.Kit.GUN and player.abilities.mobility.shotgun:
+	if crosshair < 1.0 and player.weapons.holds_shotgun():
 		# On the glass, so you see how wide the pellets go.
 		draw_arc(center, _gap, 0.0, TAU, 64, Color(0.02, 0.02, 0.02, 0.85 * (1.0 - crosshair)), 1.6, true)
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * (22.0 if _hit_head else 17.0), _hit_color)
 	_draw_bar(center)
-	if player.abilities.mobility.satchels:
+	if player.abilities.mobility.free_moves:
+		_draw_avatar(center)
+	elif player.abilities.mobility.satchels:
 		var tuning := player.abilities.blast_tuning
 		_draw_speed_lines(center, clampf(inverse_lerp(11.0, tuning.speed_cap(), player.motor.data.velocity.length()), 0.0, 1.0))
 		_draw_satchels(center)
@@ -167,7 +183,7 @@ func _draw_grapple_ring(center: Vector2) -> void:
 
 ## Stamina with the sword, hover fuel with the gun. Hidden while full.
 func _draw_bar(center: Vector2) -> void:
-	if player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD]:
+	if not player.abilities.mobility.free_moves and player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD]:
 		return
 	var share := player.abilities.data.fuel / player.abilities.gun_tuning.fuel_time
 	var low := share < 0.2
@@ -183,6 +199,50 @@ func _draw_bar(center: Vector2) -> void:
 	draw_rect(bar.grow(2.0), OUTLINE)
 	bar.size.x *= share
 	draw_rect(bar, Color(0.95, 0.4, 0.3) if low else Color.WHITE)
+
+
+func _follow_best_speed(delta: float) -> void:
+	if player.motor == null or not player.abilities.mobility.free_moves:
+		return
+	var speed := MovementMotor.flatten(player.motor.data.velocity).length()
+	_best_time_left = maxf(0.0, _best_time_left - delta)
+	if speed >= _best_speed or _best_time_left == 0.0:
+		_best_speed = speed
+	if speed >= _best_speed * 0.9:
+		_best_time_left = BEST_TIME
+
+
+## Speed, bunny hops in a row, and how far a high jump is charged.
+func _draw_avatar(center: Vector2) -> void:
+	var abilities := player.abilities
+	var speed := MovementMotor.flatten(player.motor.data.velocity).length()
+	_draw_speed_lines(center, clampf(inverse_lerp(LINES_FROM, LINES_FULL, player.motor.data.velocity.length()), 0.0, 1.0))
+	if abilities.mobility.satchels or abilities.data.hops_left > 0:
+		_draw_satchels(center)
+	var zoom := size.y / 900.0
+	if abilities.data.charge_ticks > 0:
+		var share := clampf(float(abilities.data.charge_ticks) / maxi(1, Ticks.from_seconds(abilities.avatar_tuning.charge_jump_time)), 0.0, 1.0)
+		var bar := Rect2(center + Vector2(-BAR_SIZE.x * 0.5, 46.0), BAR_SIZE)
+		draw_rect(bar.grow(2.0), OUTLINE)
+		bar.size.x *= share
+		draw_rect(bar, HOPPING if share >= 1.0 else Color.WHITE)
+	if not speedometer:
+		return
+	var at := center + Vector2(0.0, 150.0 * zoom)
+	_number("%.1f" % speed, at, 26.0 * zoom, Color(1, 1, 1, 0.9))
+	if abilities.data.hop_chain > 0:
+		_number("x%d" % abilities.data.hop_chain, at + Vector2(58.0, 0.0) * zoom, 22.0 * zoom, HOPPING)
+	if _best_speed > speed + 1.0:
+		_number("best %.1f" % _best_speed, at + Vector2(0.0, 22.0) * zoom, 15.0 * zoom, Color(1, 1, 1, 0.7 * minf(1.0, _best_time_left)))
+
+
+## Centered on at.x, with at.y on the baseline.
+func _number(text: String, at: Vector2, font_size: float, color: Color) -> void:
+	var font := get_theme_default_font()
+	var points := maxi(8, roundi(font_size))
+	var start := at - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x * 0.5, 0.0)
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, 5, Color(OUTLINE, OUTLINE.a * color.a))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, color)
 
 
 ## Streaks at the edge of the view that build with speed, so it reads clearly

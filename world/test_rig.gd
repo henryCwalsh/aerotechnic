@@ -22,6 +22,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	player.add_to_group(&"local_player")
+	if not AvatarBuild.is_test():
+		player.use_build(AvatarBuild.load_saved())
 	if Net.is_online():
 		Net.match_.begin(player)
 		return

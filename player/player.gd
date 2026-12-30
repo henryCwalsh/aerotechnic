@@ -2,6 +2,9 @@ class_name Player
 extends CharacterBody3D
 ## Connects input to the simulation. All gameplay happens in simulate_tick().
 
+## This player now has another Avatar build.
+signal build_changed
+
 @export var movement_tuning: MovementTuning
 @export var player_tuning: PlayerTuning
 
@@ -138,6 +141,7 @@ func use_build(new_build: AvatarBuild) -> void:
 	build = new_build
 	if _loadout == Classes.AVATAR:
 		set_class(build.mobility())
+	build_changed.emit()
 
 
 func is_avatar() -> bool:

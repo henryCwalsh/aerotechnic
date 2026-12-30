@@ -3,7 +3,9 @@ extends Control
 ## Choose a class. Opens after the start screen, then with Tab.
 ## Also shows the scores while in a game with others.
 
-const CARD: Vector2 = Vector2(300, 440)
+const CARD: Vector2 = Vector2(294, 440)
+## The screen is laid out for a window this wide, and shrinks in smaller ones.
+const WIDTH: float = 1600.0
 const DIM: Color = Color(0.03, 0.04, 0.06, 0.82)
 const ACCENT: Color = Color(1.0, 0.92, 0.2)
 
@@ -11,6 +13,9 @@ const ACCENT: Color = Color(1.0, 0.92, 0.2)
 @export var menu: MultiplayerMenu
 
 var _cards: Array[Button] = []
+## [label, move] for every key on the cards, because an Avatar's can change.
+var _keys: Array[Array] = []
+var _middle: CenterContainer
 var _scores: GridContainer
 var _hint: Label
 ## What the start screen wants done after the first choice.
@@ -20,6 +25,8 @@ var _then: Callable
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
+	resized.connect(_fit)
+	_fit()
 	Net.roster_changed.connect(_list_scores)
 	hide()
 
@@ -59,6 +66,8 @@ func open() -> void:
 	for i: int in _cards.size():
 		_cards[i].add_theme_stylebox_override(&"normal", _style(0.13, i == Classes.chosen))
 	_hint.text = "Click a class or press its number" + (".  Tab closes this." if Net.started else ".  Esc goes back.")
+	for key: Array in _keys:
+		(key[0] as Label).text = _key_names(key[1])
 	_list_scores()
 	show()
 
@@ -78,6 +87,8 @@ func close() -> void:
 
 func choose(index: int) -> void:
 	Classes.chosen = index
+	if Classes.ALL[index].loadout == Classes.AVATAR:
+		AvatarScreen.offer()
 	if _then.is_valid():
 		var action := _then
 		_then = Callable()
@@ -88,13 +99,12 @@ func choose(index: int) -> void:
 
 
 func _build() -> void:
-	var middle := CenterContainer.new()
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(middle)
-	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_middle = CenterContainer.new()
+	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_middle)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override(&"separation", 16)
-	middle.add_child(rows)
+	_middle.add_child(rows)
 	_text(rows, "Choose your class", 32, HORIZONTAL_ALIGNMENT_CENTER)
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -109,6 +119,19 @@ func _build() -> void:
 	_scores.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_scores.add_theme_constant_override(&"h_separation", 40)
 	rows.add_child(_scores)
+
+
+## Never larger than usual, so big windows look the same as before.
+func _fit() -> void:
+	var share := minf(1.0, size.x / WIDTH)
+	_middle.scale = Vector2.ONE * share
+	_middle.position = Vector2.ZERO
+	_middle.size = size / share
+
+
+static func _key_names(move: Array) -> String:
+	var keys := AbilityBar.key_name(move[0])
+	return keys if move.size() <= 2 else keys + ", " + AbilityBar.key_name(move[2])
 
 
 func _new_card(index: int) -> Button:
@@ -139,10 +162,9 @@ func _new_card(index: int) -> Button:
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rows.add_child(line)
 		_text(line, move[1], 16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var keys := AbilityBar.key_name(move[0])
-		if move.size() > 2:
-			keys += ", " + AbilityBar.key_name(move[2])
-		_text(line, keys, 16).modulate = ACCENT
+		var keys := _text(line, _key_names(move), 16)
+		keys.modulate = ACCENT
+		_keys.append([keys, move])
 	return card
 
 

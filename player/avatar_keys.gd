@@ -26,11 +26,13 @@ const ALL: Array[Array] = [
 	[&"avatar_builder", "Avatar screen", [KEY_B]],
 ]
 const SECTION: String = "keys"
+## Moving, shooting and the menus keep theirs.
+const TAKEN: Array[int] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE, KEY_CTRL, KEY_C, KEY_R, KEY_TAB, KEY_M, KEY_ESCAPE, KEY_BACKSPACE,
+	-MOUSE_BUTTON_LEFT, -MOUSE_BUTTON_RIGHT]
 
 
 static func set_up() -> void:
-	var saved := ConfigFile.new()
-	saved.load(AvatarBuild.FILE)
+	var saved := AvatarBuild.settings()
 	for line: Array in ALL:
 		var codes: Variant = saved.get_value(SECTION, line[0], line[2])
 		bind(line[0], codes if codes is Array else line[2])
@@ -47,10 +49,50 @@ static func bind(action: StringName, codes: Array) -> void:
 
 static func save(action: StringName, codes: Array) -> void:
 	bind(action, codes)
-	var saved := ConfigFile.new()
-	saved.load(AvatarBuild.FILE)
+	var saved := AvatarBuild.settings()
 	saved.set_value(SECTION, action, codes)
-	saved.save(AvatarBuild.FILE)
+	AvatarBuild.write_settings(saved)
+
+
+static func reset_all() -> void:
+	var saved := AvatarBuild.settings()
+	if saved.has_section(SECTION):
+		saved.erase_section(SECTION)
+	AvatarBuild.write_settings(saved)
+	set_up()
+
+
+## The codes an action has now.
+static func codes_of(action: StringName) -> Array[int]:
+	var codes: Array[int] = []
+	for event: InputEvent in InputMap.action_get_events(action):
+		var code := code_of(event)
+		if code != 0:
+			codes.append(code)
+	return codes
+
+
+## 0 for anything that is not a key or a mouse button.
+static func code_of(event: InputEvent) -> int:
+	if event is InputEventMouseButton:
+		return -(event as InputEventMouseButton).button_index
+	if event is InputEventKey:
+		return (event as InputEventKey).physical_keycode
+	return 0
+
+
+## Other actions that share a key with this one.
+static func shared_with(action: StringName) -> Array[StringName]:
+	var others: Array[StringName] = []
+	var mine := codes_of(action)
+	for line: Array in ALL:
+		if line[0] != action and codes_of(line[0]).any(func(code: int) -> bool: return code in mine):
+			others.append(line[0])
+	return others
+
+
+static func is_taken(code: int) -> bool:
+	return code in TAKEN or (code >= KEY_F1 and code <= KEY_F12)
 
 
 static func _event(code: int) -> InputEvent:
