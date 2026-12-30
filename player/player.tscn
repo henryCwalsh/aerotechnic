@@ -73,6 +73,11 @@
 [ext_resource type="AudioStream" path="res://audio/speed_shot_off.wav" id="speed_shot_off"]
 [ext_resource type="AudioStream" path="res://audio/climb.wav" id="climb"]
 [ext_resource type="PackedScene" path="res://models/injector.tscn" id="injector"]
+[ext_resource type="Script" path="res://player/view/moves_view.gd" id="moves_view"]
+[ext_resource type="AudioStream" path="res://audio/slide.wav" id="slide"]
+[ext_resource type="AudioStream" path="res://audio/pound.wav" id="pound"]
+[ext_resource type="AudioStream" path="res://audio/step.wav" id="step"]
+[ext_resource type="AudioStream" path="res://audio/charged.wav" id="charged"]
 [ext_resource type="AudioStream" path="res://audio/wall_kick.wav" id="70"]
 [ext_resource type="AudioStream" path="res://audio/wind.wav" id="71"]
 [ext_resource type="Resource" path="res://tuning/sniper.tres" id="80"]
@@ -614,3 +619,31 @@ max_polyphony = 2
 [node name="Wind" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
 stream = ExtResource("71")
 volume_db = -60.0
+
+[node name="MovesView" type="Node3D" parent="PlayerView/Camera3D"]
+script = ExtResource("moves_view")
+
+[node name="Hop" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("69")
+volume_db = -15.0
+max_polyphony = 1
+
+[node name="Slide" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("slide")
+volume_db = -14.0
+max_polyphony = 1
+
+[node name="Pound" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("pound")
+volume_db = -6.0
+max_polyphony = 1
+
+[node name="Step" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("step")
+volume_db = -15.0
+max_polyphony = 2
+
+[node name="Charged" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("charged")
+volume_db = -16.0
+max_polyphony = 1

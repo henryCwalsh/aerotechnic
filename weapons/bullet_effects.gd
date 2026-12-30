@@ -7,6 +7,8 @@ const TRACER_GAP: float = 0.7
 const IMPACT_TIME: float = 0.32
 const GUST_TIME: float = 0.7
 const GUST_HEIGHT: float = 4.5
+const RING_TIME: float = 0.55
+const PUFFS: int = 9
 const MARK_TIME: float = 8.0
 const MOST_MARKS: int = 60
 
@@ -17,6 +19,7 @@ static var _impact: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects
 static var _mark: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
 static var _fireball: Mesh = _shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
 static var _gust: Mesh = _shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
+static var _ring: Mesh = _shape(_flat(), preload("res://weapons/effects/ring.gdshader"))
 static var _marks: Array[MeshInstance3D] = []
 
 
@@ -60,6 +63,36 @@ static func updraft(parent: Node3D, feet: Vector3) -> void:
 	var tween := gust.create_tween()
 	tween.tween_method(_set_value.bind(gust, &"age"), 0.0, 1.0, GUST_TIME)
 	tween.tween_callback(gust.queue_free)
+
+
+## A ring that runs along the floor out to radius. strength from 0 to 1 is how
+## bright it is; from half on, dust is thrown up along it.
+static func shockwave(parent: Node3D, center: Vector3, radius: float, strength: float) -> void:
+	var ring := _add(parent, _ring)
+	ring.set_instance_shader_parameter(&"seed", randf() * 10.0)
+	ring.set_instance_shader_parameter(&"strength", strength)
+	ring.global_position = center + Vector3.UP * 0.06
+	ring.scale = Vector3(radius, 1.0, radius)
+	var tween := ring.create_tween()
+	tween.tween_method(_set_value.bind(ring, &"age"), 0.0, 1.0, RING_TIME * (0.6 + 0.4 * strength))
+	tween.tween_callback(ring.queue_free)
+	if strength < 0.5:
+		return
+	for i: int in PUFFS:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + randf() * 0.6) / PUFFS)
+		var puff := _add(parent, _impact)
+		puff.set_instance_shader_parameter(&"seed", randf() * 10.0)
+		puff.set_instance_shader_parameter(&"spark_color", Color(0.40, 0.38, 0.35))
+		puff.set_instance_shader_parameter(&"dust_color", Color(0.78, 0.74, 0.66))
+		puff.set_instance_shader_parameter(&"dust", 0.85 * strength)
+		var from := center + way * radius * 0.15 + Vector3.UP * 0.2
+		puff.global_position = from
+		puff.scale = Vector3.ONE * randf_range(1.6, 2.4)
+		var fly := puff.create_tween().set_parallel()
+		fly.tween_property(puff, ^"global_position", from + way * radius * 0.6 + Vector3.UP * randf_range(0.2, 0.7), RING_TIME) \
+				.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		fly.tween_method(_set_value.bind(puff, &"age"), 0.15, 1.0, RING_TIME * randf_range(0.9, 1.2))
+		fly.chain().tween_callback(puff.queue_free)
 
 
 static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3, length: float) -> void:
@@ -125,6 +158,13 @@ static func _tube() -> CylinderMesh:
 	tube.cap_top = false
 	tube.cap_bottom = false
 	return tube
+
+
+## From -1 to 1, lying on the floor.
+static func _flat() -> PlaneMesh:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.0, 2.0)
+	return plane
 
 
 static func _shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:

@@ -57,7 +57,10 @@ func update(player: Player, delta: float) -> void:
 		_hurry = 0.0
 	elif data.speed_shot_ticks > 0:
 		time = works + (Ticks.from_seconds(tuning.speed_shot_time) - data.speed_shot_ticks + fraction) * Ticks.DELTA
-	active = time >= 0.0 and time < works + BACK_TIME and player.weapons.data.kit == WeaponHolder.Kit.SWORD
+	# The arms only show with these weapons.
+	var weapon := player.weapons.data
+	var arms := weapon.kit == WeaponHolder.Kit.SWORD or player.abilities.mobility.free_moves and player.weapons.holds_gun()
+	active = time >= 0.0 and time < works + BACK_TIME and arms
 	if not active:
 		hand = 0.0
 		up = 0.0
@@ -65,8 +68,7 @@ func update(player: Player, delta: float) -> void:
 		shown = false
 		return
 	# Whatever comes next does not wait for the hand to be back.
-	var weapon := player.weapons.data
-	if time > works and (weapon.swing_tick > 0 or weapon.blocking or data.harpoon != AbilityData.Harpoon.STOWED):
+	if weapon.reload_ticks > 0 or time > works and (weapon.swing_tick > 0 or weapon.blocking or data.harpoon != AbilityData.Harpoon.STOWED):
 		_hurry = minf(1.0, _hurry + delta / 0.08)
 	var keep := 1.0 - _hurry
 	hand = smoothstep(0.0, LOW_AT, time) * (1.0 - smoothstep(works + DOWN_TIME, works + BACK_TIME, time)) * keep

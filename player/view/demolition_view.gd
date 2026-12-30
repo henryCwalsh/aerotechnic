@@ -66,8 +66,14 @@ func _process(delta: float) -> void:
 
 ## Rushing air that gets louder and higher the faster you go.
 func _blow_wind(delta: float) -> void:
-	var speed := _player.motor.data.velocity.length() if _player.abilities.mobility.satchels else 0.0
+	var mobility := _player.abilities.mobility
+	var speed := _player.motor.data.velocity.length() if mobility.satchels or mobility.free_moves else 0.0
 	var wanted := clampf(inverse_lerp(9.0, _player.abilities.blast_tuning.speed_cap(), speed), 0.0, 1.0)
+	if mobility.free_moves:
+		# Fast is normal here, so it starts later and stays quieter.
+		wanted = clampf(inverse_lerp(14.0, 34.0, speed), 0.0, 1.0) * 0.6
+		if _player.motor.data.state == MovementMotor.StateId.GLIDE:
+			wanted = maxf(wanted, 0.22)
 	_wind = lerpf(_wind, wanted, 1.0 - exp(-8.0 * delta))
 	if (_wind > 0.02) != $Wind.playing:
 		$Wind.playing = _wind > 0.02
