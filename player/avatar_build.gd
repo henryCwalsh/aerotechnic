@@ -104,7 +104,7 @@ const SLIDERS: Array[Array] = [
 	[&"gun_movement", &"hover_rise_speed", "In the air", "Hover climb speed", 0.0, 10.0, 0.1, 1.9],
 	[&"updraft", &"updraft_height", "In the air", "Updraft height", 2.0, 25.0, 0.5, 8.0],
 	[&"updraft", &"updraft_cooldown", "In the air", "Updraft recharge", 0.2, 15.0, 0.1, 4.0],
-	[&"avatar", &"updraft_carry", "In the air", "Speed kept in an updraft", 0.0, 1.0, 0.05, 0.6],
+	[&"avatar", &"updraft_carry", "In the air", "Speed kept in an updraft", 0.0, 1.0, 0.05, 1.0],
 
 	[&"sword_movement", &"dash_speed", "Dash and blink", "Dash speed", 10.0, 50.0, 1.0, 22.0],
 	[&"sword_movement", &"dash_time", "Dash and blink", "Dash length", 0.1, 0.8, 0.05, 0.25],

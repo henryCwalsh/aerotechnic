@@ -82,4 +82,4 @@ extends Resource
 
 @export_group("Existing moves")
 ## Share of your running speed that an updraft keeps.
-@export_range(0.0, 1.0) var updraft_carry: float = 0.6
+@export_range(0.0, 1.0) var updraft_carry: float = 1.0
