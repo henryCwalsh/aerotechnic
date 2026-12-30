@@ -1,0 +1,162 @@
+class_name Projectiles
+## Flies arrows and grenades in the fixed tick. They keep going after a swap.
+
+const WORLD_MASK: int = 1
+const BODY_MASK: int = 2
+## Slower than this into the floor, a grenade rolls instead of bouncing.
+const ROLL_SPEED: float = 1.2
+const ROLL_FRICTION: float = 0.97
+
+
+static func simulate(holder: WeaponHolder) -> void:
+	var data := holder.data
+	var flying: Array[ProjectileData] = []
+	for projectile: ProjectileData in data.projectiles:
+		projectile.previous_position = projectile.position
+		var going := (_fly_arrow(holder, projectile) if projectile.kind == ProjectileData.Kind.ARROW
+				else _fly_grenade(holder, projectile))
+		if going:
+			flying.append(projectile)
+	data.projectiles = flying
+
+
+## Both return false once the projectile is gone.
+static func _fly_arrow(holder: WeaponHolder, arrow: ProjectileData) -> bool:
+	arrow.ticks_left -= 1
+	if arrow.ticks_left <= 0:
+		return false
+	arrow.velocity.y -= holder.bow.tuning.gravity * Ticks.DELTA
+	var next := arrow.position + arrow.velocity * Ticks.DELTA
+	var query := PhysicsRayQueryParameters3D.create(
+			arrow.position, next, Hitscan.HIT_MASK, [holder.body.get_rid()])
+	var contact := _space(holder).intersect_ray(query)
+	if contact.is_empty():
+		arrow.position = next
+		return true
+	var hit := _new_hit(arrow, contact.position, contact.normal)
+	var health := HealthComponent.of(contact.collider as Object)
+	if health == null:
+		hit.hit_world = true
+	elif health.is_alive():
+		if _blocked(health, hit):
+			hit.blocked = true
+		else:
+			hit.damage = health.apply_damage(arrow.damage)
+			hit.killed = not health.is_alive()
+	holder.projectile_hit.emit(hit)
+	return false
+
+
+static func _fly_grenade(holder: WeaponHolder, grenade: ProjectileData) -> bool:
+	var tuning := holder.launcher.tuning
+	grenade.ticks_left -= 1
+	if grenade.ticks_left <= 0:
+		_explode(holder, grenade, Vector3.UP, null)
+		return false
+	grenade.velocity.y -= tuning.gravity * Ticks.DELTA
+	var motion := grenade.velocity * Ticks.DELTA
+	var ball := SphereShape3D.new()
+	ball.radius = tuning.grenade_radius
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.transform.origin = grenade.position
+	query.motion = motion
+	query.collision_mask = Hitscan.HIT_MASK
+	query.exclude = [holder.body.get_rid()]
+	var space := _space(holder)
+	var shares := space.cast_motion(query)
+	grenade.position += motion * shares[0]
+	if shares[0] >= 1.0:
+		return true
+	query.transform.origin = grenade.position + motion * (shares[1] - shares[0])
+	query.motion = Vector3.ZERO
+	query.margin = 0.02
+	var contact := space.get_rest_info(query)
+	var normal: Vector3 = contact.get("normal", -motion.normalized())
+	var health := HealthComponent.of(instance_from_id(contact.collider_id)) if contact else null
+	if health and health.is_alive():
+		_explode(holder, grenade, normal, health)
+		return false
+	_bounce(holder, grenade, normal)
+	return true
+
+
+static func _bounce(holder: WeaponHolder, grenade: ProjectileData, normal: Vector3) -> void:
+	var into := grenade.velocity.dot(normal)
+	if into >= 0.0:
+		return
+	var along := grenade.velocity - normal * into
+	if normal.y > 0.7 and into > -ROLL_SPEED:
+		grenade.velocity = along * ROLL_FRICTION
+		return
+	var tuning := holder.launcher.tuning
+	grenade.velocity = along * tuning.bounce_grip - normal * into * tuning.bounciness
+	holder.grenade_bounced.emit(grenade.position)
+
+
+## Hurts everyone in range who is not behind a wall, including the shooter.
+static func _explode(holder: WeaponHolder, grenade: ProjectileData, normal: Vector3,
+		touched: HealthComponent) -> void:
+	var tuning := holder.launcher.tuning
+	var hit := _new_hit(grenade, grenade.position, normal)
+	if touched and _blocked(touched, hit):
+		hit.blocked = true
+		touched = null  # The sword stops the grenade itself, not the blast.
+	var ball := SphereShape3D.new()
+	ball.radius = tuning.blast_radius
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.transform.origin = grenade.position
+	query.collision_mask = BODY_MASK
+	for found: Dictionary in _space(holder).intersect_shape(query):
+		var target := found.collider as Node3D
+		var health := HealthComponent.of(target)
+		if health == null or not health.is_alive():
+			continue
+		var damage := tuning.direct_damage
+		if health != touched:
+			damage = _blast_damage(holder, grenade.position, target)
+		if target == holder.body:
+			health.apply_damage(damage * tuning.self_damage_share)
+			continue
+		var dealt := health.apply_damage(damage)
+		hit.damage += dealt
+		hit.killed = hit.killed or (dealt > 0.0 and not health.is_alive())
+	holder.projectile_hit.emit(hit)
+
+
+## Falls off with the distance to the nearest part of the body. 0 behind cover.
+static func _blast_damage(holder: WeaponHolder, center: Vector3, target: Node3D) -> float:
+	var tuning := holder.launcher.tuning
+	var collider := target.get_node(^"CollisionShape3D") as CollisionShape3D
+	var capsule := collider.shape as CapsuleShape3D
+	var half := Vector3.UP * (capsule.height * 0.5 - capsule.radius)
+	var middle := collider.global_position
+	var nearest := Geometry3D.get_closest_point_to_segment(center, middle - half, middle + half)
+	if not _sees(holder, center, nearest) and not _sees(holder, center, middle + half):
+		return 0.0
+	var distance := maxf(0.0, center.distance_to(nearest) - capsule.radius - tuning.grenade_radius)
+	var share := clampf(distance / tuning.blast_radius, 0.0, 1.0)
+	return lerpf(tuning.blast_damage, tuning.blast_damage_at_edge, share)
+
+
+static func _sees(holder: WeaponHolder, from: Vector3, to: Vector3) -> bool:
+	return _space(holder).intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK)).is_empty()
+
+
+static func _blocked(health: HealthComponent, hit: ProjectileHit) -> bool:
+	return health.guard != null and health.guard.try_block_bullet(hit.position - hit.direction * 5.0)
+
+
+static func _new_hit(projectile: ProjectileData, position: Vector3, normal: Vector3) -> ProjectileHit:
+	var hit := ProjectileHit.new()
+	hit.kind = projectile.kind
+	hit.position = position
+	hit.normal = normal
+	hit.direction = projectile.velocity.normalized()
+	return hit
+
+
+static func _space(holder: WeaponHolder) -> PhysicsDirectSpaceState3D:
+	return holder.body.get_world_3d().direct_space_state

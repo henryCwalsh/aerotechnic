@@ -16,6 +16,8 @@ const OUTLINE: Color = Color(0, 0, 0, 0.6)
 
 @export var player: Player
 
+const LAUNCHER_GAP: float = 10.0
+
 var _hit_time_left: float = 0.0
 var _hit_color: Color = Color.WHITE
 var _gap: float = 4.0
@@ -28,6 +30,9 @@ func _ready() -> void:
 		await player.ready
 	player.weapons.fired.connect(_on_fired)
 	player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _mark_hit(hit.killed))
+	player.weapons.projectile_hit.connect(func(hit: ProjectileHit) -> void:
+		if hit.damage > 0.0:
+			_mark_hit(hit.killed))
 	player.abilities.grapple_ready.connect(func() -> void: _ready_time_left = READY_FLASH_TIME)
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
 
@@ -42,15 +47,20 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var center := (size * 0.5).round()
-	if player.weapons.data.kit == WeaponHolder.Kit.GUN:
+	var kit := player.weapons.data.kit
+	if kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.LAUNCHER:
+		var gap := maxf(3.0, _gap) if kit == WeaponHolder.Kit.GUN else LAUNCHER_GAP
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			var start := center + direction * maxf(3.0, _gap)
+			var start := center + direction * gap
 			_line(start, start + direction * LINE_LENGTH, Color.WHITE)
 	else:
 		draw_circle(center, 3.5, OUTLINE)
 		draw_circle(center, 2.0, Color.WHITE)
-		_draw_grapple_cooldown(center)
-		_draw_grapple_ring(center)
+		if kit == WeaponHolder.Kit.SWORD:
+			_draw_grapple_cooldown(center)
+			_draw_grapple_ring(center)
+		else:
+			_draw_bow_ring(center)
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
@@ -58,6 +68,15 @@ func _draw() -> void:
 	if _hurt_time_left > 0.0:
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
+
+
+## Fills while drawing and turns yellow at full power.
+func _draw_bow_ring(center: Vector2) -> void:
+	var share := player.weapons.bow.draw_share(player.weapons.data)
+	if share > 0.0:
+		var color := Color(1.0, 0.92, 0.2) if share >= 1.0 else Color.WHITE
+		draw_arc(center, 14.0, 0.0, TAU, 48, OUTLINE, 4.5, true)
+		draw_arc(center, 14.0, -PI * 0.5, -PI * 0.5 + TAU * share, 48, color, 2.5, true)
 
 
 func _draw_grapple_cooldown(center: Vector2) -> void:
@@ -89,6 +108,8 @@ func _draw_grapple_ring(center: Vector2) -> void:
 
 ## Stamina with the sword, hover fuel with the gun. Hidden while full.
 func _draw_bar(center: Vector2) -> void:
+	if player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD]:
+		return
 	var share := player.abilities.data.fuel / player.abilities.gun_tuning.fuel_time
 	var low := share < 0.2
 	if player.weapons.data.kit == WeaponHolder.Kit.SWORD:

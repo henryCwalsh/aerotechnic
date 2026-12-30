@@ -36,6 +36,15 @@
 [ext_resource type="AudioStream" path="res://audio/grapple_ready.wav" id="34"]
 [ext_resource type="PackedScene" path="res://models/rifle.tscn" id="35"]
 [ext_resource type="PackedScene" path="res://models/katana.tscn" id="36"]
+[ext_resource type="Resource" path="res://tuning/bow.tres" id="37"]
+[ext_resource type="Resource" path="res://tuning/launcher.tres" id="38"]
+[ext_resource type="Script" path="res://player/view/projectile_view.gd" id="39"]
+[ext_resource type="AudioStream" path="res://audio/bow_draw.wav" id="40"]
+[ext_resource type="AudioStream" path="res://audio/bow_shoot.wav" id="41"]
+[ext_resource type="AudioStream" path="res://audio/launcher_shot.wav" id="42"]
+[ext_resource type="AudioStream" path="res://audio/arrow_hit.wav" id="43"]
+[ext_resource type="AudioStream" path="res://audio/explosion.wav" id="44"]
+[ext_resource type="AudioStream" path="res://audio/grenade_bounce.wav" id="45"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -88,6 +97,52 @@ radial_segments = 24
 material = SubResource("dark")
 size = Vector3(0.07, 0.035, 0.2)
 
+[sub_resource type="StandardMaterial3D" id="plain_wood"]
+albedo_color = Color(0.36, 0.23, 0.14, 1)
+roughness = 0.7
+
+[sub_resource type="BoxMesh" id="bow_grip"]
+material = SubResource("dark")
+size = Vector3(0.03, 0.16, 0.04)
+
+[sub_resource type="BoxMesh" id="bow_limb"]
+material = SubResource("plain_wood")
+size = Vector3(0.028, 0.42, 0.016)
+
+[sub_resource type="BoxMesh" id="bow_string"]
+material = SubResource("light")
+size = Vector3(0.003, 0.003, 1)
+
+[sub_resource type="BoxMesh" id="arrow_shaft"]
+material = SubResource("plain_wood")
+size = Vector3(0.008, 0.008, 0.68)
+
+[sub_resource type="CylinderMesh" id="arrow_tip"]
+material = SubResource("steel")
+top_radius = 0.0
+bottom_radius = 0.012
+height = 0.05
+
+[sub_resource type="CylinderMesh" id="launcher_barrel"]
+material = SubResource("dark")
+top_radius = 0.045
+bottom_radius = 0.045
+height = 0.3
+
+[sub_resource type="CylinderMesh" id="launcher_drum"]
+material = SubResource("light")
+top_radius = 0.07
+bottom_radius = 0.07
+height = 0.13
+
+[sub_resource type="BoxMesh" id="launcher_grip"]
+material = SubResource("plain_wood")
+size = Vector3(0.035, 0.12, 0.045)
+
+[sub_resource type="BoxMesh" id="launcher_stock"]
+material = SubResource("plain_wood")
+size = Vector3(0.04, 0.07, 0.2)
+
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
 collision_mask = 3
@@ -112,6 +167,8 @@ script = ExtResource("18")
 script = ExtResource("9")
 rifle_tuning = ExtResource("7")
 sword_tuning = ExtResource("17")
+bow_tuning = ExtResource("37")
+launcher_tuning = ExtResource("38")
 
 [node name="Abilities" type="Node" parent="."]
 script = ExtResource("25")
@@ -154,6 +211,106 @@ rotation_degrees = Vector3(-35, 0, 12)
 [node name="Model" parent="PlayerView/Camera3D/WeaponView/Sword" instance=ExtResource("36")]
 position = Vector3(0, 0.08, 0)
 rotation_degrees = Vector3(0, -48, 0)
+
+[node name="Bow" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+position = Vector3(-0.16, 0.04, -0.3)
+rotation_degrees = Vector3(0, 0, -20)
+
+[node name="Grip" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Bow"]
+position = Vector3(0, 0, 0)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("bow_grip")
+
+[node name="UpperLimb" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Bow"]
+position = Vector3(0, 0.275, 0.05)
+rotation_degrees = Vector3(14, 0, 0)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("bow_limb")
+
+[node name="LowerLimb" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Bow"]
+position = Vector3(0, -0.275, 0.05)
+rotation_degrees = Vector3(-14, 0, 0)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("bow_limb")
+
+[node name="UpperString" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Bow"]
+position = Vector3(0, 0.24, 0.1)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("bow_string")
+
+[node name="LowerString" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Bow"]
+position = Vector3(0, -0.24, 0.1)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("bow_string")
+
+[node name="Arrow" type="Node3D" parent="PlayerView/Camera3D/WeaponView/Bow"]
+
+[node name="Shaft" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Bow/Arrow"]
+position = Vector3(0, 0, -0.34)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("arrow_shaft")
+
+[node name="Tip" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Bow/Arrow"]
+position = Vector3(0, 0, -0.7)
+rotation_degrees = Vector3(-90, 0, 0)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("arrow_tip")
+
+[node name="Launcher" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+
+[node name="Barrel" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Launcher"]
+position = Vector3(0, 0.05, -0.25)
+rotation_degrees = Vector3(-90, 0, 0)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("launcher_barrel")
+
+[node name="Drum" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Launcher"]
+position = Vector3(0, 0.03, -0.05)
+rotation_degrees = Vector3(-90, 0, 0)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("launcher_drum")
+
+[node name="Grip" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Launcher"]
+position = Vector3(0, -0.08, 0.03)
+rotation_degrees = Vector3(-15, 0, 0)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("launcher_grip")
+
+[node name="Stock" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Launcher"]
+position = Vector3(0, 0.01, 0.13)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("launcher_stock")
+
+[node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/WeaponView/Launcher"]
+position = Vector3(0, 0.05, -0.42)
+
+[node name="BowDraw" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("40")
+volume_db = -16
+max_polyphony = 1
+
+[node name="BowShoot" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("41")
+volume_db = -8
+max_polyphony = 2
+
+[node name="LauncherShot" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("42")
+volume_db = -8
+max_polyphony = 2
 
 [node name="Shot" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
 stream = ExtResource("11")
@@ -303,3 +460,9 @@ mesh = SubResource("harpoon_barb")
 
 [node name="Tail" type="Marker3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.47)
+
+[node name="ProjectileView" type="Node3D" parent="PlayerView/Camera3D"]
+script = ExtResource("39")
+arrow_hit_sound = ExtResource("43")
+explosion_sound = ExtResource("44")
+bounce_sound = ExtResource("45")

@@ -12,6 +12,10 @@ enum Action {
 	BLOCK = 1 << 5,
 	DASH = 1 << 6,
 	GRAPPLE = 1 << 7,
+	TAKE_GUN = 1 << 8,
+	TAKE_SWORD = 1 << 9,
+	TAKE_BOW = 1 << 10,
+	TAKE_LAUNCHER = 1 << 11,
 }
 
 var tick: int = 0
