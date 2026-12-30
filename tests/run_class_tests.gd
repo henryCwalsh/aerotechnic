@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks that a class without a move cannot use it, and that the rest still works.
-## Groups: moves switching maps
+## Groups: moves switching loadouts maps
 
 const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
@@ -11,7 +11,7 @@ const ORIGINAL: String = "res://classes/original.tres"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"moves": _moves, "switching": _switching, "maps": _maps}
+	return {"moves": _moves, "switching": _switching, "loadouts": _loadouts, "maps": _maps}
 
 
 func _moves() -> void:
@@ -33,6 +33,7 @@ func _moves() -> void:
 		await _wall_ahead()
 		_use(path)
 		_step(NONE, GRAPPLE)
+		_steps(20, NONE)
 		_check("%s: grapple is %s" % [title, has], _state("Grapple") == has, _player.motor.state_name())
 
 		await _flat_world()
@@ -65,9 +66,11 @@ func _switching() -> void:
 	await _wall_ahead()
 	_use(ORIGINAL)
 	_step(NONE, GRAPPLE)
+	_steps(20, NONE)
+	var pulling := _state("Grapple")
 	_use(NEW)
 	_step(NONE)
-	_check("changing class ends a grapple", not _state("Grapple"), _player.motor.state_name())
+	_check("changing class ends a grapple", pulling and not _state("Grapple") and _player.abilities.data.harpoon == AbilityData.Harpoon.STOWED, _player.motor.state_name())
 
 
 func _maps() -> void:
@@ -77,16 +80,39 @@ func _maps() -> void:
 	await physics_frame
 	var rig := _world.get_node(^"TestRig")
 	_player = rig.get_node(^"Player")
-	_check("maps start with the new class", not _player.abilities.mobility.wall_run, _player.abilities.mobility.display_name)
+	_check("the game starts with the original class", _player.abilities.mobility.wall_run and _player.weapons.rifle is not Shotgun, _player.abilities.mobility.display_name)
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_V
 	key.pressed = true
 	rig._unhandled_input(key)
-	_check("V changes to the original class", _player.abilities.mobility.wall_run, _player.abilities.mobility.display_name)
+	_check("V changes to the other class", not _player.abilities.mobility.wall_run, _player.abilities.mobility.display_name)
 	rig._reload_tuning()
-	_check("reloading tuning keeps the class", _player.abilities.mobility.wall_run, _player.abilities.mobility.display_name)
+	_check("reloading tuning keeps the class", not _player.abilities.mobility.wall_run, _player.abilities.mobility.display_name)
 	rig._unhandled_input(key)
-	_check("V goes back again", not _player.abilities.mobility.wall_run, _player.abilities.mobility.display_name)
+	_check("V goes back again", _player.abilities.mobility.wall_run, _player.abilities.mobility.display_name)
+	var menu: ClassMenu = rig.get_node(^"ClassMenu")
+	var buttons := menu.buttons()
+	buttons[1].pressed.emit()
+	_check("clicking the second class picks it", _player.weapons.rifle is Shotgun and buttons[1].button_pressed and not buttons[0].button_pressed, _player.abilities.mobility.display_name)
+	buttons[0].pressed.emit()
+	_check("clicking the first goes back", _player.weapons.rifle is not Shotgun and buttons[0].button_pressed, _player.abilities.mobility.display_name)
+
+
+func _loadouts() -> void:
+	await _flat_world()
+	for case: Array in [[InputCommand.Action.TAKE_BOW, WeaponHolder.Kit.BOW], [InputCommand.Action.TAKE_LAUNCHER, WeaponHolder.Kit.LAUNCHER]]:
+		_use(ORIGINAL)
+		_step(NONE, case[0])
+		_steps(25, NONE)
+		_check("original takes out the %s" % _player.weapons.kit_name(), _player.weapons.data.kit == case[1], _player.weapons.kit_name())
+		_use(NEW)
+		_check("the new class puts it away", _player.weapons.data.kit == WeaponHolder.Kit.GUN, _player.weapons.kit_name())
+		_steps(25, NONE)
+		_step(NONE, case[0])
+		_check("and cannot take it out", _player.weapons.data.kit == WeaponHolder.Kit.GUN, _player.weapons.kit_name())
+	_step(NONE, SWAP)
+	_steps(25, NONE)
+	_check("swap goes to the sword", _player.weapons.data.kit == WeaponHolder.Kit.SWORD, _player.weapons.kit_name())
 
 
 func _use(path: String) -> void:

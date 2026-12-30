@@ -5,10 +5,13 @@
 [resource]
 script = ExtResource("1")
 display_name = "Junkrat"
+summary = "Shotgun and sword. Satchels, wall kicks, bunny hops."
 wall_run = false
 grapple = false
 blink = false
 hover = false
+bow = false
+launcher = false
 shotgun = true
 satchels = true
 wall_kick = true

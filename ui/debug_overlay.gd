@@ -60,6 +60,10 @@ func _ammo() -> String:
 	var data := player.weapons.data
 	if data.reload_ticks > 0:
 		return "reload %.1f s" % (data.reload_ticks * Ticks.DELTA)
+	if data.kit == WeaponHolder.Kit.BOW:
+		return "no limit"
+	if data.kit == WeaponHolder.Kit.LAUNCHER:
+		return "%d / %d" % [data.grenades, player.weapons.launcher.tuning.magazine_size]
 	return "%d / %d" % [data.ammo, player.weapons.rifle.tuning.magazine_size]
 
 

@@ -3,6 +3,8 @@ extends RefCounted
 ## The complete state of one player's movement abilities. Like MoveData, it can
 ## be saved and restored for network prediction.
 
+enum Harpoon { STOWED, FLYING, STUCK, PULLING, REELING }
+
 var dash_cooldown_ticks: int = 0
 var dash_ticks: int = 0
 var dash_direction: Vector3 = Vector3.FORWARD
@@ -19,6 +21,12 @@ var grapple_stuck_ticks: int = 0
 var grapple_point: Vector3 = Vector3.ZERO
 ## Instance id of the grappled enemy, or 0 for a surface.
 var grapple_enemy: int = 0
+
+var harpoon: Harpoon = Harpoon.STOWED
+var harpoon_position: Vector3 = Vector3.ZERO
+var harpoon_direction: Vector3 = Vector3.FORWARD
+var harpoon_distance: float = 0.0
+var harpoon_ticks: int = 0
 
 ## Seconds of hover left.
 var fuel: float = 0.0
@@ -57,6 +65,11 @@ func copy() -> AbilityData:
 	other.grapple_stuck_ticks = grapple_stuck_ticks
 	other.grapple_point = grapple_point
 	other.grapple_enemy = grapple_enemy
+	other.harpoon = harpoon
+	other.harpoon_position = harpoon_position
+	other.harpoon_direction = harpoon_direction
+	other.harpoon_distance = harpoon_distance
+	other.harpoon_ticks = harpoon_ticks
 	other.fuel = fuel
 	other.fuel_delay_ticks = fuel_delay_ticks
 	other.blink_cooldown_ticks = blink_cooldown_ticks

@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1")
 display_name = "Original"
+summary = "Rifle, sword, bow, launcher. Grapple, wall run, blink, hover."

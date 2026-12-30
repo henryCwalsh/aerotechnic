@@ -65,16 +65,19 @@ func set_class(mobility: MobilityClass) -> void:
 	if not mobility.satchels:
 		abilities.data.satchel_stage = Satchel.Stage.NONE
 		abilities.data.hops_left = 0
+	if not mobility.grapple:
+		abilities.data.harpoon = AbilityData.Harpoon.STOWED
+	weapons.allow_kits(mobility.bow, mobility.launcher)
 	weapons.carry_shotgun(mobility.shotgun)
 	input.use_satchel_keys(mobility.satchels)
 
 
 func set_tuning(movement: MovementTuning, player: PlayerTuning,
 		rifle: RifleTuning, sword: SwordTuning, sword_movement: SwordMovementTuning,
-		gun_movement: GunMovementTuning) -> void:
+		gun_movement: GunMovementTuning, bow: BowTuning, launcher: LauncherTuning) -> void:
 	player_tuning = player
 	motor.set_tuning(movement)
 	stamina.setup(player)
-	weapons.set_tuning(rifle, sword, player)
+	weapons.set_tuning(rifle, sword, bow, launcher, player)
 	abilities.set_tuning(sword_movement, gun_movement)
 	health.reset(player.max_health)

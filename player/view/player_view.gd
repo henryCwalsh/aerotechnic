@@ -5,9 +5,11 @@ extends Node3D
 @export var tuning: ViewTuning
 
 var _height: float = 1.65
+var _lean: float = 0.0
 
 @onready var _player: Player = get_parent()
 @onready var _camera: Camera3D = $Camera3D
+@onready var _sword: SwordView = $Camera3D/WeaponView/Sword
 
 
 func _ready() -> void:
@@ -29,11 +31,20 @@ func _process(delta: float) -> void:
 	# Recoil is part of the simulation: shots go exactly where the camera points.
 	var recoil := _player.previous_recoil.lerp(_player.weapons.data.recoil, fraction)
 	var pitch := clampf(_player.input.pitch + recoil.y, -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
-	rotation = Vector3(pitch, _player.input.yaw + recoil.x, lerpf(rotation.z, _roll(), blend))
+	# Rolling turns the picture around the crosshair, so the aim stays put.
+	_lean = lerpf(_lean, _roll(), blend)
+	var cut := deg_to_rad(tuning.slash_tilt_degrees) * _sword.tilt
+	rotation = Vector3(pitch, _player.input.yaw + recoil.x, _lean + cut)
 
 	var speed := MovementMotor.flatten(motor.data.velocity).length()
 	var fast := clampf(inverse_lerp(tuning.run_speed_reference, tuning.fast_speed_reference, speed), 0.0, 1.0)
 	_camera.fov = lerpf(_camera.fov, tuning.field_of_view + fast * tuning.speed_fov_bonus, blend)
+
+
+## Knocks the view to one side for a moment. It settles by itself and never
+## moves where you aim.
+func knock(roll: float) -> void:
+	_lean += roll
 
 
 func _roll() -> float:

@@ -11,6 +11,10 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"block": InputCommand.Action.BLOCK,
 	&"dash": InputCommand.Action.DASH,
 	&"grapple": InputCommand.Action.GRAPPLE,
+	&"take_gun": InputCommand.Action.TAKE_GUN,
+	&"take_sword": InputCommand.Action.TAKE_SWORD,
+	&"take_bow": InputCommand.Action.TAKE_BOW,
+	&"take_launcher": InputCommand.Action.TAKE_LAUNCHER,
 }
 ## Classes with satchels: the swap key and the back button on the mouse throw
 ## one and set it off, and swapping kits moves to its own key.

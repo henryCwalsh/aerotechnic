@@ -4,8 +4,9 @@ extends Node3D
 
 const MAPS: Array[String] = ["res://world/arena.tscn", "res://world/movement_test_room.tscn"]
 
-## Test maps start with the first class. The class key goes to the next one.
-const CLASSES: Array[String] = ["res://classes/new_class.tres", "res://classes/original.tres"]
+## The game starts with the first class. Pick another in the menu that opens
+## with Esc, or go to the next one with the class key.
+const CLASSES: Array[String] = ["res://classes/original.tres", "res://classes/new_class.tres"]
 ## Read directly, so the project settings do not need a new action for testing.
 const CLASS_KEY: Key = KEY_V
 ## Tries the next BlastMovementTuning.SpeedFeel. Reloading tuning keeps it.
@@ -15,15 +16,20 @@ const FALL_LIMIT: float = -20.0
 
 @export var player: Player
 
-var _class_path: String = CLASSES[0]
+## Shared by every map, so changing map keeps your class.
+static var _class_path: String = CLASSES[0]
 ## -1 follows the tuning file.
 var _feel: int = -1
+
+@onready var _class_menu: ClassMenu = $ClassMenu
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.health.died.connect(player.respawn, CONNECT_DEFERRED)
+	_class_menu.setup(CLASSES)
 	use_class(_class_path)
+	_class_menu.picked.connect(_on_class_picked)
 	_add_targets()
 
 
@@ -65,6 +71,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				tuning.speed_feel = _feel as BlastMovementTuning.SpeedFeel
 
 
+func _on_class_picked(path: String) -> void:
+	use_class(path)
+	player.input.capture_mouse()
+
+
 func use_class(path: String) -> void:
 	_class_path = path
 	player.abilities.blast_tuning = _saved("blast_movement")
@@ -72,12 +83,14 @@ func use_class(path: String) -> void:
 		player.abilities.blast_tuning.speed_feel = _feel as BlastMovementTuning.SpeedFeel
 	player.weapons.shotgun_tuning = _saved("shotgun")
 	player.set_class(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE))
+	_class_menu.mark(path)
 
 
 ## Loads the saved .tres files again, so inspector edits apply without a restart.
 func _reload_tuning() -> void:
 	player.set_tuning(_saved("movement"), _saved("player"),
-			_saved("rifle"), _saved("sword"), _saved("sword_movement"), _saved("gun_movement"))
+			_saved("rifle"), _saved("sword"), _saved("sword_movement"), _saved("gun_movement"),
+			_saved("bow"), _saved("launcher"))
 	(player.get_node(^"PlayerView") as PlayerView).tuning = _saved("view")
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))

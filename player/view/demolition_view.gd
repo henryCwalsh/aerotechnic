@@ -21,6 +21,7 @@ var _kick_normal: Vector3 = Vector3.BACK
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
 @onready var _camera: Camera3D = get_parent()
 @onready var _shotgun: Node3D = $"../WeaponView/Shotgun"
+@onready var _sword: SwordView = $"../WeaponView/Sword"
 @onready var _pump: Node3D = $"../WeaponView/Shotgun/Pump"
 @onready var _muzzle: Marker3D = $"../WeaponView/Shotgun/Muzzle"
 @onready var _satchel: Node3D = $Satchel
@@ -65,7 +66,7 @@ func _blow_wind(delta: float) -> void:
 
 func _pose_shotgun(delta: float) -> void:
 	_shotgun.visible = (_player.weapons.data.kit == WeaponHolder.Kit.GUN
-			and _player.weapons.rifle is Shotgun)
+			and _player.weapons.rifle is Shotgun and not _sword.visible)
 	_since_shot += delta
 	# Comes back slower than the rifle does, which is most of what makes it heavy.
 	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-7.0 * delta))
@@ -133,7 +134,7 @@ func _on_wall_kicked(normal: Vector3) -> void:
 	$Kick.pitch_scale = randf_range(0.94, 1.06)
 	$Kick.play()
 	# The view tips away from the wall, then settles.
-	_view.rotation.z -= deg_to_rad(7.0) * _view.global_basis.x.dot(normal)
+	_view.knock(-deg_to_rad(7.0) * _view.global_basis.x.dot(normal))
 	_widen(5.0)
 
 
@@ -152,7 +153,7 @@ func _on_satchel_exploded(center: Vector3, hurt: bool, killed: bool) -> void:
 ## Rolls and widens the view for a moment; the player view settles it again.
 ## It never moves where you aim.
 func _shake(roll_degrees: float, widen: float) -> void:
-	_view.rotation.z += deg_to_rad(roll_degrees) * (1.0 if randf() < 0.5 else -1.0)
+	_view.knock(deg_to_rad(roll_degrees) * (1.0 if randf() < 0.5 else -1.0))
 	_widen(widen)
 
 

@@ -4,6 +4,8 @@ extends RefCounted
 ## restored for network prediction.
 
 var kit: int = WeaponHolder.Kit.GUN
+## What the swap key goes back to.
+var previous_kit: int = WeaponHolder.Kit.SWORD
 var previous_buttons: int = 0
 var swap_ticks: int = 0
 
@@ -27,10 +29,20 @@ var swing_tick: int = 0
 ## Instance ids already hit by the current swing.
 var swing_hits: Array[int] = []
 
+var draw_ticks: int = 0
+## Lowered with block. Fire must be let go before drawing again.
+var draw_cancelled: bool = false
+var nock_ticks: int = 0
+var grenades: int = 0
+var launcher_cooldown_ticks: int = 0
+var projectiles: Array[ProjectileData] = []
+var next_projectile_id: int = 1
+
 
 func copy() -> WeaponData:
 	var other := WeaponData.new()
 	other.kit = kit
+	other.previous_kit = previous_kit
 	other.previous_buttons = previous_buttons
 	other.swap_ticks = swap_ticks
 	other.ammo = ammo
@@ -45,4 +57,12 @@ func copy() -> WeaponData:
 	other.blocking = blocking
 	other.swing_tick = swing_tick
 	other.swing_hits = swing_hits.duplicate()
+	other.draw_ticks = draw_ticks
+	other.draw_cancelled = draw_cancelled
+	other.nock_ticks = nock_ticks
+	other.grenades = grenades
+	other.launcher_cooldown_ticks = launcher_cooldown_ticks
+	for projectile: ProjectileData in projectiles:
+		other.projectiles.append(projectile.copy())
+	other.next_projectile_id = next_projectile_id
 	return other

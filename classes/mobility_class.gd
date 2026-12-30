@@ -5,6 +5,8 @@ extends Resource
 ## in place for the classes that use it. The defaults are the original class.
 
 @export var display_name: String = ""
+## One line for the class menu.
+@export var summary: String = ""
 
 @export_group("Sword moves")
 @export var wall_run: bool = true
@@ -13,6 +15,10 @@ extends Resource
 @export_group("Gun moves")
 @export var blink: bool = true
 @export var hover: bool = true
+
+@export_group("Weapons")
+@export var bow: bool = true
+@export var launcher: bool = true
 
 @export_group("Demolition")
 ## Carries a shotgun in place of the rifle.

@@ -2,20 +2,27 @@ class_name Hud
 extends Control
 ## Crosshair, hit marker, stamina or fuel bar, and a red edge flash when hurt.
 ## The crosshair gap shows the rifle's real spread. With the sword, a ring
-## means the grapple is ready and something is in range, yellow for an enemy.
+## close to the dot means the grapple is ready and something is in range, yellow for an enemy.
 
 const HIT_MARKER_TIME: float = 0.18
 const LINE_LENGTH: float = 7.0
 const HURT_TIME: float = 0.35
+## The wider ring fills while the grapple cools down, then flashes.
+const COOLDOWN_RADIUS: float = 27.0
+const COOLDOWN_COLOR: Color = Color(0.6, 0.88, 1.0)
+const READY_FLASH_TIME: float = 0.35
 const BAR_SIZE: Vector2 = Vector2(90, 5)
 const OUTLINE: Color = Color(0, 0, 0, 0.6)
 
 @export var player: Player
 
+const LAUNCHER_GAP: float = 10.0
+
 var _hit_time_left: float = 0.0
 var _hit_color: Color = Color.WHITE
 var _gap: float = 4.0
 var _hurt_time_left: float = 0.0
+var _ready_time_left: float = 0.0
 
 
 func _ready() -> void:
@@ -26,26 +33,37 @@ func _ready() -> void:
 	player.abilities.satchel_exploded.connect(
 			func(_center: Vector3, hurt: bool, killed: bool) -> void: if hurt: _mark_hit(killed))
 	player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _mark_hit(hit.killed))
+	player.weapons.projectile_hit.connect(func(hit: ProjectileHit) -> void:
+		if hit.damage > 0.0:
+			_mark_hit(hit.killed))
+	player.abilities.grapple_ready.connect(func() -> void: _ready_time_left = READY_FLASH_TIME)
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
 
 
 func _process(delta: float) -> void:
 	_hit_time_left = maxf(0.0, _hit_time_left - delta)
 	_hurt_time_left = maxf(0.0, _hurt_time_left - delta)
+	_ready_time_left = maxf(0.0, _ready_time_left - delta)
 	_gap = lerpf(_gap, _spread_pixels(), 1.0 - exp(-25.0 * delta))
 	queue_redraw()
 
 
 func _draw() -> void:
 	var center := (size * 0.5).round()
-	if player.weapons.data.kit == WeaponHolder.Kit.GUN:
+	var kit := player.weapons.data.kit
+	if kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.LAUNCHER:
+		var gap := maxf(3.0, _gap) if kit == WeaponHolder.Kit.GUN else LAUNCHER_GAP
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			var start := center + direction * maxf(3.0, _gap)
+			var start := center + direction * gap
 			_line(start, start + direction * LINE_LENGTH, Color.WHITE)
 	else:
 		draw_circle(center, 3.5, OUTLINE)
 		draw_circle(center, 2.0, Color.WHITE)
-		_draw_grapple_ring(center)
+		if kit == WeaponHolder.Kit.SWORD:
+			_draw_grapple_cooldown(center)
+			_draw_grapple_ring(center)
+		else:
+			_draw_bow_ring(center)
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
@@ -58,9 +76,34 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
 
 
+## Fills while drawing and turns yellow at full power.
+func _draw_bow_ring(center: Vector2) -> void:
+	var share := player.weapons.bow.draw_share(player.weapons.data)
+	if share > 0.0:
+		var color := Color(1.0, 0.92, 0.2) if share >= 1.0 else Color.WHITE
+		draw_arc(center, 14.0, 0.0, TAU, 48, OUTLINE, 4.5, true)
+		draw_arc(center, 14.0, -PI * 0.5, -PI * 0.5 + TAU * share, 48, color, 2.5, true)
+
+
+func _draw_grapple_cooldown(center: Vector2) -> void:
+	var ticks := player.abilities.data.grapple_cooldown_ticks
+	if ticks > 0:
+		var total := maxi(1, Ticks.from_seconds(player.abilities.sword_tuning.grapple_cooldown))
+		var share := clampf(1.0 - float(ticks) / total, 0.0, 1.0)
+		draw_arc(center, COOLDOWN_RADIUS, 0.0, TAU, 64, Color(0, 0, 0, 0.5), 5.0, true)
+		if share > 0.0:
+			draw_arc(center, COOLDOWN_RADIUS, -PI * 0.5, -PI * 0.5 + TAU * share, 64, COOLDOWN_COLOR, 3.0, true)
+	elif _ready_time_left > 0.0:
+		var left := _ready_time_left / READY_FLASH_TIME
+		var color := COOLDOWN_COLOR.lerp(Color.WHITE, left)
+		color.a = left
+		draw_arc(center, COOLDOWN_RADIUS + 5.0 * (1.0 - left), 0.0, TAU, 64, color, 2.0 + 3.0 * left, true)
+
+
 func _draw_grapple_ring(center: Vector2) -> void:
 	var abilities := player.abilities
-	if not abilities.mobility.grapple or not abilities.has_sword_moves() or abilities.data.grapple_cooldown_ticks > 0:
+	if not abilities.mobility.grapple or not abilities.has_sword_moves() \
+			or abilities.data.grapple_cooldown_ticks > 0 or abilities.data.harpoon != AbilityData.Harpoon.STOWED:
 		return
 	var target := abilities.find_grapple_target(player.input.yaw, player.input.pitch)
 	if target.is_empty():
@@ -71,6 +114,8 @@ func _draw_grapple_ring(center: Vector2) -> void:
 
 ## Stamina with the sword, hover fuel with the gun. Hidden while full.
 func _draw_bar(center: Vector2) -> void:
+	if player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD]:
+		return
 	var share := player.abilities.data.fuel / player.abilities.gun_tuning.fuel_time
 	var low := share < 0.2
 	if player.weapons.data.kit == WeaponHolder.Kit.SWORD:

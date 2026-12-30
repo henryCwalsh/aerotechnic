@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks sword, block, stamina and the shooting dummy.
-## Groups: sword block shooter balance
+## Groups: sword block shooter balance slash
 
 const ATTACK: int = InputCommand.Action.FIRE
 const BLOCK: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ var _hits: Array[MeleeHit] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance}
+	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash}
 
 
 func _sword() -> void:
@@ -44,6 +44,44 @@ func _sword() -> void:
 	_step(NONE, SWAP)
 	_steps(30, NONE)
 	_check("swapping away cancels a swing", _hits.is_empty() and _player.weapons.data.swing_tick == 0, _hits.size())
+
+
+## The drawn cut: edge first, wide, and in front of you while it can hit.
+func _slash() -> void:
+	await _sword_range(20.0)
+	var view := _player.get_node(^"PlayerView/Camera3D/WeaponView/Sword") as SwordView
+	var tuning := _player.weapons.sword.tuning
+	for side: float in [1.0, -1.0]:
+		var worst := 1.0
+		var crossing := -1.0
+		var start := view.cut_pose(tuning.swing_time, side, view.transform)
+		var highest := -INF
+		var lowest := INF
+		var biggest_jump := 0.0
+		var time := tuning.windup_time * 0.9
+		while time < tuning.windup_time + tuning.active_time * 1.2:
+			var now := view.cut_pose(time, side, start)
+			var next := view.cut_pose(time + 0.001, side, start)
+			var tip := view.blade_point(now, SwordView.BLADE_TIP) + WeaponView.REST
+			var middle := view.blade_point(now, SwordView.BLADE_BASE.lerp(SwordView.BLADE_TIP, 0.6))
+			var travel := view.blade_point(next, SwordView.BLADE_BASE.lerp(SwordView.BLADE_TIP, 0.6)) - middle
+			worst = minf(worst, travel.normalized().dot(view.edge_direction(now)))
+			if crossing < 0.0 and tip.y < 0.0:
+				crossing = time
+			highest = maxf(highest, tip.y)
+			lowest = minf(lowest, tip.y)
+			time += 0.001
+		time = 0.0
+		while time < tuning.swing_time:
+			var step := view.cut_pose(time + 0.002, side, start).origin - view.cut_pose(time, side, start).origin
+			biggest_jump = maxf(biggest_jump, step.length())
+			time += 0.002
+		var name := "right" if side > 0.0 else "left"
+		_check("cut from the %s: the edge leads all the way" % name, worst > 0.95, "%.3f of 1" % worst)
+		_check("cut from the %s: passes the middle during the hit" % name, crossing > tuning.windup_time
+				and crossing < tuning.windup_time + tuning.active_time, "%.3f s" % crossing)
+		_check("cut from the %s: high to low, no jumps" % name, highest > 0.35 and lowest < -0.5 and biggest_jump < 0.03,
+				"%.2f to %.2f m, step %.3f m" % [highest, lowest, biggest_jump])
 
 
 func _block() -> void:
