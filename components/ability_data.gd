@@ -37,6 +37,10 @@ var satchel_normal: Vector3 = Vector3.UP
 ## Bunny hops left from the latest satchel launch.
 var hops_left: int = 0
 var wall_kick_cooldown_ticks: int = 0
+## Hops and kicks since last standing on the ground.
+var boost_chain: int = 0
+## The strong lift from a push shot works once, until you touch the ground.
+var push_lift_used: bool = false
 
 
 func copy() -> AbilityData:
@@ -66,4 +70,6 @@ func copy() -> AbilityData:
 	other.satchel_normal = satchel_normal
 	other.hops_left = hops_left
 	other.wall_kick_cooldown_ticks = wall_kick_cooldown_ticks
+	other.boost_chain = boost_chain
+	other.push_lift_used = push_lift_used
 	return other

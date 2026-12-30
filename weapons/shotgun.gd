@@ -20,7 +20,13 @@ func tick(holder: WeaponHolder, command: InputCommand) -> void:
 func _push(holder: WeaponHolder, command: InputCommand) -> void:
 	var values := _pellet_tuning()
 	var move := holder.motor.data
-	var push := Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)) * Vector3.BACK * values.push_speed
+	var away := Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)) * Vector3.BACK
+	var push := away * values.push_speed
+	var ability := holder.motor.abilities.data
+	# Never less than the full lift, however fast you were falling.
+	var least_rise := -INF
+	if away.y > 0.0 and not ability.push_lift_used:
+		least_rise = away.y * values.push_down_lift
 	var flat := MovementMotor.flatten(move.velocity)
 	var back := MovementMotor.flatten(push)
 	if move.grounded:
@@ -32,9 +38,11 @@ func _push(holder: WeaponHolder, command: InputCommand) -> void:
 		move.grounded = false
 		move.coyote_ticks = 0
 		move.state = MovementMotor.StateId.AIR
-	var limit := maxf(holder.motor.abilities.blast_tuning.blast_speed_cap, flat.length())
+	if away.y > 0.5:
+		ability.push_lift_used = true
+	var limit := maxf(holder.motor.abilities.blast_tuning.speed_cap(), flat.length())
 	flat = (flat + back).limit_length(limit)
-	move.velocity = Vector3(flat.x, move.velocity.y + push.y, flat.z)
+	move.velocity = Vector3(flat.x, maxf(move.velocity.y + push.y, least_rise), flat.z)
 	holder.push_fired.emit()
 
 

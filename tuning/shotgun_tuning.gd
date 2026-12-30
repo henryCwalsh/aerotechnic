@@ -13,10 +13,14 @@ extends RifleTuning
 @export_range(0.0, 1.0) var pellet_scatter: float = 0.35
 
 @export_group("Push shot")
-## Speed added away from where you aim, in m/s. Aim down to go up.
+## Speed added away from where you aim, in m/s.
 @export var push_speed: float = 7.0
 ## Upward speed when used on the ground, so your feet do not stop you.
 @export var push_ground_lift: float = 3.5
+## Upward speed when aimed straight down, less at an angle. 14.6 clears a 4.5 m
+## wall from the ground. Works once until you touch the ground again; more
+## push shots in the same jump only add push_speed.
+@export var push_down_lift: float = 14.6
 
 
 func _init() -> void:

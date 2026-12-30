@@ -11,6 +11,7 @@ const KICK_TIME: float = 0.28
 const BLAST_TIME: float = 0.35
 
 var _recoil: float = 0.0
+var _wind: float = 0.0
 var _since_shot: float = 10.0
 var _pumped: bool = true
 var _kick_time_left: float = 0.0
@@ -29,6 +30,9 @@ var _kick_normal: Vector3 = Vector3.BACK
 
 func _ready() -> void:
 	await _player.ready
+	var wind := $Wind.stream as AudioStreamWAV
+	wind.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wind.loop_end = roundi(wind.get_length() * wind.mix_rate)
 	_player.weapons.volley_fired.connect(_on_volley_fired)
 	_player.weapons.push_fired.connect(_shake.bind(1.5, 5.0))
 	var abilities := _player.abilities
@@ -45,6 +49,18 @@ func _process(delta: float) -> void:
 	_pose_shotgun(delta)
 	_pose_boot(delta)
 	_pose_satchel()
+	_blow_wind(delta)
+
+
+## Rushing air that gets louder and higher the faster you go.
+func _blow_wind(delta: float) -> void:
+	var speed := _player.motor.data.velocity.length() if _player.abilities.mobility.satchels else 0.0
+	var wanted := clampf(inverse_lerp(9.0, _player.abilities.blast_tuning.speed_cap(), speed), 0.0, 1.0)
+	_wind = lerpf(_wind, wanted, 1.0 - exp(-8.0 * delta))
+	if (_wind > 0.02) != $Wind.playing:
+		$Wind.playing = _wind > 0.02
+	$Wind.volume_db = linear_to_db(maxf(0.001, _wind * 0.45))
+	$Wind.pitch_scale = 0.8 + 0.6 * _wind
 
 
 func _pose_shotgun(delta: float) -> void:

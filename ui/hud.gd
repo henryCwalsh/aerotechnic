@@ -51,6 +51,7 @@ func _draw() -> void:
 			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
 	_draw_bar(center)
 	if player.abilities.mobility.satchels:
+		_draw_speed_lines(center)
 		_draw_satchels(center)
 	if _hurt_time_left > 0.0:
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
@@ -84,6 +85,24 @@ func _draw_bar(center: Vector2) -> void:
 	draw_rect(bar.grow(2.0), OUTLINE)
 	bar.size.x *= share
 	draw_rect(bar, Color(0.95, 0.4, 0.3) if low else Color.WHITE)
+
+
+## Streaks at the edge of the view that build from a run to the speed cap, so
+## speed reads clearly without having to go faster.
+func _draw_speed_lines(center: Vector2) -> void:
+	var speed := player.motor.data.velocity.length()
+	var tuning := player.abilities.blast_tuning
+	var strength := clampf(inverse_lerp(11.0, tuning.speed_cap(), speed), 0.0, 1.0)
+	if strength <= 0.0:
+		return
+	var step := int(Time.get_ticks_msec() / 45.0)
+	for i: int in 26:
+		var seed_value := hash(Vector2i(step + i * 7, i))
+		var angle := TAU * (i + (seed_value % 100) / 100.0) / 26.0
+		var direction := Vector2.from_angle(angle)
+		var from := size.length() * (0.40 + 0.10 * ((seed_value / 100) % 100) / 100.0)
+		draw_line(center + direction * from, center + direction * (from + size.length() * 0.12 * strength),
+				Color(1, 1, 1, 0.28 * strength), 2.0, true)
 
 
 ## One box per satchel. The next one fills as it recharges, and a red dot

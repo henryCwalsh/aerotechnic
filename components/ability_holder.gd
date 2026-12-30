@@ -64,6 +64,8 @@ func simulate(command: InputCommand) -> void:
 	data.wall_kick_cooldown_ticks = maxi(0, data.wall_kick_cooldown_ticks - 1)
 	if _motor.data.grounded:
 		data.wall_normal = Vector3.ZERO  # Touching the ground makes every wall fresh.
+		data.boost_chain = 0
+		data.push_lift_used = false
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
 	_stop_moves_of_other_class(command)
@@ -209,7 +211,7 @@ func launch(center: Vector3, tuning: BlastMovementTuning, steer: Vector3) -> voi
 	if away.length() < 0.1:
 		away = steer
 	var flat := MovementMotor.flatten(move.velocity)
-	var limit := maxf(tuning.blast_speed_cap, flat.length())
+	var limit := maxf(tuning.speed_cap(), flat.length())
 	flat = (flat + away.normalized() * tuning.launch_away).limit_length(limit)
 	# Falling never weakens a launch.
 	var rise := maxf(move.velocity.y, 0.0) * tuning.launch_rise_carry + tuning.launch_up
@@ -229,8 +231,9 @@ func react(next: int, before: Vector3, command: InputCommand) -> int:
 			_hop(before)
 			return MovementMotor.StateId.AIR
 		data.hops_left = 0
-	elif mobility.wall_kick and next in [MovementMotor.StateId.AIR, MovementMotor.StateId.HOVER]:
+	elif mobility.wall_kick and next == MovementMotor.StateId.AIR:
 		_try_wall_kick(before)
+		_fade_burst()
 	return next
 
 
@@ -242,7 +245,9 @@ func _hop(before: Vector3) -> void:
 	var speed := maxf(flat.length(), arriving.length())
 	if flat.length() < 0.5:
 		flat = arriving
-	speed = maxf(speed, minf(speed * blast_tuning.hop_speed_multiplier, blast_tuning.blast_speed_cap))
+	speed = blast_tuning.boosted(speed, blast_tuning.hop_speed_multiplier, data.boost_chain)
+	data.boost_chain += 1
+	data.push_lift_used = false
 	move.velocity = flat.normalized() * speed + Vector3.UP * _motor.tuning.jump_speed()
 	move.grounded = false
 	move.jump_buffer_ticks = 0
@@ -259,11 +264,29 @@ func _try_wall_kick(before: Vector3) -> void:
 	if normal == Vector3.ZERO or impact < blast_tuning.kick_min_impact:
 		return
 	var along := MovementMotor.flatten(before).slide(normal)
-	var out := maxf(impact * blast_tuning.kick_return, blast_tuning.kick_min_speed)
+	var arriving := MovementMotor.flatten(before).length()
+	var leaving := along + normal * maxf(impact, blast_tuning.kick_min_speed)
+	# The push off the wall changes where you go; only the boost adds speed.
+	var speed := maxf(blast_tuning.boosted(arriving, blast_tuning.kick_speed_multiplier, data.boost_chain),
+			minf(leaving.length(), blast_tuning.kick_min_speed))
+	data.boost_chain += 1
 	var move := _motor.data
-	move.velocity = along + normal * out + Vector3.UP * maxf(move.velocity.y, blast_tuning.kick_up)
+	move.velocity = leaving.normalized() * speed + Vector3.UP * maxf(move.velocity.y, blast_tuning.kick_up)
 	data.wall_kick_cooldown_ticks = Ticks.from_seconds(blast_tuning.kick_cooldown)
 	wall_kicked.emit(normal)
+
+
+## Burst speed is a spike: it drains back to a comfortable speed in the air.
+func _fade_burst() -> void:
+	if blast_tuning.speed_feel != BlastMovementTuning.SpeedFeel.BURST:
+		return
+	var move := _motor.data
+	var flat := MovementMotor.flatten(move.velocity)
+	if flat.length() <= blast_tuning.comfortable_speed:
+		return
+	var speed := move_toward(flat.length(), blast_tuning.comfortable_speed, blast_tuning.burst_fade * Ticks.DELTA)
+	flat = flat.normalized() * speed
+	move.velocity = Vector3(flat.x, move.velocity.y, flat.z)
 
 
 ## Only matters when the class changes in the middle of a move.

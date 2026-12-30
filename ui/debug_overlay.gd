@@ -50,6 +50,8 @@ func _refresh() -> void:
 	_show("Grapple", _cooldown(player.abilities.data.grapple_cooldown_ticks) if player.abilities.mobility.grapple else "")
 	_show("Blink", _cooldown(player.abilities.data.blink_cooldown_ticks) if player.abilities.mobility.blink else "")
 	_show("Satchels", _satchels())
+	_show("Speed feel", (BlastMovementTuning.SpeedFeel.find_key(player.abilities.blast_tuning.speed_feel) as String).capitalize()
+			if player.abilities.mobility.satchels else "")
 	_show("Hops left", str(player.abilities.data.hops_left) if player.abilities.mobility.satchels else "")
 	_show("FPS", "%d" % Engine.get_frames_per_second())
 

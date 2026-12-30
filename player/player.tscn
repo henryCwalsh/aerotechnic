@@ -43,6 +43,7 @@
 [ext_resource type="AudioStream" path="res://audio/satchel_blast.wav" id="41"]
 [ext_resource type="AudioStream" path="res://audio/satchel_hop.wav" id="42"]
 [ext_resource type="AudioStream" path="res://audio/wall_kick.wav" id="43"]
+[ext_resource type="AudioStream" path="res://audio/wind.wav" id="44"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -401,3 +402,7 @@ max_polyphony = 1
 stream = ExtResource("43")
 volume_db = -6.0
 max_polyphony = 2
+
+[node name="Wind" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("44")
+volume_db = -60.0

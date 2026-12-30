@@ -8,12 +8,16 @@ const MAPS: Array[String] = ["res://world/arena.tscn", "res://world/movement_tes
 const CLASSES: Array[String] = ["res://classes/new_class.tres", "res://classes/original.tres"]
 ## Read directly, so the project settings do not need a new action for testing.
 const CLASS_KEY: Key = KEY_V
+## Tries the next BlastMovementTuning.SpeedFeel. Reloading tuning keeps it.
+const FEEL_KEY: Key = KEY_B
 
 const FALL_LIMIT: float = -20.0
 
 @export var player: Player
 
 var _class_path: String = CLASSES[0]
+## -1 follows the tuning file.
+var _feel: int = -1
 
 
 func _ready() -> void:
@@ -51,14 +55,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
-	elif event is InputEventKey and event.is_pressed() and not event.is_echo() \
-			and (event as InputEventKey).physical_keycode == CLASS_KEY:
-		use_class(CLASSES[(CLASSES.find(_class_path) + 1) % CLASSES.size()])
+	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
+		match (event as InputEventKey).physical_keycode:
+			CLASS_KEY:
+				use_class(CLASSES[(CLASSES.find(_class_path) + 1) % CLASSES.size()])
+			FEEL_KEY:
+				var tuning := player.abilities.blast_tuning
+				_feel = (tuning.speed_feel + 1) % BlastMovementTuning.SpeedFeel.size()
+				tuning.speed_feel = _feel as BlastMovementTuning.SpeedFeel
 
 
 func use_class(path: String) -> void:
 	_class_path = path
 	player.abilities.blast_tuning = _saved("blast_movement")
+	if _feel >= 0:
+		player.abilities.blast_tuning.speed_feel = _feel as BlastMovementTuning.SpeedFeel
 	player.weapons.shotgun_tuning = _saved("shotgun")
 	player.set_class(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE))
 
