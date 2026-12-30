@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks dash, wall run and grapple.
-## Groups: dash wallrun grapple harpoon flow chaos chase
+## Groups: dash wallrun grapple harpoon flow chaos chase abilitybar
 
 const BLOCK: int = InputCommand.Action.BLOCK
 const ATTACK: int = InputCommand.Action.FIRE
@@ -11,7 +11,7 @@ const ARENA: String = "res://world/arena.tscn"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "harpoon": _harpoon, "flow": _flow, "chaos": _chaos, "chase": _chase}
+	return {"abilitybar": _ability_bar, "dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "harpoon": _harpoon, "flow": _flow, "chaos": _chaos, "chase": _chase}
 
 
 func _dash() -> void:
@@ -407,6 +407,41 @@ func _chase() -> void:
 			winner = "sword"
 		_check("%s -> %s" % [setup[0], setup[4]], winner == setup[4],
 				"%s wins in %.2f s, gunner %d hp, sword %d hp" % [winner, ticks / 60.0, gunner.health.current, chaser.health.current])
+
+
+## The bar must show exactly what the simulation allows.
+func _ability_bar() -> void:
+	await _load_map("res://world/arena.tscn", Vector3(0, 0.02, 20))
+	var bar := _world.get_node(^"TestRig/HudLayer/AbilityBar") as AbilityBar
+	_step(NONE, InputCommand.Action.TAKE_GUN)
+	_steps(25, NONE)
+	_check("rifle shows blink and hover, ready", _bar_text(bar) == "Blink Shift 1.00 ready, Hover Space 1.00 ready", _bar_text(bar))
+	_step(NONE, DASH)
+	_steps(180, NONE)
+	var blink := bar.read()[0]
+	_check("blink is half back after 3 of 6 s", absf(blink.share - 0.5) < 0.01 and not blink.ready
+			and absf(blink.seconds_left - 3.0) < 0.05, "%.2f, %.2f s left" % [blink.share, blink.seconds_left])
+	_step(NONE, SWAP)
+	_steps(25, NONE)
+	_check("katana shows dash, grapple and block", _bar_text(bar)
+			== "Dash Shift 1.00 ready, Grapple E 1.00 ready, Block Right click 1.00 ready", _bar_text(bar))
+	_step(NONE, DASH)
+	_check("dash lights up while dashing", bar.read()[0].active and not bar.read()[0].ready, _bar_text(bar))
+	_steps(240, NONE)
+	_check("dash is back after 4 s", bar.read()[0].ready and bar.read()[0].share == 1.0, _bar_text(bar))
+	_steps(60, NONE, InputCommand.Action.BLOCK)
+	var block := bar.read()[2]
+	_check("block drains while held", block.active and block.share < 0.95, "%.2f" % block.share)
+	_step(NONE, InputCommand.Action.TAKE_BOW)
+	_check("bow has no abilities to show", bar.read().is_empty(), bar.read().size())
+
+
+func _bar_text(bar: AbilityBar) -> String:
+	var parts: Array[String] = []
+	for status: AbilityBar.Status in bar.read():
+		parts.append("%s %s %.2f %s" % [status.name, AbilityBar.key_name(status.action), status.share,
+				"ready" if status.ready else "waiting"])
+	return ", ".join(parts)
 
 
 # --- Helpers ---

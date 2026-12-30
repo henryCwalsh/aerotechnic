@@ -1,0 +1,177 @@
+class_name AbilityBar
+extends Control
+## The abilities of the weapon in your hands: icon, button and how far each has
+## recharged. Only reads the simulation.
+## To add an ability, add a line in read() and an icon in ICONS.
+
+## Icons as line strips in a square from -1 to 1. Down is positive.
+const ICONS: Dictionary[String, Array] = {
+	"Blink": [[Vector2(0.1, -0.7), Vector2(-0.6, 0), Vector2(0.1, 0.7)], [Vector2(0.7, -0.7), Vector2(0, 0), Vector2(0.7, 0.7)]],
+	"Hover": [[Vector2(-0.6, 0), Vector2(0, -0.6), Vector2(0.6, 0)], [Vector2(-0.35, 0.3), Vector2(-0.35, 0.75)],
+		[Vector2(0, 0.15), Vector2(0, 0.75)], [Vector2(0.35, 0.3), Vector2(0.35, 0.75)]],
+	"Dash": [[Vector2(0.1, -0.6), Vector2(0.7, 0), Vector2(0.1, 0.6)], [Vector2(-0.7, 0), Vector2(0.6, 0)],
+		[Vector2(-0.5, -0.4), Vector2(-0.05, -0.4)], [Vector2(-0.5, 0.4), Vector2(-0.05, 0.4)]],
+	"Grapple": [[Vector2(-0.7, 0.7), Vector2(0.6, -0.6)], [Vector2(0.0, -0.65), Vector2(0.65, -0.65), Vector2(0.65, 0.0)],
+		[Vector2(-0.15, -0.3), Vector2(0.3, -0.3), Vector2(0.3, 0.15)]],
+	"Block": [[Vector2(0, -0.75), Vector2(0.6, -0.5), Vector2(0.55, 0.15), Vector2(0, 0.75), Vector2(-0.55, 0.15),
+		Vector2(-0.6, -0.5), Vector2(0, -0.75)]],
+}
+const TILE: float = 58.0
+const GAP: float = 26.0
+const FLASH_TIME: float = 0.4
+const READY: Color = Color(1, 1, 1)
+const CHARGING: Color = Color(0.6, 0.88, 1.0)
+const ACTIVE: Color = Color(1.0, 0.92, 0.2)
+const EMPTY: Color = Color(0.95, 0.4, 0.3)
+
+@export var player: Player
+
+## Seconds left of the flash each ability gives when it is ready again.
+var _flashes: Dictionary[String, float] = {}
+var _was_ready: Dictionary[String, bool] = {}
+
+
+class Status:
+	extends RefCounted
+	var name: String
+	var action: StringName
+	## 1 = fully recharged.
+	var share: float
+	var ready: bool
+	## Being used right now.
+	var active: bool
+	## 0 for abilities that run on fuel or stamina.
+	var seconds_left: float
+
+	func _init(ability: String, input_action: StringName, charge: float, is_ready: bool,
+			is_active: bool, wait: float = 0.0) -> void:
+		name = ability
+		action = input_action
+		share = clampf(charge, 0.0, 1.0)
+		ready = is_ready
+		active = is_active
+		seconds_left = wait
+
+
+## The abilities of the current weapon. Empty for the bow and the launcher.
+func read() -> Array[Status]:
+	var abilities := player.abilities
+	var data := abilities.data
+	var weapon := player.weapons.data
+	var state := player.motor.data.state
+	var list: Array[Status] = []
+	if weapon.kit == WeaponHolder.Kit.GUN:
+		list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
+		list.append(Status.new("Hover", &"jump", data.fuel / abilities.gun_tuning.fuel_time,
+				data.fuel >= AbilityHolder.MIN_HOVER_FUEL, state == MovementMotor.StateId.HOVER))
+	elif weapon.kit == WeaponHolder.Kit.SWORD:
+		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
+				state == MovementMotor.StateId.DASH))
+		list.append(_on_cooldown("Grapple", &"grapple", data.grapple_cooldown_ticks, abilities.sword_tuning.grapple_cooldown,
+				data.harpoon != AbilityData.Harpoon.STOWED))
+		var stamina := player.stamina
+		list.append(Status.new("Block", &"block", stamina.current / stamina.maximum(),
+				weapon.blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, weapon.blocking))
+	return list
+
+
+func _on_cooldown(ability: String, action: StringName, ticks: int, cooldown: float, active: bool) -> Status:
+	var total := maxi(1, Ticks.from_seconds(cooldown))
+	return Status.new(ability, action, 1.0 - float(ticks) / total, ticks == 0, active, ticks * Ticks.DELTA)
+
+
+## What the action is bound to, so it stays right if keys change.
+static func key_name(action: StringName) -> String:
+	for event: InputEvent in InputMap.action_get_events(action):
+		var key := event as InputEventKey
+		if key:
+			return OS.get_keycode_string(key.physical_keycode if key.physical_keycode else key.keycode)
+		var button := event as InputEventMouseButton
+		if button:
+			match button.button_index:
+				MOUSE_BUTTON_LEFT: return "Left click"
+				MOUSE_BUTTON_RIGHT: return "Right click"
+			return "Mouse %d" % button.button_index
+	return "?"
+
+
+func _process(delta: float) -> void:
+	if player.weapons.data == null or player.motor == null:
+		return
+	for ability: String in _flashes:
+		_flashes[ability] = maxf(0.0, _flashes[ability] - delta)
+	for status: Status in read():
+		if status.ready and not _was_ready.get(status.name, true):
+			_flashes[status.name] = FLASH_TIME
+		_was_ready[status.name] = status.ready
+	queue_redraw()
+
+
+func _draw() -> void:
+	if player.weapons.data == null or player.motor == null:
+		return
+	var list := read()
+	# The same size on screen at every resolution.
+	var zoom := size.y / 900.0
+	draw_set_transform(Vector2(size.x * 0.5, size.y), 0.0, Vector2.ONE * zoom)
+	var left := -(list.size() * TILE + (list.size() - 1) * GAP) * 0.5
+	for i: int in list.size():
+		_draw_ability(list[i], Vector2(left + i * (TILE + GAP), -TILE - 62.0))
+
+
+func _draw_ability(status: Status, corner: Vector2) -> void:
+	var tile := Rect2(corner, Vector2.ONE * TILE)
+	var color := READY
+	if status.active:
+		color = ACTIVE
+	elif not status.ready:
+		color = CHARGING if status.seconds_left > 0.0 else EMPTY
+	var full := status.share >= 1.0
+	draw_style_box(_box(Color(0.06, 0.07, 0.09, 0.68), Color(color, 0.95 if status.ready else 0.45)), tile)
+	if not full:
+		# Rises from the bottom as it recharges, or falls as it is used up.
+		var fill := tile.grow(-3.0)
+		var height := fill.size.y * status.share
+		fill.position.y += fill.size.y - height
+		fill.size.y = height
+		draw_rect(fill, Color(color, 0.32))
+		draw_line(fill.position, fill.position + Vector2(fill.size.x, 0), Color(color, 0.9), 2.0)
+	var middle := tile.get_center()
+	var icon_color := Color(color, 1.0 if status.ready else 0.35)
+	for strip: Array in ICONS[status.name]:
+		var points := PackedVector2Array()
+		for point: Vector2 in strip:
+			points.append(middle + point * TILE * 0.27)
+		draw_polyline(points, icon_color, 3.0, true)
+	if status.seconds_left > 0.0:
+		var wait := "%.1f" % status.seconds_left if status.seconds_left < 1.0 else str(ceili(status.seconds_left))
+		_text(wait, middle + Vector2(0, 9), 25, Color.WHITE)
+	var flash: float = _flashes.get(status.name, 0.0) / FLASH_TIME
+	if flash > 0.0:
+		draw_style_box(_box(Color(1, 1, 1, 0.45 * flash), Color(1, 1, 1, flash)), tile.grow(7.0 * (1.0 - flash)))
+
+	_text(status.name, Vector2(middle.x, corner.y - 8.0), 14, Color(1, 1, 1, 0.9))
+	var key := key_name(status.action)
+	var width := maxf(26.0, get_theme_default_font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0)
+	var cap := Rect2(middle.x - width * 0.5, tile.end.y + 8.0, width, 24.0)
+	draw_style_box(_box(Color(0.92, 0.93, 0.95, 0.92), Color(0.5, 0.52, 0.56)), cap)
+	_text(key, cap.get_center() + Vector2(0, 5), 14, Color(0.08, 0.09, 0.1), false)
+
+
+## Centered on at.x, with at.y on the baseline.
+func _text(text: String, at: Vector2, font_size: int, color: Color, outlined: bool = true) -> void:
+	var font := get_theme_default_font()
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var start := at - Vector2(width * 0.5, 0)
+	if outlined:
+		draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.75))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+static func _box(fill: Color, border: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(7)
+	return box
