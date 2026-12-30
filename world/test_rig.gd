@@ -4,14 +4,22 @@ extends Node3D
 
 const MAPS: Array[String] = ["res://world/arena.tscn", "res://world/movement_test_room.tscn"]
 
+## Test maps start with the first class. The class key goes to the next one.
+const CLASSES: Array[String] = ["res://classes/new_class.tres", "res://classes/original.tres"]
+## Read directly, so the project settings do not need a new action for testing.
+const CLASS_KEY: Key = KEY_V
+
 const FALL_LIMIT: float = -20.0
 
 @export var player: Player
+
+var _class_path: String = CLASSES[0]
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.health.died.connect(player.respawn, CONNECT_DEFERRED)
+	use_class(_class_path)
 	_add_targets()
 
 
@@ -43,6 +51,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
+	elif event is InputEventKey and event.is_pressed() and not event.is_echo() \
+			and (event as InputEventKey).physical_keycode == CLASS_KEY:
+		use_class(CLASSES[(CLASSES.find(_class_path) + 1) % CLASSES.size()])
+
+
+func use_class(path: String) -> void:
+	_class_path = path
+	player.abilities.mobility = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 
 
 ## Loads the saved .tres files again, so inspector edits apply without a restart.
@@ -52,6 +68,7 @@ func _reload_tuning() -> void:
 	(player.get_node(^"PlayerView") as PlayerView).tuning = _saved("view")
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))
+	use_class(_class_path)
 	print("Tuning reloaded")
 
 

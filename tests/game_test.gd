@@ -116,6 +116,7 @@ func _load_map(path: String, at: Vector3) -> void:
 	_world = (load(path) as PackedScene).instantiate()
 	root.add_child(_world)
 	_player = _world.get_node(^"TestRig/Player")
+	_player.abilities.mobility = load("res://classes/original.tres")  # Maps start with another class.
 	_player.set_physics_process(false)
 	await physics_frame
 	await physics_frame

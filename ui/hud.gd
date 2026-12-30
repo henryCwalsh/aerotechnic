@@ -54,7 +54,7 @@ func _draw() -> void:
 
 func _draw_grapple_ring(center: Vector2) -> void:
 	var abilities := player.abilities
-	if not abilities.has_sword_moves() or abilities.data.grapple_cooldown_ticks > 0:
+	if not abilities.mobility.grapple or not abilities.has_sword_moves() or abilities.data.grapple_cooldown_ticks > 0:
 		return
 	var target := abilities.find_grapple_target(player.input.yaw, player.input.pitch)
 	if target.is_empty():

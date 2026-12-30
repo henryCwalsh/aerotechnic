@@ -36,6 +36,7 @@ func _refresh() -> void:
 	_show("Vertical", "%.1f m/s" % data.velocity.y)
 	_show("State", motor.state_name())
 	_show("Height", "%.1f m" % data.position.y)
+	_show("Class", player.abilities.mobility.display_name)
 	_show("Kit", player.weapons.kit_name())
 	_show("Health", "%d / %d" % [ceili(player.health.current), roundi(player.health.maximum)])
 	_show("Stamina", "%d / %d" % [ceili(player.stamina.current), roundi(player.stamina.maximum())])
@@ -45,8 +46,8 @@ func _refresh() -> void:
 	_show("Fuel", "%.1f / %.1f s" % [player.abilities.data.fuel, player.abilities.gun_tuning.fuel_time])
 	_show("Slide boost", _cooldown(data.slide_boost_cooldown_ticks))
 	_show("Dash", _cooldown(player.abilities.data.dash_cooldown_ticks))
-	_show("Grapple", _cooldown(player.abilities.data.grapple_cooldown_ticks))
-	_show("Blink", _cooldown(player.abilities.data.blink_cooldown_ticks))
+	_show("Grapple", _cooldown(player.abilities.data.grapple_cooldown_ticks) if player.abilities.mobility.grapple else "")
+	_show("Blink", _cooldown(player.abilities.data.blink_cooldown_ticks) if player.abilities.mobility.blink else "")
 	_show("FPS", "%d" % Engine.get_frames_per_second())
 
 

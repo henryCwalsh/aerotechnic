@@ -20,6 +20,8 @@ const MIN_BLINK_DISTANCE: float = 0.5
 
 @export var sword_tuning: SwordMovementTuning
 @export var gun_tuning: GunMovementTuning
+## Which of the moves below this player has.
+@export var mobility: MobilityClass
 
 var data: AbilityData = AbilityData.new()
 
@@ -56,6 +58,7 @@ func simulate(command: InputCommand) -> void:
 		data.wall_normal = Vector3.ZERO  # Touching the ground makes every wall fresh.
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
+	_stop_moves_of_other_class(command)
 	if _motor.data.state == MovementMotor.StateId.MANTLE:
 		return
 	var pressed := command.buttons & ~_motor.data.previous_buttons
@@ -66,7 +69,7 @@ func simulate(command: InputCommand) -> void:
 
 
 func _simulate_sword(command: InputCommand, pressed: int) -> void:
-	if pressed & InputCommand.Action.GRAPPLE:
+	if pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
 		_press_grapple(command)
 	elif pressed & InputCommand.Action.DASH and can_dash():
 		data.dash_cooldown_ticks = Ticks.from_seconds(sword_tuning.dash_cooldown)
@@ -82,6 +85,10 @@ func has_sword_moves() -> bool:
 ## Gun in hand and ready.
 func has_gun_moves() -> bool:
 	return _weapons.data.kit == WeaponHolder.Kit.GUN and _weapons.data.swap_ticks == 0
+
+
+func can_wall_run() -> bool:
+	return mobility.wall_run and has_sword_moves()
 
 
 func can_dash() -> bool:
@@ -129,7 +136,7 @@ func find_grapple_target(yaw: float, pitch: float) -> Dictionary:
 
 
 func _simulate_gun(command: InputCommand, pressed: int) -> void:
-	if pressed & InputCommand.Action.DASH and data.blink_cooldown_ticks == 0:
+	if pressed & InputCommand.Action.DASH and mobility.blink and data.blink_cooldown_ticks == 0:
 		_blink(command)
 	elif pressed & InputCommand.Action.JUMP and _can_hover():
 		_motor.change_state(MovementMotor.StateId.HOVER, command)
@@ -169,6 +176,14 @@ func _stop_moves_of_other_kit(command: InputCommand) -> void:
 	var state := _motor.data.state
 	if ((state in SWORD_STATES and not has_sword_moves())
 			or (state == MovementMotor.StateId.HOVER and not has_gun_moves())):
+		_motor.change_state(MovementMotor.StateId.AIR, command)
+
+
+## Only matters when the class changes in the middle of a move.
+func _stop_moves_of_other_class(command: InputCommand) -> void:
+	var state := _motor.data.state
+	if ((state == MovementMotor.StateId.WALL_RUN and not mobility.wall_run)
+			or (state == MovementMotor.StateId.GRAPPLE and not mobility.grapple)):
 		_motor.change_state(MovementMotor.StateId.AIR, command)
 
 

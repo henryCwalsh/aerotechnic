@@ -32,6 +32,7 @@
 [ext_resource type="Resource" path="res://tuning/gun_movement.tres" id="30"]
 [ext_resource type="AudioStream" path="res://audio/hover.wav" id="31"]
 [ext_resource type="AudioStream" path="res://audio/blink.wav" id="32"]
+[ext_resource type="Resource" path="res://classes/original.tres" id="33"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -98,6 +99,7 @@ sword_tuning = ExtResource("17")
 script = ExtResource("25")
 sword_tuning = ExtResource("24")
 gun_tuning = ExtResource("30")
+mobility = ExtResource("33")
 
 [node name="PlayerView" type="Node3D" parent="."]
 script = ExtResource("4")
