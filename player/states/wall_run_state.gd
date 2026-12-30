@@ -11,7 +11,7 @@ const SLIP_TICKS: int = 6
 ## Starts a wall run if a usable wall is beside the player.
 static func try_start(motor: MovementMotor, wish: Vector3) -> bool:
 	var abilities := motor.abilities
-	if not abilities.has_sword_moves() or wish.length() < 0.5:
+	if not abilities.can_wall_run() or wish.length() < 0.5:
 		return false
 	var data := motor.data
 	var tuning := abilities.sword_tuning

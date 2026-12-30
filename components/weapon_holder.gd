@@ -4,6 +4,9 @@ extends Node
 ## The signals are for effects, sound and UI only.
 
 signal fired(shot: ShotResult)
+## All pellets of one shotgun blast.
+signal volley_fired(shots: Array[ShotResult])
+signal push_fired
 signal reload_started
 signal reload_finished
 signal kit_swapped(kit: Kit)
@@ -33,8 +36,10 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var sword_tuning: SwordTuning
 @export var bow_tuning: BowTuning
 @export var launcher_tuning: LauncherTuning
+@export var shotgun_tuning: ShotgunTuning
 
 var data: WeaponData
+## The gun kit's weapon. Some classes carry a Shotgun here.
 var rifle: Rifle
 var sword: Sword
 var bow: Bow
@@ -45,7 +50,8 @@ var motor: MovementMotor
 
 ## True while a blocked bullet flies back, so its harm counts for this player.
 var returning_bullet: bool = false
-
+## Weapons the class may take out.
+var _allowed_kits: Array[int] = [Kit.GUN, Kit.SWORD, Kit.BOW, Kit.LAUNCHER]
 var _player_tuning: PlayerTuning
 var _pressed: int = 0
 
@@ -96,8 +102,8 @@ func was_pressed(action: InputCommand.Action) -> bool:
 
 
 ## True if a sword block stopped a bullet fired from this point.
-func try_block_bullet(from: Vector3) -> bool:
-	return sword.try_block_bullet(self, from)
+func try_block_bullet(from: Vector3, cost_share: float = 1.0) -> bool:
+	return sword.try_block_bullet(self, from, cost_share)
 
 
 func is_covered(from: Vector3) -> bool:
@@ -105,14 +111,14 @@ func is_covered(from: Vector3) -> bool:
 
 
 ## Sends a bullet this player just blocked back to where it came from.
-func return_bullet(shot: ShotResult, max_range: float, damage_at: Callable, returns: int) -> void:
+func return_bullet(shot: ShotResult, max_range: float, damage_at: Callable, returns: int, cost_share: float) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash([shot.from, shot.to])
 	var back := (shot.from - shot.to).normalized()
 	var up := Vector3.RIGHT if absf(back.y) > 0.99 else Vector3.UP
 	var direction := Hitscan.spread_direction(Basis.looking_at(back, up), sword.tuning.bullet_return_spread, random)
 	returning_bullet = true
-	var returned := Hitscan.fire(body, shot.to, direction, max_range, damage_at, returns)
+	var returned := Hitscan.fire(body, shot.to, direction, max_range, damage_at, returns, cost_share)
 	returning_bullet = false
 	bullet_returned.emit(returned)
 
@@ -154,6 +160,7 @@ func reset() -> void:
 	if old:
 		data.kit = old.kit
 		data.previous_kit = old.previous_kit
+		data.loadout = old.loadout
 		data.next_projectile_id = old.next_projectile_id
 	data.grenades = launcher.tuning.magazine_size
 	data.ammo = rifle.tuning.magazine_size
@@ -164,10 +171,50 @@ func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_bow: BowTuni
 	bow.tuning = new_bow
 	launcher.tuning = new_launcher
 	data.grenades = mini(data.grenades, new_launcher.magazine_size)
-	rifle.tuning = new_rifle
+	rifle_tuning = new_rifle
+	if rifle is not Shotgun:
+		rifle.tuning = new_rifle
 	sword.tuning = new_sword
 	_player_tuning = new_player
-	data.ammo = mini(data.ammo, new_rifle.magazine_size)
+	data.ammo = mini(data.ammo, rifle.tuning.magazine_size)
+
+
+func allow_kits(with_bow: bool, with_launcher: bool) -> void:
+	_allowed_kits = [Kit.GUN, Kit.SWORD]
+	if with_bow:
+		_allowed_kits.append(Kit.BOW)
+	if with_launcher:
+		_allowed_kits.append(Kit.LAUNCHER)
+	if data.kit not in _allowed_kits:
+		_change_kit(Kit.GUN)
+	if data.previous_kit not in _allowed_kits:
+		data.previous_kit = Kit.SWORD
+
+
+## A class starts with its gun, and gets it out before it can shoot.
+func start_with_gun() -> void:
+	_change_kit(Kit.GUN)
+	data.previous_kit = Kit.SWORD
+
+
+## Puts a loaded shotgun or rifle in the gun kit. Does nothing if it is there.
+func carry_shotgun(wanted: bool) -> void:
+	if wanted == (rifle is Shotgun):
+		if wanted:
+			rifle.tuning = shotgun_tuning
+		return
+	set_gun(wanted)
+	data.ammo = rifle.tuning.magazine_size
+	data.reload_ticks = 0
+	data.fire_cooldown_ticks = 0
+	data.recoil = Vector2.ZERO
+	data.shot_spread = 0.0
+
+
+## Only the weapon itself, without touching its state.
+func set_gun(is_shotgun: bool) -> void:
+	if is_shotgun != (rifle is Shotgun):
+		rifle = Shotgun.new(shotgun_tuning) if is_shotgun else Rifle.new(rifle_tuning)
 
 
 func kit_name() -> String:
@@ -177,7 +224,7 @@ func kit_name() -> String:
 ## The kit the pressed key asks for, or the current one.
 func _wanted_kit() -> int:
 	for action: int in TAKE_ACTIONS:
-		if was_pressed(action):
+		if was_pressed(action) and TAKE_ACTIONS[action] in _allowed_kits:
 			return TAKE_ACTIONS[action]
 	return data.previous_kit if was_pressed(InputCommand.Action.SWAP_KIT) else data.kit
 

@@ -16,6 +16,9 @@ enum Action {
 	TAKE_SWORD = 1 << 9,
 	TAKE_BOW = 1 << 10,
 	TAKE_LAUNCHER = 1 << 11,
+	SATCHEL = 1 << 12,
+	CLASS_ORIGINAL = 1 << 13,
+	CLASS_JUNKRAT = 1 << 14,
 }
 
 var tick: int = 0

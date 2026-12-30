@@ -3,10 +3,12 @@ extends SceneTree
 ##   godot --path . -s art/class_pictures.gd
 
 const SIZE: Vector2i = Vector2i(560, 280)
-## Model, how far it is turned and then rolled in degrees, and the file name.
+## Model, how far it is turned and then rolled in degrees, the file name, and
+## where in the scene the weapon is if it is only a part.
 const SHOTS: Array[Array] = [
 	["res://models/rifle.tscn", 90.0, 0.0, "rifle"],
 	["res://models/katana.tscn", 90.0, -90.0, "katana"],
+	["res://player/player.tscn", -90.0, 0.0, "junkrat", ^"PlayerView/Camera3D/WeaponView/Shotgun"],
 ]
 
 
@@ -26,6 +28,13 @@ func _run() -> void:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		root.add_child(view)
 		var model := (load(shot[0]) as PackedScene).instantiate() as Node3D
+		if shot.size() > 4:
+			var scene := model
+			model = scene.get_node(shot[4])
+			model.get_parent().remove_child(model)
+			model.owner = null
+			model.show()
+			scene.free()
 		model.basis = Basis(Vector3.BACK, deg_to_rad(shot[2])) * Basis(Vector3.UP, deg_to_rad(shot[1])) * model.basis
 		view.add_child(model)
 		var box := AABB()

@@ -47,7 +47,8 @@ func _process(delta: float) -> void:
 	if _player.weapons.data == null:
 		return
 	var data := _player.weapons.data
-	_gun.visible = not _sword.visible and data.kit == WeaponHolder.Kit.GUN
+	_gun.visible = not _sword.visible and data.kit == WeaponHolder.Kit.GUN \
+			and _player.weapons.rifle is not Shotgun
 	_bow.visible = not _sword.visible and data.kit == WeaponHolder.Kit.BOW
 	_launcher.visible = not _sword.visible and data.kit == WeaponHolder.Kit.LAUNCHER
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-18.0 * delta))

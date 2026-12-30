@@ -13,6 +13,8 @@ var current_tick: int = 0
 ## How far the picture is behind a correction from the host. Fades out.
 var view_error: Vector3 = Vector3.ZERO
 var _spawn: Vector3
+## The loadout that is set up now.
+var _loadout: int = 0
 
 @onready var input: PlayerInput = $PlayerInput
 @onready var health: HealthComponent = $Health
@@ -33,6 +35,7 @@ func _ready() -> void:
 	abilities.setup(self, motor, weapons)
 	health.reset(player_tuning.max_health)
 	health.guard = weapons
+	set_class(abilities.mobility)
 	add_to_group(&"players")
 
 
@@ -46,6 +49,7 @@ func simulate_tick(command: InputCommand) -> void:
 	if not health.is_alive():
 		current_tick += 1
 		return
+	_change_class_if_asked(command)
 	abilities.simulate(command)
 	motor.simulate(command)
 	stamina.simulate()
@@ -66,6 +70,43 @@ func respawn() -> void:
 	health.reset(player_tuning.max_health)
 	previous_position = _spawn
 	previous_recoil = Vector2.ZERO
+
+
+## Class changes are commands like any other, so every computer agrees on them.
+func _change_class_if_asked(command: InputCommand) -> void:
+	var pressed := command.buttons & ~weapons.data.previous_buttons
+	for i: int in Classes.LOADOUTS.size():
+		if pressed & Classes.LOADOUT_ACTIONS[i] and weapons.data.loadout != i:
+			weapons.data.loadout = i
+			_loadout = i
+			set_class(Classes.LOADOUTS[i])
+			abilities.data.satchel_charges = abilities.blast_tuning.satchel_charges
+			weapons.start_with_gun()
+
+
+## Makes the class fit weapons.data after that was replaced from outside.
+func follow_loadout() -> void:
+	if weapons.data.loadout == _loadout:
+		return
+	_loadout = weapons.data.loadout
+	var mobility := Classes.LOADOUTS[_loadout]
+	abilities.mobility = mobility
+	weapons.allow_kits(mobility.bow, mobility.launcher)
+	weapons.set_gun(mobility.shotgun)
+	input.use_satchel_keys(mobility.satchels)
+
+
+## Changes what the player can do, what they carry and which keys do it.
+func set_class(mobility: MobilityClass) -> void:
+	abilities.mobility = mobility
+	if not mobility.satchels:
+		abilities.data.satchel_stage = Satchel.Stage.NONE
+		abilities.data.hops_left = 0
+	if not mobility.grapple:
+		abilities.data.harpoon = AbilityData.Harpoon.STOWED
+	weapons.allow_kits(mobility.bow, mobility.launcher)
+	weapons.carry_shotgun(mobility.shotgun)
+	input.use_satchel_keys(mobility.satchels)
 
 
 func set_tuning(movement: MovementTuning, player: PlayerTuning,

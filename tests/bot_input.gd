@@ -34,11 +34,13 @@ func sample(tick: int) -> InputCommand:
 			orders.move = Vector2(_random.randf_range(-0.6, 0.6), 1)
 			orders.hold = 0
 			for button: int in [InputCommand.Action.JUMP, InputCommand.Action.CROUCH, InputCommand.Action.DASH,
-					InputCommand.Action.FIRE, InputCommand.Action.GRAPPLE, InputCommand.Action.BLOCK]:
+					InputCommand.Action.FIRE, InputCommand.Action.GRAPPLE, InputCommand.Action.BLOCK,
+					InputCommand.Action.SATCHEL]:
 				orders.hold |= button if _random.randf() < 0.25 else 0
 			if _random.randf() < 0.05:
 				orders.hold |= [InputCommand.Action.TAKE_GUN, InputCommand.Action.TAKE_SWORD,
-						InputCommand.Action.TAKE_BOW, InputCommand.Action.TAKE_LAUNCHER][_random.randi() % 4]
+						InputCommand.Action.TAKE_BOW, InputCommand.Action.TAKE_LAUNCHER,
+						InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT][_random.randi() % 6]
 	var target := Vector3.INF
 	if orders.has("aim"):
 		var enemy: Player = player.get_node(^"/root/Net").match_.players.get(int(orders.aim))

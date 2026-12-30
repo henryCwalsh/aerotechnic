@@ -68,7 +68,7 @@ func _process(_delta: float) -> void:
 	if hovering != $Hover.playing:
 		$Hover.playing = hovering
 	var data := _player.abilities.data
-	_launcher.visible = _player.weapons.data.kit == WeaponHolder.Kit.SWORD
+	_launcher.visible = _player.weapons.data.kit == WeaponHolder.Kit.SWORD and _player.abilities.mobility.grapple
 	_launcher.position = _launcher_rest + DIP * _sword.left_arm_busy
 	_rope.visible = data.harpoon != AbilityData.Harpoon.STOWED
 	_harpoon.visible = _launcher.visible or _rope.visible

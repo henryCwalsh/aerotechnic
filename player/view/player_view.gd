@@ -44,6 +44,12 @@ func _process(delta: float) -> void:
 	_camera.fov = lerpf(_camera.fov, tuning.field_of_view + fast * tuning.speed_fov_bonus, blend)
 
 
+## Knocks the view to one side for a moment. It settles by itself and never
+## moves where you aim.
+func knock(roll: float) -> void:
+	_lean += roll
+
+
 func _roll() -> float:
 	var state := _player.motor.data.state
 	# With the gun, sliding keeps the view level so aiming stays steady.

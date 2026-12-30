@@ -1,21 +1,36 @@
 class_name Classes
 ## The classes a player can choose, and the choice made on this computer.
-## To add one: give its weapon a Kit and a TAKE_ action, add a line to ALL, and
-## make its picture with art/class_pictures.gd.
+## To add one: make its MobilityClass in the classes folder, list it in
+## LOADOUTS, add a line to ALL, and make its picture with art/class_pictures.gd.
 ## The bow and the launcher still work but are left out of ALL for now.
 
+## What a class can do, by WeaponData.loadout. The order is sent over the
+## network, so add new ones at the end.
+const LOADOUTS: Array[MobilityClass] = [
+	preload("res://classes/original.tres"), preload("res://classes/new_class.tres")]
+## The button that changes to each loadout.
+const LOADOUT_ACTIONS: Array[int] = [InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT]
+
+## "take" is the button for the class's only weapon, or 0 if it may swap.
 const ALL: Array[Dictionary] = [
 	{
-		"name": "Rifle", "kit": WeaponHolder.Kit.GUN, "take": InputCommand.Action.TAKE_GUN,
+		"name": "Rifle", "loadout": 0, "kit": WeaponHolder.Kit.GUN, "take": InputCommand.Action.TAKE_GUN,
 		"about": "Best at medium range",
 		"moves": [[&"fire", "Shoot"], [&"reload", "Reload"], [&"dash", "Blink"], [&"jump", "Hover in the air"]],
 		"picture": "res://ui/class_pictures/rifle.png",
 	},
 	{
-		"name": "Katana", "kit": WeaponHolder.Kit.SWORD, "take": InputCommand.Action.TAKE_SWORD,
+		"name": "Katana", "loadout": 0, "kit": WeaponHolder.Kit.SWORD, "take": InputCommand.Action.TAKE_SWORD,
 		"about": "Fast, and deadly up close",
 		"moves": [[&"fire", "Slash"], [&"block", "Block and deflect"], [&"dash", "Dash"], [&"grapple", "Grapple"]],
 		"picture": "res://ui/class_pictures/katana.png",
+	},
+	{
+		"name": "Junkrat", "loadout": 1, "kit": WeaponHolder.Kit.GUN, "take": 0,
+		"about": "Shotgun, satchels and wall kicks",
+		"moves": [[&"fire", "Shoot"], [&"block", "Push shot"], [&"swap_kit", "Throw or blow up satchel"],
+			[&"swap_kit_satchel", "Swap to the sword"]],
+		"picture": "res://ui/class_pictures/junkrat.png",
 	},
 ]
 
@@ -23,8 +38,12 @@ const ALL: Array[Dictionary] = [
 static var chosen: int = -1
 
 
-## The button that takes up the chosen weapon, or 0 if it is already in hand.
-static func button_for(kit: int) -> int:
-	if chosen < 0 or ALL[chosen].kit == kit:
+## The button that brings the player closer to the chosen class, or 0 if they
+## already are it.
+static func button_for(data: WeaponData) -> int:
+	if chosen < 0:
 		return 0
-	return ALL[chosen].take
+	var wanted: Dictionary = ALL[chosen]
+	if data.loadout != wanted.loadout:
+		return LOADOUT_ACTIONS[wanted.loadout]
+	return wanted.take if data.kit != wanted.kit else 0

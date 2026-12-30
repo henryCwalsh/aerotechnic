@@ -1,6 +1,7 @@
 class_name MultiplayerMenu
 extends Control
-## Host a game, or join one on the same Wi-Fi. Opens with M or Esc.
+## The start screen: join a game on the same Wi-Fi, host one or play alone.
+## Later it opens with M or Esc.
 
 const WIDTH: float = 420.0
 
@@ -15,6 +16,9 @@ var _alone: VBoxContainer
 var _together: VBoxContainer
 var _games: VBoxContainer
 var _info: Label
+var _title: Label
+var _back: ColorRect
+var _play: Button
 
 
 func _ready() -> void:
@@ -24,13 +28,16 @@ func _ready() -> void:
 	add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 	_build()
-	Net.notice.connect(func(_text: String) -> void: _refresh())
+	Net.notice.connect(func(text: String) -> void:
+		# Joining can fail after the panel closed. Then try again from here.
+		if text and not Net.is_online() and not is_open():
+			open()
+		_refresh())
 	Net.roster_changed.connect(_refresh)
 	Net.finder.changed.connect(_list_games)
 	_panel.hide()
 	_refresh()
-	# Say why a game ended, right after it did.
-	if not Net.is_online() and Net.last_notice:
+	if not Net.started:
 		open()
 
 
@@ -52,16 +59,16 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_panel.show()
 	_hint.hide()
-	if not Net.is_online():
+	# Automatic tests should not call out on the network.
+	if not Net.is_online() and DisplayServer.get_name() != "headless":
 		Net.finder.look()
 	_refresh()
 
 
 func close() -> void:
-	hide_panel()
-	if Classes.chosen < 0:
-		class_screen.open()
+	if not Net.started:
 		return
+	hide_panel()
 	var player := (get_tree().get_first_node_in_group(&"local_player") as Player)
 	if player:
 		player.input.capture_mouse()
@@ -73,12 +80,32 @@ func is_open() -> bool:
 
 func hide_panel() -> void:
 	_panel.hide()
-	_hint.visible = not Net.is_online()
+	_back.hide()
+	_hint.visible = Net.started and not Net.is_online()
 	if not Net.is_online():
 		Net.finder.stop()
 
 
+## Runs an answer to the start screen, after choosing a class if there is none.
+func _begin(action: Callable) -> void:
+	if Classes.chosen < 0:
+		hide_panel()
+		class_screen.open_before(action)
+	else:
+		action.call()
+
+
+func _play_alone() -> void:
+	Net.started = true
+	Net.last_notice = ""
+	close()
+
+
 func _build() -> void:
+	_back = ColorRect.new()
+	_back.color = Color(0.03, 0.04, 0.06, 0.8)
+	add_child(_back)
+	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(middle)
@@ -92,24 +119,27 @@ func _build() -> void:
 	middle.add_child(_panel)
 	var rows := _column(_panel)
 	rows.custom_minimum_size.x = WIDTH
-	_text(rows, "Multiplayer", 26)
+	_title = _text(rows, "", 26)
 
 	_alone = _column(rows)
 	_text(_alone, "Your name")
 	_name = _field(_alone, Net.player_name, "Name")
 	_name.max_length = 16
-	_button(_alone, "Host a game", func() -> void:
-		_save_name()
-		Net.host())
-	_text(_alone, "Games on your Wi-Fi")
+	_text(_alone, "Join a game on your Wi-Fi", 20)
 	_games = _column(_alone)
-	_text(_alone, "Or type the host's address")
 	var line := HBoxContainer.new()
 	_alone.add_child(line)
-	_address = _field(line, "", "192.168.0.10")
+	_address = _field(line, "", "Or type the host's address")
 	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address.text_submitted.connect(func(_text_now: String) -> void: _join_typed())
 	_button(line, "Join", _join_typed)
+	_alone.add_child(HSeparator.new())
+	_button(_alone, "Host a game", func() -> void:
+		_save_name()
+		_begin(Net.host))
+	_play = _button(_alone, "Play alone", func() -> void:
+		_save_name()
+		_begin(_play_alone))
 
 	_together = _column(rows)
 	_info = _text(_together, "")
@@ -124,7 +154,11 @@ func _build() -> void:
 func _refresh() -> void:
 	_alone.visible = not Net.is_online()
 	_together.visible = Net.is_online()
-	_hint.visible = not Net.is_online() and not _panel.visible
+	_hint.visible = Net.started and not Net.is_online() and not _panel.visible
+	_title.text = "Multiplayer" if Net.started else "AEROTECHNIC"
+	_title.add_theme_font_size_override(&"font_size", 26 if Net.started else 44)
+	_back.visible = not Net.started and _panel.visible
+	_play.visible = not Net.started
 	_status.text = Net.last_notice
 	_status.visible = not Net.last_notice.is_empty()
 	if Net.is_host():
@@ -143,7 +177,7 @@ func _list_games() -> void:
 	for old: Node in _games.get_children():
 		old.queue_free()
 	if Net.finder.games.is_empty():
-		_text(_games, "Looking…").modulate.a = 0.6
+		_text(_games, "Looking for games…").modulate.a = 0.6
 	for address: String in Net.finder.games:
 		var game: Dictionary = Net.finder.games[address]
 		var title := "%s's game   %d/%d" % [game.name, game.players, game.limit]
@@ -151,7 +185,7 @@ func _list_games() -> void:
 			title += "   (other version)"
 		_button(_games, title, func() -> void:
 			_save_name()
-			Net.join(address, game.port))
+			_begin(Net.join.bind(address, int(game.port))))
 
 
 func _join_typed() -> void:
@@ -163,7 +197,7 @@ func _join_typed() -> void:
 	if typed.count(":") == 1:
 		at_port = clampi(typed.get_slice(":", 1).to_int(), 1, 65535)
 		typed = typed.get_slice(":", 0)
-	Net.join(typed, at_port)
+	_begin(Net.join.bind(typed, at_port))
 
 
 func _save_name() -> void:

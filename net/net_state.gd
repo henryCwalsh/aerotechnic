@@ -41,6 +41,7 @@ static func restore(player: Player, state: Array) -> void:
 	player.abilities.data = unpack(state[2], AbilityData.new()) as AbilityData
 	player.stamina.current = state[3]
 	player.stamina.regen_delay_ticks = state[4]
+	player.follow_loadout()
 
 
 ## True if two saved states match, apart from tiny rounding differences.
@@ -62,17 +63,27 @@ static func same(a: Variant, b: Variant) -> bool:
 	return a == b
 
 
-## An argument of a signal: a plain value, or one of event_types.
-static func pack_event(argument: Variant) -> Variant:
-	if argument is Object:
-		return [event_types.find((argument as Object).get_script()), pack(argument)]
-	return argument
+## The arguments of a signal. Each is a plain value, one of event_types, or a
+## shotgun's list of ShotResults.
+static func pack_event(arguments: Array) -> Array:
+	return arguments.map(func(argument: Variant) -> Variant:
+		if argument is Array:
+			return [-1, (argument as Array).map(func(shot: ShotResult) -> Array: return pack(shot))]
+		if argument is Object:
+			return [event_types.find((argument as Object).get_script()), pack(argument)]
+		return argument)
 
 
-static func unpack_event(wire: Variant) -> Variant:
-	if wire is Array:
-		return unpack(wire[1], event_types[wire[0]].new())
-	return wire
+static func unpack_event(wire: Array) -> Array:
+	return wire.map(func(argument: Variant) -> Variant:
+		if not argument is Array:
+			return argument
+		if argument[0] >= 0:
+			return unpack(argument[1], event_types[argument[0]].new())
+		var shots: Array[ShotResult] = []
+		for values: Array in argument[1]:
+			shots.append(unpack(values, ShotResult.new()))
+		return shots)
 
 
 # --- Commands. A fixed size, and nothing in them is trusted. ---

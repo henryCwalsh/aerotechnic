@@ -1,6 +1,6 @@
 class_name ClassScreen
 extends Control
-## Choose a class. Opens by itself the first time, then with Tab.
+## Choose a class. Opens after the start screen, then with Tab.
 ## Also shows the scores while in a game with others.
 
 const CARD: Vector2 = Vector2(300, 370)
@@ -13,6 +13,8 @@ const ACCENT: Color = Color(1.0, 0.92, 0.2)
 var _cards: Array[Button] = []
 var _scores: GridContainer
 var _hint: Label
+## What the start screen wants done after the first choice.
+var _then: Callable
 
 
 func _ready() -> void:
@@ -20,8 +22,6 @@ func _ready() -> void:
 	_build()
 	Net.roster_changed.connect(_list_scores)
 	hide()
-	if Classes.chosen < 0 and not menu.is_open():
-		open()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -29,6 +29,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	if key.physical_keycode == KEY_TAB:
+		if not Net.started:
+			return
 		if visible:
 			close()
 		else:
@@ -56,21 +58,32 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for i: int in _cards.size():
 		_cards[i].add_theme_stylebox_override(&"normal", _style(0.13, i == Classes.chosen))
-	_hint.text = "Click a class or press its number" + ("" if Classes.chosen < 0 else ".  Tab closes this.")
+	_hint.text = "Click a class or press its number" + (".  Tab closes this." if Net.started else ".  Esc goes back.")
 	_list_scores()
 	show()
 
 
-## Stays open until there is a first choice.
+func open_before(action: Callable) -> void:
+	_then = action
+	open()
+
+
 func close() -> void:
-	if Classes.chosen < 0:
-		return
 	hide()
+	if not Net.started:
+		menu.open()  # Back to the start screen without choosing.
+		return
 	player.input.capture_mouse()
 
 
 func choose(index: int) -> void:
 	Classes.chosen = index
+	if _then.is_valid():
+		var action := _then
+		_then = Callable()
+		hide()
+		action.call()
+		return
 	close()
 
 

@@ -35,11 +35,11 @@ func put_away(data: WeaponData) -> void:
 
 
 ## Called when a bullet reaches the player. True if the block stops it.
-func try_block_bullet(holder: WeaponHolder, from: Vector3) -> bool:
+func try_block_bullet(holder: WeaponHolder, from: Vector3, cost_share: float) -> bool:
 	if not is_covered(holder, from):
 		return false
 	# The bullet that empties stamina is still stopped, but it breaks the block.
-	_spend(holder, tuning.stamina_per_bullet)
+	_spend(holder, tuning.stamina_per_bullet * cost_share)
 	holder.bullet_blocked.emit()
 	return true
 

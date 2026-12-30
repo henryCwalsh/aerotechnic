@@ -14,6 +14,8 @@ const LANDING_PROBE: float = 0.05
 var tuning: MovementTuning
 var data: MoveData = MoveData.new()
 var abilities: AbilityHolder
+## Wall hit during the latest move, or zero. Points away from the wall.
+var touched_wall: Vector3 = Vector3.ZERO
 
 var _body: CharacterBody3D
 var _collider: CollisionShape3D
@@ -49,7 +51,10 @@ func simulate(command: InputCommand) -> void:
 	if was_pressed(InputCommand.Action.JUMP):
 		data.jump_buffer_ticks = Ticks.from_seconds(tuning.jump_buffer_time) + 1
 
+	touched_wall = Vector3.ZERO
+	var before := data.velocity
 	var next := _states[data.state].tick(self, command)
+	next = abilities.react(next, before, command)
 	if next != data.state:
 		change_state(next, command)
 
@@ -218,6 +223,8 @@ func move_and_slide_along() -> void:
 			# Too steep to walk: treat it as a plain wall so running never climbs it.
 			normal = flatten(normal).normalized()
 		walls.append(normal)
+		if absf(normal.y) < 0.2 and HealthComponent.of(hit.get_collider()) == null:
+			touched_wall = flatten(normal).normalized()
 		data.velocity = _clip(data.velocity, walls)
 		motion = _clip(remainder, walls)
 

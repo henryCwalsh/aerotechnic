@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilityClass" format=3]
+
+[ext_resource type="Script" path="res://classes/mobility_class.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Junkrat"
+summary = "Shotgun and sword. Satchels, wall kicks, bunny hops."
+wall_run = false
+grapple = false
+blink = false
+hover = false
+bow = false
+launcher = false
+shotgun = true
+satchels = true
+wall_kick = true

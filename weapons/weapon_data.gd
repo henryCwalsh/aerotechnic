@@ -3,6 +3,8 @@ extends RefCounted
 ## The complete weapon state of one player. Like MoveData, it can be saved and
 ## restored for network prediction.
 
+## Index in Classes.LOADOUTS.
+var loadout: int = 0
 var kit: int = WeaponHolder.Kit.GUN
 ## What the swap key goes back to.
 var previous_kit: int = WeaponHolder.Kit.SWORD
@@ -41,6 +43,7 @@ var next_projectile_id: int = 1
 
 func copy() -> WeaponData:
 	var other := WeaponData.new()
+	other.loadout = loadout
 	other.kit = kit
 	other.previous_kit = previous_kit
 	other.previous_buttons = previous_buttons

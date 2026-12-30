@@ -10,7 +10,7 @@ signal kill(killer: String, victim: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 3
+const PROTOCOL: int = 4
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -23,6 +23,8 @@ var roster: Dictionary[int, Dictionary] = {}
 var player_name: String = ""
 var port: int = PORT
 var last_notice: String = ""
+## False while the start screen is up.
+var started: bool = false
 ## Whether hosting also answers players who are looking for games.
 var announce: bool = true
 
@@ -100,6 +102,7 @@ func host(first_port: int = PORT) -> bool:
 		return false
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
+	started = true
 	_tell("")
 	roster = {1: _new_entry(player_name)}
 	if announce:
@@ -129,6 +132,8 @@ func join(address: String, at_port: int = PORT) -> bool:
 func leave(reason: String = "") -> void:
 	var was_playing := is_online()
 	_close()
+	if was_playing:
+		started = false
 	_tell(reason)
 	if was_playing:
 		_open_map()
@@ -213,6 +218,7 @@ func _refuse(reason: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _welcome() -> void:
 	mode = Mode.CLIENT
+	started = true
 	_tell("")
 	_open_map()
 

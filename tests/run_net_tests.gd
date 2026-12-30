@@ -6,6 +6,9 @@ const GUN: int = InputCommand.Action.TAKE_GUN
 const SWORD: int = InputCommand.Action.TAKE_SWORD
 const BOW: int = InputCommand.Action.TAKE_BOW
 const LAUNCHER: int = InputCommand.Action.TAKE_LAUNCHER
+const JUNKRAT: int = InputCommand.Action.CLASS_JUNKRAT
+const ORIGINAL: int = InputCommand.Action.CLASS_ORIGINAL
+const SATCHEL: int = InputCommand.Action.SATCHEL
 const FIRE: int = InputCommand.Action.FIRE
 const BLOCK: int = InputCommand.Action.BLOCK
 const DASH: int = InputCommand.Action.DASH
@@ -21,7 +24,7 @@ var _logs: Array[String] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netsword": _sword,
+	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netsword": _sword, "netshotgun": _shotgun,
 		"netbad": _bad, "netmany": _many}
 
 
@@ -406,6 +409,124 @@ func _sword() -> void:
 
 
 ## Uneven Wi-Fi: 20 to 50 ms each way and 5% of packets lost.
+func _shotgun() -> void:
+	await _start(47880, ["Ann"])
+	var id := _client()
+	_find_lane()
+	var near := _lane
+	var close := _lane + Vector3(4, 0, 0)
+	await _set_up({1: close, id: near}, {1: GUN, id: JUNKRAT})
+	var there := await _ask(id)
+	_check("both computers see the new class", _who(id).weapons.rifle is Shotgun and there.shown[id].shotgun
+			and there.shown[id].ammo == 6 and not there.shown[1].shotgun, there.shown)
+	_check("changing class is predicted", there.corrections == 0, "%d corrections" % there.corrections)
+
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("client blast hurts the host", _who(1).health.current < 100.0 or _net.roster[id].kills > 0, _who(1).health.current)
+	_check("one blast, one hit marker", there.hits == 1 and there.seen.get("%d:volley_fired" % id, 0) == 1, "%d hits, %s" % [there.hits, there.seen])
+
+	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
+	_bench.order({"aim": id, "hold": FIRE})
+	await _wait(0.2)
+	_bench.order({"aim": id})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("the client sees the host's blast", there.seen.get("1:volley_fired", 0) == 1 and there.shown[1].shotgun and there.hurt > 0, there.seen)
+
+	# Push shot, looking down.
+	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
+	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.3, "hold": BLOCK})
+	await _wait(0.25)
+	var risen := _who(id).global_position.y
+	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.3})
+	await _wait(1.5)
+	there = await _ask(id)
+	_check("push shot lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
+
+	# A satchel under your own feet.
+	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
+	var peak := await _satchel_jump(id)
+	there = await _ask(id)
+	_check("client satchel launch without corrections", peak > 1.5 and there.corrections == 0, "%.1f m up, %d corrections" % [peak, there.corrections])
+	_check("both see one explosion", there.seen.get("%d:satchel_exploded" % id, 0) == 1
+			and _bench.seen.get("%d:satchel_exploded" % id, 0) == 1, there.seen)
+	_check("the thrower is not hurt", _who(id).health.current == 100.0, _who(id).health.current)
+
+	# A satchel at the host's feet, then one of the host's at the client's.
+	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
+	peak = await _satchel_at(id, 1)
+	there = await _ask(id)
+	_check("client satchel hurts and throws the host", _who(1).health.current < 100.0 and peak > 0.5 and there.hits == 1,
+			"health %.0f, %.1f m up, %d hits" % [_who(1).health.current, peak, there.hits])
+	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
+	peak = await _satchel_at(1, id)
+	there = await _ask(id)
+	_check("host satchel hurts and throws the client", there.hurt > 0 and peak > 0.5, "%.1f m up" % peak)
+	_check("and both agree where they landed", (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, there.places)
+
+	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
+	_who(1).health.current = 5.0
+	var kills: int = _net.roster[id].kills
+	await _satchel_at(id, 1)
+	_check("a satchel kill counts", _net.roster[id].kills == kills + 1, _net.roster)
+
+	# A katana block: part of the pellets come back, and the block survives.
+	await _set_up({1: close, id: near}, {1: ORIGINAL, id: JUNKRAT})
+	await _set_up({1: close, id: near}, {1: SWORD, id: JUNKRAT})
+	_bench.order({"aim": id, "hold": BLOCK})
+	await _wait(0.4)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.1)
+	var paid := _who(1).stamina.maximum() - _who(1).stamina.current
+	_check("a block stops a blast and lasts", _who(1).health.current == 100.0 and _who(1).weapons.data.blocking and paid > 5.0 and paid < 40.0,
+			"%.0f stamina, health %.0f" % [paid, _who(1).health.current])
+	_check("pellets come back", _who(id).health.current < 100.0, _who(id).health.current)
+
+	# Changing class while a satchel is out.
+	await _set_up({1: close, id: near}, {1: GUN, id: JUNKRAT})
+	_bench.order.rpc_id(id, {"yaw": PI, "hold": SATCHEL})
+	await _wait(0.3)
+	_bench.order.rpc_id(id, {"tap": ORIGINAL})
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("changing class takes the satchel away", there.shown[id].satchel == 0 and not there.shown[id].shotgun
+			and _who(id).weapons.rifle is not Shotgun and there.corrections == 0, there.shown[id])
+	await _finish()
+
+
+## Throws at the ground, sets it off and returns the highest point reached.
+func _satchel_jump(id: int) -> float:
+	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.5, "hold": SATCHEL})
+	await _wait(0.8)
+	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.5})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.5, "hold": SATCHEL})
+	return await _highest(id)
+
+
+func _satchel_at(id: int, target: int) -> float:
+	_bench.order.rpc_id(id, {"aim": target, "height": 0.2, "hold": SATCHEL})
+	await _wait(0.8)
+	_bench.order.rpc_id(id, {"aim": target})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": target, "hold": SATCHEL})
+	return await _highest(target)
+
+
+func _highest(id: int) -> float:
+	var peak := 0.0
+	for i: int in 150:
+		await physics_frame
+		peak = maxf(peak, _who(id).global_position.y)
+	return peak
+
+
 func _bad() -> void:
 	await _start(47860, ["Ann"])
 	var id := _client()

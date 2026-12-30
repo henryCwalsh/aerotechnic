@@ -4,9 +4,15 @@ extends Node3D
 
 const MAPS: Array[String] = ["res://world/arena.tscn", "res://world/movement_test_room.tscn"]
 
+## Tries the next BlastMovementTuning.SpeedFeel. Reloading tuning keeps it.
+const FEEL_KEY: Key = KEY_B
+
 const FALL_LIMIT: float = -20.0
 
 @export var player: Player
+
+## -1 follows the tuning file.
+var _feel: int = -1
 
 
 ## Before the menus are ready, because they may want the mouse free.
@@ -52,6 +58,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
+	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
+		if (event as InputEventKey).physical_keycode == FEEL_KEY:
+			_feel = (player.abilities.blast_tuning.speed_feel + 1) % BlastMovementTuning.SpeedFeel.size()
+			_load_blast_tuning()
 
 
 func _toggle_fullscreen() -> void:
@@ -67,7 +77,18 @@ func _reload_tuning() -> void:
 	(player.get_node(^"PlayerView") as PlayerView).tuning = _saved("view")
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))
+	player.weapons.shotgun_tuning = _saved("shotgun")
+	if player.weapons.rifle is Shotgun:
+		player.weapons.rifle.tuning = player.weapons.shotgun_tuning
+	_load_blast_tuning()
 	print("Tuning reloaded")
+
+
+## A fresh copy, so a trial speed feel never leaks into a game with others.
+func _load_blast_tuning() -> void:
+	player.abilities.blast_tuning = _saved("blast_movement")
+	if _feel >= 0:
+		player.abilities.blast_tuning.speed_feel = _feel as BlastMovementTuning.SpeedFeel
 
 
 func _saved(tuning_name: String) -> Resource:

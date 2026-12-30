@@ -52,6 +52,18 @@
 [ext_resource type="Resource" path="res://models/arm_poses/rifle_right.tres" id="rifle_right"]
 [ext_resource type="Resource" path="res://models/arm_poses/katana_left.tres" id="katana_left"]
 [ext_resource type="Resource" path="res://models/arm_poses/rifle_left.tres" id="rifle_left"]
+[ext_resource type="Resource" path="res://classes/original.tres" id="60"]
+[ext_resource type="Resource" path="res://tuning/blast_movement.tres" id="61"]
+[ext_resource type="Resource" path="res://tuning/shotgun.tres" id="62"]
+[ext_resource type="Script" path="res://player/view/demolition_view.gd" id="63"]
+[ext_resource type="AudioStream" path="res://audio/shotgun.wav" id="64"]
+[ext_resource type="AudioStream" path="res://audio/shotgun_pump.wav" id="65"]
+[ext_resource type="AudioStream" path="res://audio/satchel_throw.wav" id="66"]
+[ext_resource type="AudioStream" path="res://audio/satchel_stick.wav" id="67"]
+[ext_resource type="AudioStream" path="res://audio/satchel_blast.wav" id="68"]
+[ext_resource type="AudioStream" path="res://audio/satchel_hop.wav" id="69"]
+[ext_resource type="AudioStream" path="res://audio/wall_kick.wav" id="70"]
+[ext_resource type="AudioStream" path="res://audio/wind.wav" id="71"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -158,6 +170,59 @@ vertex_color_use_as_albedo = true
 use_z_clip_scale = true
 z_clip_scale = 0.3
 
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.42, 0.27, 0.16, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="red_light"]
+shading_mode = 0
+albedo_color = Color(1, 0.2, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="shotgun_body"]
+material = SubResource("dark")
+size = Vector3(0.075, 0.11, 0.26)
+
+[sub_resource type="CylinderMesh" id="shotgun_barrel"]
+material = SubResource("light")
+top_radius = 0.026
+bottom_radius = 0.026
+height = 0.5
+
+[sub_resource type="CylinderMesh" id="shotgun_tube"]
+material = SubResource("dark")
+top_radius = 0.02
+bottom_radius = 0.02
+height = 0.42
+
+[sub_resource type="BoxMesh" id="shotgun_pump"]
+material = SubResource("wood")
+size = Vector3(0.07, 0.065, 0.17)
+
+[sub_resource type="BoxMesh" id="shotgun_stock"]
+material = SubResource("wood")
+size = Vector3(0.055, 0.1, 0.24)
+
+[sub_resource type="BoxMesh" id="satchel_bag"]
+material = SubResource("wood")
+size = Vector3(0.34, 0.14, 0.24)
+
+[sub_resource type="BoxMesh" id="satchel_strap"]
+material = SubResource("dark")
+size = Vector3(0.06, 0.16, 0.26)
+
+[sub_resource type="SphereMesh" id="satchel_light"]
+material = SubResource("red_light")
+radius = 0.035
+height = 0.07
+
+[sub_resource type="BoxMesh" id="boot_sole"]
+material = SubResource("dark")
+size = Vector3(0.13, 0.3, 0.1)
+
+[sub_resource type="BoxMesh" id="boot_leg"]
+material = SubResource("wood")
+size = Vector3(0.12, 0.14, 0.5)
+
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
 collision_mask = 3
@@ -184,11 +249,14 @@ rifle_tuning = ExtResource("7")
 sword_tuning = ExtResource("17")
 bow_tuning = ExtResource("37")
 launcher_tuning = ExtResource("38")
+shotgun_tuning = ExtResource("62")
 
 [node name="Abilities" type="Node" parent="."]
 script = ExtResource("25")
 sword_tuning = ExtResource("24")
 gun_tuning = ExtResource("30")
+blast_tuning = ExtResource("61")
+mobility = ExtResource("60")
 
 [node name="PlayerView" type="Node3D" parent="."]
 script = ExtResource("4")
@@ -223,6 +291,40 @@ position = Vector3(0, 0.07, -0.555)
 layers = 2
 cast_shadow = 0
 material_override = SubResource("trail")
+
+[node name="Shotgun" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+
+[node name="Body" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
+position = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("shotgun_body")
+
+[node name="Barrel" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
+position = Vector3(0, 0.03, -0.37)
+rotation_degrees = Vector3(90, 0, 0)
+cast_shadow = 0
+mesh = SubResource("shotgun_barrel")
+
+[node name="Tube" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
+position = Vector3(0, -0.022, -0.33)
+rotation_degrees = Vector3(90, 0, 0)
+cast_shadow = 0
+mesh = SubResource("shotgun_tube")
+
+[node name="Pump" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
+position = Vector3(0, -0.025, -0.3)
+cast_shadow = 0
+mesh = SubResource("shotgun_pump")
+
+[node name="Stock" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
+position = Vector3(0, -0.045, 0.22)
+rotation_degrees = Vector3(-10, 0, 0)
+cast_shadow = 0
+mesh = SubResource("shotgun_stock")
+
+[node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
+position = Vector3(0, 0.03, -0.63)
 
 [node name="Sword" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false
@@ -500,3 +602,78 @@ script = ExtResource("39")
 arrow_hit_sound = ExtResource("43")
 explosion_sound = ExtResource("44")
 bounce_sound = ExtResource("45")
+
+[node name="DemolitionView" type="Node3D" parent="PlayerView/Camera3D"]
+script = ExtResource("63")
+
+[node name="Satchel" type="Node3D" parent="PlayerView/Camera3D/DemolitionView"]
+visible = false
+top_level = true
+
+[node name="Bag" type="MeshInstance3D" parent="PlayerView/Camera3D/DemolitionView/Satchel"]
+position = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("satchel_bag")
+
+[node name="Strap" type="MeshInstance3D" parent="PlayerView/Camera3D/DemolitionView/Satchel"]
+position = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("satchel_strap")
+
+[node name="Light" type="MeshInstance3D" parent="PlayerView/Camera3D/DemolitionView/Satchel"]
+position = Vector3(0.1, 0.085, 0)
+cast_shadow = 0
+mesh = SubResource("satchel_light")
+
+[node name="Boot" type="Node3D" parent="PlayerView/Camera3D/DemolitionView"]
+visible = false
+top_level = true
+
+[node name="Sole" type="MeshInstance3D" parent="PlayerView/Camera3D/DemolitionView/Boot"]
+position = Vector3(0, 0.04, 0)
+cast_shadow = 0
+mesh = SubResource("boot_sole")
+
+[node name="Leg" type="MeshInstance3D" parent="PlayerView/Camera3D/DemolitionView/Boot"]
+position = Vector3(0, -0.03, 0.28)
+cast_shadow = 0
+mesh = SubResource("boot_leg")
+
+[node name="Shotgun" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("64")
+volume_db = -4.0
+max_polyphony = 2
+
+[node name="Pump" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("65")
+volume_db = -12.0
+max_polyphony = 1
+
+[node name="Throw" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("66")
+volume_db = -10.0
+max_polyphony = 1
+
+[node name="Stick" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("67")
+volume_db = -8.0
+max_polyphony = 1
+
+[node name="Blast" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("68")
+volume_db = -3.0
+max_polyphony = 2
+
+[node name="Hop" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("69")
+volume_db = -9.0
+max_polyphony = 1
+
+[node name="Kick" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("70")
+volume_db = -6.0
+max_polyphony = 2
+
+[node name="Wind" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("71")
+volume_db = -60.0

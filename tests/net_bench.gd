@@ -38,7 +38,7 @@ func _process(_delta: float) -> void:
 		for part: Object in [player.weapons, player.abilities]:
 			for one: Dictionary in part.get_script().get_script_signal_list():
 				var key := "%d:%s" % [id, one.name]
-				part.connect(one.name, func(_a: Variant = null, _b: Variant = null) -> void:
+				part.connect(one.name, func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
 					seen[key] = seen.get(key, 0) + 1)
 
 
@@ -90,7 +90,9 @@ func describe() -> Dictionary:
 	for id: int in game.players:
 		var player := game.players[id]
 		places[id] = player.motor.data.position
-		shown[id] = {"kit": player.weapons.data.kit, "health": player.health.current,
+		shown[id] = {"kit": player.weapons.data.kit, "loadout": player.weapons.data.loadout,
+				"shotgun": player.weapons.rifle is Shotgun, "ammo": player.weapons.data.ammo,
+				"satchel": player.abilities.data.satchel_stage, "health": player.health.current,
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0}
 	return {"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "seen": seen,

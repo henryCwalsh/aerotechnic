@@ -8,7 +8,8 @@ const MOST_RETURNS: int = 4
 
 ## Fires one bullet and applies its damage. damage_at takes a distance in meters.
 static func fire(shooter: CollisionObject3D, from: Vector3, direction: Vector3,
-		max_range: float, damage_at: Callable, returns: int = 0) -> ShotResult:
+		max_range: float, damage_at: Callable, returns: int = 0,
+		block_cost_share: float = 1.0) -> ShotResult:
 	var shot := ShotResult.new()
 	shot.from = from
 	shot.to = from + direction * max_range
@@ -22,13 +23,13 @@ static func fire(shooter: CollisionObject3D, from: Vector3, direction: Vector3,
 	var health := HealthComponent.of(hit.collider as Object)
 	if health == null or not health.is_alive():
 		return shot
-	if health.blocks(from):
+	if health.blocks(from, block_cost_share):
 		shot.blocked = true
 		if health.authority and returns < MOST_RETURNS:
 			# It keeps losing power on the way back.
 			var flown := from.distance_to(shot.to)
 			health.guard.return_bullet(shot, max_range - flown,
-					func(distance: float) -> float: return damage_at.call(flown + distance), returns + 1)
+					func(distance: float) -> float: return damage_at.call(flown + distance), returns + 1, block_cost_share)
 		return shot
 	shot.damage = health.apply_damage(damage_at.call(from.distance_to(shot.to)))
 	shot.killed = shot.damage > 0.0 and not health.is_alive()

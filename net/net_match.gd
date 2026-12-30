@@ -37,17 +37,20 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"projectile_launched"], [&"weapons", &"projectile_hit"], [&"weapons", &"grenade_bounced"],
 	[&"abilities", &"dashed"], [&"abilities", &"grapple_fired"], [&"abilities", &"grapple_hit"],
 	[&"abilities", &"grapple_missed"], [&"abilities", &"blinked"], [&"weapons", &"hit_confirmed"],
-	[&"weapons", &"bullet_returned"]]
+	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"push_fired"],
+	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
+	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 
 ## What others need to draw a player, as [component data, variables].
 const SHOWN: Array[Array] = [
 	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded"]],
-	[&"weapons", [&"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"blocking", &"facing_yaw",
+	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"blocking", &"facing_yaw",
 		&"swing_tick", &"draw_ticks", &"nock_ticks", &"projectiles"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
-		&"grapple_point", &"grapple_enemy", &"wall_normal"]]]
+		&"grapple_point", &"grapple_enemy", &"wall_normal",
+		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal"]]]
 
 ## For testing bad connections: extra delay in seconds, and share of packets lost.
 var fake_delay: Vector2 = Vector2.ZERO
@@ -176,7 +179,8 @@ func _register(id: int, player: Player) -> void:
 		player.health.died.connect(_on_died.bind(id))
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
-			sender.connect(EVENTS[i][1], func(argument: Variant = null) -> void: _on_event(id, i, argument))
+			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null) -> void:
+				_on_event(id, i, [a, b, c].filter(func(value: Variant) -> bool: return value != null)))
 
 
 func _add_player(id: int) -> void:
@@ -350,14 +354,29 @@ func _bring_back() -> void:
 
 
 ## Keeps what just happened, for the players who did not see it themselves.
-func _on_event(owner_id: int, event: int, argument: Variant) -> void:
+func _on_event(owner_id: int, event: int, arguments: Array) -> void:
 	if not running:
 		return
 	# Your own actions were already shown on your screen. The harm they did was not.
 	var expected := _acting == owner_id and event != MELEE_HIT and event != HIT_CONFIRMED
-	_outbox.append([owner_id, event, NetState.pack_event(argument), expected])
-	if _acting == owner_id and (argument is ShotResult or argument is ProjectileHit) and argument.damage > 0.0:
-		_outbox.append([owner_id, HIT_CONFIRMED, argument.killed, false])
+	_outbox.append([owner_id, event, NetState.pack_event(arguments), expected])
+	if _acting == owner_id:
+		var harm := _harm_of(arguments)
+		if harm > 0:
+			_outbox.append([owner_id, HIT_CONFIRMED, [harm == 2], false])
+
+
+## 0 for none, 1 if it hurt someone, 2 if it killed.
+static func _harm_of(arguments: Array) -> int:
+	if arguments.is_empty():
+		return 0
+	if arguments[0] is ShotResult or arguments[0] is ProjectileHit:
+		return 0 if arguments[0].damage <= 0.0 else 2 if arguments[0].killed else 1
+	if arguments[0] is Array:
+		return (arguments[0] as Array).map(func(shot: ShotResult) -> int: return _harm_of([shot])).max()
+	if arguments.size() == 3:  # A satchel: where, hurt, killed.
+		return 0 if not arguments[1] else 2 if arguments[2] else 1
+	return 0
 
 
 func _send_snapshots() -> void:
@@ -442,10 +461,7 @@ func _replay_event(event: Array) -> void:
 		return
 	var source: Object = player.get(EVENTS[event[1]][0])
 	var name: StringName = EVENTS[event[1]][1]
-	if event[2] == null:
-		source.emit_signal(name)
-	else:
-		source.emit_signal(name, NetState.unpack_event(event[2]))
+	source.callv(&"emit_signal", [name] + NetState.unpack_event(event[2]))
 
 
 func _client_tick() -> void:
@@ -554,6 +570,7 @@ func _show(id: int, a: Array, b: Array, share: float) -> void:
 		for name: StringName in part[1]:
 			NetState._from_wire(data, name, a[i])
 			i += 1
+	player.follow_loadout()
 	for one: ProjectileData in player.weapons.data.projectiles:
 		one.previous_position = old_projectiles.get(one.id, one.previous_position)
 	player.previous_recoil = player.weapons.data.recoil

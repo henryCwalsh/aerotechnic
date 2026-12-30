@@ -15,6 +15,13 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.15, -0.3), Vector2(0.3, -0.3), Vector2(0.3, 0.15)]],
 	"Block": [[Vector2(0, -0.75), Vector2(0.6, -0.5), Vector2(0.55, 0.15), Vector2(0, 0.75), Vector2(-0.55, 0.15),
 		Vector2(-0.6, -0.5), Vector2(0, -0.75)]],
+	"Push shot": [[Vector2(-0.7, 0), Vector2(0.15, 0)], [Vector2(-0.35, -0.35), Vector2(-0.7, 0), Vector2(-0.35, 0.35)],
+		[Vector2(0.35, -0.3), Vector2(0.7, -0.55)], [Vector2(0.4, 0), Vector2(0.8, 0)], [Vector2(0.35, 0.3), Vector2(0.7, 0.55)]],
+	"Satchel": [[Vector2(-0.7, -0.15), Vector2(0.7, -0.15), Vector2(0.7, 0.65), Vector2(-0.7, 0.65), Vector2(-0.7, -0.15)],
+		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
+	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
+	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
+		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
 }
 const TILE: float = 58.0
 const GAP: float = 26.0
@@ -42,6 +49,8 @@ class Status:
 	var active: bool
 	## 0 for abilities that run on fuel or stamina.
 	var seconds_left: float
+	## Shown in the corner if there can be more than one.
+	var count: String = ""
 
 	func _init(ability: String, input_action: StringName, charge: float, is_ready: bool,
 			is_active: bool, wait: float = 0.0) -> void:
@@ -53,26 +62,51 @@ class Status:
 		seconds_left = wait
 
 
-## The abilities of the current weapon. Empty for the bow and the launcher.
+## The abilities of the current class and weapon. Empty for the bow and the launcher.
 func read() -> Array[Status]:
 	var abilities := player.abilities
 	var data := abilities.data
 	var weapon := player.weapons.data
 	var state := player.motor.data.state
 	var list: Array[Status] = []
-	if weapon.kit == WeaponHolder.Kit.GUN:
+	var mobility := abilities.mobility
+	if weapon.kit == WeaponHolder.Kit.GUN and mobility.shotgun:
+		var tuning := player.weapons.rifle.tuning
+		var pump := maxi(1, roundi(Ticks.RATE / tuning.shots_per_second))
+		var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
+		list.append(Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,
+				loaded and weapon.fire_cooldown_ticks == 0, false))
+	elif weapon.kit == WeaponHolder.Kit.GUN:
 		list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
 		list.append(Status.new("Hover", &"jump", data.fuel / abilities.gun_tuning.fuel_time,
 				data.fuel >= AbilityHolder.MIN_HOVER_FUEL, state == MovementMotor.StateId.HOVER))
 	elif weapon.kit == WeaponHolder.Kit.SWORD:
 		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 				state == MovementMotor.StateId.DASH))
-		list.append(_on_cooldown("Grapple", &"grapple", data.grapple_cooldown_ticks, abilities.sword_tuning.grapple_cooldown,
-				data.harpoon != AbilityData.Harpoon.STOWED))
+		if mobility.grapple:
+			list.append(_on_cooldown("Grapple", &"grapple", data.grapple_cooldown_ticks,
+					abilities.sword_tuning.grapple_cooldown, data.harpoon != AbilityData.Harpoon.STOWED))
 		var stamina := player.stamina
 		list.append(Status.new("Block", &"block", stamina.current / stamina.maximum(),
 				weapon.blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, weapon.blocking))
+	if mobility.satchels:
+		list.append(_satchel())
+		list.append(Status.new("Sword" if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
+				1.0, weapon.swap_ticks == 0, false))
 	return list
+
+
+func _satchel() -> Status:
+	var data := player.abilities.data
+	var tuning := player.abilities.blast_tuning
+	var out := data.satchel_stage != Satchel.Stage.NONE
+	var empty := data.satchel_charges == 0 and not out
+	var wait := data.satchel_recharge_ticks if data.satchel_charges < tuning.satchel_charges else 0
+	var status := Status.new("Satchel", &"swap_kit",
+			1.0 - float(wait) / maxi(1, Ticks.from_seconds(tuning.satchel_recharge)) if empty else 1.0,
+			not empty, out, wait * Ticks.DELTA if empty else 0.0)
+	status.count = str(data.satchel_charges) if tuning.satchel_recharge > 0.0 else "∞"
+	return status
 
 
 func _on_cooldown(ability: String, action: StringName, ticks: int, cooldown: float, active: bool) -> Status:
@@ -143,6 +177,8 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 		for point: Vector2 in strip:
 			points.append(middle + point * TILE * 0.27)
 		draw_polyline(points, icon_color, 3.0, true)
+	if status.count:
+		_text(status.count, tile.end - Vector2(9, 6), 16, Color.WHITE)
 	if status.seconds_left > 0.0:
 		var wait := "%.1f" % status.seconds_left if status.seconds_left < 1.0 else str(ceili(status.seconds_left))
 		_text(wait, middle + Vector2(0, 9), 25, Color.WHITE)

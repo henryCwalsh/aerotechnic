@@ -29,11 +29,12 @@ func reset(new_maximum: float) -> void:
 
 
 ## True if a sword block stops something that came from this point.
-func blocks(from: Vector3) -> bool:
+## cost_share is how much of a bullet it counts as.
+func blocks(from: Vector3, cost_share: float = 1.0) -> bool:
 	if guard == null:
 		return false
 	# In a joined game this is only a good guess. The host spends the stamina.
-	return guard.try_block_bullet(from) if authority else guard.is_covered(from)
+	return guard.try_block_bullet(from, cost_share) if authority else guard.is_covered(from)
 
 
 ## Takes over the health the host reports.
