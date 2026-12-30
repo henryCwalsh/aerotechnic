@@ -45,6 +45,7 @@
 [ext_resource type="AudioStream" path="res://audio/arrow_hit.wav" id="43"]
 [ext_resource type="AudioStream" path="res://audio/explosion.wav" id="44"]
 [ext_resource type="AudioStream" path="res://audio/grenade_bounce.wav" id="45"]
+[ext_resource type="Script" path="res://player/view/sword_view.gd" id="46"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -143,6 +144,14 @@ size = Vector3(0.035, 0.12, 0.045)
 material = SubResource("plain_wood")
 size = Vector3(0.04, 0.07, 0.2)
 
+[sub_resource type="StandardMaterial3D" id="trail"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+use_z_clip_scale = true
+z_clip_scale = 0.3
+
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
 collision_mask = 3
@@ -204,9 +213,15 @@ script = ExtResource("10")
 [node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/WeaponView/Gun"]
 position = Vector3(0, 0.07, -0.555)
 
+[node name="SwordTrail" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView"]
+layers = 2
+cast_shadow = 0
+material_override = SubResource("trail")
+
 [node name="Sword" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false
 rotation_degrees = Vector3(-35, 0, 12)
+script = ExtResource("46")
 
 [node name="Model" parent="PlayerView/Camera3D/WeaponView/Sword" instance=ExtResource("36")]
 position = Vector3(0, 0.08, 0)

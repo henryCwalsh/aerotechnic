@@ -4,23 +4,20 @@ extends Node3D
 ## Only reacts to signals and never changes the simulation.
 
 const REST: Vector3 = Vector3(0.24, -0.22, -0.45)
-## Sword poses as [position, rotation in degrees].
-const SWORD_REST: Array[Vector3] = [Vector3.ZERO, Vector3(-35, 0, 12)]
-const SWORD_BLOCK: Array[Vector3] = [Vector3(0.12, 0.02, -0.12), Vector3(-10, 0, 72)]
-const SWORD_RAISED: Array[Vector3] = [Vector3(0.12, 0.16, 0.0), Vector3(-15, 0, -40)]
 ## Bow string, in the bow's own space.
 const LIMB_TIP: Vector3 = Vector3(0, 0.48, 0.1)
 const STRING_REST: Vector3 = Vector3(0, 0, 0.1)
 const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
-const SWORD_FOLLOW: Array[Vector3] = [Vector3(-0.3, -0.12, -0.2), Vector3(-75, 0, 95)]
 
 var _kick: float = 0.0
 var _lowered: float = 0.0
+## 1 while the sword is being put away, so the next weapon rises from below.
+var _hidden: float = 0.0
 var _draw_shown: float = 0.0
 
 @onready var _player: Player = owner
 @onready var _gun: Node3D = $Gun
-@onready var _sword: Node3D = $Sword
+@onready var _sword: SwordView = $Sword
 @onready var _bow: Node3D = $Bow
 @onready var _launcher: Node3D = $Launcher
 @onready var _muzzle: Marker3D = $Gun/Muzzle
@@ -48,38 +45,18 @@ func _process(delta: float) -> void:
 	if _player.weapons.data == null:
 		return
 	var data := _player.weapons.data
-	_gun.visible = data.kit == WeaponHolder.Kit.GUN
-	_sword.visible = data.kit == WeaponHolder.Kit.SWORD
-	_bow.visible = data.kit == WeaponHolder.Kit.BOW
-	_launcher.visible = data.kit == WeaponHolder.Kit.LAUNCHER
+	_gun.visible = not _sword.visible and data.kit == WeaponHolder.Kit.GUN
+	_bow.visible = not _sword.visible and data.kit == WeaponHolder.Kit.BOW
+	_launcher.visible = not _sword.visible and data.kit == WeaponHolder.Kit.LAUNCHER
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-18.0 * delta))
 	var busy := data.reload_ticks > 0 or data.swap_ticks > 0
 	_lowered = lerpf(_lowered, 1.0 if busy else 0.0, 1.0 - exp(-14.0 * delta))
-	position = REST + Vector3(0.0, -0.14 * _lowered, 0.07 * _kick)
+	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD
+	_hidden = 1.0 if leaving else lerpf(_hidden, 0.0, 1.0 - exp(-16.0 * delta))
+	position = REST + Vector3(0.0, -0.14 * _lowered - (0.0 if leaving else 0.4 * _hidden), 0.07 * _kick)
 	rotation.x = deg_to_rad(3.0 * _kick - 28.0 * _lowered)
-	_pose_sword(data, delta)
 	if _bow.visible:
 		_pose_bow(data, delta)
-
-
-func _pose_sword(data: WeaponData, delta: float) -> void:
-	var tuning := _player.weapons.sword.tuning
-	var pose := SWORD_REST
-	var speed := 16.0
-	if data.blocking:
-		pose = SWORD_BLOCK
-		speed = 30.0
-	elif data.swing_tick > 0:
-		var time := data.swing_tick * Ticks.DELTA
-		if time <= tuning.windup_time:
-			pose = SWORD_RAISED
-			speed = 35.0
-		elif time <= tuning.windup_time + tuning.active_time + 0.08:
-			pose = SWORD_FOLLOW
-			speed = 28.0
-	var blend := 1.0 - exp(-speed * delta)
-	_sword.position = _sword.position.lerp(pose[0], blend)
-	_sword.rotation_degrees = _sword.rotation_degrees.lerp(pose[1], blend)
 
 
 ## The string follows the draw, and the arrow sits on it.

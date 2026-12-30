@@ -9,12 +9,17 @@ const JOIN_DISTANCE: float = 9.0
 ## Keeps the shaft visible when the hook is in the middle of an enemy.
 const ENEMY_DEPTH: float = 0.3
 
+## Moves the launcher clear of the blade during a cut.
+const DIP: Vector3 = Vector3(-0.08, -0.34, 0.1)
+
 var _from: Vector3 = Vector3.ZERO
 var _to: Vector3 = Vector3.ZERO
 
 @onready var _player: Player = owner
 @onready var _rope: MeshInstance3D = $Rope
 @onready var _launcher: Node3D = $Launcher
+@onready var _launcher_rest: Vector3 = _launcher.position
+@onready var _sword: SwordView = $"../WeaponView/Sword"
 @onready var _muzzle: Marker3D = $Launcher/Muzzle
 @onready var _mouth: Marker3D = $Launcher/Mouth
 @onready var _harpoon: Node3D = $Harpoon
@@ -64,6 +69,7 @@ func _process(_delta: float) -> void:
 		$Hover.playing = hovering
 	var data := _player.abilities.data
 	_launcher.visible = _player.weapons.data.kit == WeaponHolder.Kit.SWORD
+	_launcher.position = _launcher_rest + DIP * _sword.left_arm_busy
 	_rope.visible = data.harpoon != AbilityData.Harpoon.STOWED
 	_harpoon.visible = _launcher.visible or _rope.visible
 	if not _rope.visible:
