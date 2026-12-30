@@ -15,6 +15,12 @@ extends Resource
 @export var hit_width: float = 1.8
 @export var hit_height: float = 1.6
 
+@export_group("Dash cut")
+## Dashing through someone cuts them, once per dash. Blocks do not stop it.
+@export var dash_damage: float = 30.0
+## Width of the path that cuts. 0.8 is just your own body.
+@export var dash_cut_width: float = 0.8
+
 @export_group("Stab")
 ## E with an enemy this close in front of you stabs. Further away it is the grapple.
 @export var stab_start_reach: float = 2.6

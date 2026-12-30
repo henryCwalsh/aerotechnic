@@ -405,6 +405,27 @@ func _sword() -> void:
 				"%d kills, health %.0f, %d corrections" % [_net.roster[id].kills - before, _who(1).health.current, there.corrections])
 		_bench.order.rpc_id(id, {})
 
+	# A client dashes through the host.
+	await _set_up({1: _lane + Vector3(2.2, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.3)
+	_bench.order.rpc_id(id, {"aim": 1, "tap": DASH})
+	await _wait(0.8)
+	there = await _ask(id)
+	_check("a client dashes through the host and cuts once", _who(1).health.current == 70.0 and there.hits == 1
+			and there.seen.get("%d:dash_cut" % id, 0) == 1 and _who(id).global_position.x > _who(1).global_position.x + 0.7 and there.corrections <= 1,
+			"health %.0f, %d hits, %d corrections, %.2f m past" % [_who(1).health.current, there.hits, there.corrections,
+			_who(id).global_position.x - _who(1).global_position.x])
+	# And the host through the client, who must not be shoved.
+	await _set_up({1: _lane, id: _lane + Vector3(2.2, 0, 0)}, {1: SWORD, id: SWORD})
+	_bench.order({"yaw": -PI * 0.5, "tap": DASH})
+	await _wait(0.8)
+	there = await _ask(id)
+	_check("the host dashes through a client", _who(id).health.current == 70.0 and there.corrections <= 1
+			and _who(1).global_position.x > _who(id).global_position.x + 0.7, "health %.0f, %d corrections" % [_who(id).health.current, there.corrections])
+	_bench.order({})
+	_bench.order.rpc_id(id, {})
+
 	# The speed shot also works on the host, and starts once.
 	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
 	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.SPEED_SHOT})

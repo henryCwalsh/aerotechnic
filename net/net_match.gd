@@ -51,7 +51,7 @@ const EVENTS: Array[Array] = [
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
 	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
 	[&"abilities", &"injecting"], [&"abilities", &"speed_shot_started"], [&"abilities", &"speed_shot_ended"],
-	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"]]
+	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 

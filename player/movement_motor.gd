@@ -7,6 +7,9 @@ extends RefCounted
 enum StateId { GROUND, AIR, SLIDE, MANTLE, DASH, WALL_RUN, GRAPPLE, HOVER }
 
 const WORLD_MASK: int = 1
+const PEOPLE_MASK: int = 2
+## How fast you slip out of someone you stopped inside of, in m/s.
+const PART_SPEED: float = 4.0
 const COLLISION_MARGIN: float = 0.001
 const MAX_BOUNCES: int = 5
 const LANDING_PROBE: float = 0.05
@@ -61,6 +64,7 @@ func simulate(command: InputCommand) -> void:
 
 	_time_bunny_hop()
 	_wish = command.wish_direction()
+	_go_through_people()
 
 	touched_wall = Vector3.ZERO
 	var before := data.velocity
@@ -295,6 +299,44 @@ func set_body_position(position: Vector3) -> void:
 	_body.global_position = position
 
 
+## People are solid, except in a dash and while you are inside one. That holds
+## for both of them, so nobody gets shoved or stuck.
+func _go_through_people() -> void:
+	var other := _person_inside()
+	set_people_solid(data.state != StateId.DASH and other == null)
+	if data.state == StateId.DASH or not abilities.data.passing:
+		return
+	if other == null:
+		abilities.data.passing = false
+		return
+	# Whoever dashed slips out, to the side if a wall is in the way.
+	var away := flatten(_body.global_position - other.global_position)
+	away = away.normalized() if away.length() > 0.05 else abilities.data.dash_direction
+	var side := away.cross(Vector3.UP)
+	for way: Vector3 in [away, side, -side]:
+		if not _body.test_move(_body.global_transform, way * 0.1):
+			_body.move_and_collide(way * PART_SPEED * Ticks.DELTA, false, COLLISION_MARGIN)
+			return
+
+
+func set_people_solid(solid: bool) -> void:
+	_body.collision_mask = _body.collision_mask | PEOPLE_MASK if solid else _body.collision_mask & ~PEOPLE_MASK
+
+
+func _person_inside() -> Node3D:
+	var probe := CapsuleShape3D.new()
+	# Slightly smaller, so standing against somebody does not count.
+	probe.radius = tuning.body_radius - 0.03
+	probe.height = data.body_height - 0.06
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.transform = Transform3D(Basis.IDENTITY, _body.global_position + Vector3.UP * data.body_height * 0.5)
+	query.collision_mask = PEOPLE_MASK
+	query.exclude = [_body.get_rid()]
+	var found := _space().intersect_shape(query, 1)
+	return null if found.is_empty() else found[0].collider as Node3D
+
+
 ## Moves by the current velocity for one tick, sliding along whatever it hits.
 func move_and_slide_along() -> void:
 	var motion := data.velocity * Ticks.DELTA
@@ -355,9 +397,10 @@ func update_ground() -> bool:
 	return false
 
 
-## Jumps straight through the air along the floor, stopping at anything solid.
+## Jumps straight through the air along the floor, through people but not walls.
 ## Returns the distance covered.
 func blink(direction: Vector3, distance: float) -> float:
+	set_people_solid(false)
 	var start := _body.global_position
 	var motion := direction * distance
 	for i: int in MAX_BOUNCES:

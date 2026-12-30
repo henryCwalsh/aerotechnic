@@ -67,6 +67,8 @@ var elbows: Array[Vector3] = REST_ELBOWS.duplicate()
 var _side: float = 1.0  # 1 cuts down from the right, -1 back up from the left.
 var _stabbing: bool = false
 var _cutting: bool = false
+## Runs while the cut comes from a dash and not from a swing, otherwise below 0.
+var _dash_time: float = -1.0
 var _start: Transform3D
 var _start_elbows: Array[Vector3] = REST_ELBOWS.duplicate()
 var _idle_time: float = 10.0
@@ -94,10 +96,13 @@ func _ready() -> void:
 	await _player.ready
 	_player.weapons.swung.connect(_on_swung)
 	_player.weapons.stabbed.connect(_on_stabbed)
+	_player.weapons.dash_cut.connect(_on_dash_cut)
 	_player.weapons.bullet_blocked.connect(_on_bullet_blocked)
 	_player.weapons.block_broken.connect(func() -> void: _broken = BROKEN_TIME)
 	_player.weapons.melee_hit.connect(
 			func(hit: MeleeHit) -> void:
+				if hit.dash:
+					return  # Straight on.
 				_pause_left = _view.tuning.stab_hit_pause if hit.stab else _view.tuning.slash_hit_pause)
 
 
@@ -111,7 +116,11 @@ func _process(delta: float) -> void:
 	if in_hand and not visible:
 		transform = _pose(AWAY)
 	visible = in_hand or leaving
-	if data.blocking or data.swing_tick == 0 or not in_hand:
+	if _dash_time >= 0.0:
+		_dash_time += delta
+		if _dash_time > _player.weapons.sword.tuning.swing_time:
+			_dash_time = -1.0
+	if data.blocking or (data.swing_tick == 0 and _dash_time < 0.0) or not in_hand:
 		_cutting = false
 	_broken = 0.0 if _cutting or data.blocking or not in_hand else maxf(0.0, _broken - delta)
 	if _cutting:
@@ -174,7 +183,16 @@ func _on_stabbed() -> void:
 	_begin(true)
 
 
+## Already in the middle of it: the blade must cross them as they go by.
+func _on_dash_cut() -> void:
+	if _cutting and _dash_time < 0.0:
+		return
+	_on_swung()
+	_dash_time = _player.weapons.sword.tuning.windup_time * 0.6
+
+
 func _begin(stab: bool) -> void:
+	_dash_time = -1.0
 	_stabbing = stab
 	_start = transform
 	_start_elbows = elbows.duplicate()
@@ -185,6 +203,8 @@ func _begin(stab: bool) -> void:
 
 func _follow_cut(data: WeaponData, delta: float) -> void:
 	var real := (data.swing_tick - 1 + Engine.get_physics_interpolation_fraction()) * Ticks.DELTA
+	if _dash_time >= 0.0:
+		real = _dash_time
 	# The pause waits until the blade is where the enemy would be.
 	if _pause_left > 0.0 and real - _lag >= (_stab_contact() if _stabbing else _contact_time()):
 		_lag += minf(delta, _pause_left)

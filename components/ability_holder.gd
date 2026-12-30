@@ -148,6 +148,7 @@ func _simulate_sword(command: InputCommand, pressed: int) -> void:
 		_press_grapple(command)
 	elif pressed & InputCommand.Action.DASH and can_dash():
 		data.dash_cooldown_ticks = Ticks.from_seconds(sword_tuning.dash_cooldown)
+		_weapons.data.dash_hits.clear()
 		_motor.change_state(MovementMotor.StateId.DASH, command)
 		dashed.emit()
 
@@ -181,6 +182,12 @@ func grapple_cooldown() -> float:
 
 func can_updraft() -> bool:
 	return mobility.updraft and data.updraft_cooldown_ticks == 0 and _motor.data.grounded
+
+
+## Called for every tick of a dash, with where it began. Only the sword cuts.
+func dash_moved(from: Vector3) -> void:
+	if has_sword_moves():
+		_weapons.sword.cut_through(_weapons, from, _motor.body_position())
 
 
 func can_wall_run() -> bool:
@@ -291,6 +298,7 @@ func _blink(command: InputCommand) -> void:
 		blink_failed.emit()
 		return
 	data.blink_cooldown_ticks = Ticks.from_seconds(gun_tuning.blink_cooldown)
+	data.passing = true
 	_motor.data.velocity = back * gun_tuning.blink_exit_speed
 	var on_ground := _motor.data.grounded and _motor.update_ground()
 	_motor.change_state(MovementMotor.StateId.GROUND if on_ground else MovementMotor.StateId.AIR, command)

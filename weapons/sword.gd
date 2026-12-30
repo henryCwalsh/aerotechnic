@@ -168,31 +168,61 @@ func _strike(holder: WeaponHolder, command: InputCommand) -> void:
 		if holder.data.swing_hits.has(id):
 			continue
 		holder.data.swing_hits.append(id)
-		var health := HealthComponent.of(target)
 		var hit := MeleeHit.new()
-		hit.position = target.global_position + Vector3.UP * 0.8
 		hit.stab = stab
 		hit.from_behind = stab and is_behind(holder, target)
-		hit.damage = health.apply_damage(tuning.backstab_damage if hit.from_behind else tuning.stab_damage if stab else tuning.damage)
-		hit.killed = not health.is_alive()
-		if health.authority:
-			holder.melee_hit.emit(hit)
+		_hurt(holder, target, hit, tuning.backstab_damage if hit.from_behind else tuning.stab_damage if stab else tuning.damage)
+
+
+## Cuts everyone on the way of one tick of a dash, each once per dash.
+func cut_through(holder: WeaponHolder, from: Vector3, to: Vector3) -> void:
+	var way := MovementMotor.flatten(to - from)
+	if way.length() < 0.001 or holder.motor.abilities.data.inject_ticks > 0:
+		return  # Hardly moved, or the sword is held aside.
+	var height := holder.motor.body_height()
+	var radius := holder.motor.tuning.body_radius
+	var size := Vector3(tuning.dash_cut_width, height, way.length() + radius)
+	var middle := from + way.normalized() * size.z * 0.5 + Vector3.UP * (height + to.y - from.y) * 0.5
+	var chest := to + Vector3.UP * height * 0.5
+	for target: Node3D in _inside(holder, Transform3D(Basis.looking_at(way), middle), size, chest):
+		var id := target.get_instance_id()
+		if holder.data.dash_hits.has(id):
+			continue
+		holder.data.dash_hits.append(id)
+		holder.dash_cut.emit()
+		var hit := MeleeHit.new()
+		hit.dash = true
+		_hurt(holder, target, hit, tuning.dash_damage)
+
+
+func _hurt(holder: WeaponHolder, target: Node3D, hit: MeleeHit, damage: float) -> void:
+	var health := HealthComponent.of(target)
+	hit.position = target.global_position + Vector3.UP * 0.8
+	hit.damage = health.apply_damage(damage)
+	hit.killed = not health.is_alive()
+	if health.authority:
+		holder.melee_hit.emit(hit)
 
 
 func _slash_size() -> Vector3:
 	return Vector3(tuning.hit_width, tuning.hit_height, tuning.reach)
 
 
-## Everyone alive inside a box in front of the eyes, unless a wall is between.
+## Everyone alive inside a box in front of the eyes.
 func _targets(holder: WeaponHolder, yaw: float, pitch: float, size: Vector3) -> Array[Node3D]:
-	var found: Array[Node3D] = []
 	var eye := holder.motor.eye_position()
 	var aim := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	return _inside(holder, Transform3D(aim, eye + aim * Vector3.FORWARD * size.z * 0.5), size, eye)
+
+
+## Everyone alive inside a box, unless a wall is between them and a point.
+func _inside(holder: WeaponHolder, place: Transform3D, size: Vector3, from: Vector3) -> Array[Node3D]:
+	var found: Array[Node3D] = []
 	var box := BoxShape3D.new()
 	box.size = size
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
-	query.transform = Transform3D(aim, eye + aim * Vector3.FORWARD * size.z * 0.5)
+	query.transform = place
 	query.collision_mask = TARGET_MASK
 	query.exclude = [holder.body.get_rid()]
 	var space := holder.body.get_world_3d().direct_space_state
@@ -202,6 +232,6 @@ func _targets(holder: WeaponHolder, yaw: float, pitch: float, size: Vector3) -> 
 		if health == null or not health.is_alive():
 			continue
 		var middle := target.global_position + Vector3.UP * 0.8
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, middle, WORLD_MASK)).is_empty():
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, middle, WORLD_MASK)).is_empty():
 			found.append(target)
 	return found

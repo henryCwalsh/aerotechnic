@@ -12,6 +12,8 @@ signal reload_finished
 signal kit_swapped(kit: Kit)
 signal swung
 signal stabbed
+## The sword cuts someone the player dashes through.
+signal dash_cut
 signal melee_hit(hit: MeleeHit)
 signal bullet_blocked
 ## The same bullet on its way back. It belongs to this player now.

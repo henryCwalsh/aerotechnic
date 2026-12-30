@@ -1,7 +1,7 @@
 class_name DashState
 extends MovementState
 ## A short burst in a straight line that eases out into running. Ignores
-## gravity in the air.
+## gravity in the air, and goes through people.
 
 
 func enter(motor: MovementMotor, command: InputCommand) -> void:
@@ -10,6 +10,7 @@ func enter(motor: MovementMotor, command: InputCommand) -> void:
 	var wish := command.wish_direction()
 	data.dash_direction = wish.normalized() if wish.length() > 0.1 else command.facing()
 	data.dash_ticks = maxi(1, Ticks.from_seconds(tuning.dash_time))
+	data.passing = true
 	data.dash_exit_speed = maxf(tuning.dash_exit_speed, MovementMotor.flatten(motor.data.velocity).length())
 
 
@@ -25,7 +26,9 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 	data.velocity = ability.dash_direction * _speed(ability, motor.abilities.sword_tuning)
 	if data.grounded:
 		data.velocity = MovementMotor.follow_floor(data.velocity, data.ground_normal)
+	var from := motor.body_position()
 	motor.move_and_slide_along()
+	motor.abilities.dash_moved(from)
 	motor.update_ground()
 	ability.dash_ticks -= 1
 	if ability.dash_ticks > 0:

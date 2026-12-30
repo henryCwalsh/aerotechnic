@@ -55,6 +55,7 @@ func _ready() -> void:
 	weapons.kit_swapped.connect(func(_kit: int) -> void: $Swap.play())
 	weapons.swung.connect($Swing.play)
 	weapons.stabbed.connect($Stab.play)
+	weapons.dash_cut.connect($Swing.play)
 	weapons.melee_hit.connect(_on_melee_hit)
 	weapons.bullet_blocked.connect(_on_bullet_blocked)
 	weapons.block_broken.connect($BlockBreak.play)

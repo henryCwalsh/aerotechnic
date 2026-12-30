@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks sword, block, stamina and the shooting dummy.
-## Groups: sword block shooter balance slash arms reach stab
+## Groups: sword block shooter balance slash arms reach stab dashcut
 
 const ATTACK: int = InputCommand.Action.FIRE
 const BLOCK: int = InputCommand.Action.BLOCK
@@ -11,7 +11,7 @@ var _hits: Array[MeleeHit] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms, "reach": _reach, "stab": _stab}
+	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms, "reach": _reach, "stab": _stab, "dashcut": _dash_cut}
 
 
 func _sword() -> void:
@@ -167,6 +167,80 @@ func _stab() -> void:
 	_steps(25, NONE)
 	var gap := _player.global_position.distance_to(_dummy().global_position)
 	_check("steps in, but not into them", gap < 2.0 and gap > 1.0, "%.2f m" % gap)
+
+
+func _dash_cut() -> void:
+	const DASH: int = InputCommand.Action.DASH
+	for distance: float in [1.0, 2.0, 3.0, 4.2, 4.6]:
+		await _sword_range(distance)
+		_step(NONE, DASH)
+		var slowest := INF
+		while _player.motor.data.state == MovementMotor.StateId.DASH:
+			slowest = minf(slowest, _player.motor.data.velocity.length())
+			_step(NONE)
+		_check("from %.1f m: one cut of 30, without slowing down" % distance, _hits.size() == 1 and _hits[0].dash
+				and _dummy().health.current == 70.0 and slowest > 10.9, "%d hits, health %.0f, slowest %.1f" % [_hits.size(), _dummy().health.current, slowest])
+		_steps(40, NONE)
+		var gap := _player.global_position.distance_to(_dummy().global_position)
+		_check("ends up clear of them, and on the floor", gap > 0.7 and not _player.abilities.data.passing and absf(_player.global_position.y) < 0.05,
+				"z %.2f, gap %.2f" % [_player.global_position.z, gap])
+		if distance <= 3.0:
+			_check("on the other side", _player.global_position.z < -distance, _player.global_position.z)
+	_steps(60, Vector2(0, -1))
+	_check("people are solid again", _player.global_position.distance_to(_dummy().global_position) > 0.7
+			and (_player.collision_mask & 2) != 0, _player.global_position)
+
+	await _sword_range(2.0)
+	_player.global_position.x = 1.0
+	_player.motor.data.position.x = 1.0
+	_step(NONE, DASH)
+	_steps(20, NONE)
+	_check("no cut going past at 1 m", _hits.is_empty(), _hits.size())
+
+	await _sword_range(2.0, [_box(Vector3(0, 0, -1.2), Vector3(4, 3, 0.2))])
+	_step(NONE, DASH)
+	_steps(20, NONE)
+	_check("not through walls", _hits.is_empty() and _player.global_position.z > -0.8, _player.global_position.z)
+
+	# Someone with their back to a wall: no room behind them.
+	await _sword_range(2.0, [_box(Vector3(0, 0, -2.65), Vector3(9, 3, 0.2))])
+	_step(NONE, DASH)
+	_steps(60, NONE)
+	var spare := _player.global_position.distance_to(_dummy().global_position)
+	_check("against a wall you slip out beside them", _hits.size() == 1 and spare > 0.7 and _player.global_position.z > -2.55
+			and not _player.abilities.data.passing, "%s, %.2f m" % [_player.global_position, spare])
+
+	await _sword_range(2.0)
+	_player.abilities.data.inject_ticks = 1
+	_step(NONE, DASH)
+	_steps(20, NONE)
+	_check("no cut while injecting, but still through", _hits.is_empty() and _player.global_position.z < -2.5, _player.global_position.z)
+
+	# Blink goes backwards, with the rifle.
+	await _range(3.0)
+	_step(NONE, DASH, PI)
+	for i: int in 30:
+		_step(NONE, 0, PI)
+	_check("a blink goes through and does not hurt", _player.global_position.z < -5.0 and _dummy().health.current == 100.0, _player.global_position.z)
+
+	# Both are players: the one dashed through must not be shoved.
+	await _sword_range(30.0)
+	var other := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
+	other.position = Vector3(0, 0.02, -4.4)
+	_world.add_child(other)
+	other.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	var stood := other.global_position
+	var lowest := INF
+	for i: int in 60:
+		_step(NONE, DASH if i == 0 else 0)
+		_drive(other, NONE, 0, 0.0)
+		await physics_frame
+		lowest = minf(lowest, other.global_position.y)
+	_check("a player is cut and stays where they were", other.health.current == 70.0 and MovementMotor.flatten(other.global_position - stood).length() < 0.02
+			and lowest > -0.05 and _player.global_position.distance_to(other.global_position) > 0.7, "health %.0f, moved %.3f, gap %.2f" % [
+			other.health.current, other.global_position.distance_to(stood), _player.global_position.distance_to(other.global_position)])
 
 
 ## The crosshair's reach mark must agree with what a slash really hits.
