@@ -38,6 +38,7 @@ func _ready() -> void:
 	weapons.bow_drawn.connect($BowDraw.play)
 	weapons.projectile_launched.connect(_on_projectile_launched)
 	weapons.projectile_hit.connect(_on_projectile_hit)
+	weapons.hit_confirmed.connect(func(killed: bool) -> void: ($Kill if killed else $Hit).play())
 	_player.health.damaged.connect(func(_amount: float) -> void: $Hurt.play())
 
 

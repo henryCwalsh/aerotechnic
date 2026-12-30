@@ -136,16 +136,30 @@ func _new_kits() -> void:
 		_check("%s has no dash, blink or grapple" % weapons.kit_name(), _player.global_position.distance_to(at) < 0.05
 				and _player.abilities.data.harpoon == AbilityData.Harpoon.STOWED, _player.motor.state_name())
 
-	# A sword block stops arrows and grenades, but not the blast.
+	# A sword block sends arrows and grenades back at the shooter.
 	for button: int in [TAKE_BOW, TAKE_LAUNCHER]:
 		var other := await _duel(6.0, button)
-		for i: int in 90:
+		for i: int in 130:
 			var hold := FIRE if (i < 50 if button == TAKE_BOW else i == 0) else 0
 			_drive(_player, NONE, hold, 0.0, _pitch_to(other, button))
 			_drive(other, NONE, BLOCK, PI)
-		var lost := 100.0 - other.health.current
-		_check("block against %s" % _player.weapons.kit_name(), _hits.size() == 1 and _hits[0].blocked
-				and (lost == 0.0 if button == TAKE_BOW else lost > 0.0 and lost <= 30.0), "lost %.0f" % lost)
+		_check("block sends the %s's shot back" % _player.weapons.kit_name(), _hits.is_empty()
+				and other.health.current == 100.0 and _player.health.current < 100.0,
+				"blocker %.0f, shooter %.0f" % [other.health.current, _player.health.current])
+
+	# A block that breaks still sends the last one back. From behind it does nothing.
+	for tired: bool in [true, false]:
+		var other := await _duel(6.0, TAKE_BOW)
+		for i: int in 110:
+			if tired and i >= 40:
+				other.stamina.current = minf(other.stamina.current, 4.0)
+			_drive(_player, NONE, FIRE if i < 50 else 0, 0.0, _pitch_to(other, TAKE_BOW))
+			_drive(other, NONE, BLOCK, PI if tired else 0.0)
+		var safe := other if tired else _player
+		var hit := _player if tired else other
+		_check("a breaking block still deflects" if tired else "no deflecting from behind",
+				safe.health.current == 100.0 and hit.health.current < 100.0,
+				"shooter %.0f, blocker %.0f" % [_player.health.current, other.health.current])
 
 
 ## Perfect aim at a target that stands still, then against a charging sword.

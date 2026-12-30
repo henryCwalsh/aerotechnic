@@ -38,11 +38,10 @@ static func _fly_arrow(holder: WeaponHolder, arrow: ProjectileData) -> bool:
 	if health == null:
 		hit.hit_world = true
 	elif health.is_alive():
-		if _blocked(health, hit):
-			hit.blocked = true
-		else:
-			hit.damage = health.apply_damage(arrow.damage)
-			hit.killed = not health.is_alive()
+		if _deflected(health, arrow, contact.position):
+			return false
+		hit.damage = health.apply_damage(arrow.damage)
+		hit.killed = hit.damage > 0.0 and not health.is_alive()
 	holder.projectile_hit.emit(hit)
 	return false
 
@@ -75,6 +74,8 @@ static func _fly_grenade(holder: WeaponHolder, grenade: ProjectileData) -> bool:
 	var normal: Vector3 = contact.get("normal", -motion.normalized())
 	var health := HealthComponent.of(instance_from_id(contact.collider_id)) if contact else null
 	if health and health.is_alive():
+		if _deflected(health, grenade, grenade.position):
+			return false
 		_explode(holder, grenade, normal, health)
 		return false
 	_bounce(holder, grenade, normal)
@@ -99,9 +100,6 @@ static func _explode(holder: WeaponHolder, grenade: ProjectileData, normal: Vect
 		touched: HealthComponent) -> void:
 	var tuning := holder.launcher.tuning
 	var hit := _new_hit(grenade, grenade.position, normal)
-	if touched and _blocked(touched, hit):
-		hit.blocked = true
-		touched = null  # The sword stops the grenade itself, not the blast.
 	var ball := SphereShape3D.new()
 	ball.radius = tuning.blast_radius
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -145,8 +143,15 @@ static func _sees(holder: WeaponHolder, from: Vector3, to: Vector3) -> bool:
 			PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK)).is_empty()
 
 
-static func _blocked(health: HealthComponent, hit: ProjectileHit) -> bool:
-	return health.guard != null and health.guard.try_block_bullet(hit.position - hit.direction * 5.0)
+## A sword block sends it back, and from then on it belongs to the blocker. In a
+## joined game it only vanishes here, and returns with the host's next word.
+static func _deflected(health: HealthComponent, projectile: ProjectileData, at: Vector3) -> bool:
+	if not health.blocks(at - projectile.velocity.normalized() * 5.0):
+		return false
+	if health.authority:
+		projectile.position = at
+		health.guard.deflect(projectile)
+	return true
 
 
 static func _new_hit(projectile: ProjectileData, position: Vector3, normal: Vector3) -> ProjectileHit:

@@ -14,6 +14,10 @@ config/name="Project Grape Rosie"
 run/main_scene="res://world/arena.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
+[autoload]
+
+Net="*res://net/net.gd"
+
 [display]
 
 window/size/viewport_width=1600

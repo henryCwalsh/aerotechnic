@@ -11,12 +11,16 @@ const FALL_LIMIT: float = -20.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	player.add_to_group(&"local_player")
+	if Net.is_online():
+		Net.match_.begin(player)
+		return
 	player.health.died.connect(player.respawn, CONNECT_DEFERRED)
 	_add_targets()
 
 
 func _physics_process(_delta: float) -> void:
-	if player.global_position.y < FALL_LIMIT:
+	if not Net.is_online() and player.global_position.y < FALL_LIMIT:
 		player.respawn()
 
 
@@ -31,11 +35,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		player.input.capture_mouse()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"toggle_fullscreen"):
+		_toggle_fullscreen()
+	elif Net.is_online():
+		return  # The rest is for testing alone.
 	elif event.is_action_pressed(&"respawn"):
 		player.respawn()
-	elif event.is_action_pressed(&"toggle_fullscreen"):
-		var fullscreen := get_window().mode == Window.MODE_FULLSCREEN
-		get_window().mode = Window.MODE_WINDOWED if fullscreen else Window.MODE_FULLSCREEN
 	elif event.is_action_pressed(&"switch_map"):
 		var current := MAPS.find(get_tree().current_scene.scene_file_path)
 		get_tree().change_scene_to_file(MAPS[(current + 1) % MAPS.size()])
@@ -43,6 +48,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
+
+
+func _toggle_fullscreen() -> void:
+	var fullscreen := get_window().mode == Window.MODE_FULLSCREEN
+	get_window().mode = Window.MODE_WINDOWED if fullscreen else Window.MODE_FULLSCREEN
 
 
 ## Loads the saved .tres files again, so inspector edits apply without a restart.

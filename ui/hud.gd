@@ -33,6 +33,7 @@ func _ready() -> void:
 	player.weapons.projectile_hit.connect(func(hit: ProjectileHit) -> void:
 		if hit.damage > 0.0:
 			_mark_hit(hit.killed))
+	player.weapons.hit_confirmed.connect(_mark_hit)
 	player.abilities.grapple_ready.connect(func() -> void: _ready_time_left = READY_FLASH_TIME)
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
 

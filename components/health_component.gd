@@ -10,6 +10,8 @@ var maximum: float = 100.0
 var current: float = 100.0
 ## Set for players, whose sword can block bullets. Null for dummies.
 var guard: WeaponHolder
+## False when another computer decides what hurts, as in a joined game.
+var authority: bool = true
 
 
 ## The health of a body that was hit, or null for walls.
@@ -26,9 +28,25 @@ func reset(new_maximum: float) -> void:
 	current = new_maximum
 
 
+## True if a sword block stops something that came from this point.
+func blocks(from: Vector3) -> bool:
+	if guard == null:
+		return false
+	# In a joined game this is only a good guess. The host spends the stamina.
+	return guard.try_block_bullet(from) if authority else guard.is_covered(from)
+
+
+## Takes over the health the host reports.
+func follow(value: float) -> void:
+	var lost := current - value
+	current = value
+	if lost > 0.0:
+		damaged.emit(lost)
+
+
 ## Returns the damage actually dealt.
 func apply_damage(amount: float) -> float:
-	if not is_alive() or amount <= 0.0:
+	if not authority or not is_alive() or amount <= 0.0:
 		return 0.0
 	var dealt := minf(amount, current)
 	current -= dealt

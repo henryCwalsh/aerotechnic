@@ -15,6 +15,8 @@ signal bow_drawn
 signal projectile_launched(kind: ProjectileData.Kind)
 signal projectile_hit(hit: ProjectileHit)
 signal grenade_bounced(at: Vector3)
+## Only in a joined game: the host says your shot or projectile hurt someone.
+signal hit_confirmed(killed: bool)
 
 enum Kit { GUN, SWORD, BOW, LAUNCHER }
 
@@ -91,6 +93,24 @@ func was_pressed(action: InputCommand.Action) -> bool:
 ## True if a sword block stopped a bullet fired from this point.
 func try_block_bullet(from: Vector3) -> bool:
 	return sword.try_block_bullet(self, from)
+
+
+func is_covered(from: Vector3) -> bool:
+	return sword.is_covered(self, from)
+
+
+## Takes over an arrow or grenade this player just blocked and sends it back.
+func deflect(projectile: ProjectileData) -> void:
+	var speed := maxf(projectile.velocity.length() * sword.tuning.deflect_speed_multiplier,
+			sword.tuning.deflect_minimum_speed)
+	projectile.velocity = -projectile.velocity.normalized() * speed
+	projectile.previous_position = projectile.position
+	projectile.deflected = true
+	projectile.ticks_left = Ticks.from_seconds(bow.tuning.life_time
+			if projectile.kind == ProjectileData.Kind.ARROW else launcher.tuning.fuse_time)
+	projectile.id = data.next_projectile_id
+	data.next_projectile_id += 1
+	data.projectiles.append(projectile)
 
 
 ## Exactly where the crosshair points, including rifle recoil that is settling.

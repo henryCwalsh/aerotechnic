@@ -14,6 +14,8 @@ var velocity: Vector3 = Vector3.ZERO
 var ticks_left: int = 0
 ## Arrows only. Set by how far the bow was drawn.
 var damage: float = 0.0
+## Sent back by a sword block. It then belongs to whoever blocked it.
+var deflected: bool = false
 
 
 func copy() -> ProjectileData:
@@ -25,4 +27,5 @@ func copy() -> ProjectileData:
 	other.velocity = velocity
 	other.ticks_left = ticks_left
 	other.damage = damage
+	other.deflected = deflected
 	return other

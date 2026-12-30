@@ -1,0 +1,452 @@
+extends GameTest
+## Multiplayer checks. The host starts further copies of the game and connects
+## them over this computer's own network. See game_test.gd for how to run.
+
+const GUN: int = InputCommand.Action.TAKE_GUN
+const SWORD: int = InputCommand.Action.TAKE_SWORD
+const BOW: int = InputCommand.Action.TAKE_BOW
+const LAUNCHER: int = InputCommand.Action.TAKE_LAUNCHER
+const FIRE: int = InputCommand.Action.FIRE
+const BLOCK: int = InputCommand.Action.BLOCK
+const DASH: int = InputCommand.Action.DASH
+const GRAPPLE: int = InputCommand.Action.GRAPPLE
+## Open floor in the arena, found by _find_lane().
+var _lane: Vector3
+
+var _net: Node
+## Loaded late: "Net" does not exist yet when this script is read.
+var _bench: Node
+var _children: Array[int] = []
+var _logs: Array[String] = []
+
+
+func _groups() -> Dictionary[String, Callable]:
+	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netsword": _sword,
+		"netbad": _bad, "netmany": _many}
+
+
+func _run() -> void:
+	_net = root.get_node(^"Net")
+	_bench = (load("res://tests/net_bench.gd") as GDScript).new()
+	_bench.name = "Bench"
+	root.add_child(_bench)
+	Engine.max_fps = 60  # Several copies run at once.
+	var words := OS.get_cmdline_user_args()
+	if words.size() > 0 and words[0] == "client":
+		await _be_client(int(words[1]), words[2], words.size() > 3)
+		return
+	create_timer(100.0).timeout.connect(func() -> void:
+		print("FAIL  took too long")
+		_stop_children()
+		quit(1))
+	await super()
+
+
+func _be_client(port: int, player_name: String, by_finding: bool) -> void:
+	_net.player_name = player_name
+	create_timer(110.0).timeout.connect(quit)
+	if by_finding:
+		_net.finder.look()
+		for i: int in 300:
+			await process_frame
+			if not _net.finder.games.is_empty():
+				break
+		var address: String = _net.finder.games.keys()[0]
+		_net.join(address, _net.finder.games[address].port)
+	else:
+		await create_timer(0.3).timeout
+		_net.join("127.0.0.1", port)
+	var joined := false
+	while true:
+		await process_frame
+		joined = joined or _net.is_online()
+		if joined and not _net.is_online():
+			break
+	quit()
+
+
+# --- Host helpers ---
+
+
+func _start(port: int, names: Array[String], finding: bool = false) -> void:
+	_net.player_name = "Host"
+	_net.announce = finding
+	_net.host(port)
+	for player_name: String in names:
+		var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_%s.log" % [_net.port, player_name])
+		_logs.append(log_path)
+		var words := ["--headless", "--log-file", log_path, "--path", ProjectSettings.globalize_path("res://"), "-s",
+				"tests/run_net_tests.gd", "--", "client", str(_net.port), player_name]
+		if finding:
+			words.append("find")
+		_children.append(OS.create_process(OS.get_executable_path(), words))
+	for i: int in 1200:
+		await physics_frame
+		if _net.match_.players.size() == names.size() + 1:
+			break
+	_check("everyone joined", _net.match_.players.size() == names.size() + 1,
+			"%d of %d players" % [_net.match_.players.size(), names.size() + 1])
+	await _wait(1.0)
+
+
+func _finish() -> void:
+	_net.leave()
+	await _wait(1.5)
+	var left := _children.filter(func(id: int) -> bool: return OS.is_process_running(id))
+	_check("the others noticed the host leaving", left.is_empty(), "%d still running" % left.size())
+	_stop_children()
+	var problems: Array[String] = []
+	for path: String in _logs:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			if line.contains("ERROR") and not line.contains("still in use at exit"):
+				problems.append(line)
+		DirAccess.remove_absolute(path)
+	_logs.clear()
+	_check("no errors in the other games", problems.is_empty(), problems.slice(0, 4))
+
+
+func _stop_children() -> void:
+	for id: int in _children:
+		if OS.is_process_running(id):
+			OS.kill(id)
+	_children.clear()
+
+
+func _wait(seconds: float) -> void:
+	for i: int in Ticks.from_seconds(seconds):
+		await physics_frame
+
+
+func _client(index: int = 0) -> int:
+	var ids: Array = _net.match_.players.keys().filter(func(id: int) -> bool: return id != 1)
+	return ids[index]
+
+
+func _ask(id: int) -> Dictionary:
+	_bench.question.rpc_id(id)
+	while true:
+		var reply: Array = await _bench.answered
+		if reply[0] == id:
+			return reply[1]
+	return {}
+
+
+func _who(id: int) -> Player:
+	return _net.match_.players[id]
+
+
+func _put(id: int, at: Vector3) -> void:
+	_who(id).motor.teleport(at)
+	_who(id).previous_position = at
+
+
+## Full health, no orders, chosen weapons, at set places. Then counts restart.
+func _set_up(places: Dictionary, kits: Dictionary) -> void:
+	for id: int in places:
+		_bench.order.rpc_id(id, {"tap": kits[id]})
+		_who(id).health.reset(_who(id).health.maximum)
+		_who(id).stamina.reset()
+		_put(id, places[id])
+	await _wait(1.0)
+	for id: int in places:
+		_bench.order.rpc_id(id, {})
+	await _wait(0.3)
+	_bench.clear_counts.rpc()
+	await _wait(0.1)
+
+
+## An open strip of the arena, long enough for the fights.
+func _find_lane() -> void:
+	var space := _who(1).get_world_3d().direct_space_state
+	for z: int in range(-28, 29, 2):
+		for x: int in range(-22, 5, 2):
+			var from := Vector3(x, 1, z)
+			var free := true
+			for side: float in [-3.0, -1.5, 0.0, 1.5, 3.0]:
+				for height: float in [0.3, 1.0, 2.5]:
+					var a := Vector3(x - 1, height, z + side)
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + Vector3(20, 0, 0), 1)).is_empty():
+						free = false
+			if free:
+				_lane = Vector3(from.x, 0.02, from.z)
+				return
+	_check("found an open strip", false, "none")
+
+
+# --- Tests ---
+
+func _join() -> void:
+	await _start(47820, ["Host", "Ann"], true)
+	var names: Array = (await _ask(_client())).names
+	_check("same name gets a number", names.size() == 3 and names.has("Host 2") and names.has("Ann"), names)
+	var spots: Array = _net.match_.players.values().map(func(player: Player) -> Vector3: return player.global_position)
+	_check("spawned apart", spots[0].distance_to(spots[1]) > 15.0 and spots[1].distance_to(spots[2]) > 15.0, spots)
+	var id := _client()
+	var bad: Array = (_net.match_.SPAWNS as Array).filter(func(spot: Vector3) -> bool:
+		return not _who(1).motor.has_room(spot + Vector3.UP * 0.05, 1.8))
+	_check("every spawn point is free", bad.is_empty(), bad)
+	OS.kill(_children[0])
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.players.size() == 2:
+			break
+	await _wait(0.5)
+	var rest := await _ask(_client())
+	_check("a player who drops out disappears for everyone",
+			_net.roster.size() == 2 and rest.places.size() == 2 and rest.roster.size() == 2,
+			"%d here, %d there (%d)" % [_net.roster.size(), rest.places.size(), id])
+	await _finish()
+
+
+func _move() -> void:
+	await _start(47830, ["Ann"])
+	var id := _client()
+	_find_lane()
+	await _set_up({1: _lane + Vector3(18, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD})
+	await _wait(1.0)
+	var there := await _ask(id)
+	var gone := _who(id).global_position.x - _lane.x
+	_check("the host sees a client run", gone > 5.0, "%.1f m" % gone)
+	_check("running needs no corrections", there.corrections <= 1, there.corrections)
+	_bench.order.rpc_id(id, {})
+	_bench.order({"yaw": PI / 2, "move": FORWARD})
+	await _wait(0.6)
+	_bench.order({})
+	await _wait(0.7)
+	there = await _ask(id)
+	var off: float = (there.places[1] as Vector3).distance_to(_who(1).global_position)
+	_check("the client sees the host where it is", off < 0.05, "%.3f m off" % off)
+
+	# Every move and weapon at random. Prediction must agree with the host.
+	await _set_up({1: _lane + Vector3(18, 0, 0), id: _lane}, {1: GUN, id: SWORD})
+	_bench.order.rpc_id(id, {"random": 4})
+	await _wait(12.0)
+	_bench.order.rpc_id(id, {})
+	await _wait(1.0)
+	there = await _ask(id)
+	off = (there.places[id] as Vector3).distance_to(_who(id).motor.data.position)
+	_check("random play ends in the same place", off < 0.01, "%.4f m off" % off)
+	_check("random play rarely needs corrections", there.corrections < 12, "%d in 12 s" % there.corrections)
+	await _finish()
+
+
+func _guns() -> void:
+	await _start(47840, ["Ann"])
+	var id := _client()
+	_find_lane()
+	var near := _lane
+	var far := _lane + Vector3(16, 0, 0)
+
+	await _set_up({1: far, id: near}, {1: GUN, id: GUN})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
+	await _wait(0.5)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.4)
+	var there := await _ask(id)
+	var shots: int = _bench.seen.get("%d:fired" % id, 0)
+	_check("client rifle hurts the host", _who(1).health.current < 100.0, "%d shots, health %.0f" % [shots, _who(1).health.current])
+	_check("the client hears about each hit", there.hits >= shots - 1 and there.hits > 0, "%d of %d" % [there.hits, shots])
+	_check("the client sees the host's health", is_equal_approx(there.shown[1].health, _who(1).health.current), there.shown[1].health)
+	_check("own shots are shown once", there.seen.get("%d:fired" % id, 0) == shots, there.seen)
+
+	await _set_up({1: near, id: far}, {1: GUN, id: GUN})
+	_bench.order({"aim": id, "hold": FIRE, "steady": true})
+	await _wait(0.5)
+	_bench.order({"aim": id})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("host rifle hurts the client", there.shown[id].health < 100.0 and there.hurt > 0,
+			"health %.0f, hurt %d times" % [there.shown[id].health, there.hurt])
+	_check("the client sees the host shoot", there.seen.get("1:fired", 0) == _bench.seen.get("1:fired", -1), there.seen.get("1:fired", 0))
+
+	# A kill, the score and coming back.
+	await _set_up({1: far, id: near}, {1: GUN, id: GUN})
+	_who(1).health.current = 15.0
+	var deaths: int = _net.roster[1].deaths
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
+	await _wait(0.6)
+	_bench.order.rpc_id(id, {})
+	there = await _ask(id)
+	_check("a kill counts", _net.roster[id].kills >= 1 and _net.roster[1].deaths == deaths + 1 and there.kills == 1,
+			"%s, seen by client %d" % [_net.roster, there.kills])
+	_check("dead players stay down", not _who(1).health.is_alive(), _who(1).health.current)
+	await _wait(2.3)
+	_check("and come back", _who(1).health.current == 100.0, _who(1).health.current)
+	there = await _ask(id)
+	_check("for the client too", there.shown[1].health == 100.0 and there.roster[id].kills == _net.roster[id].kills, there.roster)
+
+	# The client dies and must return on its own screen as well.
+	await _set_up({1: near, id: far}, {1: GUN, id: GUN})
+	_who(id).health.apply_damage(200.0)
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("the client knows it died", there.shown[id].health <= 0.0, there.shown[id].health)
+	await _wait(2.3)
+	_bench.order.rpc_id(id, {"yaw": 0.0, "move": FORWARD})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("and can move after coming back", there.shown[id].health == 100.0
+			and (there.places[id] as Vector3).distance_to(_who(id).global_position) < 1.5, there.places[id])
+
+	# Bow and launcher. The bow fires on release.
+	await _set_up({1: far - Vector3(4, 0, 0), id: near}, {1: GUN, id: BOW})
+	for i: int in 3:
+		_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "raise": 0.02})
+		await _wait(1.3)
+		_bench.order.rpc_id(id, {"aim": 1, "raise": 0.02})
+		await _wait(0.5)
+	there = await _ask(id)
+	_check("client arrows hit", there.hits >= 2, "%d hits, %d kills" % [there.hits, there.kills])
+	await _set_up({1: near + Vector3(9, 0, 0), id: near}, {1: GUN, id: LAUNCHER})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "raise": 0.06})
+	await _wait(2.5)
+	_bench.order.rpc_id(id, {})
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("client grenades hit", there.hits > 0, "health %.0f, %d hits" % [_who(1).health.current, there.hits])
+	_check("explosions show for both", there.seen.get("%d:projectile_hit" % id, 0) > 0 and _bench.seen.get("%d:projectile_hit" % id, 0) > 0, there.seen)
+
+	# Blink and hover.
+	await _set_up({1: far, id: near}, {1: GUN, id: GUN})
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD, "tap": DASH})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("client blinks", _bench.seen.get("%d:blinked" % id, 0) == 1 and there.corrections <= 1,
+			"%s, %d corrections" % [_bench.seen, there.corrections])
+	await _finish()
+
+
+func _sword() -> void:
+	await _start(47850, ["Ann"])
+	var id := _client()
+	_find_lane()
+	await _set_up({1: _lane + Vector3(1.8, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE})
+	await _wait(0.4)
+	_bench.order.rpc_id(id, {})
+	await _wait(0.6)
+	var there := await _ask(id)
+	_check("client sword hits once per swing", there.hits == _bench.seen.get("%d:melee_hit" % id, 0) and there.hits > 0
+			and there.hits <= there.seen.get("%d:swung" % id, 0), "%d hits, health %.0f" % [there.hits, _who(1).health.current])
+
+	# Blocking works both ways round.
+	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: GUN})
+	_bench.order({"aim": id, "hold": BLOCK})
+	await _wait(0.3)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("the host's block stops the client's bullets", _who(1).health.current == 100.0
+			and there.seen.get("1:bullet_blocked", 0) > 0 and there.shown[1].blocking,
+			"health %.0f, %d blocked" % [_who(1).health.current, there.seen.get("1:bullet_blocked", 0)])
+	await _set_up({1: _lane, id: _lane + Vector3(12, 0, 0)}, {1: GUN, id: SWORD})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK})
+	await _wait(0.4)
+	_bench.order({"aim": id, "hold": FIRE, "steady": true})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("the client's block stops the host's bullets", _who(id).health.current == 100.0
+			and there.seen.get("%d:bullet_blocked" % id, 0) > 0,
+			"health %.0f, client saw %d" % [_who(id).health.current, there.seen.get("%d:bullet_blocked" % id, 0)])
+
+	# Arrows and grenades come back, whoever blocks.
+	for kit: int in [BOW, LAUNCHER]:
+		var name := "arrow" if kit == BOW else "grenade"
+		var away := 12.0 if kit == BOW else 7.0
+		for blocker: int in [1, id]:
+			var shooter := id if blocker == 1 else 1
+			await _set_up({shooter: _lane + Vector3(away, 0, 0), blocker: _lane}, {shooter: kit, blocker: SWORD})
+			_bench.order.rpc_id(blocker, {"aim": shooter, "hold": BLOCK})
+			_bench.order.rpc_id(shooter, {"aim": blocker, "hold": FIRE, "raise": 0.02 if kit == BOW else 0.05})
+			await _wait(1.0 if kit == BOW else 0.2)
+			_bench.order.rpc_id(shooter, {"aim": blocker})
+			await _wait(1.6)
+			there = await _ask(id)
+			var marks: int = there.hits if blocker == id else _bench.seen.get("1:projectile_hit", 0)
+			_check("%s blocks an %s and it hits the shooter" % ["host" if blocker == 1 else "client", name],
+					_who(blocker).health.current == 100.0 and _who(shooter).health.current < 100.0 and marks > 0,
+					"blocker %.0f, shooter %.0f, %d marks" % [_who(blocker).health.current, _who(shooter).health.current, marks])
+
+	# Dash, and a grapple onto an enemy: ids differ between computers.
+	await _set_up({1: _lane + Vector3(14, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": GRAPPLE})
+	await _wait(0.25)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(1.0)
+	there = await _ask(id)
+	var gap := _who(id).global_position.distance_to(_who(1).global_position)
+	_check("client grapples to the host", gap < 5.0 and there.seen.get("%d:grapple_hit" % id, 0) == 1, "%.1f m away, %s" % [gap, there.seen])
+	_check("grapple needs few corrections", there.corrections <= 3, there.corrections)
+	await _set_up({1: _lane + Vector3(14, 0, 3), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order({"yaw": PI / 2, "move": FORWARD, "tap": DASH})
+	await _wait(0.4)
+	_bench.order({})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("the client sees the host dash", there.seen.get("1:dashed", 0) == 1, there.seen)
+	await _finish()
+
+
+## Uneven Wi-Fi: 20 to 50 ms each way and 5% of packets lost.
+func _bad() -> void:
+	await _start(47860, ["Ann"])
+	var id := _client()
+	_find_lane()
+	_net.match_.fake_delay = Vector2(0.02, 0.05)
+	_net.match_.fake_loss = 0.05
+	_bench.bad_connection.rpc_id(id, Vector2(0.02, 0.05), 0.05)
+	await _wait(1.5)
+	await _set_up({1: _lane + Vector3(14, 0, 0), id: _lane}, {1: GUN, id: GUN})
+	# The host runs side to side. The client aims at what it sees, with no lead.
+	_bench.order({"yaw": PI / 2, "strafe": 40})
+	await _wait(0.5)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
+	await _wait(0.7)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.5)
+	var there := await _ask(id)
+	var shots: int = _bench.seen.get("%d:fired" % id, 0)
+	_check("aiming at what you see hits a runner", there.hits >= roundi(shots * 0.7) and shots > 3,
+			"%d of %d shots, %.1f ticks behind" % [there.hits, shots, there.view_delay])
+	_check("others move smoothly", there.worst_step < 0.6, "largest step %.2f m" % there.worst_step)
+	await _set_up({1: _lane + Vector3(18, 0, 0), id: _lane}, {1: GUN, id: SWORD})
+	_bench.order.rpc_id(id, {"random": 9})
+	await _wait(10.0)
+	_bench.order.rpc_id(id, {})
+	await _wait(1.5)
+	there = await _ask(id)
+	var off: float = (there.places[id] as Vector3).distance_to(_who(id).motor.data.position)
+	_check("a bad connection still ends in the same place", off < 0.01, "%.4f m off, %d corrections" % [off, there.corrections])
+	await _finish()
+
+
+## Eight players fighting at random.
+func _many() -> void:
+	await _start(47870, ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus"])
+	var ids: Array = _net.match_.players.keys()
+	for i: int in ids.size():
+		_bench.order.rpc_id(ids[i], {"random": 20 + i, "aim": ids[(i + 1) % ids.size()]})
+	var slowest := 0
+	var total := 0
+	for i: int in 900:
+		await physics_frame
+		var took: int = _net.match_.tick_usec
+		slowest = maxi(slowest, took)
+		total += took
+	for id: int in ids:
+		_bench.order.rpc_id(id, {})
+	await _wait(3.0)
+	var worst := 0.0
+	for id: int in ids.slice(1):
+		var there := await _ask(id)
+		for other: int in ids:
+			worst = maxf(worst, (there.places[other] as Vector3).distance_to(_who(other).motor.data.position))
+	_check("all eight agree after a fight", worst < 0.05, "%.3f m at most" % worst)
+	var kills := 0
+	for id: int in ids:
+		kills += _net.roster[id].deaths
+	_check("the host keeps up", total / 900 < 4000, "ticks take %.1f ms, slowest %.1f, %d deaths" % [
+			total / 900000.0, slowest / 1000.0, kills])
+	_check("packets fit in one piece", _net.match_.largest_packet < 1390, "%d bytes" % _net.match_.largest_packet)
+	await _finish()

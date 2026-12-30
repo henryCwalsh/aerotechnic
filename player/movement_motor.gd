@@ -69,6 +69,21 @@ func restore(saved: MoveData) -> void:
 	set_body_height(data.body_height)
 
 
+## Moves the body so that others can already hit it there within this tick. The
+## physics engine would otherwise wait for its next step. Leaves the state alone.
+func place_now(position: Vector3, height: float) -> void:
+	var body := _body.get_rid()
+	var space := _body.get_world_3d().space
+	PhysicsServer3D.body_set_space(body, RID())
+	_capsule.height = height
+	_collider.position.y = height * 0.5
+	_body.global_position = position
+	_body.force_update_transform()
+	_collider.force_update_transform()
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, _body.global_transform)
+	PhysicsServer3D.body_set_space(body, space)
+
+
 func teleport(position: Vector3) -> void:
 	var fresh := MoveData.new()
 	fresh.position = position

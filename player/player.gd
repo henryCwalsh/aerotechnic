@@ -10,6 +10,8 @@ var motor: MovementMotor
 var previous_position: Vector3
 var previous_recoil: Vector2
 var current_tick: int = 0
+## How far the picture is behind a correction from the host. Fades out.
+var view_error: Vector3 = Vector3.ZERO
 var _spawn: Vector3
 
 @onready var input: PlayerInput = $PlayerInput
@@ -41,11 +43,19 @@ func _physics_process(_delta: float) -> void:
 func simulate_tick(command: InputCommand) -> void:
 	previous_position = global_position
 	previous_recoil = weapons.data.recoil
+	if not health.is_alive():
+		current_tick += 1
+		return
 	abilities.simulate(command)
 	motor.simulate(command)
 	stamina.simulate()
 	weapons.simulate(command)
 	current_tick += 1
+
+
+func respawn_at(point: Vector3) -> void:
+	_spawn = point
+	respawn()
 
 
 func respawn() -> void:

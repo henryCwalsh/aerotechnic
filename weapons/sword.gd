@@ -36,17 +36,22 @@ func put_away(data: WeaponData) -> void:
 
 ## Called when a bullet reaches the player. True if the block stops it.
 func try_block_bullet(holder: WeaponHolder, from: Vector3) -> bool:
-	var data := holder.data
-	if not data.blocking:
-		return false
-	var facing := Basis(Vector3.UP, data.facing_yaw) * Vector3.FORWARD
-	var to_shooter := (from - holder.motor.eye_position()).normalized()
-	if facing.dot(to_shooter) < cos(deg_to_rad(tuning.block_arc_degrees * 0.5)):
+	if not is_covered(holder, from):
 		return false
 	# The bullet that empties stamina is still stopped, but it breaks the block.
 	_spend(holder, tuning.stamina_per_bullet)
 	holder.bullet_blocked.emit()
 	return true
+
+
+## True if a raised block faces this point.
+func is_covered(holder: WeaponHolder, from: Vector3) -> bool:
+	var data := holder.data
+	if not data.blocking:
+		return false
+	var facing := Basis(Vector3.UP, data.facing_yaw) * Vector3.FORWARD
+	var to_shooter := (from - holder.motor.eye_position()).normalized()
+	return facing.dot(to_shooter) >= cos(deg_to_rad(tuning.block_arc_degrees * 0.5))
 
 
 func _update_block(holder: WeaponHolder, command: InputCommand) -> void:
@@ -103,4 +108,5 @@ func _strike(holder: WeaponHolder, command: InputCommand) -> void:
 		hit.position = middle
 		hit.damage = health.apply_damage(tuning.damage)
 		hit.killed = not health.is_alive()
-		holder.melee_hit.emit(hit)
+		if health.authority:
+			holder.melee_hit.emit(hit)

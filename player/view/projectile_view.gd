@@ -58,7 +58,8 @@ func _add(projectile: ProjectileData) -> void:
 	_shown[projectile.id] = model
 	_starts[projectile.id] = projectile.previous_position
 	var weapon := _arrow.global_position if is_arrow else _muzzle.global_position
-	_offsets[projectile.id] = weapon - global_position
+	# A deflected one starts where it was blocked, not at the bow or launcher.
+	_offsets[projectile.id] = Vector3.ZERO if projectile.deflected else weapon - global_position
 
 
 func _on_hit(hit: ProjectileHit) -> void:

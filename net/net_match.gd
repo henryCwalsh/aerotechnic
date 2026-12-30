@@ -1,0 +1,600 @@
+class_name NetMatch
+extends Node
+## Runs a match. The host simulates everyone from their input commands. Each
+## other computer runs its own player ahead at once, then corrects it if the
+## host saw something else, and shows everybody else slightly in the past.
+##
+## Shots are fair because the host moves everyone back to where the shooter
+## saw them before it checks a hit.
+
+signal respawned
+
+const PLAYER: PackedScene = preload("res://player/player.tscn")
+const RESPAWN_TIME: float = 2.0
+const FALL_LIMIT: float = -20.0
+## Each packet repeats the last commands, so a lost one does no harm.
+const COMMANDS_PER_PACKET: int = 10
+## Commands a client may be behind before the host catches up.
+const QUEUE_START: int = 2
+const QUEUE_LONG: int = 5
+## How far back in time a shot may count, in ticks.
+const MOST_REWIND: int = 30
+## Older commands are given up when the connection stalls.
+const MOST_UNANSWERED: int = 90
+const MOST_BYTES: int = 1 << 18
+const LEAST_DELAY: float = 2.0
+const MOST_DELAY: float = 14.0
+## Corrections further than this are shown at once, like a respawn.
+const JUMP_DISTANCE: float = 3.0
+const SPAWNS: Array[Vector3] = [
+	Vector3(0, 0.05, 29), Vector3(0, 0.05, -29), Vector3(21, 0.05, 27), Vector3(-15, 0.05, -27),
+	Vector3(-15, 0.05, 27), Vector3(21, 0.05, -27), Vector3(21, 0.05, 0), Vector3(-13, 0.05, 0)]
+
+## Signals the host passes on, as [component, signal].
+const EVENTS: Array[Array] = [
+	[&"weapons", &"fired"], [&"weapons", &"reload_started"], [&"weapons", &"reload_finished"],
+	[&"weapons", &"kit_swapped"], [&"weapons", &"swung"], [&"weapons", &"melee_hit"],
+	[&"weapons", &"bullet_blocked"], [&"weapons", &"block_broken"], [&"weapons", &"bow_drawn"],
+	[&"weapons", &"projectile_launched"], [&"weapons", &"projectile_hit"], [&"weapons", &"grenade_bounced"],
+	[&"abilities", &"dashed"], [&"abilities", &"grapple_fired"], [&"abilities", &"grapple_hit"],
+	[&"abilities", &"grapple_missed"], [&"abilities", &"blinked"], [&"weapons", &"hit_confirmed"]]
+const HIT_CONFIRMED: int = 17
+const MELEE_HIT: int = 5
+
+## What others need to draw a player, as [component data, variables].
+const SHOWN: Array[Array] = [
+	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded"]],
+	[&"weapons", [&"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"blocking", &"facing_yaw",
+		&"swing_tick", &"draw_ticks", &"nock_ticks", &"projectiles"]],
+	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
+		&"grapple_point", &"grapple_enemy", &"wall_normal"]]]
+
+## For testing bad connections: extra delay in seconds, and share of packets lost.
+var fake_delay: Vector2 = Vector2.ZERO
+var fake_loss: float = 0.0
+## How often this computer's prediction had to be corrected.
+var corrections: int = 0
+## The biggest packet sent, in bytes. Above about 1390 they are split up.
+var largest_packet: int = 0
+## How long the host's last tick took.
+var tick_usec: int = 0
+
+var local: Player
+var local_id: int = 0
+var players: Dictionary[int, Player] = {}
+var running: bool = false
+var tick: int = 0
+
+# Host.
+var _clients: Dictionary[int, ClientInput] = {}
+var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height]}.
+var _dead: Dictionary[int, int] = {}  # Peer id to ticks until respawn.
+var _killers: Dictionary[int, int] = {}
+var _acting: int = 0
+var _outbox: Array = []
+
+# Clients.
+var _commands: Array[Array] = []  # [command, view tick], oldest first.
+var _predicted: Dictionary[int, Array] = {}
+var _snapshots: Array[Dictionary] = []
+var _newest_own: Array = []
+var _answered: int = -1  ## The last command the host has answered.
+var _offsets: Array[int] = []
+var _clock: int = 0
+var _view_tick: float = -1.0
+var _waiting_events: Array = []
+var _looks: Dictionary[int, Array] = {}  # Peer id to [yaw and pitch before, now].
+
+
+class ClientInput:
+	extends RefCounted
+	var queue: Dictionary[int, Array] = {}
+	var last_tick: int = -1
+	var flowing: bool = false
+	## Stops a cheater from sending more ticks than time allows.
+	var credit: float = 0.0
+
+
+func _ready() -> void:
+	# Before the views, which read what happened this tick.
+	process_physics_priority = -10
+	process_priority = -10
+
+
+## Called by the map once it is loaded.
+func begin(own_player: Player) -> void:
+	end()
+	running = true
+	local = own_player
+	local_id = multiplayer.get_unique_id()
+	_register(local_id, local)
+	if Net.is_host():
+		_place_at_spawn(local_id)
+	else:
+		_ready_to_play.rpc_id(1)
+
+
+func end() -> void:
+	running = false
+	local = null
+	players.clear()
+	NetState.peer_of.clear()
+	NetState.instance_of.clear()
+	for store: Variant in [_clients, _past, _dead, _killers, _outbox, _commands, _predicted, _snapshots,
+			_newest_own, _offsets, _waiting_events, _looks]:
+		store.clear()
+	tick = 0
+	_clock = 0
+	_view_tick = -1.0
+	_answered = -1
+	corrections = 0
+
+
+func remove_player(id: int) -> void:
+	var player: Player = players.get(id)
+	players.erase(id)
+	for store: Dictionary in [_clients, _past, _dead, _killers, _looks]:
+		store.erase(id)
+	if player and player != local:
+		NetState.peer_of.erase(player.get_instance_id())
+		player.queue_free()
+	NetState.instance_of.erase(id)
+
+
+## Seconds until you are back, or 0 while alive.
+func respawn_wait() -> float:
+	return _dead.get(local_id, 0) * Ticks.DELTA
+
+
+func _physics_process(_delta: float) -> void:
+	if not running or not is_instance_valid(local):
+		return
+	if Net.is_host():
+		_host_tick()
+	else:
+		_client_tick()
+
+
+func _process(_delta: float) -> void:
+	if not running:
+		return
+	# Heads turn smoothly between ticks.
+	var share := Engine.get_physics_interpolation_fraction()
+	for id: int in _looks:
+		var look: Array = _looks[id]
+		var before: Vector2 = look[0]
+		var now: Vector2 = look[1]
+		players[id].input.yaw = lerp_angle(before.x, now.x, share)
+		players[id].input.pitch = lerpf(before.y, now.y, share)
+
+
+# --- Players ---
+
+func _register(id: int, player: Player) -> void:
+	players[id] = player
+	NetState.peer_of[player.get_instance_id()] = id
+	NetState.instance_of[id] = player.get_instance_id()
+	player.set_physics_process(false)
+	player.health.authority = Net.is_host()
+	if Net.is_host():
+		_past[id] = {}
+		player.health.died.connect(_on_died.bind(id))
+		for i: int in EVENTS.size():
+			var sender: Object = player.get(EVENTS[i][0])
+			sender.connect(EVENTS[i][1], func(argument: Variant = null) -> void: _on_event(id, i, argument))
+
+
+func _add_player(id: int) -> void:
+	var player := PLAYER.instantiate() as Player
+	player.name = "Player%d" % id
+	RemotePlayer.dress(player, id)
+	player.position = Vector3(0, -50, 0)
+	local.get_parent().add_child(player)
+	player.input.set_process_unhandled_input(false)
+	_looks[id] = [Vector2.ZERO, Vector2.ZERO]
+	_register(id, player)
+
+
+func _spawn_point(for_id: int) -> Vector3:
+	var best := SPAWNS[0]
+	var best_distance := -1.0
+	for spot: Vector3 in SPAWNS:
+		var nearest := 1000.0
+		for id: int in players:
+			if id != for_id and players[id].health.is_alive():
+				nearest = minf(nearest, spot.distance_to(players[id].motor.data.position))
+		if nearest > best_distance:
+			best = spot
+			best_distance = nearest
+	return best
+
+
+func _place_at_spawn(id: int) -> void:
+	var player := players[id]
+	player.respawn_at(_spawn_point(id))
+	player.collision_layer = 2
+	_past[id].clear()
+	# Face the middle of the map.
+	var to_middle := -player.global_position
+	var yaw := atan2(-to_middle.x, -to_middle.z)
+	if id == local_id:
+		_face(yaw)
+	else:
+		_looks[id] = [Vector2(yaw, 0), Vector2(yaw, 0)]
+		_face.rpc_id(id, yaw)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _face(yaw: float) -> void:
+	if local:
+		local.input.yaw = yaw
+		local.input.pitch = 0.0
+		respawned.emit()
+
+
+# --- Host ---
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ready_to_play() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if running and Net.is_host() and Net.roster.has(id) and not players.has(id):
+		_add_player(id)
+		_clients[id] = ClientInput.new()
+		_place_at_spawn(id)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _receive_commands(bytes: PackedByteArray) -> void:
+	var client: ClientInput = _clients.get(multiplayer.get_remote_sender_id())
+	if client == null or bytes.size() % NetState.COMMAND_SIZE != 0 or bytes.size() > NetState.COMMAND_SIZE * 32:
+		return
+	var buffer := StreamPeerBuffer.new()
+	buffer.data_array = bytes
+	for i: int in bytes.size() / NetState.COMMAND_SIZE:
+		var sent := NetState.read_command(buffer)
+		if sent.is_empty():
+			continue
+		var number := (sent[0] as InputCommand).tick
+		if number > client.last_tick and client.queue.size() < 64:
+			client.queue[number] = sent
+
+
+func _host_tick() -> void:
+	tick += 1
+	var started := Time.get_ticks_usec()
+	for id: int in _clients:
+		_run_client(id, _clients[id])
+	_acting = local_id
+	local.simulate_tick(local.input.sample(local.current_tick))
+	_acting = 0
+	for id: int in players:
+		var player := players[id]
+		if player.health.is_alive() and player.global_position.y < FALL_LIMIT:
+			player.health.apply_damage(10000.0)
+		_past[id][tick] = [player.motor.data.position, player.motor.data.body_height]
+		_past[id].erase(tick - MOST_REWIND - 2)
+	_count_down_respawns()
+	_send_snapshots()
+	tick_usec = Time.get_ticks_usec() - started
+
+
+func _run_client(id: int, client: ClientInput) -> void:
+	var player := players[id]
+	var before := player.global_position
+	var recoil := player.weapons.data.recoil
+	client.credit = minf(client.credit + 1.0, 12.0)
+	if client.queue.size() >= QUEUE_START:
+		client.flowing = true
+	var runs := 1
+	if client.queue.size() > QUEUE_LONG:
+		runs = 2 if client.queue.size() < QUEUE_LONG * 2 else 4
+	var look: Array = _looks[id]
+	look[0] = look[1]
+	for i: int in runs:
+		if client.queue.is_empty():
+			client.flowing = false
+		if not client.flowing or client.credit < 1.0:
+			break
+		var numbers := client.queue.keys()
+		var number: int = numbers.min()
+		var sent: Array = client.queue[number]
+		client.queue.erase(number)
+		client.last_tick = number
+		client.credit -= 1.0
+		var command: InputCommand = sent[0]
+		_acting = id
+		_rewind(id, sent[1])
+		player.simulate_tick(command)
+		_undo_rewind(id)
+		look[1] = Vector2(command.yaw, command.pitch)
+	_acting = 0
+	player.previous_position = before
+	player.previous_recoil = recoil
+	if before.distance_to(player.global_position) > 8.0:
+		player.previous_position = player.global_position
+
+
+## Puts everyone else where this player saw them.
+func _rewind(shooter: int, view_tick: float) -> void:
+	var at := clampf(view_tick, tick - MOST_REWIND, tick - 1)
+	var early := floori(at)
+	for id: int in players:
+		if id == shooter or not players[id].health.is_alive():
+			continue
+		var a: Array = _past[id].get(early, [])
+		var b: Array = _past[id].get(early + 1, a)
+		if a.is_empty():
+			a = b
+		if not a.is_empty():
+			players[id].motor.place_now((a[0] as Vector3).lerp(b[0], at - early), a[1])
+
+
+func _undo_rewind(shooter: int) -> void:
+	for id: int in players:
+		if id != shooter:
+			var data := players[id].motor.data
+			players[id].motor.place_now(data.position, data.body_height)
+
+
+func _on_died(id: int) -> void:
+	if _dead.has(id):
+		return
+	_dead[id] = Ticks.from_seconds(RESPAWN_TIME)
+	_killers[id] = _acting
+	players[id].collision_layer = 0
+	# Not at once: it may have been this player's own grenade.
+	players[id].weapons.data.projectiles.clear.call_deferred()
+	Net.count_kill.call_deferred(_acting, id)
+
+
+func _count_down_respawns() -> void:
+	for id: int in _dead.keys():
+		_dead[id] -= 1
+		if _dead[id] <= 0:
+			_dead.erase(id)
+			_place_at_spawn(id)
+
+
+## Keeps what just happened, for the players who did not see it themselves.
+func _on_event(owner_id: int, event: int, argument: Variant) -> void:
+	if not running:
+		return
+	# Your own actions were already shown on your screen. The harm they did was not.
+	var expected := _acting == owner_id and event != MELEE_HIT and event != HIT_CONFIRMED
+	_outbox.append([owner_id, event, NetState.pack_event(argument), expected])
+	if _acting == owner_id and (argument is ShotResult or argument is ProjectileHit) and argument.damage > 0.0:
+		_outbox.append([owner_id, HIT_CONFIRMED, argument.killed, false])
+
+
+func _send_snapshots() -> void:
+	if _clients.is_empty():
+		_outbox.clear()
+		return
+	var everyone := {}
+	for id: int in players:
+		everyone[id] = _describe(id)
+	# The same for everybody, so it is only packed once.
+	var snapshot := _squeeze([tick, everyone])
+	for id: int in _clients:
+		var player := players[id]
+		_send(id, &"_receive_snapshot", snapshot)
+		_send(id, &"_receive_own", var_to_bytes([_clients[id].last_tick, NetState.save(player),
+				player.health.current, _dead.get(id, 0)]))
+		var news := _outbox.filter(func(one: Array) -> bool:
+			if one[0] == id:
+				return not one[3]
+			return one[1] != HIT_CONFIRMED)
+		if not news.is_empty():
+			_receive_events.rpc_id(id, var_to_bytes([tick, news]))
+	_outbox.clear()
+
+
+func _describe(id: int) -> Array:
+	var player := players[id]
+	var look := Vector2(player.input.yaw, player.input.pitch) if id == local_id else (_looks[id][1] as Vector2)
+	var values: Array = [look, player.health.current]
+	for part: Array in SHOWN:
+		var data: Object = player.get(part[0]).data
+		for name: StringName in part[1]:
+			values.append(NetState._to_wire(name, data.get(name)))
+	return values
+
+
+# --- Clients ---
+
+@rpc("authority", "call_remote", "unreliable")
+func _receive_snapshot(bytes: PackedByteArray) -> void:
+	if not running:
+		return
+	var sent := _unsqueeze(bytes)
+	var number: int = sent[0]
+	_offsets.append(number - _clock)
+	if _offsets.size() > 90:
+		_offsets.pop_front()
+	if _snapshots.any(func(one: Dictionary) -> bool: return one.tick == number):
+		return
+	_snapshots.append({"tick": number, "players": sent[1]})
+	_snapshots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick)
+	if number > tick:
+		tick = number
+
+
+## Only for this player: how the host sees them after their last command.
+@rpc("authority", "call_remote", "unreliable")
+func _receive_own(bytes: PackedByteArray) -> void:
+	if not running:
+		return
+	var own: Array = bytes_to_var(bytes)
+	if own[0] >= _answered:
+		_answered = own[0]
+		_newest_own = own
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_events(bytes: PackedByteArray) -> void:
+	if not running:
+		return
+	var sent: Array = bytes_to_var(bytes)
+	for event: Array in sent[1]:
+		if event[0] == local_id:
+			_replay_event(event)
+		else:
+			_waiting_events.append([sent[0], event])
+
+
+func _replay_event(event: Array) -> void:
+	var player: Player = players.get(event[0])
+	if player == null:
+		return
+	var source: Object = player.get(EVENTS[event[1]][0])
+	var name: StringName = EVENTS[event[1]][1]
+	if event[2] == null:
+		source.emit_signal(name)
+	else:
+		source.emit_signal(name, NetState.unpack_event(event[2]))
+
+
+func _client_tick() -> void:
+	_clock += 1
+	if _snapshots.is_empty():
+		# The host may still have been loading when this was first sent.
+		if _clock % Ticks.RATE == 0:
+			_ready_to_play.rpc_id(1)
+		return
+	if not _newest_own.is_empty():
+		_correct(_newest_own)
+		_newest_own = []
+	_advance_view()
+	_show_others()
+	while not _waiting_events.is_empty() and _waiting_events[0][0] <= _view_tick + 1.0:
+		_replay_event(_waiting_events.pop_front()[1])
+	var command := NetState.as_sent(local.input.sample(local.current_tick))
+	_commands.append([command, _view_tick])
+	if _commands.size() > MOST_UNANSWERED:
+		_commands.pop_front()
+	local.simulate_tick(command)
+	_predicted[command.tick] = NetState.save(local)
+	_send_commands()
+
+
+func _send_commands() -> void:
+	var buffer := StreamPeerBuffer.new()
+	for i: int in range(maxi(0, _commands.size() - COMMANDS_PER_PACKET), _commands.size()):
+		NetState.write_command(buffer, _commands[i][0], _commands[i][1])
+	_send(1, &"_receive_commands", buffer.data_array)
+
+
+## The host's word on your own player. If it differs from what was predicted for
+## the same command, start from there and run the newer commands again.
+func _correct(own: Array) -> void:
+	var done: int = own[0]
+	while not _commands.is_empty() and (_commands[0][0] as InputCommand).tick <= done:
+		_commands.pop_front()
+	var guess: Array = _predicted.get(done, [])
+	for number: int in _predicted.keys():
+		if number <= done:
+			_predicted.erase(number)
+	_dead[local_id] = own[3]
+	var was_alive := local.health.is_alive()
+	local.health.follow(own[2])
+	local.collision_layer = 2 if local.health.is_alive() else 0
+	if was_alive == local.health.is_alive() and not guess.is_empty() and NetState.same(guess, own[1]):
+		return
+	corrections += 1
+	var before := local.global_position
+	local.weapons.set_block_signals(true)
+	local.abilities.set_block_signals(true)
+	NetState.restore(local, own[1])
+	local.previous_position = local.global_position
+	local.current_tick = done + 1
+	for sent: Array in _commands:
+		local.simulate_tick(sent[0])
+		_predicted[(sent[0] as InputCommand).tick] = NetState.save(local)
+	local.weapons.set_block_signals(false)
+	local.abilities.set_block_signals(false)
+	var error := before - local.global_position
+	local.view_error = Vector3.ZERO if error.length() > JUMP_DISTANCE else local.view_error + error
+
+
+## Others are shown a little in the past, just enough to cover uneven arrival.
+func _advance_view() -> void:
+	var newest: int = _offsets.max()
+	var uneven := newest - int(_offsets.min())
+	var delay := clampf(LEAST_DELAY + uneven, LEAST_DELAY, MOST_DELAY)
+	var wanted := _clock + newest - delay
+	if _view_tick < 0.0 or absf(wanted - _view_tick) > 20.0:
+		_view_tick = wanted
+	else:
+		_view_tick += 1.0 + clampf((wanted - _view_tick) * 0.05, -0.15, 0.15)
+	while _snapshots.size() > 2 and _snapshots[1].tick <= _view_tick:
+		_snapshots.pop_front()
+
+
+func _show_others() -> void:
+	var early := _snapshots[0]
+	var late := _snapshots[1] if _snapshots.size() > 1 else early
+	var share := 0.0
+	if late.tick > early.tick:
+		share = clampf((_view_tick - early.tick) / float(late.tick - early.tick), 0.0, 1.0)
+	for id: int in players.keys():
+		if id != local_id and not Net.roster.has(id):
+			remove_player(id)
+	for id: int in early.players:
+		if id == local_id or not Net.roster.has(id):
+			continue
+		if not players.has(id):
+			_add_player(id)
+		_show(id, early.players[id], (late.players as Dictionary).get(id, early.players[id]), share)
+
+
+func _show(id: int, a: Array, b: Array, share: float) -> void:
+	var player := players[id]
+	var look: Array = _looks[id]
+	look[0] = look[1]
+	look[1] = Vector2(lerp_angle(a[0].x, b[0].x, share), lerpf(a[0].y, b[0].y, share))
+	var old_projectiles := {}
+	for one: ProjectileData in player.weapons.data.projectiles:
+		old_projectiles[one.id] = one.position
+	var i := 2
+	for part: Array in SHOWN:
+		var data: Object = player.get(part[0]).data
+		for name: StringName in part[1]:
+			NetState._from_wire(data, name, a[i])
+			i += 1
+	for one: ProjectileData in player.weapons.data.projectiles:
+		one.previous_position = old_projectiles.get(one.id, one.previous_position)
+	player.previous_recoil = player.weapons.data.recoil
+	var from: Vector3 = a[2]
+	var to: Vector3 = b[2]
+	var at := from.lerp(to, share) if from.distance_to(to) < 8.0 else from
+	player.previous_position = player.global_position if player.global_position.distance_to(at) < 8.0 else at
+	player.motor.data.position = at
+	player.motor.place_now(at, player.motor.data.body_height)
+	player.health.follow(a[1])
+	player.collision_layer = 2 if player.health.is_alive() else 0
+
+
+# --- Sending ---
+
+static func _squeeze(value: Array) -> PackedByteArray:
+	var bytes := var_to_bytes(value)
+	var packet := PackedByteArray([0, 0, 0, 0])
+	packet.encode_u32(0, bytes.size())
+	packet.append_array(bytes.compress(FileAccess.COMPRESSION_ZSTD))
+	return packet
+
+
+static func _unsqueeze(packet: PackedByteArray) -> Array:
+	var length := mini(packet.decode_u32(0), MOST_BYTES)
+	return bytes_to_var(packet.slice(4).decompress(length, FileAccess.COMPRESSION_ZSTD))
+
+
+func _send(to: int, method: StringName, bytes: PackedByteArray) -> void:
+	largest_packet = maxi(largest_packet, bytes.size())
+	if fake_loss > 0.0 and randf() < fake_loss:
+		return
+	if fake_delay.y > 0.0:
+		await get_tree().create_timer(randf_range(fake_delay.x, fake_delay.y)).timeout
+		if not running or (to != 1 and not _clients.has(to)):
+			return
+	rpc_id(to, method, bytes)

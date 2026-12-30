@@ -1,0 +1,198 @@
+class_name MultiplayerMenu
+extends Control
+## Host a game, or join one on the same Wi-Fi. Opens with M or Esc.
+
+const WIDTH: float = 420.0
+
+var _name: LineEdit
+var _address: LineEdit
+var _status: Label
+var _hint: Label
+var _panel: PanelContainer
+var _alone: VBoxContainer
+var _together: VBoxContainer
+var _games: VBoxContainer
+var _info: Label
+
+
+func _ready() -> void:
+	_hint = Label.new()
+	_hint.text = "M  Play with others"
+	_hint.modulate.a = 0.6
+	add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
+	_build()
+	Net.notice.connect(func(_text: String) -> void: _refresh())
+	Net.roster_changed.connect(_refresh)
+	Net.finder.changed.connect(_list_games)
+	_panel.hide()
+	_refresh()
+	# Say why a game ended, right after it did.
+	if not Net.is_online() and Net.last_notice:
+		open()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.physical_keycode in [KEY_M, KEY_ESCAPE]:
+		if _panel.visible:
+			close()
+		else:
+			open()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.is_pressed() and _panel.visible:
+		# A click beside the panel goes on to the map, which takes the mouse.
+		_hide_panel()
+
+
+func open() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_panel.show()
+	_hint.hide()
+	if not Net.is_online():
+		Net.finder.look()
+	_refresh()
+
+
+func close() -> void:
+	_hide_panel()
+	var player := (get_tree().get_first_node_in_group(&"local_player") as Player)
+	if player:
+		player.input.capture_mouse()
+
+
+func _hide_panel() -> void:
+	_panel.hide()
+	_hint.visible = not Net.is_online()
+	if not Net.is_online():
+		Net.finder.stop()
+
+
+func _build() -> void:
+	var middle := CenterContainer.new()
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(middle)
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel = PanelContainer.new()
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.07, 0.08, 0.1, 0.94)
+	back.set_corner_radius_all(8)
+	back.set_content_margin_all(22)
+	_panel.add_theme_stylebox_override(&"panel", back)
+	middle.add_child(_panel)
+	var rows := _column(_panel)
+	rows.custom_minimum_size.x = WIDTH
+	_text(rows, "Multiplayer", 26)
+
+	_alone = _column(rows)
+	_text(_alone, "Your name")
+	_name = _field(_alone, Net.player_name, "Name")
+	_name.max_length = 16
+	_button(_alone, "Host a game", func() -> void:
+		_save_name()
+		Net.host())
+	_text(_alone, "Games on your Wi-Fi")
+	_games = _column(_alone)
+	_text(_alone, "Or type the host's address")
+	var line := HBoxContainer.new()
+	_alone.add_child(line)
+	_address = _field(line, "", "192.168.0.10")
+	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_address.text_submitted.connect(func(_text_now: String) -> void: _join_typed())
+	_button(line, "Join", _join_typed)
+
+	_together = _column(rows)
+	_info = _text(_together, "")
+	_button(_together, "Back to the game", close)
+	_button(_together, "Leave", func() -> void: Net.leave())
+
+	_status = _text(rows, "")
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.modulate = Color(1.0, 0.85, 0.4)
+
+
+func _refresh() -> void:
+	_alone.visible = not Net.is_online()
+	_together.visible = Net.is_online()
+	_hint.visible = not Net.is_online() and not _panel.visible
+	_status.text = Net.last_notice
+	_status.visible = not Net.last_notice.is_empty()
+	if Net.is_host():
+		var addresses := NetFinder.local_addresses()
+		var typed := addresses[0] if not addresses.is_empty() else "this computer's address"
+		if Net.port != Net.PORT:
+			typed += ":%d" % Net.port
+		_info.text = "You are hosting. %d of %d players.\nOthers on your Wi-Fi press M and pick your game,\nor type  %s" % [
+				Net.roster.size(), Net.MAX_PLAYERS, typed]
+	elif Net.is_online():
+		_info.text = "In a game with %d players." % Net.roster.size()
+	_list_games()
+
+
+func _list_games() -> void:
+	for old: Node in _games.get_children():
+		old.queue_free()
+	if Net.finder.games.is_empty():
+		_text(_games, "Looking…").modulate.a = 0.6
+	for address: String in Net.finder.games:
+		var game: Dictionary = Net.finder.games[address]
+		var title := "%s's game   %d/%d" % [game.name, game.players, game.limit]
+		if game.protocol != Net.PROTOCOL:
+			title += "   (other version)"
+		_button(_games, title, func() -> void:
+			_save_name()
+			Net.join(address, game.port))
+
+
+func _join_typed() -> void:
+	var typed := _address.text.strip_edges()
+	if typed.is_empty():
+		return
+	_save_name()
+	var at_port := Net.PORT
+	if typed.count(":") == 1:
+		at_port = clampi(typed.get_slice(":", 1).to_int(), 1, 65535)
+		typed = typed.get_slice(":", 0)
+	Net.join(typed, at_port)
+
+
+func _save_name() -> void:
+	Net.set_player_name(_name.text)
+
+
+func _column(parent: Node) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 8)
+	parent.add_child(column)
+	return column
+
+
+func _text(parent: Node, text: String, font_size: int = 16) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override(&"font_size", font_size)
+	parent.add_child(label)
+	return label
+
+
+func _field(parent: Node, text: String, example: String) -> LineEdit:
+	var field := LineEdit.new()
+	field.text = text
+	field.placeholder_text = example
+	parent.add_child(field)
+	return field
+
+
+func _button(parent: Node, text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	for state: Array in [[&"normal", 0.2], [&"hover", 0.3], [&"pressed", 0.14]]:
+		var back := StyleBoxFlat.new()
+		back.bg_color = Color(state[1], state[1] * 1.15, state[1] * 1.4)
+		back.set_corner_radius_all(5)
+		back.set_content_margin_all(8)
+		button.add_theme_stylebox_override(state[0], back)
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button

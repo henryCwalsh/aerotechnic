@@ -20,6 +20,11 @@ extends Resource
 @export_range(0.0, 360.0) var block_arc_degrees: float = 120.0
 @export var stamina_per_second: float = 10.0
 @export var stamina_per_bullet: float = 8.0
+## Blocked arrows and grenades fly back the way they came at this share of their
+## speed. At 1 they retrace their path exactly.
+@export var deflect_speed_multiplier: float = 1.0
+## Slow ones, like a rolling grenade, are sent back at least this fast.
+@export var deflect_minimum_speed: float = 10.0
 ## Stamina needed to raise the block, so a broken block takes time to return.
 @export var stamina_to_raise: float = 20.0
 @export_range(0.0, 1.0) var block_speed_multiplier: float = 0.6

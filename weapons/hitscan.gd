@@ -20,7 +20,7 @@ static func fire(shooter: CollisionObject3D, from: Vector3, direction: Vector3,
 	var health := HealthComponent.of(hit.collider as Object)
 	if health == null or not health.is_alive():
 		return shot
-	if health.guard and health.guard.try_block_bullet(from):
+	if health.blocks(from):
 		shot.blocked = true
 		return shot
 	shot.damage = health.apply_damage(damage_at.call(from.distance_to(shot.to)))
