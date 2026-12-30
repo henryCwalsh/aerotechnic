@@ -12,7 +12,7 @@ const ARENA: String = "res://world/arena.tscn"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"abilitybar": _ability_bar, "dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "harpoon": _harpoon, "flow": _flow, "chaos": _chaos, "chase": _chase, "speedshot": _speed_shot}
+	return {"abilitybar": _ability_bar, "dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "harpoon": _harpoon, "flow": _flow, "chaos": _chaos, "chase": _chase, "speedshot": _speed_shot, "headon": _head_on}
 
 
 func _dash() -> void:
@@ -210,6 +210,7 @@ func _harpoon() -> void:
 	var ability := _player.abilities
 	var ready_count := [0]
 	ability.grapple_ready.connect(func() -> void: ready_count[0] += 1)
+	var pressed := _player.current_tick
 	var flight := _hook()
 	_check("flies about 100 m/s before it pulls", _state("Grapple") and flight >= 10 and flight <= 12, "%d ticks for 18 m" % flight)
 	var top := 0.0
@@ -221,12 +222,9 @@ func _harpoon() -> void:
 	_check("pulls at up to 30 m/s", top > 29.0 and top < 30.1, "%.1f m/s, %.2f s from press to arrival" % [top, ticks / 60.0])
 	_steps(5, NONE)
 	_check("reels in afterwards", ability.data.harpoon == stowed, ability.data.harpoon)
-	ticks += 5
-	while ability.data.grapple_cooldown_ticks > 0 and ticks < 500:
-		_step(NONE)
-		ticks += 1
-	_steps(30, NONE)
-	_check("2 s cooldown from firing, one ready signal", absi(ticks - 120) <= 2 and ready_count[0] == 1, "%.2f s, %d signals" % [ticks / 60.0, ready_count[0]])
+	_step(NONE, GRAPPLE, PI)
+	_check("no cooldown: fires again as soon as it is back, without the ready sound", ability.data.harpoon == AbilityData.Harpoon.FLYING
+			and ability.data.grapple_cooldown_ticks == 0 and ready_count[0] == 0, "%.2f s after the first" % ((_player.current_tick - pressed) / 60.0))
 
 	# Missing: out, back, and straight away usable again.
 	await _sword_flat()
@@ -567,3 +565,89 @@ func _on_wall() -> void:
 func _look_at(point: Vector3) -> Vector2:
 	var look := point - _player.motor.eye_position()
 	return Vector2(atan2(-look.x, -look.z), atan2(look.y, Vector2(look.x, look.z).length()))
+
+
+## Kicks off walls that are met nearly straight on. [degrees from head-on, kicks]
+func _head_on() -> void:
+	for case: Array in [[0.0, true], [20.0, true], [-30.0, true], [45.0, false], [70.0, false]]:
+		await _to_wall(12.0, 11.0, case[0])
+		var kicks := _count_kicks()
+		var hit := Vector3.ZERO
+		for i: int in 40:
+			_step(FORWARD, 0, deg_to_rad(case[0]))
+			if kicks[0] and hit == Vector3.ZERO:
+				hit = _player.motor.data.velocity
+		_check("%d degrees off -> kicks %s" % case, (kicks[0] > 0) == case[1] and (not case[1] or (hit.z > 6.0 and hit.y > 5.0)), "%d kicks, %s" % [kicks[0], hit])
+	await _to_wall(12.0, 8.0, 0.0)
+	var none := _count_kicks()
+	_steps(40, FORWARD)
+	_check("a plain running jump does not", none[0] == 0, none[0])
+	await _to_wall(12.0, 11.0, 0.0)
+	none = _count_kicks()
+	_steps(40, FORWARD, CROUCH)
+	_check("nor holding crouch", none[0] == 0, none[0])
+	# Only in reach at the top of the jump.
+	await _to_wall(2.4, 11.0, 0.0)
+	none = _count_kicks()
+	_steps(16, FORWARD)
+	_check("nor below a ledge you are rising to", none[0] == 0, none[0])
+	await _to_wall(2.0, 11.0, 0.0)
+	none = _count_kicks()
+	_steps(12, FORWARD)
+	_step(FORWARD, JUMP)
+	var highest := 0.0
+	for i: int in 30:
+		_step(FORWARD)
+		highest = maxf(highest, _player.global_position.y)
+	_check("a ledge in reach is climbed instead", none[0] == 0 and highest > 1.99 and _player.global_position.z < -2.6, "%d kicks, up to %.2f m" % [none[0], highest])
+	await _to_wall(12.0, 11.0, 0.0, false)
+	none = _count_kicks()
+	_steps(40, FORWARD)
+	_check("nor with the rifle", none[0] == 0, none[0])
+
+	# A dash straight into a wall, in the air and on the ground.
+	for height: float in [2.0, 0.0]:
+		await _to_wall(12.0, 0.0, 0.0)
+		_player.global_position.y = height + 0.02
+		_player.motor.data.position.y = height + 0.02
+		if height == 0.0:
+			_steps(10, NONE)
+		var kicks := _count_kicks()
+		_step(NONE, DASH)
+		var fastest := 0.0
+		for i: int in 30:
+			_step(NONE)
+			if kicks[0]:
+				fastest = maxf(fastest, _speed())
+		_check("a dash %s -> kicks %s" % ["in the air" if height else "on the ground", height > 0.0], (kicks[0] == 1) == (height > 0.0) and fastest < 14.0, "%d kicks, %.1f m/s" % [kicks[0], fastest])
+
+	# Between two walls: no ladder.
+	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -4), Vector3(40, 60, 1)), _box(Vector3(0, 0, 4), Vector3(40, 60, 1))], Vector3(0, 0.02, 0))
+	_draw_sword()
+	var count := _count_kicks()
+	_fly(Vector3(0, 7, -11))
+	var top := 0.0
+	while not _player.motor.data.grounded and _player.current_tick < 600:
+		_step(NONE)
+		top = maxf(top, _player.global_position.y)
+	_check("two kicks until you land", count[0] == 2 and top < 9.0, "%d kicks, up to %.1f m" % [count[0], top])
+
+
+func _to_wall(wall_height: float, speed: float, degrees: float, sword: bool = true) -> void:
+	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -3), Vector3(80, wall_height, 1))], Vector3(0, 0.02, 0))
+	if sword:
+		_draw_sword()
+	if speed > 0.0:
+		_fly(Vector3(0, 6, 0) + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(degrees)) * speed)
+
+
+func _fly(velocity: Vector3) -> void:
+	_player.motor.data.grounded = false
+	_player.motor.data.state = MovementMotor.StateId.AIR
+	_player.motor.data.velocity = velocity
+
+
+func _count_kicks() -> Array[int]:
+	var kicks: Array[int] = [0]
+	_player.abilities.wall_kicked.connect(func(_normal: Vector3) -> void: kicks[0] += 1)
+	return kicks

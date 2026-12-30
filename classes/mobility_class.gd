@@ -14,6 +14,8 @@ extends Resource
 
 @export_group("Sword moves")
 @export var wall_run: bool = true
+## Kicks off walls hit nearly head-on, with the sword out.
+@export var head_on_kick: bool = true
 ## Also works with the sniper rifle.
 @export var grapple: bool = true
 @export var speed_shot: bool = true

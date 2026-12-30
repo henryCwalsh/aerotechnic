@@ -469,6 +469,23 @@ func find_ledge(direction: Vector3) -> Vector3:
 	return target
 
 
+## Whether a wall touched in this flat direction ends low enough to climb or
+## clear, now or at the top of the current jump.
+func can_get_over(direction: Vector3) -> bool:
+	if find_ledge(direction) != Vector3.INF:
+		return true
+	var feet := _body.global_position
+	var up := maxf(data.velocity.y, 0.0)
+	var rise := Vector3.UP * up * up / (2.0 * tuning.gravity)
+	if _body.test_move(_body.global_transform, rise):
+		return false
+	_body.global_position = feet + rise
+	var over := (not _body.test_move(_body.global_transform, direction * tuning.mantle_reach)
+			or find_ledge(direction) != Vector3.INF)
+	_body.global_position = feet
+	return over
+
+
 ## Capsule contacts on a box edge report a tilted normal. This finds the real
 ## surface next to the contact, so edges do not bend your velocity.
 func _surface_normal(point: Vector3, contact: Vector3) -> Vector3:

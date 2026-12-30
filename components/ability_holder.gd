@@ -354,7 +354,23 @@ func react(next: int, before: Vector3, command: InputCommand) -> int:
 	elif mobility.wall_kick and next == MovementMotor.StateId.AIR:
 		_try_wall_kick(before)
 		_fade_burst()
+	elif mobility.head_on_kick and has_sword_moves() and not _motor.data.grounded:
+		if next == MovementMotor.StateId.DASH:
+			# Not at the full speed of the dash, just like when it ends.
+			before = data.dash_direction * data.dash_exit_speed
+		elif next != MovementMotor.StateId.AIR:
+			return next
+		if _is_head_on(before) and not command.is_held(InputCommand.Action.CROUCH) and _try_wall_kick(before):
+			data.hops_left = 0  # The katana times its own hops.
+			return MovementMotor.StateId.AIR
 	return next
+
+
+## Whether the wall just hit was met nearly straight on, with nothing to climb.
+func _is_head_on(before: Vector3) -> bool:
+	var into := -_motor.touched_wall
+	return (into != Vector3.ZERO and MovementMotor.flatten(before).normalized().dot(into) >= cos(deg_to_rad(sword_tuning.wall_kick_angle))
+			and not _motor.can_get_over(into))
 
 
 func _hop(before: Vector3) -> void:
@@ -376,17 +392,18 @@ func _hop(before: Vector3) -> void:
 	hopped.emit()
 
 
-func _try_wall_kick(before: Vector3) -> void:
+## True if it happened.
+func _try_wall_kick(before: Vector3) -> bool:
 	if _motor.touched_wall == Vector3.ZERO or data.wall_kick_cooldown_ticks > 0:
-		return
+		return false
 	if data.wall_kicks_used >= blast_tuning.kick_count:
-		return
+		return false
 	if MovementMotor.flatten(before).length() < blast_tuning.kick_min_travel_speed:
-		return
+		return false
 	var normal := _motor.find_wall(-_motor.touched_wall * 0.2)
 	var impact := -before.dot(normal)
 	if normal == Vector3.ZERO or impact < blast_tuning.kick_min_impact:
-		return
+		return false
 	var along := MovementMotor.flatten(before).slide(normal)
 	var arriving := MovementMotor.flatten(before).length()
 	var leaving := along + normal * maxf(impact, blast_tuning.kick_min_speed)
@@ -400,6 +417,7 @@ func _try_wall_kick(before: Vector3) -> void:
 	data.hops_left = blast_tuning.hop_count
 	data.wall_kick_cooldown_ticks = Ticks.from_seconds(blast_tuning.kick_cooldown)
 	wall_kicked.emit(normal)
+	return true
 
 
 ## Burst speed is a spike: it drains back to a comfortable speed in the air.
@@ -502,8 +520,9 @@ func _fly_harpoon() -> void:
 		data.harpoon_position = hook.point
 		data.harpoon = AbilityData.Harpoon.STUCK
 		# Only a hit costs the cooldown, and it counts from the shot.
-		data.grapple_cooldown_ticks = maxi(
-				1, Ticks.from_seconds(grapple_cooldown()) - data.harpoon_ticks)
+		if grapple_cooldown() > 0.0:
+			data.grapple_cooldown_ticks = maxi(
+					1, Ticks.from_seconds(grapple_cooldown()) - data.harpoon_ticks)
 		grapple_hit.emit()
 		return
 	data.harpoon_position += data.harpoon_direction * step

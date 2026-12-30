@@ -42,6 +42,12 @@ extends Resource
 ## Push away from the wall when you jump off. Jump height is the normal one.
 @export var wall_jump_push: float = 6.0
 
+@export_group("Wall kick")
+## Hitting a wall in the air within this many degrees of head-on kicks you off
+## it. Speeds and the number of kicks are in blast_movement_tuning.gd. Holding
+## crouch, or a ledge you could climb, stops it.
+@export_range(0.0, 60.0) var wall_kick_angle: float = 35.0
+
 @export_group("Grapple")
 @export var grapple_range: float = 22.0
 ## How fast the harpoon flies out. Slower gives enemies time to dodge it.
@@ -51,8 +57,9 @@ extends Resource
 ## How fast it pulls you.
 @export var grapple_speed: float = 30.0
 @export var grapple_acceleration: float = 90.0
-## Counted from firing. A miss costs nothing. Short while testing, was 4.5.
-@export var grapple_cooldown: float = 2.0
+## Counted from firing. A miss costs nothing. 0 is none: only the harpoon has
+## to come back first. Was 4.5, and later 2.
+@export var grapple_cooldown: float = 0.0
 @export var grapple_max_time: float = 1.6
 ## Aim help against enemies, as a radius around the crosshair.
 @export var grapple_enemy_assist: float = 0.6
