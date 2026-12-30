@@ -13,8 +13,8 @@ const ANKLE: float = 0.09
 const SPINE: float = 0.50
 const NECK_BELOW_TOP: float = 0.30
 const WAIST_ABOVE_HIPS: float = 0.07
-const HIP: Vector3 = Vector3(0.095, -0.01, 0.0)
-const SHOULDER: Vector3 = Vector3(0.185, 0.385, 0.0)
+const HIP: Vector3 = Vector3(0.104, -0.01, 0.0)
+const SHOULDER: Vector3 = Vector3(0.203, 0.385, 0.0)
 const STRIDE: float = 2.5
 ## How far a full lean takes the neck to the side, and how much the chest tips.
 const LEAN_REACH: float = 0.31
@@ -24,12 +24,29 @@ const CROUCH_HEIGHT: float = 1.0
 
 var height: float = STAND_HEIGHT
 
+# What the body is doing, set before animate(). All seen from the body.
+## The way of a dash, or zero.
+var dash: Vector3 = Vector3.ZERO
+## 1 while running along a wall on the right, -1 on the left.
+var wall: float = 0.0
+## Speed upwards.
+var rise: float = 0.0
+
 var _stride: float = 0.0
 ## Eased from 0 to 1.
 var _walking: float = 0.0
 var _low: float = 0.0
 var _sliding: float = 0.0
 var _in_air: float = 0.0
+var _dash: Vector3 = Vector3.ZERO
+var _wall: float = 0.0
+var _rise: float = 0.0
+## Sinks at the knees after a landing and springs back.
+var _dip: float = 0.0
+var _dip_speed: float = 0.0
+## Jolts back when hit.
+var _jolt: float = 0.0
+var _time: float = 0.0
 var _lean: float = 0.0
 var _pace: Vector3 = Vector3.ZERO  # Smoothed.
 var _cloth: ShaderMaterial
@@ -72,6 +89,16 @@ func paint(color: Color, flash: float) -> void:
 func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, sliding: bool, pitch: float,
 		lean: float = 0.0) -> void:
 	_lean = lean
+	_time += delta
+	if on_foot and _rise < -2.0 and rise > _rise + 2.0:
+		_dip_speed -= clampf(-_rise * 0.16, 0.0, 1.7)
+	_rise = rise if on_foot else lerpf(_rise, rise, 1.0 - exp(-14.0 * delta))
+	_dash = _dash.lerp(dash, 1.0 - exp(-(26.0 if dash != Vector3.ZERO else 9.0) * delta))
+	_wall = _ease(_wall, wall, 11.0, delta)
+	_jolt = _ease(_jolt, 0.0, 9.0, delta)
+	var step := minf(delta, 1.0 / 60.0)
+	_dip_speed += (-190.0 * _dip - 19.0 * _dip_speed) * step
+	_dip = clampf(_dip + _dip_speed * step, -0.16, 0.02)
 	_pace = _pace.lerp(pace, 1.0 - exp(-12.0 * delta))
 	height = _ease(height, wanted_height, 13.0, delta)
 	_low = clampf(inverse_lerp(STAND_HEIGHT, CROUCH_HEIGHT, height), 0.0, 1.0)
@@ -80,6 +107,56 @@ func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, s
 	_walking = _ease(_walking, clampf(pace.length() / 6.0, 0.0, 1.0) if on_foot and not sliding else 0.0, 12.0, delta)
 	_stride = fposmod(_stride + pace.length() * delta / lerpf(STRIDE, STRIDE * 0.6, _low), 1.0)
 	_pose(pitch)
+
+
+## Someone hit this body.
+func jolt() -> void:
+	_jolt = 1.0
+
+
+## Neck, head, shoulders and hips, in the world. The right one comes first.
+func joints() -> PackedVector3Array:
+	var chest: Transform3D = (_parts["Torso"] as Node3D).global_transform
+	var hips: Transform3D = (_parts["Pelvis"] as Node3D).global_transform
+	var points := PackedVector3Array([chest * Vector3(0, SPINE, 0), (_parts["Head"] as Node3D).global_transform * Vector3(0, 0.15, 0)])
+	for side: int in [1, -1]:
+		points.append(chest * Vector3(SHOULDER.x * side, SHOULDER.y, SHOULDER.z))
+	for side: int in [1, -1]:
+		points.append(hips * Vector3(HIP.x * side, HIP.y, HIP.z))
+	return points
+
+
+## Knees, then feet, in the world.
+func legs() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for part: String in ["Shin1", "Shin-1", "Foot1", "Foot-1"]:
+		points.append((_parts[part] as Node3D).global_position)
+	return points
+
+
+## Puts every part where a fallen body has it. Pairs have the right one first.
+func lie(neck: Vector3, head: Vector3, shoulders: PackedVector3Array, hips: PackedVector3Array,
+		knees: PackedVector3Array, feet: PackedVector3Array) -> void:
+	var middle := (hips[0] + hips[1]) * 0.5
+	var up := (neck - middle).normalized()
+	var right := (shoulders[0] - shoulders[1])
+	right = (right - up * up.dot(right)).normalized()
+	var chest := Basis(right, up, right.cross(up))
+	(_parts["Torso"] as Node3D).global_transform = Transform3D(chest, neck - up * SPINE)
+	var skull := (head - neck).normalized()
+	var ear := (right - skull * skull.dot(right)).normalized()
+	(_parts["Head"] as Node3D).global_transform = Transform3D(Basis(ear, skull, ear.cross(skull)), neck)
+	var across := (hips[0] - hips[1])
+	across = (across - up * up.dot(across)).normalized()
+	(_parts["Pelvis"] as Node3D).global_transform = Transform3D(Basis(across, up, across.cross(up)), middle)
+	var ahead := -across.cross(up)
+	for i: int in 2:
+		var side := 1 if i == 0 else -1
+		(_parts["Thigh%d" % side] as Node3D).global_transform = _limb(hips[i], knees[i], ahead, side, 1.0)
+		var shin := _limb(knees[i], feet[i], ahead, side, 1.0)
+		(_parts["Shin%d" % side] as Node3D).global_transform = shin
+		# The toes fall forwards.
+		(_parts["Foot%d" % side] as Node3D).global_transform = Transform3D(shin.basis * Basis(Vector3.RIGHT, -0.5), feet[i])
 
 
 ## Where the elbows are, in the world. Call after animate.
@@ -97,11 +174,14 @@ func show_upper_arms(on: bool) -> void:
 
 
 func _pose(pitch: float) -> void:
-	var bob := 0.035 * _walking * cos(_stride * TAU * 2.0)
+	var bob := 0.035 * _walking * cos(_stride * TAU * 2.0) + 0.004 * sin(_time * 1.8) + _dip
 	# Bends at the hips to get low, and leans into a run.
 	var bend := deg_to_rad(42.0) * _low * (1.0 - _sliding) - deg_to_rad(24.0) * _sliding
-	bend += deg_to_rad(9.0) * _walking * clampf(-_pace.z / 6.0, -0.6, 1.4) - 0.18 * pitch
+	bend += deg_to_rad(10.0) * _walking * clampf(-_pace.z / 6.0, -0.6, 1.6) - 0.18 * pitch
+	bend += deg_to_rad(11.0) * _in_air * clampf(-_pace.z / 8.0, -0.8, 1.6) * (1.0 - _sliding)
+	bend += -deg_to_rad(34.0) * _dash.z - deg_to_rad(14.0) * _jolt - 1.6 * _dip
 	var sideways := -deg_to_rad(6.0) * _walking * clampf(_pace.x / 6.0, -1.0, 1.0) - LEAN_ANGLE * _lean
+	sideways += deg_to_rad(17.0) * _wall - deg_to_rad(26.0) * _dash.x
 	var twist := 0.10 * sin(_stride * TAU) * _walking
 	var chest := Basis.from_euler(Vector3(-bend, twist * 0.4, sideways))
 	var neck := Vector3(LEAN_REACH * _lean, height - NECK_BELOW_TOP + bob - 0.04 * _lean * _lean, 0.02)
@@ -119,13 +199,13 @@ func _pose(pitch: float) -> void:
 func _pose_leg(side: int, hips: Transform3D) -> void:
 	var hip := hips * Vector3(HIP.x * side, HIP.y, HIP.z)
 	# Standing: feet apart, one a little ahead, more so when low.
-	var foot := Vector3(0.13 * side, ANKLE, hips.origin.z * 0.55 - 0.07 * side - 0.16 * side * _low)
+	var foot := Vector3(0.13 * side + hips.origin.x * absf(_wall), ANKLE, hips.origin.z * 0.55 - 0.07 * side - 0.16 * side * _low)
 	var toes := 0.0
 	# Walking: back along the ground for half a step, then lifted forward.
 	var phase := fposmod(_stride + (0.5 if side < 0 else 0.0), 1.0)
 	var way := _pace.normalized() if _pace.length() > 0.3 else Vector3.ZERO
 	var reach := lerpf(0.40, 0.24, _low) * clampf(_pace.length() / 7.0, 0.0, 1.15)
-	var step := Vector3(0.09 * side, ANKLE, hips.origin.z * 0.7)
+	var step := Vector3(0.09 * side + (hips.origin.x + 0.16 * _wall) * absf(_wall), ANKLE + 0.10 * absf(_wall), hips.origin.z * 0.7)
 	if phase < 0.5:
 		step += way * reach * lerpf(1.0, -1.0, phase * 2.0)
 		toes = -0.5 * smoothstep(0.3, 0.5, phase)
@@ -136,10 +216,17 @@ func _pose_leg(side: int, hips: Transform3D) -> void:
 		toes = lerpf(-0.8, 0.25, swing)
 	foot = foot.lerp(step, _walking)
 	toes *= _walking
-	# In the air the legs hang, one knee up.
-	var hanging := hip + Vector3(0.03 * side, -0.62 if side > 0 else -0.74, -0.20 if side > 0 else 0.22)
-	foot = foot.lerp(hanging, _in_air)
-	toes = lerpf(toes, -0.55, _in_air)
+	# In the air: pulled up on the way up, reaching for the ground on the way down.
+	var falling := smoothstep(3.0, -6.0, _rise)
+	var tucked := Vector3(0.04 * side, -0.50 if side > 0 else -0.66, -0.26 if side > 0 else 0.30)
+	var reaching := Vector3(0.09 * side, -0.70 if side > 0 else -0.77, -0.16 if side > 0 else 0.10)
+	foot = foot.lerp(hip + tucked.lerp(reaching, falling), _in_air)
+	toes = lerpf(toes, lerpf(-0.7, -0.25, falling), _in_air)
+	# A dash leaves the legs behind.
+	var trailing := hip - _dash * (0.52 if side > 0 else 0.30) + Vector3(0.05 * side, -0.56 if side > 0 else -0.62, 0.0)
+	var dashing := minf(_dash.length(), 1.0)
+	foot = foot.lerp(trailing, dashing)
+	toes = lerpf(toes, -0.8, dashing)
 	# Sliding: one leg out in front, the other folded under.
 	var out := Vector3(0.10 * side, ANKLE + 0.02, hips.origin.z - (0.76 if side > 0 else 0.30))
 	foot = foot.lerp(out, _sliding)

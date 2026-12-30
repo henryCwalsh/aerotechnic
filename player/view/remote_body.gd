@@ -28,7 +28,24 @@ func _ready() -> void:
 	_label.outline_size = 14
 	add_child(_label)
 	await _player.ready
-	_player.health.damaged.connect(func(_amount: float) -> void: _flash = FLASH_TIME)
+	_player.health.damaged.connect(func(_amount: float) -> void:
+		_flash = FLASH_TIME
+		_body.jolt())
+	_player.health.died.connect(_fall)
+
+
+## The player is back somewhere else at once. The body stays.
+func _fall() -> void:
+	var move := _player.motor.data
+	# Where they were when it happened. The host may show them a little behind.
+	global_position = move.position
+	var weapon: Node3D = null
+	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model"]:
+		var one := _player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(place) as Node3D
+		if one.is_visible_in_tree():
+			weapon = one
+	FallenBody.drop(_body, _arms.right_elbow, _arms.left_elbow, move.velocity, Net.color_of(id), weapon,
+			Vector3.UP if _player.weapons.data.kit == WeaponHolder.Kit.SWORD else Vector3.FORWARD)
 
 
 func _process(delta: float) -> void:
@@ -41,6 +58,11 @@ func _process(delta: float) -> void:
 	global_position = _player.previous_position.lerp(_player.global_position, share)
 	rotation.y = _player.input.yaw
 	var move := _player.motor.data
+	var turned := Basis(Vector3.UP, -_player.input.yaw)
+	var dashing := move.state == MovementMotor.StateId.DASH
+	_body.dash = turned * MovementMotor.flatten(move.velocity).normalized() if dashing else Vector3.ZERO
+	_body.wall = -signf((turned * _player.abilities.data.wall_normal).x) if move.state == MovementMotor.StateId.WALL_RUN else 0.0
+	_body.rise = move.velocity.y
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
 			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch,
@@ -50,4 +72,6 @@ func _process(delta: float) -> void:
 	_label.position = Vector3(0, _body.height + 0.25, 0)
 	_label.text = "%s\n%d" % [Net.name_of(id), ceili(_player.health.current)]
 	_flash = maxf(0.0, _flash - delta)
+	color = Net.color_of(id)
+	_label.modulate = color.lightened(0.55) if Net.team_of(id) else Color.WHITE
 	_body.paint(color, _flash / FLASH_TIME)

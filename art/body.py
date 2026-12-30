@@ -47,6 +47,20 @@ def trunk(p):
     return smin(d, cone(p, np.array([0, -6.0, 1420]), np.array([0, 6.0, 1530]), 66, 56), 30)
 
 
+def broad(field, wide=1.10, deep=1.17):
+    """The same shape, broader and deeper."""
+    return lambda p: field(p / (wide, deep, 1.0))
+
+
+def collar(p):
+    """A stiff ring around the neck, open at the throat."""
+    q = (p - (0, 0, 1490)) / (1, 0.92, 1)
+    r = np.linalg.norm(q[:, :2], axis=1)
+    high = 1548 - 0.22 * np.maximum(p[:, 1], 0)
+    d = smax(np.abs(r - 92 - 0.12 * (1548 - p[:, 2])) - 7, np.maximum(1440 - p[:, 2], p[:, 2] - high), 5)
+    return smax(d, np.minimum(26 - np.abs(p[:, 0]), p[:, 1] - 20), 5)
+
+
 def jacket(p):
     return trunk(p) - folds(p, 1050, 3.5, 0.4)
 
@@ -189,19 +203,19 @@ def sole(p):
 
 PARTS = {
     "Torso": ((0, 0, 1000), [
-        ("cloth", jacket, (-250, -140, 990), (250, 140, 1560), 7), ("armor", vest, (-190, -160, 1040), (190, 160, 1460), 6),
-        ("plate", plates, (-200, -170, 1120), (200, 170, 1500), 5), ("strap", pouches, (-200, -250, 1040), (200, 180, 1520), 5)]),
+        ("cloth", broad(jacket), (-275, -165, 990), (275, 165, 1560), 7), ("armor", lambda p: np.minimum(broad(vest)(p), collar(p)), (-210, -190, 1040), (210, 190, 1560), 6),
+        ("plate", broad(plates), (-220, -200, 1120), (220, 200, 1500), 5), ("strap", broad(pouches), (-220, -290, 1040), (220, 210, 1520), 5)]),
     "Pelvis": ((0, 0, 930), [
-        ("cloth", hips, (-210, -140, 740), (210, 140, 1060), 7), ("strap", belt, (-200, -150, 930), (200, 150, 1050), 5)]),
+        ("cloth", broad(hips), (-230, -165, 740), (230, 165, 1060), 7), ("strap", broad(belt), (-220, -175, 930), (220, 175, 1050), 5)]),
     "Head": ((0, 0, 1500), [
         ("strap", neck, (-80, -80, 1450), (80, 80, 1600), 6), ("plate", helmet, (-150, -170, 1540), (150, 170, 1800), 4.5),
         ("visor", visor, (-120, 10, 1570), (120, 150, 1680), 4), ("armor", mask, (-120, -80, 1500), (120, 160, 1620), 4)]),
     "UpperArm": ((0, 0, 0), [
-        ("cloth", upper_arm, (-90, -90, -370), (90, 90, 80), 6), ("plate", shoulder_pad, (-30, -100, -120), (110, 100, 80), 4.5)]),
+        ("cloth", broad(upper_arm, 1.10, 1.12), (-100, -102, -370), (100, 102, 80), 6), ("plate", broad(shoulder_pad, 1.10, 1.12), (-33, -112, -120), (121, 112, 80), 4.5)]),
     "Thigh": ((0, 0, 0), [
-        ("cloth", thigh, (-120, -120, -510), (120, 120, 110), 7), ("strap", thigh_strap, (-120, -120, -270), (130, 120, -90), 5)]),
+        ("cloth", broad(thigh, 1.08, 1.14), (-130, -138, -510), (130, 138, 110), 7), ("strap", broad(thigh_strap, 1.08, 1.14), (-130, -138, -270), (142, 138, -90), 5)]),
     "Shin": ((0, 0, 0), [
-        ("cloth", shin, (-90, -100, -350), (90, 90, 90), 6), ("plate", knee_pad, (-80, 0, -270), (80, 110, 100), 4.5)]),
+        ("cloth", broad(shin, 1.10, 1.12), (-100, -112, -350), (100, 102, 90), 6), ("plate", broad(knee_pad, 1.10, 1.12), (-90, 0, -270), (90, 124, 100), 4.5)]),
     "Foot": ((0, 0, 0), [("strap", boot, (-70, -100, -90), (70, 200, 110), 4.5), ("sole", sole, (-60, -95, -95), (60, 198, -55), 4)]),
 }
 

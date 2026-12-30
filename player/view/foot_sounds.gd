@@ -1,0 +1,46 @@
+class_name FootSounds
+extends Node3D
+## Footsteps, landings and slides, for you and for everyone you can hear.
+## Crouching is silent. Only reads the simulation.
+
+const STEP_LENGTH: float = 2.3
+const QUIET_BELOW: float = 4.5
+const LANDING_FROM: float = 4.0
+
+var _walked: float = 0.0
+var _was_grounded: bool = true
+var _was_sliding: bool = false
+var _fall: float = 0.0
+
+@onready var _player: Player = owner
+
+
+func _physics_process(_delta: float) -> void:
+	if _player.motor == null or not _player.health.is_alive():
+		return
+	var move := _player.motor.data
+	var speed := MovementMotor.flatten(move.velocity).length()
+	var sliding := move.state == MovementMotor.StateId.SLIDE
+	if sliding and not _was_sliding:
+		_play(^"Slide", 1.0, 0.0)
+	_was_sliding = sliding
+	if move.grounded and not _was_grounded and _fall > LANDING_FROM:
+		_play(^"Land", 1.0, lerpf(-8.0, 2.0, clampf(inverse_lerp(LANDING_FROM, 16.0, _fall), 0.0, 1.0)))
+		_walked = 0.0
+	_was_grounded = move.grounded
+	_fall = 0.0 if move.grounded else maxf(0.0, -move.velocity.y)
+	if move.state in [MovementMotor.StateId.GROUND, MovementMotor.StateId.WALL_RUN] and speed > QUIET_BELOW:
+		_walked += speed * Ticks.DELTA
+		if _walked >= STEP_LENGTH:
+			_walked -= STEP_LENGTH
+			_play(^"Step", randf_range(0.9, 1.1), randf_range(-2.0, 0.0))
+
+
+## The player is an AudioStreamPlayer for you and a 3D one for others.
+func _play(sound: NodePath, pitch: float, louder: float) -> void:
+	var node := get_node(sound)
+	if not node.has_meta(&"volume"):
+		node.set_meta(&"volume", node.get(&"volume_db"))
+	node.set(&"volume_db", float(node.get_meta(&"volume")) + louder)
+	node.set(&"pitch_scale", pitch)
+	node.call(&"play")

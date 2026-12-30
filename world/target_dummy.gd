@@ -14,6 +14,7 @@ var _direction: float = 1.0
 var _heal_ticks: int = 0
 var _respawn_ticks: int = 0
 var _flash: float = 0.0
+var _elbows: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 @onready var health: HealthComponent = $Health
 @onready var _body: BodyModel = BodyModel.new()
@@ -96,7 +97,17 @@ func _pose_arms() -> void:
 		var hand := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-78.0), 0.0, 0.0)), Vector3(0.27 * side, 0.86, -0.12))
 		var elbow := _body.global_transform * Vector3(0.25 * side, 1.25, 0.0)
 		elbows.append(ArmView.forearm_end(arm, ArmView.place_arm(arm, _body.global_transform * hand, elbow)))
-	_body.reach(elbows[0], elbows[1])
+	_hold(elbows[0], elbows[1])
+
+
+func _hold(right: Vector3, left: Vector3) -> void:
+	_elbows = [right, left]
+	_body.reach(right, left)
+
+
+## What falls with the body.
+func _weapon() -> Node3D:
+	return null
 
 
 ## Text shown above the head.
@@ -119,12 +130,14 @@ func _strafe() -> void:
 
 func _on_damaged(_amount: float) -> void:
 	_flash = 1.0
+	_body.jolt()
 	_heal_ticks = Ticks.from_seconds(tuning.heal_delay)
 
 
 func _on_died() -> void:
 	_respawn_ticks = Ticks.from_seconds(tuning.respawn_time)
 	_heal_ticks = 0
+	FallenBody.drop(_body, _elbows[0], _elbows[1], velocity, COLOR, _weapon())
 	hide()
 	_collider.disabled = true
 

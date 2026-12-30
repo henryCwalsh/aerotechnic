@@ -84,6 +84,10 @@
 [ext_resource type="AudioStream" path="res://audio/sniper_bolt_close.wav" id="84"]
 [ext_resource type="Resource" path="res://models/arm_poses/sniper_right.tres" id="sniper_right"]
 [ext_resource type="Resource" path="res://models/arm_poses/sniper_left.tres" id="sniper_left"]
+[ext_resource type="Script" path="res://player/view/foot_sounds.gd" id="foot_sounds"]
+[ext_resource type="AudioStream" path="res://audio/step.wav" id="step"]
+[ext_resource type="AudioStream" path="res://audio/land.wav" id="land"]
+[ext_resource type="AudioStream" path="res://audio/slide.wav" id="slide"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -614,3 +618,20 @@ max_polyphony = 2
 [node name="Wind" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
 stream = ExtResource("71")
 volume_db = -60.0
+
+[node name="FootSounds" type="Node3D" parent="PlayerView"]
+script = ExtResource("foot_sounds")
+
+[node name="Step" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
+stream = ExtResource("step")
+volume_db = -20.0
+max_polyphony = 3
+
+[node name="Land" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
+stream = ExtResource("land")
+volume_db = -14.0
+max_polyphony = 2
+
+[node name="Slide" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
+stream = ExtResource("slide")
+volume_db = -17.0

@@ -20,8 +20,6 @@ static func dress(player: Player, id: int) -> void:
 		_give_place(sound)
 	var body := RemoteBody.new()
 	body.name = "Body"
-	if Net.roster.has(id):
-		body.color = COLORS[int(Net.roster[id].color) % COLORS.size()]
 	body.id = id
 	player.add_child(body)
 

@@ -1,0 +1,215 @@
+class_name FallenBody
+extends Node3D
+## What is left of someone who was beaten: the body falls, lies there for a
+## moment and is gone. Points joined by sticks, so it lands on whatever is
+## below. Only for show, nothing can touch it.
+
+const ARMS: PackedScene = preload("res://models/arms.tscn")
+const LIE_TIME: float = 4.0
+const SINK_TIME: float = 1.0
+## After this long it has stopped moving, and costs nothing.
+const SETTLE_TIME: float = 2.6
+const MOST: int = 8
+const GRAVITY: float = 17.0
+## Share of the speed the body keeps.
+const CARRY: float = 0.6
+const MOST_SPEED: float = 13.0
+
+enum { NECK, HEAD, SHOULDER_R, SHOULDER_L, HIP_R, HIP_L, ELBOW_R, ELBOW_L, HAND_R, HAND_L,
+	KNEE_R, KNEE_L, FOOT_R, FOOT_L, GRIP, TIP }
+const THICKNESS: PackedFloat32Array = [0.10, 0.13, 0.11, 0.11, 0.12, 0.12, 0.06, 0.06, 0.05, 0.05, 0.08, 0.08, 0.09, 0.09, 0.05, 0.03]
+## Pairs that keep their distance.
+const STICKS: Array[Vector2i] = [
+	Vector2i(SHOULDER_R, SHOULDER_L), Vector2i(HIP_R, HIP_L), Vector2i(SHOULDER_R, HIP_R), Vector2i(SHOULDER_L, HIP_L),
+	Vector2i(SHOULDER_R, HIP_L), Vector2i(SHOULDER_L, HIP_R), Vector2i(NECK, SHOULDER_R), Vector2i(NECK, SHOULDER_L),
+	Vector2i(NECK, HIP_R), Vector2i(NECK, HIP_L), Vector2i(HEAD, NECK),
+	Vector2i(SHOULDER_R, ELBOW_R), Vector2i(SHOULDER_L, ELBOW_L), Vector2i(ELBOW_R, HAND_R), Vector2i(ELBOW_L, HAND_L),
+	Vector2i(HIP_R, KNEE_R), Vector2i(HIP_L, KNEE_L), Vector2i(KNEE_R, FOOT_R), Vector2i(KNEE_L, FOOT_L), Vector2i(GRIP, TIP)]
+## Pairs that never get closer than this, so nothing folds up or crosses.
+const APART: Array[Array] = [
+	[HEAD, SHOULDER_R, 0.24], [HEAD, SHOULDER_L, 0.24], [HEAD, HIP_R, 0.62], [HEAD, HIP_L, 0.62],
+	[KNEE_R, KNEE_L, 0.17], [FOOT_R, FOOT_L, 0.18], [FOOT_R, HIP_R, 0.56], [FOOT_L, HIP_L, 0.56],
+	[KNEE_R, SHOULDER_R, 0.64], [KNEE_L, SHOULDER_L, 0.64], [HAND_R, SHOULDER_R, 0.26], [HAND_L, SHOULDER_L, 0.26],
+	[ELBOW_R, HIP_L, 0.32], [ELBOW_L, HIP_R, 0.32], [ELBOW_R, ELBOW_L, 0.34]]
+
+var _at: PackedVector3Array
+var _before: PackedVector3Array
+## Where the points were a tick ago, for smooth drawing.
+var _shown: PackedVector3Array
+var _lengths: PackedFloat32Array = []
+var _age: float = 0.0
+var _body: BodyModel = BodyModel.new()
+var _arms: Node3D = ARMS.instantiate() as Node3D
+var _weapon: Node3D
+## How it was held, and which way it pointed.
+var _weapon_basis: Basis
+var _weapon_way: Vector3
+
+
+## body is the one to take over from. weapon may be null; a copy of it falls too.
+## along is the way it points, seen from itself.
+static func drop(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> void:
+	var map := body.get_tree().get_first_node_in_group(&"match_points")
+	var home: Node = map if map else body.get_tree().root
+	var others := body.get_tree().get_nodes_in_group(&"fallen")
+	if others.size() >= MOST:
+		others[0].free()
+	var fallen := FallenBody.new()
+	home.add_child(fallen)
+	fallen._take_over(body, right_elbow, left_elbow, velocity, color, weapon, along)
+
+
+func _ready() -> void:
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	add_to_group(&"fallen")
+	add_child(_body)
+	add_child(_arms)
+	WorldLook.apply(_arms)
+	_body.wear(_arms)
+
+
+func _take_over(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> void:
+	_at = body.joints()
+	var facing := -body.global_basis.z
+	_at.append_array([right_elbow, left_elbow])
+	for i: int in 2:
+		var elbow := _at[ELBOW_R + i]
+		var to := weapon.global_position - elbow if weapon else facing + Vector3.UP * 0.2
+		_at.append(elbow + to.normalized() * ArmView.FOREARM)
+	_at.append_array(body.legs())
+	var length := 0.6
+	if weapon:
+		_weapon = weapon.duplicate() as Node3D
+		add_child(_weapon)
+		_weapon.global_transform = weapon.global_transform
+		_weapon_basis = weapon.global_basis
+		_weapon_way = (weapon.global_basis * along).normalized()
+		_at.append_array([weapon.global_position, weapon.global_position + _weapon_way * length])
+	else:
+		_at.append_array([_at[HAND_R], _at[HAND_R] + facing * length])
+	for stick: Vector2i in STICKS:
+		_lengths.append(_at[stick.x].distance_to(_at[stick.y]))
+	# The legs give way and the chest is knocked back.
+	velocity = (velocity * CARRY).limit_length(MOST_SPEED)
+	_before = _at.duplicate()
+	var side := facing.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
+	var push := -facing * 0.9 + side * randf_range(0.2, 0.9)
+	for i: int in _at.size():
+		var own := velocity + Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))
+		if i <= SHOULDER_L:
+			own += push
+		elif i in [HIP_R, HIP_L]:
+			own += push * 0.6
+		elif i in [KNEE_R, KNEE_L]:
+			own += facing * 0.7
+		elif i == GRIP:
+			own += Vector3.UP * 1.0 + facing * 0.8
+		elif i == TIP:
+			own += side * 3.0
+		_before[i] -= own * Ticks.DELTA
+	_shown = _at.duplicate()
+	_body.paint(color, 0.0)
+	_draw_now(0.0)
+
+
+func _physics_process(delta: float) -> void:
+	_age += delta
+	if _age > LIE_TIME + SINK_TIME:
+		queue_free()
+		return
+	_shown = _at.duplicate()
+	if _age > SETTLE_TIME:
+		return
+	# Comes to rest instead of twitching.
+	var keep := lerpf(0.985, 0.90, smoothstep(1.2, SETTLE_TIME, _age))
+	for i: int in _at.size():
+		var now := _at[i]
+		_at[i] = now + (now - _before[i]) * keep + Vector3.DOWN * GRAVITY * delta * delta
+		_before[i] = now
+	for round: int in 5:
+		_hold_together()
+	_land()
+
+
+func _hold_together() -> void:
+	for i: int in STICKS.size():
+		_pull(STICKS[i].x, STICKS[i].y, _lengths[i], false)
+	for pair: Array in APART:
+		_pull(pair[0], pair[1], pair[2], true)
+	# Knees only bend forwards.
+	var right := (_at[HIP_R] - _at[HIP_L]).normalized()
+	var ahead := (_at[NECK] - (_at[HIP_R] + _at[HIP_L]) * 0.5).cross(right).normalized()
+	for side: int in 2:
+		var middle := (_at[HIP_R + side] + _at[FOOT_R + side]) * 0.5
+		var bent := (_at[KNEE_R + side] - middle).dot(ahead)
+		if bent < 0.02:
+			# Pushes back on the others, so nothing gains speed.
+			var fix := ahead * (0.02 - bent) * 0.3
+			_at[KNEE_R + side] += fix
+			_at[HIP_R + side] -= fix * 0.5
+			_at[FOOT_R + side] -= fix * 0.5
+
+
+func _pull(a: int, b: int, length: float, only_apart: bool) -> void:
+	var way := _at[b] - _at[a]
+	var now := maxf(way.length(), 0.001)
+	if only_apart and now >= length:
+		return
+	var fix := way * ((now - length) / now * 0.5)
+	_at[a] += fix
+	_at[b] -= fix
+
+
+## Points stop at walls and floors, and rub along them.
+func _land() -> void:
+	var space := get_world_3d().direct_space_state
+	for i: int in _at.size():
+		var from := _shown[i]
+		var way := _at[i] - from
+		var thick := THICKNESS[i]
+		if way.length_squared() > 0.000001:
+			var ray := PhysicsRayQueryParameters3D.create(from, _at[i] + way.normalized() * thick, MovementMotor.WORLD_MASK)
+			_stop_at(i, space.intersect_ray(ray), thick)
+		var down := PhysicsRayQueryParameters3D.create(_at[i] + Vector3.UP * 0.35, _at[i] + Vector3.DOWN * thick, MovementMotor.WORLD_MASK)
+		_stop_at(i, space.intersect_ray(down), thick)
+
+
+func _stop_at(i: int, hit: Dictionary, thick: float) -> void:
+	if hit.is_empty() or hit.normal == Vector3.ZERO:
+		return
+	var normal: Vector3 = hit.normal
+	var inside := thick - (_at[i] - (hit.position as Vector3)).dot(normal)
+	if inside <= 0.0:
+		return
+	_at[i] += normal * inside
+	var speed := _at[i] - _before[i]
+	var into := normal * speed.dot(normal)
+	_before[i] = _at[i] - (speed - into) * 0.72
+
+
+func _process(_delta: float) -> void:
+	_draw_now(Engine.get_physics_interpolation_fraction())
+
+
+func _draw_now(share: float) -> void:
+	var points := PackedVector3Array()
+	var sunk := Vector3.DOWN * 0.7 * smoothstep(LIE_TIME, LIE_TIME + SINK_TIME, _age)
+	for i: int in _at.size():
+		points.append(_shown[i].lerp(_at[i], share) + sunk)
+	_body.lie(points[NECK], points[HEAD], points.slice(SHOULDER_R, HIP_R), points.slice(HIP_R, ELBOW_R),
+			points.slice(KNEE_R, FOOT_R), points.slice(FOOT_R, GRIP))
+	var ends: Array[Vector3] = []
+	for side: int in 2:
+		var arm := _arms.get_node(^"RightRig/Skeleton3D" if side == 0 else ^"LeftRig/Skeleton3D") as Skeleton3D
+		var elbow := points[ELBOW_R + side]
+		var way := (points[HAND_R + side] - elbow).normalized()
+		var up := Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT
+		ends.append(ArmView.forearm_end(arm, ArmView.place_arm(arm, Transform3D(Basis.looking_at(way, up), points[HAND_R + side]), elbow)))
+	_body.reach(ends[0], ends[1])
+	if _weapon:
+		var way := (points[TIP] - points[GRIP]).normalized()
+		# Rolls onto its side while it falls.
+		var lying := smoothstep(0.1, 0.7, _age) * 1.45
+		var turned := Basis(way, lying) * Basis(Quaternion(_weapon_way, way)) * _weapon_basis
+		_weapon.global_transform = Transform3D(turned, points[GRIP])

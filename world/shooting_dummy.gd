@@ -91,7 +91,11 @@ func _pose_arms() -> void:
 	var place := _rifle_model.global_transform
 	var right := ArmView.place_arm(_right_arm, place * RIGHT_HAND.hand, _gun.global_transform * Vector3(0.32, -0.32, 0.02))
 	var left := ArmView.place_arm(_left_arm, place * LEFT_HAND.hand, _gun.global_transform * Vector3(-0.18, -0.34, -0.02))
-	_body.reach(ArmView.forearm_end(_right_arm, right), ArmView.forearm_end(_left_arm, left))
+	_hold(ArmView.forearm_end(_right_arm, right), ArmView.forearm_end(_left_arm, left))
+
+
+func _weapon() -> Node3D:
+	return _rifle_model
 
 
 func _status() -> String:
