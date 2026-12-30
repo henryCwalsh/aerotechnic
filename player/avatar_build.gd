@@ -141,6 +141,8 @@ const SLIDERS: Array[Array] = [
 	[&"blast_movement", &"blast_speed_cap", "Grapple and satchel", "Top speed from blasts and kicks", 15.0, 50.0, 1.0, 24.0],
 ]
 
+static var _test_settings: ConfigFile = ConfigFile.new()
+
 ## Property to on or off, for every line in SWITCHES.
 var switches: Dictionary[StringName, bool] = {}
 ## "file/property" to number, for every line in SLIDERS.
@@ -232,7 +234,7 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	for line: Array in SWITCHES:
 		build.switches[line[0]] = bool(config.get_value(section, line[0], build.switches[line[0]]))
 	for line: Array in SLIDERS:
-		var saved: Variant = config.get_value(section, key_of(line), null)
+		var saved: Variant = config.get_value(section, key_of(line), line[7])
 		if saved is float or saved is int:
 			build.set_number(line, saved)
 	return build
@@ -240,13 +242,38 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 
 ## The build this computer's player used last.
 static func load_saved() -> AvatarBuild:
-	var config := ConfigFile.new()
-	config.load(FILE)
-	return load_from(config, "build")
+	return load_from(settings(), "build")
 
 
 func save() -> void:
+	save_as("build")
+
+
+## Also used for the saved slots of the Avatar screen.
+func save_as(section: String) -> void:
+	var config := settings()  # Keeps the other builds and the keys.
+	save_to(config, section)
+	write_settings(config)
+
+
+static func has_saved(section: String = "build") -> bool:
+	return settings().has_section(section)
+
+
+## Everything kept on this computer: builds, keys and the speedometer.
+## Automatic tests neither read nor change it.
+static func settings() -> ConfigFile:
+	if is_test():
+		return _test_settings
 	var config := ConfigFile.new()
-	config.load(FILE)  # Keeps saved slots and keys.
-	save_to(config, "build")
-	config.save(FILE)
+	config.load(FILE)
+	return config
+
+
+static func write_settings(config: ConfigFile) -> void:
+	if not is_test():
+		config.save(FILE)
+
+
+static func is_test() -> bool:
+	return DisplayServer.get_name() == "headless"

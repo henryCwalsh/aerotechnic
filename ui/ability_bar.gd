@@ -28,14 +28,31 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
 	"Speed shot": [[Vector2(-0.8, 0.8), Vector2(-0.4, 0.4)], [Vector2(-0.55, 0.25), Vector2(0.15, -0.45), Vector2(0.45, -0.15),
 		Vector2(-0.25, 0.55), Vector2(-0.55, 0.25)], [Vector2(0.3, -0.3), Vector2(0.65, -0.65)], [Vector2(0.45, -0.85), Vector2(0.85, -0.45)]],
+	"Pound": [[Vector2(0, -0.8), Vector2(0, 0.35)], [Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0.4, 0)],
+		[Vector2(-0.8, 0.45), Vector2(-0.45, 0.75), Vector2(0.45, 0.75), Vector2(0.8, 0.45)]],
+	"Air jump": [[Vector2(-0.45, -0.25), Vector2(0, -0.7), Vector2(0.45, -0.25)], [Vector2(0, -0.65), Vector2(0, 0.25)],
+		[Vector2(-0.7, 0.6), Vector2(-0.25, 0.6)], [Vector2(0.25, 0.6), Vector2(0.7, 0.6)]],
 	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
 	"Sniper": [[Vector2(-0.85, 0.4), Vector2(-0.4, 0.1), Vector2(0.9, -0.15)], [Vector2(-0.3, 0.2), Vector2(-0.4, 0.55)],
 		[Vector2(-0.35, -0.25), Vector2(0.2, -0.36)], [Vector2(0.1, 0.05), Vector2(0.12, 0.35)]],
 	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
 }
+const BUTTON_NAMES: Dictionary[int, String] = {
+	MOUSE_BUTTON_LEFT: "Left click", MOUSE_BUTTON_RIGHT: "Right click", MOUSE_BUTTON_MIDDLE: "Middle click",
+	MOUSE_BUTTON_WHEEL_UP: "Wheel up", MOUSE_BUTTON_WHEEL_DOWN: "Wheel down",
+	MOUSE_BUTTON_WHEEL_LEFT: "Wheel left", MOUSE_BUTTON_WHEEL_RIGHT: "Wheel right",
+	MOUSE_BUTTON_XBUTTON1: "Side back", MOUSE_BUTTON_XBUTTON2: "Side front",
+}
+const KEY_NAMES: Dictionary[int, String] = {
+	KEY_QUOTELEFT: "`", KEY_MINUS: "-", KEY_EQUAL: "=", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_SEMICOLON: ";",
+	KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/", KEY_BACKSLASH: "\\",
+}
 const TILE: float = 58.0
 const GAP: float = 26.0
+## An Avatar can have more than fit nicely. From this many they get smaller.
+const MANY: int = 8
+const MANY_SCALE: float = 0.84
 const FLASH_TIME: float = 0.3
 ## Only waits longer than this show a number. For shorter ones the fill is enough.
 const NUMBER_FROM: float = 3.0
@@ -88,19 +105,13 @@ func read() -> Array[Status]:
 	var state := player.motor.data.state
 	var list: Array[Status] = []
 	var mobility := abilities.mobility
-	if weapon.kit == WeaponHolder.Kit.GUN and mobility.shotgun:
-		var tuning := player.weapons.rifle.tuning
-		var pump := maxi(1, roundi(Ticks.RATE / tuning.shots_per_second))
-		var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
-		list.append(Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,
-				loaded and weapon.fire_cooldown_ticks == 0, false))
-		if weapon.push_used:
-			var scope := Status.new("Scope", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
-			list[-1] = scope
+	if mobility.free_moves:
+		return _read_free()
+	if player.weapons.holds_shotgun():
+		list.append(_push_shot())
 	elif weapon.kit == WeaponHolder.Kit.GUN:
 		list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
-		list.append(Status.new("Hover", &"jump", data.fuel / abilities.gun_tuning.fuel_time,
-				data.fuel >= AbilityHolder.MIN_HOVER_FUEL, state == MovementMotor.StateId.HOVER))
+		list.append(_hover())
 	elif weapon.kit == WeaponHolder.Kit.SNIPER:
 		if mobility.updraft:
 			var updraft := _on_cooldown("Updraft", &"dash", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
@@ -111,20 +122,103 @@ func read() -> Array[Status]:
 	elif weapon.kit == WeaponHolder.Kit.SWORD:
 		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 				state == MovementMotor.StateId.DASH))
-		if _stab or weapon.stabbing and weapon.swing_tick > 0:
-			list.append(Status.new(_stab if _stab else "Stab", &"grapple", 1.0, true, _stab == "Backstab" or weapon.swing_tick > 0 and weapon.stabbing))
+		if _shows_stab():
+			list.append(_stabbing(&"grapple"))
 		elif mobility.grapple:
 			list.append(_grapple())
 		if mobility.speed_shot:
 			list.append(_speed_shot())
-		var stamina := player.stamina
-		list.append(Status.new("Block", &"block", stamina.current / stamina.maximum(),
-				weapon.blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, weapon.blocking))
+		list.append(_block())
 	if mobility.satchels:
 		list.append(_satchel())
 		list.append(Status.new(("Sniper" if mobility.sniper else "Sword") if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
 				1.0, weapon.swap_ticks == 0, false))
 	return list
+
+
+## Everything of the build that has to recharge, whatever is in hand.
+func _read_free() -> Array[Status]:
+	var abilities := player.abilities
+	var data := abilities.data
+	var mobility := abilities.mobility
+	var with_sword := player.weapons.data.kit == WeaponHolder.Kit.SWORD
+	var state := player.motor.data.state
+	var list: Array[Status] = []
+	if player.weapons.holds_shotgun():
+		list.append(_push_shot())
+	elif with_sword:
+		list.append(_block())
+	if mobility.dash:
+		list.append(_on_cooldown("Dash", &"avatar_dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
+				state == MovementMotor.StateId.DASH))
+	if with_sword and _shows_stab():
+		list.append(_stabbing(&"avatar_grapple"))
+	elif mobility.grapple:
+		list.append(_with_key(_grapple(), &"avatar_grapple"))
+	if mobility.blink:
+		list.append(_on_cooldown("Blink", &"avatar_blink", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
+	if mobility.updraft:
+		var updraft := _on_cooldown("Updraft", &"avatar_updraft", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
+		updraft.ready = updraft.ready and (player.motor.data.grounded or mobility.air_updraft)
+		list.append(updraft)
+	if mobility.ground_pound:
+		list.append(_on_cooldown("Pound", &"avatar_pound", data.pound_cooldown_ticks, abilities.avatar_tuning.pound_cooldown,
+				state == MovementMotor.StateId.POUND))
+	if mobility.satchels:
+		list.append(_with_key(_satchel(), &"avatar_satchel"))
+	if mobility.speed_shot:
+		list.append(_with_key(_speed_shot(), &"avatar_speed_shot"))
+	if mobility.air_jump:
+		var most := abilities.avatar_tuning.air_jump_count
+		var left := maxi(0, most - data.air_jumps_used)
+		var jump := Status.new("Air jump", &"jump", 1.0 if left > 0 else 0.0, left > 0, false)
+		if most > 1:
+			jump.count = str(left)
+			jump.most = most
+		list.append(jump)
+	if mobility.hover:
+		list.append(_hover())
+	return list
+
+
+static func _with_key(status: Status, action: StringName) -> Status:
+	status.action = action
+	return status
+
+
+func _push_shot() -> Status:
+	var weapon := player.weapons.data
+	if weapon.push_used:
+		return Status.new("Scope", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
+	var pump := maxi(1, roundi(Ticks.RATE / player.weapons.gun().tuning.shots_per_second))
+	var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
+	return Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,
+			loaded and weapon.fire_cooldown_ticks == 0, false)
+
+
+func _hover() -> Status:
+	var fuel := player.abilities.data.fuel
+	return Status.new("Hover", &"jump", fuel / player.abilities.gun_tuning.fuel_time,
+			fuel >= AbilityHolder.MIN_HOVER_FUEL, player.motor.data.state == MovementMotor.StateId.HOVER)
+
+
+func _shows_stab() -> bool:
+	return _stab != "" or _is_stabbing()
+
+
+func _is_stabbing() -> bool:
+	return player.weapons.data.stabbing and player.weapons.data.swing_tick > 0
+
+
+func _stabbing(action: StringName) -> Status:
+	return Status.new(_stab if _stab else "Stab", action, 1.0, true, _stab == "Backstab" or _is_stabbing())
+
+
+func _block() -> Status:
+	var stamina := player.stamina
+	var blocking := player.weapons.data.blocking
+	return Status.new("Block", &"block", stamina.current / stamina.maximum(),
+			blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, blocking)
 
 
 ## Runs down while it works, then recharges.
@@ -166,17 +260,20 @@ func _on_cooldown(ability: String, action: StringName, ticks: int, cooldown: flo
 
 ## What the action is bound to, so it stays right if keys change.
 static func key_name(action: StringName) -> String:
-	for event: InputEvent in InputMap.action_get_events(action):
-		var key := event as InputEventKey
-		if key:
-			return OS.get_keycode_string(key.physical_keycode if key.physical_keycode else key.keycode)
-		var button := event as InputEventMouseButton
-		if button:
-			match button.button_index:
-				MOUSE_BUTTON_LEFT: return "Left click"
-				MOUSE_BUTTON_RIGHT: return "Right click"
-			return "Mouse %d" % button.button_index
+	if InputMap.has_action(action):
+		for event: InputEvent in InputMap.action_get_events(action):
+			if event is InputEventKey or event is InputEventMouseButton:
+				return event_name(event)
 	return "?"
+
+
+static func event_name(event: InputEvent) -> String:
+	var button := event as InputEventMouseButton
+	if button:
+		return BUTTON_NAMES.get(button.button_index, "Mouse %d" % button.button_index)
+	var key := event as InputEventKey
+	var code := key.physical_keycode if key.physical_keycode else key.keycode
+	return KEY_NAMES.get(code, OS.get_keycode_string(code))
 
 
 ## Up close the grapple key stabs, and lights up when that would kill.
@@ -208,6 +305,8 @@ func _draw() -> void:
 	var list := read()
 	# The same size on screen at every resolution.
 	var zoom := size.y / 900.0
+	if list.size() >= MANY:
+		zoom *= MANY_SCALE
 	draw_set_transform(Vector2(size.x * 0.5, size.y), 0.0, Vector2.ONE * zoom)
 	var left := -(list.size() * TILE + (list.size() - 1) * GAP) * 0.5
 	for i: int in list.size():

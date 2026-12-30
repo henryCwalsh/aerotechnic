@@ -49,7 +49,7 @@ const ALL: Array[Dictionary] = [
 	{
 		# No kit: any weapon of the build will do.
 		"name": "Avatar", "loadout": AVATAR, "kit": -1, "take": 0,
-		"about": "Every weapon, every move, your rules",
+		"about": "Every weapon and every move",
 		"moves": [[&"avatar_builder", "Choose your abilities"], [&"avatar_sprint", "Sprint"],
 			[&"crouch", "Slide"], [&"avatar_pound", "Ground pound"], [&"avatar_dash", "Dash"]],
 		"picture": "res://ui/class_pictures/avatar.png",
