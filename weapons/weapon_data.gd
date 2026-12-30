@@ -17,6 +17,9 @@ var reload_ticks: int = 0
 ## The same for the gun on the back, for classes with two.
 var stowed_ammo: int = 0
 var stowed_cooldown_ticks: int = 0
+## And for the shotgun, when that is a third gun.
+var shotgun_ammo: int = 0
+var shotgun_cooldown_ticks: int = 0
 var ticks_since_shot: int = 1000
 var burst_shots: int = 0
 var total_shots: int = 0
@@ -74,6 +77,8 @@ func copy() -> WeaponData:
 	other.reload_ticks = reload_ticks
 	other.stowed_ammo = stowed_ammo
 	other.stowed_cooldown_ticks = stowed_cooldown_ticks
+	other.shotgun_ammo = shotgun_ammo
+	other.shotgun_cooldown_ticks = shotgun_cooldown_ticks
 	other.ticks_since_shot = ticks_since_shot
 	other.burst_shots = burst_shots
 	other.total_shots = total_shots

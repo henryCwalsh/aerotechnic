@@ -22,6 +22,33 @@ const SATCHEL_BINDINGS: Dictionary[StringName, int] = {
 	&"satchel": InputCommand.Action.SATCHEL,
 	&"swap_kit_satchel": InputCommand.Action.SWAP_KIT,
 }
+## The Avatar has a key for everything. See AvatarKeys for which.
+const AVATAR_BINDINGS: Dictionary[StringName, int] = {
+	&"jump": InputCommand.Action.JUMP,
+	&"crouch": InputCommand.Action.CROUCH,
+	&"fire": InputCommand.Action.FIRE,
+	&"reload": InputCommand.Action.RELOAD,
+	&"block": InputCommand.Action.BLOCK,
+	&"avatar_sprint": InputCommand.Action.SPRINT,
+	&"avatar_dash": InputCommand.Action.DASH,
+	&"avatar_grapple": InputCommand.Action.GRAPPLE,
+	&"avatar_blink": InputCommand.Action.BLINK,
+	&"avatar_updraft": InputCommand.Action.UPDRAFT,
+	&"avatar_pound": InputCommand.Action.POUND,
+	&"avatar_satchel": InputCommand.Action.SATCHEL,
+	&"avatar_speed_shot": InputCommand.Action.SPEED_SHOT,
+	&"avatar_lean_left": InputCommand.Action.LEAN_LEFT,
+	&"avatar_lean_right": InputCommand.Action.LEAN_RIGHT,
+	&"avatar_next_weapon": InputCommand.Action.NEXT_KIT,
+	&"avatar_last_weapon": InputCommand.Action.LAST_KIT,
+	&"avatar_swap": InputCommand.Action.SWAP_KIT,
+	&"avatar_rifle": InputCommand.Action.TAKE_GUN,
+	&"avatar_katana": InputCommand.Action.TAKE_SWORD,
+	&"avatar_bow": InputCommand.Action.TAKE_BOW,
+	&"avatar_launcher": InputCommand.Action.TAKE_LAUNCHER,
+	&"avatar_shotgun": InputCommand.Action.TAKE_SHOTGUN,
+	&"avatar_sniper": InputCommand.Action.TAKE_SNIPER,
+}
 const MAX_PITCH: float = deg_to_rad(89.0)
 
 var mouse_degrees_per_count: float = 0.05
@@ -46,11 +73,15 @@ func _ready() -> void:
 	_add_action(&"lean_right", _key(KEY_E))
 	# Only with the katana, which does not lean.
 	_add_action(&"speed_shot", _key(KEY_Q))
+	AvatarKeys.set_up()
 
 
-func use_satchel_keys(on: bool) -> void:
+func use_keys_of(mobility: MobilityClass) -> void:
+	if mobility.free_moves:
+		bindings = AVATAR_BINDINGS.duplicate()
+		return
 	bindings = BINDINGS.duplicate()
-	if on:
+	if mobility.satchels:
 		bindings.merge(SATCHEL_BINDINGS, true)
 		bindings.erase(&"lean_left")  # Same key as the satchel, and there is no rifle.
 		bindings.erase(&"lean_right")

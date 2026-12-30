@@ -12,8 +12,8 @@ static func update(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
 	var move := holder.motor.data
 	move.look_yaw = command.yaw
-	var with_rifle := data.kit == WeaponHolder.Kit.GUN and holder.rifle is not Shotgun
-	var with_shotgun := data.kit == WeaponHolder.Kit.GUN and holder.rifle is Shotgun
+	var with_rifle := holder.holds_rifle()
+	var with_shotgun := holder.holds_shotgun()
 	Shotgun.read_click(holder, command, with_shotgun and data.swap_ticks == 0)
 	var can_aim := with_rifle or data.kit == WeaponHolder.Kit.SNIPER or (with_shotgun and Shotgun.can_scope(data))
 	var ready := can_aim and data.swap_ticks == 0

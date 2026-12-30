@@ -15,6 +15,11 @@ var current_tick: int = 0
 ## How far the picture is behind a correction from the host. Fades out.
 var view_error: Vector3 = Vector3.ZERO
 var _spawn: Vector3
+## What this player's Avatar can do. Change it with use_build().
+var build: AvatarBuild = AvatarBuild.new()
+## The tuning files as they are, by file name. Avatars play with changed copies.
+var _plain: Dictionary[StringName, Resource] = {}
+var _tuned: bool = false
 ## The loadout that is set up now.
 var _loadout: int = 0
 
@@ -91,7 +96,7 @@ func _change_class_if_asked(command: InputCommand) -> void:
 		if pressed & Classes.LOADOUT_ACTIONS[i] and weapons.data.loadout != i:
 			weapons.data.loadout = i
 			_loadout = i
-			set_class(Classes.LOADOUTS[i])
+			set_class(_class_of(i))
 			abilities.data.satchel_charges = abilities.blast_tuning.satchel_charges
 			weapons.start_with_first()
 
@@ -101,15 +106,17 @@ func follow_loadout() -> void:
 	if weapons.data.loadout == _loadout:
 		return
 	_loadout = weapons.data.loadout
-	var mobility := Classes.LOADOUTS[_loadout]
+	var mobility := _class_of(_loadout)
+	_use_tuning_of(mobility)
 	abilities.mobility = mobility
 	weapons.allow_kits(mobility)
 	weapons.set_gun(mobility.shotgun)
-	input.use_satchel_keys(mobility.satchels)
+	input.use_keys_of(mobility)
 
 
 ## Changes what the player can do, what they carry and which keys do it.
 func set_class(mobility: MobilityClass) -> void:
+	_use_tuning_of(mobility)
 	abilities.mobility = mobility
 	if not mobility.satchels:
 		abilities.data.satchel_stage = Satchel.Stage.NONE
@@ -118,7 +125,56 @@ func set_class(mobility: MobilityClass) -> void:
 		abilities.data.harpoon = AbilityData.Harpoon.STOWED
 	weapons.allow_kits(mobility)
 	weapons.carry_shotgun(mobility.shotgun)
-	input.use_satchel_keys(mobility.satchels)
+	input.use_keys_of(mobility)
+
+
+func _class_of(loadout: int) -> MobilityClass:
+	return build.mobility() if loadout == Classes.AVATAR else Classes.LOADOUTS[loadout]
+
+
+## Takes over a build, at once if this player is an Avatar now. In a game with
+## others the host must hear about it too, see NetMatch.
+func use_build(new_build: AvatarBuild) -> void:
+	build = new_build
+	if _loadout == Classes.AVATAR:
+		set_class(build.mobility())
+
+
+func is_avatar() -> bool:
+	return _loadout == Classes.AVATAR
+
+
+## Puts the build's numbers in place, or the plain ones back.
+func _use_tuning_of(mobility: MobilityClass) -> void:
+	if not mobility.free_moves and not _tuned:
+		return
+	if not _tuned:
+		_plain = {&"movement": motor.tuning, &"sword_movement": abilities.sword_tuning, &"gun_movement": abilities.gun_tuning,
+				&"blast_movement": abilities.blast_tuning, &"updraft": abilities.updraft_tuning, &"avatar": abilities.avatar_tuning}
+	_tuned = mobility.free_moves
+	var use := _plain.duplicate()
+	if _tuned:
+		for file: StringName in use:
+			use[file] = build.tuned(file, _plain[file])
+	motor.set_tuning(use[&"movement"])
+	abilities.sword_tuning = use[&"sword_movement"]
+	abilities.gun_tuning = use[&"gun_movement"]
+	abilities.blast_tuning = use[&"blast_movement"]
+	abilities.updraft_tuning = use[&"updraft"]
+	abilities.avatar_tuning = use[&"avatar"]
+	abilities.data.fuel = minf(abilities.data.fuel, abilities.gun_tuning.fuel_time)
+	abilities.data.satchel_charges = mini(abilities.data.satchel_charges, abilities.blast_tuning.satchel_charges)
+
+
+## Call around putting plain tuning in place, so a build is made from it again.
+func before_new_tuning() -> void:
+	if _tuned:
+		_use_tuning_of(Classes.LOADOUTS[0])
+
+
+func after_new_tuning() -> void:
+	if _loadout == Classes.AVATAR:
+		_use_tuning_of(abilities.mobility)
 
 
 func set_tuning(movement: MovementTuning, player: PlayerTuning,

@@ -4,7 +4,7 @@ extends RefCounted
 ## the shared tools states use: jumping, crouching, colliding, finding ground.
 ## Knows nothing about cameras, input devices or UI.
 
-enum StateId { GROUND, AIR, SLIDE, MANTLE, DASH, WALL_RUN, GRAPPLE, HOVER }
+enum StateId { GROUND, AIR, SLIDE, MANTLE, DASH, WALL_RUN, GRAPPLE, HOVER, POUND, GLIDE, WALL_CLIMB }
 
 const WORLD_MASK: int = 1
 const PEOPLE_MASK: int = 2
@@ -39,6 +39,9 @@ var _states: Dictionary[int, MovementState] = {
 	StateId.WALL_RUN: WallRunState.new(),
 	StateId.GRAPPLE: GrappleState.new(),
 	StateId.HOVER: HoverState.new(),
+	StateId.POUND: PoundState.new(),
+	StateId.GLIDE: GlideState.new(),
+	StateId.WALL_CLIMB: WallClimbState.new(),
 }
 
 

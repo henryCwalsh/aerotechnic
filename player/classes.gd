@@ -8,10 +8,12 @@ class_name Classes
 ## network, so add new ones at the end.
 const LOADOUTS: Array[MobilityClass] = [
 	preload("res://classes/original.tres"), preload("res://classes/new_class.tres"),
-	preload("res://classes/falcon.tres")]
+	preload("res://classes/falcon.tres"), preload("res://classes/avatar.tres")]
+## This one is only what an Avatar starts from: each player has a build of their own.
+const AVATAR: int = 3
 ## The button that changes to each loadout.
 const LOADOUT_ACTIONS: Array[int] = [InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT,
-	InputCommand.Action.CLASS_FALCON]
+	InputCommand.Action.CLASS_FALCON, InputCommand.Action.CLASS_AVATAR]
 
 ## A move is its key, what it does and perhaps a second key.
 ## "take" is the button for the class's only weapon, or 0 if it may swap.
@@ -44,6 +46,14 @@ const ALL: Array[Dictionary] = [
 			[&"dash", "Updraft from the ground"], [&"grapple", "Grapple to build speed"]],
 		"picture": "res://ui/class_pictures/falcon.png",
 	},
+	{
+		# No kit: any weapon of the build will do.
+		"name": "Avatar", "loadout": AVATAR, "kit": -1, "take": 0,
+		"about": "Every weapon, every move, your rules",
+		"moves": [[&"avatar_builder", "Choose your abilities"], [&"avatar_sprint", "Sprint"],
+			[&"crouch", "Slide"], [&"avatar_pound", "Ground pound"], [&"avatar_dash", "Dash"]],
+		"picture": "res://ui/class_pictures/avatar.png",
+	},
 ]
 
 ## Index in ALL, or -1 before the first choice. Survives changing maps.
@@ -58,4 +68,4 @@ static func button_for(data: WeaponData) -> int:
 	var wanted: Dictionary = ALL[chosen]
 	if data.loadout != wanted.loadout:
 		return LOADOUT_ACTIONS[wanted.loadout]
-	return wanted.take if data.kit != wanted.kit else 0
+	return wanted.take if wanted.kit >= 0 and data.kit != wanted.kit else 0

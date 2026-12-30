@@ -24,6 +24,14 @@ signal hopped
 signal bunny_hopped
 signal wall_kicked(normal: Vector3)
 signal updrafted
+# Only for classes with free moves.
+signal air_jumped
+signal charge_jumped
+signal slide_jumped
+signal power_slid
+signal pound_started
+signal pounded(center: Vector3, hurt: bool, killed: bool)
+signal pound_bounced
 
 const SWORD_STATES: Array[int] = [
 	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN]
@@ -40,6 +48,7 @@ const AIM_STEP: float = 1.25
 @export var gun_tuning: GunMovementTuning
 @export var blast_tuning: BlastMovementTuning
 @export var updraft_tuning: UpdraftTuning
+@export var avatar_tuning: AvatarTuning = preload("res://tuning/avatar.tres")
 ## Which of the moves below this player has.
 @export var mobility: MobilityClass
 
@@ -93,7 +102,9 @@ func simulate(command: InputCommand) -> void:
 	if mobility.satchels:
 		Satchel.simulate(self, command, (pressed & InputCommand.Action.SATCHEL) != 0)
 	if _motor.data.state != MovementMotor.StateId.MANTLE:
-		if has_sword_moves():
+		if mobility.free_moves:
+			_simulate_free(command, pressed)
+		elif has_sword_moves():
 			_simulate_sword(command, pressed)
 		elif has_gun_moves():
 			_simulate_gun(command, pressed)
@@ -107,9 +118,9 @@ func _simulate_speed_shot(pressed: int) -> void:
 	data.speed_shot_buffer_ticks = maxi(0, data.speed_shot_buffer_ticks - 1)
 	if data.speed_shot_ticks > 0:
 		data.speed_shot_ticks -= 1
-		if data.speed_shot_ticks == 0 and has_sword_moves():
+		if data.speed_shot_ticks == 0 and (mobility.free_moves or has_sword_moves()):
 			speed_shot_ended.emit()
-	if not mobility.speed_shot or not has_sword_moves():
+	if not mobility.speed_shot or not (mobility.free_moves or has_sword_moves()):
 		if data.inject_ticks > 0:
 			data.inject_ticks = 0  # Not used up if the sword was put away first.
 			data.speed_shot_cooldown_ticks = 0
@@ -125,7 +136,7 @@ func _simulate_speed_shot(pressed: int) -> void:
 		data.speed_shot_buffer_ticks = Ticks.from_seconds(sword_tuning.speed_shot_buffer_time)
 	# Both hands must be free.
 	if (data.speed_shot_buffer_ticks > 0 and data.speed_shot_cooldown_ticks == 0
-			and _weapons.data.swing_tick == 0 and data.harpoon == AbilityData.Harpoon.STOWED
+			and _weapons.data.swing_tick == 0 and _weapons.data.reload_ticks == 0 and data.harpoon == AbilityData.Harpoon.STOWED
 			and _motor.data.state != MovementMotor.StateId.MANTLE):
 		data.speed_shot_buffer_ticks = 0
 		data.inject_ticks = 1
@@ -133,9 +144,10 @@ func _simulate_speed_shot(pressed: int) -> void:
 		injecting.emit()
 
 
-## Multiplies running speed. Only for the katana, also after changing class.
+## Multiplies running speed. Only with the katana, unless the class has free moves.
 func speed_boost() -> float:
-	var on := data.speed_shot_ticks > 0 and mobility.speed_shot and _weapons.data.kit == WeaponHolder.Kit.SWORD
+	var on := (data.speed_shot_ticks > 0 and mobility.speed_shot
+			and (mobility.free_moves or _weapons.data.kit == WeaponHolder.Kit.SWORD))
 	return sword_tuning.speed_shot_multiplier if on else 1.0
 
 
@@ -147,10 +159,49 @@ func _simulate_sword(command: InputCommand, pressed: int) -> void:
 	elif pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
 		_press_grapple(command)
 	elif pressed & InputCommand.Action.DASH and can_dash():
-		data.dash_cooldown_ticks = Ticks.from_seconds(sword_tuning.dash_cooldown)
-		_weapons.data.dash_hits.clear()
-		_motor.change_state(MovementMotor.StateId.DASH, command)
-		dashed.emit()
+		_dash(command)
+
+
+func _dash(command: InputCommand) -> void:
+	data.dash_cooldown_ticks = Ticks.from_seconds(sword_tuning.dash_cooldown)
+	_weapons.data.dash_hits.clear()
+	_motor.change_state(MovementMotor.StateId.DASH, command)
+	dashed.emit()
+
+
+## Every move at once, whatever is in hand. The keys do not overlap.
+func _simulate_free(command: InputCommand, pressed: int) -> void:
+	if pressed & InputCommand.Action.GRAPPLE:
+		if has_sword_moves() and _weapons.sword.try_stab(_weapons, command):
+			if _motor.data.state == MovementMotor.StateId.GRAPPLE:
+				GrappleState.release(_motor)
+				_motor.change_state(MovementMotor.StateId.AIR, command)
+		elif mobility.grapple:
+			_press_grapple(command)
+	if pressed & InputCommand.Action.DASH and mobility.dash and can_dash():
+		_let_go_of_grapple()
+		_dash(command)
+	elif pressed & InputCommand.Action.BLINK and mobility.blink and data.blink_cooldown_ticks == 0:
+		_let_go_of_grapple()
+		_blink(command)
+	elif pressed & InputCommand.Action.UPDRAFT and can_updraft():
+		_let_go_of_grapple()
+		_updraft()
+	AvatarMoves.simulate(self, command, pressed)
+
+
+func _let_go_of_grapple() -> void:
+	if _motor.data.state == MovementMotor.StateId.GRAPPLE:
+		GrappleState.release(_motor)
+
+
+func _updraft() -> void:
+	data.updraft_cooldown_ticks = Ticks.from_seconds(updraft_tuning.updraft_cooldown)
+	var flat := MovementMotor.flatten(_motor.data.velocity)
+	_go_up(updraft_tuning.updraft_height)
+	if mobility.free_moves:
+		_motor.data.velocity += flat * avatar_tuning.updraft_carry
+	updrafted.emit()
 
 
 ## Sword in hand and ready.
@@ -169,7 +220,7 @@ func has_sniper_moves() -> bool:
 
 
 func can_grapple() -> bool:
-	return mobility.grapple and (has_sword_moves() or has_sniper_moves())
+	return mobility.grapple and (mobility.free_moves or has_sword_moves() or has_sniper_moves())
 
 
 func grapple_range() -> float:
@@ -181,7 +232,7 @@ func grapple_cooldown() -> float:
 
 
 func can_updraft() -> bool:
-	return mobility.updraft and data.updraft_cooldown_ticks == 0 and _motor.data.grounded
+	return mobility.updraft and data.updraft_cooldown_ticks == 0 and (_motor.data.grounded or mobility.air_updraft)
 
 
 ## Called for every tick of a dash, with where it began. Only the sword cuts.
@@ -191,7 +242,7 @@ func dash_moved(from: Vector3) -> void:
 
 
 func can_wall_run() -> bool:
-	return mobility.wall_run and has_sword_moves()
+	return mobility.wall_run and (mobility.free_moves or has_sword_moves())
 
 
 func can_dash() -> bool:
@@ -253,9 +304,7 @@ func _simulate_sniper(command: InputCommand, pressed: int) -> void:
 	if pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
 		_press_grapple(command)
 	elif pressed & InputCommand.Action.DASH and can_updraft():
-		data.updraft_cooldown_ticks = Ticks.from_seconds(updraft_tuning.updraft_cooldown)
-		_go_up(updraft_tuning.updraft_height)
-		updrafted.emit()
+		_updraft()
 
 
 func _go_up(height: float) -> void:
@@ -291,21 +340,29 @@ func _refill_fuel() -> void:
 	data.fuel = minf(data.fuel + per_second * Ticks.DELTA, gun_tuning.fuel_time)
 
 
-## Always straight back from where you look, whatever keys are held.
+## Straight back from where you look, whatever keys are held, unless the class
+## says otherwise.
 func _blink(command: InputCommand) -> void:
 	var back := -command.facing()
+	var leaving := gun_tuning.blink_exit_speed
+	if mobility.blink_any_way:
+		var wish := command.wish_direction()
+		back = wish.normalized() if wish.length() > 0.1 else command.facing()
+		leaving = maxf(leaving, MovementMotor.flatten(_motor.data.velocity).length())
 	if _motor.blink(back, gun_tuning.blink_distance) < MIN_BLINK_DISTANCE:
 		blink_failed.emit()
 		return
 	data.blink_cooldown_ticks = Ticks.from_seconds(gun_tuning.blink_cooldown)
 	data.passing = true
-	_motor.data.velocity = back * gun_tuning.blink_exit_speed
+	_motor.data.velocity = back * leaving
 	var on_ground := _motor.data.grounded and _motor.update_ground()
 	_motor.change_state(MovementMotor.StateId.GROUND if on_ground else MovementMotor.StateId.AIR, command)
 	blinked.emit()
 
 
 func _stop_moves_of_other_kit(command: InputCommand) -> void:
+	if mobility.free_moves:
+		return
 	var state := _motor.data.state
 	if ((state in SWORD_STATES and not has_sword_moves())
 			or (state == MovementMotor.StateId.GRAPPLE and not can_grapple())
@@ -420,7 +477,10 @@ func _stop_moves_of_other_class(command: InputCommand) -> void:
 	var state := _motor.data.state
 	if ((state == MovementMotor.StateId.WALL_RUN and not mobility.wall_run)
 			or (state == MovementMotor.StateId.GRAPPLE and not mobility.grapple)
-			or (state == MovementMotor.StateId.HOVER and not mobility.hover)):
+			or (state == MovementMotor.StateId.HOVER and not mobility.hover)
+			or (state == MovementMotor.StateId.POUND and not mobility.ground_pound)
+			or (state == MovementMotor.StateId.GLIDE and not mobility.glide)
+			or (state == MovementMotor.StateId.WALL_CLIMB and not mobility.wall_climb)):
 		_motor.change_state(MovementMotor.StateId.AIR, command)
 
 
