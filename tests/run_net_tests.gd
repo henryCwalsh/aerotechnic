@@ -26,7 +26,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door}
 
 
 func _run() -> void:
@@ -718,6 +718,120 @@ func _bad() -> void:
 	var off: float = (there.places[id] as Vector3).distance_to(_who(id).motor.data.position)
 	_check("a bad connection still ends in the same place", off < 0.01, "%.4f m off, %d corrections" % [off, there.corrections])
 	await _finish()
+
+
+## A friend in another town: 60 to 90 ms each way, and some loss.
+func _far() -> void:
+	await _start(47930, ["Ann"])
+	var id := _client()
+	_find_lane()
+	_net.match_.fake_delay = Vector2(0.06, 0.09)
+	_net.match_.fake_loss = 0.02
+	_bench.bad_connection.rpc_id(id, Vector2(0.06, 0.09), 0.02)
+	await _wait(2.0)
+	await _set_up({1: _lane + Vector3(14, 0, 0), id: _lane}, {1: GUN, id: GUN})
+	_who(1).health.current = 1000.0
+	_bench.order({"yaw": PI / 2, "strafe": 40})
+	await _wait(0.8)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
+	await _wait(0.9)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.8)
+	var there := await _ask(id)
+	var shots: int = _bench.seen.get("%d:fired" % id, 0)
+	_check("far away: aiming at what you see hits a runner", there.hits >= roundi(shots * 0.7) and shots > 3, "%d of %d shots" % [there.hits, shots])
+	_check("far away: others move smoothly", there.worst_step < 0.6, "largest step %.2f m" % there.worst_step)
+	await _set_up({1: _lane + Vector3(2.2, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order({"yaw": -PI / 2})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": GRAPPLE})
+	await _wait(1.2)
+	there = await _ask(id)
+	_check("far away: a backstab kills", there.kills == 1, "%d kills, %d hits" % [there.kills, there.hits])
+	await _set_up({1: _lane + Vector3(18, 0, 0), id: _lane}, {1: GUN, id: SWORD})
+	_bench.order({})
+	_bench.order.rpc_id(id, {"random": 5})
+	await _wait(8.0)
+	_bench.order.rpc_id(id, {})
+	await _wait(1.8)
+	there = await _ask(id)
+	var off: float = (there.places[id] as Vector3).distance_to(_who(id).motor.data.position)
+	_check("far away: ends in the same place", off < 0.01 and _net.roster.size() == 2, "%.4f m off, %d corrections in 8 s" % [off, there.corrections])
+	await _finish()
+
+
+class FakeGateway:
+	func is_valid_gateway() -> bool: return true
+
+
+## Stands in for the router, so tests never touch the real one.
+class FakeRouter:
+	var answers: bool = true
+	var outside: String = "81.2.69.142"
+	var taken: Array = []
+	var only_forever: bool = false
+	var ports: Dictionary = {}
+	func discover(_time: int, _ttl: int, _filter: String) -> int:
+		OS.delay_msec(200)
+		return UPNP.UPNP_RESULT_SUCCESS if answers else UPNP.UPNP_RESULT_NO_DEVICES
+	func get_device_count() -> int: return 1
+	func get_gateway() -> Object: return FakeGateway.new()
+	func query_external_address() -> String: return outside
+	func add_port_mapping(out: int, inside: int, _name: String, protocol: String, seconds: int) -> int:
+		if out in taken or protocol != "UDP" or (only_forever and seconds > 0):
+			return UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MAPPING
+		ports[out] = inside
+		return UPNP.UPNP_RESULT_SUCCESS
+	func delete_port_mapping(out: int, _protocol: String) -> int:
+		ports.erase(out)
+		return UPNP.UPNP_RESULT_SUCCESS
+
+
+func _door() -> void:
+	var door: NetDoor = _net.door
+	var router := FakeRouter.new()
+	door.make_router = func() -> Object: return router
+	_net.announce = false
+	_net.host(47940)
+	_check("hosting on Wi-Fi opens nothing", door.status == NetDoor.Status.SHUT and router.ports.is_empty(), router.ports)
+	var before := Time.get_ticks_msec()
+	_net.host_online()
+	_check("asking the router does not freeze the game", Time.get_ticks_msec() - before < 100 and door.status == NetDoor.Status.OPENING, Time.get_ticks_msec() - before)
+	await _wait(0.8)
+	_check("then friends get an address", door.status == NetDoor.Status.OPEN and door.address == "81.2.69.142:%d" % _net.port and router.ports == {_net.port: _net.port}, door.address)
+	door._renew_in = 0.0
+	await _wait(0.8)
+	_check("it is renewed in long games", door.status == NetDoor.Status.OPEN and router.ports.size() == 1 and door._renew_in > 1000.0, router.ports)
+	_net.leave()
+	await _wait(0.5)
+	_check("leaving shuts the port", router.ports.is_empty() and door.status == NetDoor.Status.SHUT and door.address.is_empty(), router.ports)
+	router.taken = [47940]
+	router.only_forever = true
+	_net.host(47940)
+	_net.host_online()
+	await _wait(0.8)
+	_check("a taken port uses the next one", router.ports == {47941: 47940} and door.address.ends_with(":47941"), "%s %s" % [door.address, router.ports])
+	_net.leave()
+	_net.host(47940)
+	_net.host_online()
+	await _wait(0.05)
+	_net.leave()
+	await _wait(0.8)
+	_check("leaving while it opens leaves nothing open", router.ports.is_empty() and door.status == NetDoor.Status.SHUT, router.ports)
+	for outside: String in ["100.70.1.2", "192.168.1.5", "10.0.0.1", "172.20.0.1", ""]:
+		router.outside = outside
+		_net.host(47940)
+		_net.host_online()
+		await _wait(0.5)
+		_check("shared address '%s' is explained" % outside, door.status == NetDoor.Status.FAILED and door.problem.contains("provider" if outside else "did not say") and router.ports.is_empty() and _net.is_host(), door.problem)
+	router.answers = false
+	_net.host_online()
+	await _wait(0.6)
+	_check("no answer is explained, and the game goes on", door.status == NetDoor.Status.FAILED and door.problem.contains("UPnP") and _net.is_host(), door.problem)
+	_net.leave()
+	for case: Array in [["81.2.69.142:47801", ["81.2.69.142", 47801]], ["  81.2.69.142 ", ["81.2.69.142", 47800]], ["my.host.net:9", ["my.host.net", 9]],
+			["1.2.3.4:abc", []], ["1.2.3.4:99999", []], ["", []], ["not an address", []]]:
+		_check("reads '%s'" % case[0], NetDoor.read_address(case[0], 47800) == case[1], NetDoor.read_address(case[0], 47800))
+	await _wait(0.5)
 
 
 ## Eight players fighting at random.

@@ -10,7 +10,7 @@ signal kill(killer: String, victim: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 11
+const PROTOCOL: int = 12
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -40,6 +40,7 @@ var rejoining: bool = false
 
 var match_: NetMatch
 var finder: NetFinder
+var door: NetDoor
 
 var _address: String = ""
 var _give_up_at: int = 0
@@ -60,6 +61,9 @@ func _ready() -> void:
 	finder.describe = func() -> Dictionary:
 		return {"name": player_name, "players": roster.size(), "limit": MAX_PLAYERS, "port": port, "protocol": PROTOCOL}
 	add_child(finder)
+	door = NetDoor.new()
+	door.name = "Door"
+	add_child(door)
 	var saved := ConfigFile.new()
 	saved.load(SETTINGS)
 	player_name = clean_name(saved.get_value("player", "name", "Player %d" % randi_range(10, 99)))
@@ -70,7 +74,7 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, player_name, PROTOCOL, _key))
 	multiplayer.connection_failed.connect(func() -> void:
 		if not rejoining:
-			leave("Could not reach that game. Check that both computers are on the same Wi-Fi."))
+			leave(_unreachable()))
 	multiplayer.server_disconnected.connect(_on_host_lost)
 
 
@@ -148,8 +152,14 @@ func join(address: String, at_port: int = PORT) -> bool:
 	# Give up sooner than the default, which feels like a hang.
 	get_tree().create_timer(6.0).timeout.connect(func() -> void:
 		if mode == Mode.JOINING and multiplayer.multiplayer_peer == peer:
-			leave("Could not reach that game. Check that both computers are on the same Wi-Fi."))
+			leave(_unreachable()))
 	return true
+
+
+## Hosts for friends on other networks too. See door for how that goes.
+func host_online() -> void:
+	if is_host() or host():
+		door.open(port)
 
 
 ## Back to playing alone.
@@ -215,9 +225,16 @@ func count_kill(killer: int, victim: int) -> void:
 	_show_kill.rpc(name_of(killer) if killer and killer != victim else "", name_of(victim))
 
 
+func _unreachable() -> String:
+	if _address.is_valid_ip_address() and not NetDoor.is_public(_address):
+		return "Could not reach that game. Check that both computers are on the same Wi-Fi."
+	return "Could not reach that game. Check the address, and that your friend is still hosting online."
+
+
 func _close() -> void:
 	match_.end()
 	finder.stop()
+	door.shut()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null

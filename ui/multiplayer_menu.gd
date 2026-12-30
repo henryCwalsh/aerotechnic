@@ -1,6 +1,6 @@
 class_name MultiplayerMenu
 extends Control
-## The start screen: join a game on the same Wi-Fi, host one or play alone.
+## The start screen: join a game nearby or online, host one or play alone.
 ## Later it opens with M or Esc.
 
 const WIDTH: float = 420.0
@@ -16,6 +16,8 @@ var _alone: VBoxContainer
 var _together: VBoxContainer
 var _games: VBoxContainer
 var _info: Label
+var _copy: Button
+var _go_online: Button
 var _title: Label
 var _back: ColorRect
 var _play: Button
@@ -35,6 +37,7 @@ func _ready() -> void:
 		_refresh())
 	Net.roster_changed.connect(_refresh)
 	Net.finder.changed.connect(_list_games)
+	Net.door.changed.connect(_refresh)
 	_panel.hide()
 	_refresh()
 	if not Net.started:
@@ -81,7 +84,7 @@ func is_open() -> bool:
 func hide_panel() -> void:
 	_panel.hide()
 	_back.hide()
-	_hint.visible = Net.started and not Net.is_online()
+	_show_hint()
 	if not Net.is_online():
 		Net.finder.stop()
 
@@ -127,14 +130,18 @@ func _build() -> void:
 	_name.max_length = 16
 	_text(_alone, "Join a game on your Wi-Fi", 20)
 	_games = _column(_alone)
+	_text(_alone, "Join a friend online", 20)
 	var line := HBoxContainer.new()
 	_alone.add_child(line)
-	_address = _field(line, "", "Or type the host's address")
+	_address = _field(line, "", "Paste the address they sent you")
 	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address.text_submitted.connect(func(_text_now: String) -> void: _join_typed())
 	_button(line, "Join", _join_typed)
 	_alone.add_child(HSeparator.new())
-	_button(_alone, "Host a game", func() -> void:
+	_button(_alone, "Host for friends online", func() -> void:
+		_save_name()
+		_begin(Net.host_online))
+	_button(_alone, "Host on this Wi-Fi only", func() -> void:
 		_save_name()
 		_begin(Net.host))
 	_play = _button(_alone, "Play alone", func() -> void:
@@ -143,6 +150,11 @@ func _build() -> void:
 
 	_together = _column(rows)
 	_info = _text(_together, "")
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_copy = _button(_together, "", func() -> void:
+		DisplayServer.clipboard_set(Net.door.address)
+		_copy.text = "Copied. Send it to your friends")
+	_go_online = _button(_together, "", Net.host_online)
 	_button(_together, "Back to the game", close)
 	_button(_together, "Leave", func() -> void: Net.leave())
 
@@ -154,7 +166,7 @@ func _build() -> void:
 func _refresh() -> void:
 	_alone.visible = not Net.is_online() and not Net.rejoining
 	_together.visible = not _alone.visible
-	_hint.visible = Net.started and not Net.is_online() and not _panel.visible
+	_show_hint()
 	_title.text = "Multiplayer" if Net.started else "AEROTECHNIC"
 	_title.add_theme_font_size_override(&"font_size", 26 if Net.started else 44)
 	_back.visible = not Net.started and _panel.visible
@@ -166,13 +178,44 @@ func _refresh() -> void:
 		var typed := addresses[0] if not addresses.is_empty() else "this computer's address"
 		if Net.port != Net.PORT:
 			typed += ":%d" % Net.port
-		_info.text = "You are hosting. %d of %d players.\nOthers on your Wi-Fi press M and pick your game,\nor type  %s" % [
-				Net.roster.size(), Net.MAX_PLAYERS, typed]
+		_info.text = "You are hosting. %d of %d players.\nOn your Wi-Fi: press M and pick your game, or type  %s\n%s" % [
+				Net.roster.size(), Net.MAX_PLAYERS, typed, _about_door(typed)]
 	elif Net.is_online():
 		_info.text = "In a game with %d players." % Net.roster.size()
 	else:
 		_info.text = ""
+	_copy.visible = Net.is_host() and Net.door.status == NetDoor.Status.OPEN
+	_copy.text = "Copy the address"
+	_go_online.visible = Net.is_host() and Net.door.status in [NetDoor.Status.SHUT, NetDoor.Status.FAILED]
+	_go_online.text = "Try again" if Net.door.status == NetDoor.Status.FAILED else "Let friends join online"
 	_list_games()
+
+
+## For the host: whether friends elsewhere can get in.
+func _about_door(local: String) -> String:
+	match Net.door.status:
+		NetDoor.Status.OPENING:
+			return "Online: asking your router to let friends in…"
+		NetDoor.Status.OPEN:
+			return "Online: send friends this address. Only give it to people you know.\n%s" % Net.door.address
+		NetDoor.Status.FAILED:
+			return "Online: %s\nOr forward UDP port %d to %s in your router's settings yourself." % [
+					Net.door.problem, Net.port, local.get_slice(":", 0)]
+	return "Friends elsewhere cannot join yet."
+
+
+## The line at the top while playing.
+func _show_hint() -> void:
+	_hint.text = "M  Play with others     Tab  Change class"
+	if Net.is_host():
+		match Net.door.status:
+			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"
+			NetDoor.Status.OPEN: _hint.text = "Friends can join online.  M  Copy the address" if Net.roster.size() < 2 else ""
+			NetDoor.Status.FAILED: _hint.text = "Friends online cannot join yet.  M  See why" if Net.roster.size() < 2 else ""
+			_: _hint.text = ""
+	elif Net.is_online():
+		_hint.text = ""
+	_hint.visible = Net.started and not _panel.visible and not _hint.text.is_empty()
 
 
 func _list_games() -> void:
@@ -191,15 +234,15 @@ func _list_games() -> void:
 
 
 func _join_typed() -> void:
-	var typed := _address.text.strip_edges()
+	if _address.text.strip_edges().is_empty():
+		return
+	var typed := NetDoor.read_address(_address.text, Net.PORT)
 	if typed.is_empty():
+		_status.text = "That address does not look right."
+		_status.show()
 		return
 	_save_name()
-	var at_port := Net.PORT
-	if typed.count(":") == 1:
-		at_port = clampi(typed.get_slice(":", 1).to_int(), 1, 65535)
-		typed = typed.get_slice(":", 0)
-	_begin(Net.join.bind(typed, at_port))
+	_begin(Net.join.bind(typed[0], typed[1]))
 
 
 func _save_name() -> void:
