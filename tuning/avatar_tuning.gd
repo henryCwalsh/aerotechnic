@@ -14,7 +14,7 @@ extends Resource
 @export var power_slide_boost: float = 4.0
 @export var power_slide_speed_cap: float = 17.0
 ## Multiplies the slide's friction.
-@export_range(0.0, 1.0) var power_slide_friction: float = 0.5
+@export_range(0.0, 1.0) var power_slide_friction: float = 0.7
 
 @export_group("Slide jump")
 @export var slide_jump_boost: float = 2.5

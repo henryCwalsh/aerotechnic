@@ -75,9 +75,10 @@ func simulate(command: InputCommand) -> void:
 	var next := _states[data.state].tick(self, command)
 	next = abilities.react(next, before, command)
 	if data.grounded and not was_grounded and data.state not in [StateId.MANTLE, StateId.DASH]:
-		_land()
+		_land(command)
 	if next != data.state:
 		change_state(next, command)
+	_end_streaks()
 
 	data.previous_buttons = command.buttons
 	data.position = _body.global_position
@@ -167,13 +168,25 @@ func _time_bunny_hop() -> void:
 		data.hop_buffer_ticks = Ticks.from_seconds(tuning.bunny_hop_early_time) + 1
 
 
-func _land() -> void:
+func _land(command: InputCommand) -> void:
 	if not abilities.mobility.bunny_hop:
 		return
 	data.landing_velocity = flatten(data.velocity)
 	data.hop_window_ticks = Ticks.from_seconds(tuning.bunny_hop_late_time) + 1
-	if data.hop_buffer_ticks > 0:
+	var by_itself := abilities.mobility.auto_hop and command.is_held(InputCommand.Action.JUMP)
+	if data.hop_buffer_ticks > 0 or by_itself:
 		data.jump_buffer_ticks = maxi(data.jump_buffer_ticks, 2)  # Jumps next tick.
+		data.hop_window_ticks = maxi(data.hop_window_ticks, 2)
+
+
+## Ends what only counts while one move follows another.
+func _end_streaks() -> void:
+	if data.state != StateId.SLIDE:
+		abilities.data.power_sliding = false
+	if data.state != StateId.GROUND:
+		abilities.data.charge_ticks = 0
+	if data.grounded and data.hop_window_ticks == 0:
+		abilities.data.hop_chain = 0
 
 
 ## Part of a jump just after landing. Gives back what the ground slowed in the
@@ -185,7 +198,14 @@ func _bunny_hop() -> void:
 	var speed := maxf(flat.length(), data.landing_velocity.dot(heading))
 	if speed < tuning.bunny_hop_min_speed or _wish.dot(heading) < -0.3:  # Or braking.
 		return
-	speed = maxf(speed, minf(speed + tuning.bunny_hop_gain, tuning.bunny_hop_speed_cap))
+	var gain := tuning.bunny_hop_gain
+	if abilities.mobility.free_moves:
+		var more := abilities.avatar_tuning
+		gain += more.hop_chain_gain * mini(abilities.data.hop_chain, more.hop_chain_most)
+		abilities.data.hop_chain += 1
+		if _wish.length() > 0.1:
+			heading = heading.rotated(Vector3.UP, heading.signed_angle_to(_wish, Vector3.UP) * more.hop_turn)
+	speed = maxf(speed, minf(speed + gain, tuning.bunny_hop_speed_cap))
 	data.velocity = heading * speed + Vector3.UP * data.velocity.y
 	abilities.bunny_hopped.emit()
 

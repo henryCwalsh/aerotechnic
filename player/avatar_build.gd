@@ -72,7 +72,7 @@ const SLIDERS: Array[Array] = [
 	[&"movement", &"slide_steer_degrees_per_second", "Sliding", "Slide steering", 0.0, 360.0, 10.0, 120.0],
 	[&"avatar", &"power_slide_boost", "Sliding", "Power slide boost", 0.0, 15.0, 0.5, 4.0],
 	[&"avatar", &"power_slide_speed_cap", "Sliding", "Power slide top speed", 8.0, 40.0, 1.0, 17.0],
-	[&"avatar", &"power_slide_friction", "Sliding", "Power slide friction", 0.0, 1.0, 0.05, 0.5],
+	[&"avatar", &"power_slide_friction", "Sliding", "Power slide friction", 0.0, 1.0, 0.05, 0.7],
 	[&"avatar", &"slide_jump_boost", "Sliding", "Slide jump boost", 0.0, 10.0, 0.5, 2.5],
 	[&"avatar", &"slide_jump_speed_cap", "Sliding", "Slide jump top speed", 8.0, 40.0, 1.0, 20.0],
 	[&"avatar", &"slide_jump_height", "Sliding", "Slide jump height", 0.5, 5.0, 0.1, 1.6],
