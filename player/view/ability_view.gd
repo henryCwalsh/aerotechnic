@@ -34,11 +34,20 @@ func _ready() -> void:
 	_player.abilities.grapple_missed.connect($GrappleMiss.play)
 	_player.abilities.grapple_ready.connect(_on_grapple_ready)
 	_player.abilities.blinked.connect($Blink.play)
+	_player.abilities.bunny_hopped.connect(_on_bunny_hopped)
 	_player.abilities.blink_failed.connect($GrappleMiss.play)
 	# The jet sound is made to repeat without a gap.
 	var jet := $Hover.stream as AudioStreamWAV
 	jet.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	jet.loop_end = roundi(jet.get_length() * jet.mix_rate)
+
+
+## Rises with speed, so a good chain can be heard.
+func _on_bunny_hopped() -> void:
+	var tuning := _player.motor.tuning
+	var speed := MovementMotor.flatten(_player.motor.data.velocity).length()
+	$BunnyHop.pitch_scale = lerpf(1.15, 1.5, clampf(inverse_lerp(tuning.run_speed, tuning.bunny_hop_speed_cap, speed), 0.0, 1.0))
+	$BunnyHop.play()
 
 
 func _on_grapple_ready() -> void:

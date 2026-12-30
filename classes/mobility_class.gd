@@ -8,6 +8,10 @@ extends Resource
 ## One line for the class menu.
 @export var summary: String = ""
 
+@export_group("Movement")
+## Jumping just as you land keeps and builds speed. See movement.tres.
+@export var bunny_hop: bool = true
+
 @export_group("Sword moves")
 @export var wall_run: bool = true
 @export var grapple: bool = true

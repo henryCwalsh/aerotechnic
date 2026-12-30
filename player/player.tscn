@@ -471,6 +471,11 @@ top_level = true
 [node name="Tail" type="Marker3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.285)
 
+[node name="BunnyHop" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("69")
+volume_db = -14.0
+max_polyphony = 1
+
 [node name="ProjectileView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("39")
 arrow_hit_sound = ExtResource("43")

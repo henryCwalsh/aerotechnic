@@ -2,6 +2,7 @@ class_name BotInput
 extends PlayerInput
 ## Plays by simple orders instead of a keyboard, for network tests.
 ## Orders: move, hold, tap (a button pressed every other tick), aim (peer id),
+## press and press_every (a button pressed once every so many ticks),
 ## at (a point), yaw, pitch, random (seed), strafe (ticks each way).
 
 var orders: Dictionary = {}
@@ -25,6 +26,8 @@ func sample(tick: int) -> InputCommand:
 	command.buttons = orders.get("hold", 0)
 	if _count % 2 == 0:
 		command.buttons |= orders.get("tap", 0)
+	if orders.has("press_every") and _count % int(orders.press_every) == 0:
+		command.buttons |= orders.press
 	if orders.has("strafe"):
 		command.move.x = 1.0 if (_count / int(orders.strafe)) % 2 == 0 else -1.0
 	if orders.has("random"):

@@ -28,6 +28,20 @@ extends Resource
 ## Share of uphill speed added to a jump. 0 ignores ramps.
 @export_range(0.0, 1.0) var ramp_jump_carry: float = 0.5
 
+@export_group("Bunny hop")
+## Jumping close to the moment you land keeps your speed and adds a little.
+## Each hop needs its own press. Only for classes with bunny_hop.
+## A press this long before landing counts, and hops as you land.
+@export var bunny_hop_early_time: float = 0.12
+## And so does one this long after landing.
+@export var bunny_hop_late_time: float = 0.1
+## Speed added by each hop.
+@export var bunny_hop_gain: float = 0.8
+## Hops never take you past this, but never slow you down either.
+@export var bunny_hop_speed_cap: float = 13.0
+## Slower than this it is just a jump.
+@export var bunny_hop_min_speed: float = 6.0
+
 @export_group("Slide")
 ## Slower than this, crouch just crouches.
 @export var slide_min_start_speed: float = 6.0

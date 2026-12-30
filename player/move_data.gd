@@ -24,6 +24,11 @@ var jump_buffer_ticks: int = 0
 ## A jump press that may still climb a ledge.
 var climb_buffer_ticks: int = 0
 var slide_boost_cooldown_ticks: int = 0
+## A jump press in the air that hops if you land before it runs out.
+var hop_buffer_ticks: int = 0
+## Time left after landing in which a jump is a bunny hop.
+var hop_window_ticks: int = 0
+var landing_velocity: Vector3 = Vector3.ZERO
 
 var mantle_from: Vector3 = Vector3.ZERO
 var mantle_to: Vector3 = Vector3.ZERO
@@ -47,6 +52,9 @@ func copy() -> MoveData:
 	other.jump_buffer_ticks = jump_buffer_ticks
 	other.climb_buffer_ticks = climb_buffer_ticks
 	other.slide_boost_cooldown_ticks = slide_boost_cooldown_ticks
+	other.hop_buffer_ticks = hop_buffer_ticks
+	other.hop_window_ticks = hop_window_ticks
+	other.landing_velocity = landing_velocity
 	other.mantle_from = mantle_from
 	other.mantle_to = mantle_to
 	other.mantle_tick = mantle_tick

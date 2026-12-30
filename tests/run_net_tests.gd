@@ -225,6 +225,21 @@ func _move() -> void:
 	var off: float = (there.places[1] as Vector3).distance_to(_who(1).global_position)
 	_check("the client sees the host where it is", off < 0.05, "%.3f m off" % off)
 
+	# Bunny hops: random presses with a rifle and a katana hop often enough.
+	for kit: int in [GUN, SWORD]:
+		await _set_up({1: _lane + Vector3(18, 0, 0), id: _lane}, {1: GUN, id: kit})
+		var hops := [0]
+		var count := func() -> void: hops[0] += 1
+		_who(id).abilities.bunny_hopped.connect(count)
+		_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD, "strafe": 20, "press_every": 11, "press": InputCommand.Action.JUMP})
+		await _wait(4.0)
+		_bench.order.rpc_id(id, {})
+		await _wait(0.6)
+		there = await _ask(id)
+		_who(id).abilities.bunny_hopped.disconnect(count)
+		_check("a client bunny hops without corrections", hops[0] >= 2 and there.corrections <= 1,
+				"%d hops, %d corrections" % [hops[0], there.corrections])
+
 	# Every move and weapon at random. Prediction must agree with the host.
 	await _set_up({1: _lane + Vector3(18, 0, 0), id: _lane}, {1: GUN, id: SWORD})
 	_bench.order.rpc_id(id, {"random": 4})

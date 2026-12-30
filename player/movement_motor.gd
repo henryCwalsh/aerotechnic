@@ -24,6 +24,7 @@ var _body: CharacterBody3D
 var _collider: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _pressed: int = 0
+var _wish: Vector3 = Vector3.ZERO
 var _states: Dictionary[int, MovementState] = {
 	StateId.GROUND: GroundState.new(),
 	StateId.AIR: AirState.new(),
@@ -56,10 +57,16 @@ func simulate(command: InputCommand) -> void:
 		data.jump_buffer_ticks = Ticks.from_seconds(tuning.jump_buffer_time) + 1
 		data.climb_buffer_ticks = Ticks.from_seconds(tuning.mantle_buffer_time) + 1
 
+	_time_bunny_hop()
+	_wish = command.wish_direction()
+
 	touched_wall = Vector3.ZERO
 	var before := data.velocity
+	var was_grounded := data.grounded
 	var next := _states[data.state].tick(self, command)
 	next = abilities.react(next, before, command)
+	if data.grounded and not was_grounded and data.state not in [StateId.MANTLE, StateId.DASH]:
+		_land()
 	if next != data.state:
 		change_state(next, command)
 
@@ -127,11 +134,49 @@ func try_jump() -> bool:
 	if not data.grounded and data.coyote_ticks == 0:
 		return false
 	data.velocity.y = maxf(data.velocity.y, 0.0) * tuning.ramp_jump_carry + tuning.jump_speed()
+	if data.hop_window_ticks > 0:
+		_bunny_hop()
+	data.hop_window_ticks = 0
+	data.hop_buffer_ticks = 0
 	data.jump_buffer_ticks = 0
 	data.climb_buffer_ticks = 0
 	data.coyote_ticks = 0
 	data.grounded = false
 	return true
+
+
+## Runs down both sides of the hop timing. Holding jump does nothing: only a
+## new press in the air counts, and only while still in free flight.
+func _time_bunny_hop() -> void:
+	data.hop_window_ticks = maxi(0, data.hop_window_ticks - 1)
+	data.hop_buffer_ticks = maxi(0, data.hop_buffer_ticks - 1)
+	if data.state != StateId.AIR or not abilities.mobility.bunny_hop:
+		data.hop_buffer_ticks = 0
+	elif was_pressed(InputCommand.Action.JUMP):
+		data.hop_buffer_ticks = Ticks.from_seconds(tuning.bunny_hop_early_time) + 1
+
+
+func _land() -> void:
+	if not abilities.mobility.bunny_hop:
+		return
+	data.landing_velocity = flatten(data.velocity)
+	data.hop_window_ticks = Ticks.from_seconds(tuning.bunny_hop_late_time) + 1
+	if data.hop_buffer_ticks > 0:
+		data.jump_buffer_ticks = maxi(data.jump_buffer_ticks, 2)  # Jumps next tick.
+
+
+## Part of a jump just after landing. Gives back what the ground slowed in the
+## meantime, but only along the way you are going now, and adds the gain.
+## Pulling back against it is braking, and just jumps.
+func _bunny_hop() -> void:
+	var flat := flatten(data.velocity)
+	var heading := (flat if flat.length() > 0.5 else data.landing_velocity).normalized()
+	var speed := maxf(flat.length(), data.landing_velocity.dot(heading))
+	if speed < tuning.bunny_hop_min_speed or _wish.dot(heading) < -0.3:  # Or braking.
+		return
+	speed = maxf(speed, minf(speed + tuning.bunny_hop_gain, tuning.bunny_hop_speed_cap))
+	data.velocity = heading * speed + Vector3.UP * data.velocity.y
+	abilities.bunny_hopped.emit()
 
 
 func is_crouched() -> bool:

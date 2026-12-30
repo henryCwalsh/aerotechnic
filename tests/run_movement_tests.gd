@@ -5,7 +5,7 @@ extends GameTest
 
 func _groups() -> Dictionary[String, Callable]:
 	return {
-		"basics": _basics, "slide": _slide, "mantle": _mantle, "routes": _routes,
+		"basics": _basics, "slide": _slide, "mantle": _mantle, "bunnyhop": _bunny_hop, "routes": _routes,
 		"room": _random_play.bind("res://world/movement_test_room.tscn", Vector2(40, 40)),
 		"arena": _random_play.bind("res://world/arena.tscn", Vector2(26, 32))}
 
@@ -94,6 +94,117 @@ func _basics() -> void:
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -4), Vector3(60, 4, 1))], Vector3(0, 0.02, 0))
 	_steps(90, Vector2(1, 1))
 	_check("wall slides", _player.motor.data.velocity.x > 5.0, _player.motor.data.velocity)
+
+
+## Every press from 20 ticks before landing to 12 after, with both weapons.
+func _bunny_hop() -> void:
+	for sword: bool in [false, true]:
+		await _running(sword)
+		_step(FORWARD, JUMP)
+		var air := 0  # Ticks from the jump to the one before landing.
+		_step(FORWARD)
+		while not _player.motor.data.grounded:
+			_step(FORWARD)
+			air += 1
+		var hops: Array[int] = []
+		var hovers: Array[int] = []
+		var nothing: Array[int] = []
+		for offset: int in range(-20, 13):
+			await _running(sword)
+			var count := [0]
+			_player.abilities.bunny_hopped.connect(func() -> void: count[0] += 1)
+			var hovered := false
+			_step(FORWARD, JUMP)
+			for i: int in air + 20:
+				_step(FORWARD, JUMP if i == air + offset else 0)
+				hovered = hovered or _state("Hover")
+			if count[0] == 1:
+				hops.append(offset)
+			elif hovered:
+				hovers.append(offset)
+			else:
+				nothing.append(offset)
+		_check("%s: hops from 7 ticks before landing to 6 after" % ["katana" if sword else "rifle"],
+				hops == Array(range(-7, 7), TYPE_INT, &"", null), hops)
+		if not sword:
+			_check("an earlier press hovers, never nothing", hovers == Array(range(-20, -7), TYPE_INT, &"", null), hovers)
+
+	await _running(true)
+	_step(FORWARD, JUMP)
+	var speeds: Array[float] = []
+	for i: int in 9:
+		speeds.append(snappedf(_hop_once(4), 0.01))
+	_check("each hop adds 0.8 m/s", absf(speeds[0] - 8.8) < 0.02 and absf(speeds[3] - 11.2) < 0.02, speeds)
+	_check("up to 13 m/s, however many", speeds[6] == 13.0 and speeds[8] == 13.0, speeds[8])
+	while _state("Air"):
+		_step(FORWARD)
+	_steps(30, FORWARD)
+	_check("missing one slows you like any running", _speed() < 10.3 and _speed() > 9.5, _speed())
+
+	await _running(true)
+	_step(FORWARD, JUMP)
+	_hop_once(-4)
+	_check("a late press gives the speed back", absf(_speed() - 8.8) < 0.02, _speed())
+
+	await _running(true)
+	_step(FORWARD, JUMP)
+	_steps(200, FORWARD, JUMP)
+	_check("holding space does not hop", _state("Ground") and _speed() < 8.01, _speed())
+
+	await _running(true)
+	_step(FORWARD, JUMP)
+	_player.motor.data.velocity.z = -16.0
+	_hop_once(3)
+	_check("faster than the cap is kept, not raised", absf(_speed() - 16.0) < 0.05, _speed())
+
+	await _flat_world()
+	_step(NONE, JUMP)
+	_hop_once(3, NONE)
+	_check("jumping on the spot stays on the spot", _speed() < 0.01, _speed())
+
+	# Turning back right after landing must not bring the old speed along.
+	await _running(true)
+	_step(FORWARD, JUMP)
+	while not _player.motor.data.grounded:
+		_step(FORWARD)
+	_steps(5, Vector2(0, -1))
+	_step(Vector2(0, -1), JUMP)
+	_check("pulling back to stop is not a hop", _speed() < 3.0, _player.motor.data.velocity)
+
+	await _running(true)
+	_player.set_class(load("res://classes/new_class.tres"))
+	_steps(30, FORWARD)
+	var junkrat := [0]
+	_player.abilities.bunny_hopped.connect(func() -> void: junkrat[0] += 1)
+	_step(FORWARD, JUMP)
+	_hop_once(3)
+	_hop_once(-3)
+	_check("not for Junkrat", junkrat[0] == 0 and _speed() < 8.01, _speed())
+
+
+func _running(sword: bool) -> void:
+	await _flat_world()
+	if sword:
+		_step(NONE, InputCommand.Action.TAKE_SWORD)
+	_steps(30, FORWARD)
+
+
+## Flies on and presses jump this many ticks before landing, or after if
+## negative. Returns the speed just after the hop.
+func _hop_once(early: int, move: Vector2 = FORWARD) -> float:
+	while _player.motor.data.velocity.y > 0.0 or not _player.motor.is_floor_within(
+			-_player.motor.data.velocity.y * early / 60.0 + 11.0 * early * early / 3600.0) and early > 0:
+		_step(move)
+	while early <= 0 and not _player.motor.data.grounded:
+		_step(move)
+	if early < 0:
+		_steps(-early - 1, move)
+	_step(move, JUMP)
+	for i: int in 10:
+		if _player.motor.data.velocity.y > 2.0:
+			break
+		_step(move)
+	return _speed()
 
 
 func _slide() -> void:

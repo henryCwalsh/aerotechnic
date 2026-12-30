@@ -15,7 +15,10 @@ signal blink_failed
 signal satchel_thrown
 signal satchel_stuck
 signal satchel_exploded(center: Vector3, hurt: bool, killed: bool)
+## The hop after a satchel launch.
 signal hopped
+## A well timed jump on landing.
+signal bunny_hopped
 signal wall_kicked(normal: Vector3)
 
 const SWORD_STATES: Array[int] = [
@@ -173,8 +176,11 @@ func _can_hover(command: InputCommand) -> bool:
 	if MantleState.find(_motor, command.facing(), command.wish_direction()) != Vector3.INF:
 		return false  # This press climbs.
 	# About to land: let the press count as an early jump instead.
-	var fall := maxf(0.0, -move.velocity.y) * _motor.tuning.jump_buffer_time
-	return fall == 0.0 or not _motor.is_floor_within(fall)
+	if move.velocity.y >= 0.0:
+		return true
+	var early := maxf(_motor.tuning.jump_buffer_time, _motor.tuning.bunny_hop_early_time)
+	var time := (Ticks.from_seconds(early) + 1) * Ticks.DELTA
+	return not _motor.is_floor_within(-move.velocity.y * time + 0.5 * _motor.tuning.gravity * time * time)
 
 
 func _refill_fuel() -> void:
