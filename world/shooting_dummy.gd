@@ -27,11 +27,13 @@ var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 @onready var _gun: Node3D = $Gun
 @onready var _rifle_model: Node3D = $Gun/Model
 @onready var _muzzle: Marker3D = $Gun/Muzzle
+@onready var _effects: GunEffects = GunEffects.new()
 @onready var _shot_sound: AudioStreamPlayer3D = $Shot
 
 
 func _ready() -> void:
 	super()
+	add_child(_effects)
 	add_to_group(&"shooters")
 	WorldLook.apply(_gun)
 	ArmView.close_hand(_right_arm, RIGHT_HAND, &"rifle")
@@ -137,6 +139,7 @@ func _fire() -> void:
 	var shot := Hitscan.fire(self, _eye(), direction, _rifle.tuning.max_range, _rifle.damage_at)
 	_shot_sound.play()
 	BulletEffects.show(self, _muzzle.global_position, shot)
+	_effects.flash(_muzzle, 1.0)
 
 
 func _find_target() -> Player:

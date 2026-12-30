@@ -160,6 +160,7 @@ func _on_volley_fired(shots: Array[ShotResult]) -> void:
 	$Shotgun.pitch_scale = randf_range(0.95, 1.03)
 	$Shotgun.play()
 	_shake(1.2, 3.0)
+	($"../WeaponView" as WeaponView).effects.flash(_muzzle, 1.7)
 	for shot: ShotResult in shots:
 		BulletEffects.show(self, _muzzle.global_position, shot)
 	if shots.any(func(shot: ShotResult) -> bool: return shot.damage > 0.0):

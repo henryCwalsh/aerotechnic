@@ -7,6 +7,8 @@ const REST: Vector3 = Vector3(0.24, -0.22, -0.45)
 ## Where the weapon goes during a reload, and how it turns, in degrees.
 const RELOAD_PLACE: Vector3 = Vector3(-0.05, 0.035, 0.02)
 const RELOAD_TURN: Vector3 = Vector3(12.0, 8.0, -20.0)
+## Where empty cases leave the rifle.
+const PORT: Vector3 = Vector3(0.024, 0.069, -0.087)
 const RIGHT_GRIP: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
 ## Bow string, in the bow's own space.
 const LIMB_TIP: Vector3 = Vector3(0, 0.48, 0.1)
@@ -16,6 +18,7 @@ const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
 ## How the body carries the weapon.
 var motion: WeaponMotion = WeaponMotion.new()
 var reload: ReloadMotion = ReloadMotion.new(RIGHT_GRIP.hand)
+var effects: GunEffects = GunEffects.new()
 var _clicks: int = 0
 var _kick: float = 0.0
 var _lowered: float = 0.0
@@ -36,6 +39,7 @@ var _draw_shown: float = 0.0
 
 
 func _ready() -> void:
+	add_child(effects)
 	# The player sets up its components after its children are ready.
 	await _player.ready
 	var weapons := _player.weapons
@@ -141,6 +145,8 @@ func _on_fired(shot: ShotResult) -> void:
 	if shot.damage > 0.0:
 		play_hit(shot.killed, shot.headshot)
 	BulletEffects.show(self, _muzzle.global_position, shot)
+	effects.flash(_muzzle, 1.0)
+	effects.eject(_gun.global_transform.translated_local(PORT), _player.motor.data.velocity)
 
 
 ## A hit to the head sounds higher.
