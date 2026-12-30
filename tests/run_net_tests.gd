@@ -608,11 +608,12 @@ func _shotgun() -> void:
 	_check("push shot lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
 
 	# The same button scopes from then on.
+	var shells := _who(id).weapons.data.ammo
 	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": BLOCK})
 	await _wait(0.5)
 	there = await _ask(id)
 	_check("then the client scopes in, and both see it", _who(id).weapons.data.aim == 1.0 and there.shown[id].aim == 1.0
-			and _who(id).weapons.data.ammo == 5 and there.corrections == 0, "%d corrections" % there.corrections)
+			and _who(id).weapons.data.ammo == shells and there.corrections == 0, "aim %s and %s, %d shells, %d corrections" % [_who(id).weapons.data.aim, there.shown[id].aim, _who(id).weapons.data.ammo, there.corrections])
 
 	# A satchel under your own feet.
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
