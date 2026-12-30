@@ -8,6 +8,8 @@ extends Node3D
 const RIGHT_ELBOW: Vector3 = Vector3(0.30, -0.52, 0.02)
 const LEFT_ELBOW: Vector3 = Vector3(-0.20, -0.55, -0.02)
 ## At the bottom of a cut.
+## While the right hand works a bolt.
+const RIGHT_ELBOW_BOLT: Vector3 = Vector3(0.36, -0.42, 0.10)
 const RIGHT_ELBOW_UP: Vector3 = Vector3(0.34, -0.24, -0.02)
 const LEFT_ELBOW_UP: Vector3 = Vector3(-0.14, -0.34, 0.04)
 const FOREARM: float = 0.43
@@ -33,6 +35,8 @@ var left_elbow: Vector3 = Vector3.ZERO
 var launcher_place: Transform3D = Transform3D.IDENTITY
 
 var _grip: StringName = &""
+## The right hand works the sniper rifle's bolt. Its fingers are between two poses.
+var _on_bolt: float = 0.0
 ## 1 while the left hand has let go of the katana to aim the launcher.
 var _aiming: float = 0.0
 
@@ -50,6 +54,8 @@ var _closed: float = 0.0
 @onready var _gun: Node3D = $"../WeaponView/Gun"
 @onready var _rifle_model: Node3D = $"../WeaponView/Gun/Model"
 @onready var _shotgun: Node3D = $"../WeaponView/Shotgun"
+@onready var _sniper: SniperView = $"../WeaponView/Sniper"
+@onready var _sniper_model: Node3D = $"../WeaponView/Sniper/Model"
 @onready var _pump: Node3D = $"../WeaponView/Shotgun/Model/Pump"
 
 
@@ -73,24 +79,41 @@ func _process(delta: float) -> void:
 		grip = &"rifle"
 		weapon = _pump.get_parent()
 		left_weapon = _pump
+	elif _sniper.visible:
+		# The pistol grip is the rifle's too. The fore-end is its own.
+		grip = &"sniper"
+		weapon = _sniper_model
 	visible = weapon != null
 	if not visible:
 		return
+	var right_grip := &"rifle" if grip == &"sniper" else grip
 	if grip != _grip:
 		_grip = grip
 		_closed = 0.0
-		close_hand(_right, right_poses[grip], grip)
+		_on_bolt = 0.0
+		close_hand(_right, right_poses[right_grip], right_grip)
 		close_hand(_left, left_poses[grip], grip)
-	var free := grip == &"katana" and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+	var free := grip in [&"katana", &"sniper"] and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 	_aiming = lerpf(_aiming, 1.0 if free else 0.0, 1.0 - exp(-(26.0 if free else 11.0) * delta))
 	var aiming := smoothstep(0.0, 1.0, _aiming * (1.0 - _sword.left_arm_busy))
-	var right_bend := place_arm(_right, weapon.global_transform * right_poses[grip].hand, global_transform * RIGHT_ELBOW.lerp(RIGHT_ELBOW_UP, _sword.elbows_up).lerp(RIGHT_ELBOW_AIM, _view.aim))
+	var right := weapon.global_transform * right_poses[right_grip].hand
+	var right_from := RIGHT_ELBOW.lerp(RIGHT_ELBOW_UP, _sword.elbows_up).lerp(RIGHT_ELBOW_AIM, _view.aim)
+	if grip == &"sniper" and (_sniper.bolt_grab > 0.0 or _on_bolt > 0.0):
+		_on_bolt = _sniper.bolt_grab
+		var knob := weapon.global_transform * _sniper.on_knob(right_poses[&"sniper"].hand)
+		# Around the trigger guard, not through it.
+		right = right.interpolate_with(knob, _on_bolt).translated(weapon.global_basis * Vector3(0.035, 0.0, 0.01) * sin(_on_bolt * PI))
+		right_from = right_from.lerp(RIGHT_ELBOW_BOLT, _on_bolt)
+		_change_fingers(_right, right_poses[&"rifle"], right_poses[&"sniper"], &"rifle", &"sniper", _on_bolt)
+	var right_bend := place_arm(_right, right, global_transform * right_from)
 	right_elbow = forearm_end(_right, right_bend)
 	var left := (left_weapon if left_weapon else weapon).global_transform * left_poses[grip].hand
-	if grip == &"rifle" and (_reload.closed > 0.0 or _closed > 0.0):
+	# The launcher is aimed with a fist.
+	var closing := maxf(_reload.closed, aiming if grip == &"sniper" else 0.0)
+	if grip in [&"rifle", &"sniper"] and (closing > 0.0 or _closed > 0.0):
 		left = left.interpolate_with(weapon.global_transform * _reload.hand, _reload.grab)
-		_closed = _reload.closed
-		_change_fingers(_left, left_poses[grip], _closed_left, _closed)
+		_closed = closing
+		_change_fingers(_left, left_poses[grip], _closed_left, grip, &"katana", _closed)
 	left = left.interpolate_with(global_transform * AIMING, aiming)
 	var left_from := LEFT_ELBOW.lerp(LEFT_ELBOW_UP, _sword.elbows_up).lerp(AIMING_ELBOW, aiming).lerp(LEFT_ELBOW_AIM, _view.aim)
 	var left_bend := place_arm(_left, left, global_transform * left_from)
@@ -113,16 +136,16 @@ static func close_hand(arm: Skeleton3D, pose: ArmPose, grip: StringName) -> void
 		mesh.set_blend_shape_value(shape, 1.0 if mesh.mesh.get_blend_shape_name(shape) == grip else 0.0)
 
 
-## Between two ways to hold the fingers. The glove goes from the shape for the
-## handguard to the shape for the handle.
-static func _change_fingers(arm: Skeleton3D, from: ArmPose, to: ArmPose, share: float) -> void:
+## Between two ways to hold the fingers, each with its own shape of the glove.
+static func _change_fingers(arm: Skeleton3D, from: ArmPose, to: ArmPose,
+		from_shape: StringName, to_shape: StringName, share: float) -> void:
 	var between := ArmPose.new()
 	for bone: String in from.turns:
 		between.turns[bone] = from.turns[bone].slerp(to.turns[bone], share)
-	close_hand(arm, between, &"rifle")
+	close_hand(arm, between, from_shape)
 	var mesh := arm.get_child(0) as MeshInstance3D
-	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(&"rifle"), 1.0 - share)
-	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(&"katana"), share)
+	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(from_shape), 1.0 - share)
+	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(to_shape), share)
 
 
 ## Puts a hand somewhere in the world and bends the wrist so the forearm runs to

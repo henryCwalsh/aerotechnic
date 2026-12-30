@@ -1,6 +1,7 @@
 class_name GrappleState
 extends MovementState
 ## Pulls the player to a surface or an enemy. Jump or grapple again lets go.
+## Some classes are thrown above it when they arrive.
 
 const STUCK_TICKS: int = 8
 
@@ -33,6 +34,8 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 	ability.grapple_ticks -= 1
 	if to_point.length() <= stop or ability.grapple_ticks <= 0 or ability.grapple_stuck_ticks >= STUCK_TICKS:
 		release(motor)
+		if motor.abilities.mobility.grapple_throw and to_point.length() <= motor.abilities.updraft_tuning.throw_reach:
+			motor.abilities.throw_above_hook()
 		return AirState.fly(motor, command)
 
 	data.velocity = data.velocity.move_toward(

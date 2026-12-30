@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks satchels, the bunny hop, the wall kick, the shotgun and their keys.
-## Groups: satchel reach hop wallkick speedcap shotgun push keys chaos
+## Groups: satchel reach hop wallkick kicklimit speedcap shotgun push keys chaos
 
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const BLOCK: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ const DOWN: float = -1.5
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "speedcap": _speed_cap, "shotgun": _shotgun, "push": _push, "keys": _keys, "chaos": _chaos}
+	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "kicklimit": _kick_limit, "speedcap": _speed_cap, "shotgun": _shotgun, "push": _push, "keys": _keys, "chaos": _chaos}
 
 
 func _data() -> AbilityData:
@@ -130,9 +130,8 @@ func _hop() -> void:
 		_step(FORWARD, JUMP)
 		if count[0] > before:
 			speeds.append(_speed())
-	_check("holding jump hops three times", count[0] == 3 and _data().hops_left == 0, count[0])
-	_check("hops speed you up less and less, under the cap", speeds[1] / speeds[0] > 1.15 and speeds[3] > speeds[2]
-			and speeds[3] - speeds[2] < speeds[1] - speeds[0] and speeds[3] <= 20.0, speeds)
+	_check("holding jump hops once", count[0] == 1 and _data().hops_left == 0, count[0])
+	_check("the hop speeds you up, under the cap", speeds[1] / speeds[0] > 1.15 and speeds[1] <= 20.0, speeds)
 
 	await _launch()
 	while not _state("Ground") and _player.current_tick < 400:
@@ -196,6 +195,30 @@ func _wall_kick() -> void:
 	_check("walking into a wall does not kick", _state("Ground"), _player.motor.state_name())
 
 
+## Two kicks, one hop off the ground, and then two more kicks.
+func _kick_limit() -> void:
+	for held: int in [0, JUMP]:
+		await _new_world([_box(Vector3(0, -1, 0), Vector3(20, 1, 900)), _box(Vector3(4.5, 0, 0), Vector3(1, 60, 900)),
+				_box(Vector3(-4.5, 0, 0), Vector3(1, 60, 900))], Vector3(0, 0.02, 400))
+		_player.set_class(load(CLASS))
+		var kicks := [0]
+		var hops := [0]
+		_player.abilities.wall_kicked.connect(func(_normal: Vector3) -> void: kicks[0] += 1)
+		_player.abilities.hopped.connect(func() -> void: hops[0] += 1)
+		_steps(5, NONE)
+		_player.motor.data.grounded = false
+		_player.motor.data.state = MovementMotor.StateId.AIR
+		_player.motor.data.velocity = Vector3(8, 11, -11)
+		var ticks := 0
+		while not _player.motor.data.grounded and hops[0] == 0 and ticks < 600:
+			_step(Vector2(signf(_player.motor.data.velocity.x), 0.6), held)
+			ticks += 1
+		_check("two wall kicks in one flight", kicks[0] == 2, "%d kicks in %d ticks" % [kicks[0], ticks])
+		_check("landing after a kick hops only with jump held", hops[0] == (1 if held else 0), hops[0])
+		_steps(2, NONE)
+		_check("touching the ground gives the kicks back", _data().wall_kicks_used == 0, _data().wall_kicks_used)
+
+
 ## Zigzags down a corridor, kicking off both walls, in every speed feel.
 func _speed_cap() -> void:
 	for feel: int in BlastMovementTuning.SpeedFeel.size():
@@ -204,6 +227,7 @@ func _speed_cap() -> void:
 		_player.set_class(load(CLASS))
 		var tuning := BlastMovementTuning.new()
 		tuning.speed_feel = feel as BlastMovementTuning.SpeedFeel
+		tuning.kick_count = 1000  # The cap must hold without help from the limit.
 		_player.abilities.blast_tuning = tuning
 		var kicks: Array[float] = []
 		_player.abilities.wall_kicked.connect(func(_normal: Vector3) -> void: kicks.append(_speed()))

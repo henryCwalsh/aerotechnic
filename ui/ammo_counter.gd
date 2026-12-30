@@ -1,12 +1,13 @@
 class_name AmmoCounter
 extends Control
 ## Rounds left in the gun, bottom right. Shells for the shotgun, a number for
-## the rifle, and a bar while reloading. Only reads the simulation.
+## the rifle, rounds for the sniper rifle, and a bar while reloading. Only reads the simulation.
 
 const LOW: Color = Color(0.95, 0.4, 0.3)
 const SPENT: Color = Color(1, 1, 1, 0.22)
 const SHELL: Color = Color(0.85, 0.24, 0.18)
 const BRASS: Color = Color(0.9, 0.72, 0.35)
+const COPPER: Color = Color(0.80, 0.45, 0.28)
 const OUTLINE: Color = Color(0, 0, 0, 0.75)
 const SHELL_SIZE: Vector2 = Vector2(13, 32)
 
@@ -18,15 +19,18 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if player.weapons.data == null or player.weapons.data.kit != WeaponHolder.Kit.GUN:
+	if player.weapons.data == null or player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SNIPER]:
 		return
 	var data := player.weapons.data
-	var tuning := player.weapons.rifle.tuning
+	var tuning := player.weapons.gun().tuning
 	# The same size on screen at every resolution, measured from the corner.
 	draw_set_transform(size, 0.0, Vector2.ONE * size.y / 900.0)
 	var low := data.ammo <= tuning.magazine_size / 4
 	_text("%d / %d" % [data.ammo, tuning.magazine_size], Vector2(-34, -40), 34, LOW if low else Color.WHITE)
-	if player.weapons.rifle is Shotgun:
+	if data.kit == WeaponHolder.Kit.SNIPER:
+		for i: int in tuning.magazine_size:
+			_draw_round(Vector2(-34 - (tuning.magazine_size - i) * 19.0 + 6.0, -126), i < data.ammo)
+	elif player.weapons.rifle is Shotgun:
 		for i: int in tuning.magazine_size:
 			var corner := Vector2(-34 - (tuning.magazine_size - i) * (SHELL_SIZE.x + 6.0) + 6.0, -116)
 			_draw_shell(corner, i < data.ammo)
@@ -45,6 +49,19 @@ func _draw_shell(corner: Vector2, loaded: bool) -> void:
 	draw_rect(shell, SHELL if loaded else SPENT)
 	if loaded:
 		draw_rect(Rect2(corner + Vector2(0, SHELL_SIZE.y * 0.72), Vector2(SHELL_SIZE.x, SHELL_SIZE.y * 0.28)), BRASS)
+
+
+## A long case with a pointed bullet.
+func _draw_round(corner: Vector2, loaded: bool) -> void:
+	var case := PackedVector2Array([Vector2(0, 42), Vector2(0, 17), Vector2(2.5, 13), Vector2(2.5, 9),
+			Vector2(8.5, 9), Vector2(8.5, 13), Vector2(11, 17), Vector2(11, 42)])
+	var tip := PackedVector2Array([Vector2(2.5, 9), Vector2(3.4, 4), Vector2(5.5, 0), Vector2(7.6, 4), Vector2(8.5, 9)])
+	var edge := PackedVector2Array(case.slice(0, 4) + tip.slice(1, 4) + case.slice(4) + case.slice(0, 1))
+	draw_set_transform(size + corner * size.y / 900.0, 0.0, Vector2.ONE * size.y / 900.0)
+	draw_polyline(edge, Color(OUTLINE, OUTLINE.a if loaded else 0.35), 4.0)
+	draw_colored_polygon(case, BRASS if loaded else SPENT)
+	draw_colored_polygon(tip, COPPER if loaded else SPENT)
+	draw_set_transform(size, 0.0, Vector2.ONE * size.y / 900.0)
 
 
 ## Ends at at.x, with at.y on the baseline.

@@ -68,6 +68,16 @@
 [ext_resource type="AudioStream" path="res://audio/satchel_hop.wav" id="69"]
 [ext_resource type="AudioStream" path="res://audio/wall_kick.wav" id="70"]
 [ext_resource type="AudioStream" path="res://audio/wind.wav" id="71"]
+[ext_resource type="Resource" path="res://tuning/sniper.tres" id="80"]
+[ext_resource type="Resource" path="res://tuning/updraft.tres" id="85"]
+[ext_resource type="AudioStream" path="res://audio/updraft.wav" id="86"]
+[ext_resource type="PackedScene" path="res://models/sniper.tscn" id="sniper"]
+[ext_resource type="Script" path="res://player/view/sniper_view.gd" id="81"]
+[ext_resource type="AudioStream" path="res://audio/sniper_shot.wav" id="82"]
+[ext_resource type="AudioStream" path="res://audio/sniper_bolt_open.wav" id="83"]
+[ext_resource type="AudioStream" path="res://audio/sniper_bolt_close.wav" id="84"]
+[ext_resource type="Resource" path="res://models/arm_poses/sniper_right.tres" id="sniper_right"]
+[ext_resource type="Resource" path="res://models/arm_poses/sniper_left.tres" id="sniper_left"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -184,12 +194,14 @@ sword_tuning = ExtResource("17")
 bow_tuning = ExtResource("37")
 launcher_tuning = ExtResource("38")
 shotgun_tuning = ExtResource("62")
+sniper_tuning = ExtResource("80")
 
 [node name="Abilities" type="Node" parent="."]
 script = ExtResource("25")
 sword_tuning = ExtResource("24")
 gun_tuning = ExtResource("30")
 blast_tuning = ExtResource("61")
+updraft_tuning = ExtResource("85")
 mobility = ExtResource("60")
 
 [node name="PlayerView" type="Node3D" parent="."]
@@ -233,6 +245,28 @@ visible = false
 
 [node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
 position = Vector3(0, 0.085, -0.62)
+
+[node name="Sniper" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+script = ExtResource("81")
+
+[node name="Model" parent="PlayerView/Camera3D/WeaponView/Sniper" instance=ExtResource("sniper")]
+
+[node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/WeaponView/Sniper"]
+position = Vector3(0, 0.082, -0.79)
+
+[node name="Shot" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Sniper"]
+stream = ExtResource("82")
+volume_db = -3.0
+max_polyphony = 2
+
+[node name="BoltOpen" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Sniper"]
+stream = ExtResource("83")
+volume_db = -9.0
+
+[node name="BoltClose" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Sniper"]
+stream = ExtResource("84")
+volume_db = -9.0
 
 [node name="Sword" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false
@@ -402,11 +436,13 @@ max_polyphony = 3
 script = ExtResource("arm_view")
 right_poses = {
 &"katana": ExtResource("katana_right"),
-&"rifle": ExtResource("rifle_right")
+&"rifle": ExtResource("rifle_right"),
+&"sniper": ExtResource("sniper_right")
 }
 left_poses = {
 &"katana": ExtResource("katana_left"),
-&"rifle": ExtResource("rifle_left")
+&"rifle": ExtResource("rifle_left"),
+&"sniper": ExtResource("sniper_left")
 }
 
 [node name="Model" parent="PlayerView/Camera3D/Arms" instance=ExtResource("arms")]
@@ -475,6 +511,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.285)
 stream = ExtResource("69")
 volume_db = -14.0
 max_polyphony = 1
+
+[node name="Updraft" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("86")
+volume_db = -7.0
+max_polyphony = 2
 
 [node name="ProjectileView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("39")

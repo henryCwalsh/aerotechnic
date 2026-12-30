@@ -20,9 +20,12 @@ signal hopped
 ## A well timed jump on landing.
 signal bunny_hopped
 signal wall_kicked(normal: Vector3)
+signal updrafted
+## Thrown above what the grapple hooked.
+signal grapple_thrown
 
 const SWORD_STATES: Array[int] = [
-	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN, MovementMotor.StateId.GRAPPLE]
+	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN]
 const ENEMY_MASK: int = 2
 ## Too little fuel to be worth starting the jet, in seconds.
 const MIN_HOVER_FUEL: float = 0.1
@@ -32,6 +35,7 @@ const MIN_BLINK_DISTANCE: float = 0.5
 @export var sword_tuning: SwordMovementTuning
 @export var gun_tuning: GunMovementTuning
 @export var blast_tuning: BlastMovementTuning
+@export var updraft_tuning: UpdraftTuning
 ## Which of the moves below this player has.
 @export var mobility: MobilityClass
 
@@ -71,9 +75,11 @@ func simulate(command: InputCommand) -> void:
 			grapple_ready.emit()
 	data.blink_cooldown_ticks = maxi(0, data.blink_cooldown_ticks - 1)
 	data.wall_kick_cooldown_ticks = maxi(0, data.wall_kick_cooldown_ticks - 1)
+	data.updraft_cooldown_ticks = maxi(0, data.updraft_cooldown_ticks - 1)
 	if _motor.data.grounded:
 		data.wall_normal = Vector3.ZERO  # Touching the ground makes every wall fresh.
 		data.boost_chain = 0
+		data.wall_kicks_used = 0
 		data.push_lift_used = false
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
@@ -86,6 +92,8 @@ func simulate(command: InputCommand) -> void:
 			_simulate_sword(command, pressed)
 		elif has_gun_moves():
 			_simulate_gun(command, pressed)
+		elif has_sniper_moves():
+			_simulate_sniper(command, pressed)
 	_simulate_harpoon(command)
 
 
@@ -106,6 +114,19 @@ func has_sword_moves() -> bool:
 ## Gun in hand and ready.
 func has_gun_moves() -> bool:
 	return _weapons.data.kit == WeaponHolder.Kit.GUN and _weapons.data.swap_ticks == 0
+
+
+## Sniper rifle in hand and ready.
+func has_sniper_moves() -> bool:
+	return _weapons.data.kit == WeaponHolder.Kit.SNIPER and _weapons.data.swap_ticks == 0
+
+
+func can_grapple() -> bool:
+	return mobility.grapple and (has_sword_moves() or has_sniper_moves())
+
+
+func can_updraft() -> bool:
+	return mobility.updraft and data.updraft_cooldown_ticks == 0 and _motor.data.grounded
 
 
 func can_wall_run() -> bool:
@@ -167,6 +188,33 @@ func _simulate_gun(command: InputCommand, pressed: int) -> void:
 		_motor.change_state(MovementMotor.StateId.HOVER, command)
 
 
+func _simulate_sniper(command: InputCommand, pressed: int) -> void:
+	if pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
+		_press_grapple(command)
+	elif pressed & InputCommand.Action.DASH and can_updraft():
+		data.updraft_cooldown_ticks = Ticks.from_seconds(updraft_tuning.updraft_cooldown)
+		_throw_up(updraft_tuning.updraft_height, Vector3.ZERO)
+		updrafted.emit()
+
+
+## At the end of a pull. Rises the same distance above the hook wherever the
+## body stopped below it.
+func throw_above_hook() -> void:
+	var to_hook := data.grapple_point - _motor.body_position()
+	_throw_up(maxf(0.0, to_hook.y) + updraft_tuning.throw_height,
+			MovementMotor.flatten(to_hook).normalized() * updraft_tuning.throw_forward)
+	grapple_thrown.emit()
+
+
+func _throw_up(height: float, flat: Vector3) -> void:
+	var move := _motor.data
+	move.velocity = flat + Vector3.UP * sqrt(2.0 * _motor.tuning.gravity * height)
+	move.grounded = false
+	move.coyote_ticks = 0
+	move.jump_buffer_ticks = 0
+	move.state = MovementMotor.StateId.AIR
+
+
 func _can_hover(command: InputCommand) -> bool:
 	var move := _motor.data
 	if not mobility.hover:
@@ -207,6 +255,7 @@ func _blink(command: InputCommand) -> void:
 func _stop_moves_of_other_kit(command: InputCommand) -> void:
 	var state := _motor.data.state
 	if ((state in SWORD_STATES and not has_sword_moves())
+			or (state == MovementMotor.StateId.GRAPPLE and not can_grapple())
 			or (state == MovementMotor.StateId.HOVER and not has_gun_moves())):
 		_motor.change_state(MovementMotor.StateId.AIR, command)
 
@@ -265,6 +314,7 @@ func _hop(before: Vector3) -> void:
 		flat = arriving
 	speed = blast_tuning.boosted(speed, blast_tuning.hop_speed_multiplier, data.boost_chain)
 	data.boost_chain += 1
+	data.wall_kicks_used = 0
 	data.push_lift_used = false
 	move.velocity = flat.normalized() * speed + Vector3.UP * _motor.tuning.jump_speed()
 	move.grounded = false
@@ -275,6 +325,8 @@ func _hop(before: Vector3) -> void:
 
 func _try_wall_kick(before: Vector3) -> void:
 	if _motor.touched_wall == Vector3.ZERO or data.wall_kick_cooldown_ticks > 0:
+		return
+	if data.wall_kicks_used >= blast_tuning.kick_count:
 		return
 	if MovementMotor.flatten(before).length() < blast_tuning.kick_min_travel_speed:
 		return
@@ -291,6 +343,8 @@ func _try_wall_kick(before: Vector3) -> void:
 	data.boost_chain += 1
 	var move := _motor.data
 	move.velocity = leaving.normalized() * speed + Vector3.UP * maxf(move.velocity.y, blast_tuning.kick_up)
+	data.wall_kicks_used += 1
+	data.hops_left = blast_tuning.hop_count
 	data.wall_kick_cooldown_ticks = Ticks.from_seconds(blast_tuning.kick_cooldown)
 	wall_kicked.emit(normal)
 
@@ -333,12 +387,12 @@ func _press_grapple(command: InputCommand) -> void:
 
 
 func _simulate_harpoon(command: InputCommand) -> void:
-	# The harpoon comes back if the pull ended or the sword was put away.
+	# The harpoon comes back if the pull ended or the weapon was put away.
 	if data.harpoon == AbilityData.Harpoon.PULLING and _motor.data.state != MovementMotor.StateId.GRAPPLE:
 		data.harpoon_position = data.grapple_point
 		data.harpoon = AbilityData.Harpoon.REELING
 	elif (data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.STUCK]
-			and not has_sword_moves()):
+			and not can_grapple()):
 		data.harpoon = AbilityData.Harpoon.REELING
 
 	match data.harpoon:

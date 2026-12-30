@@ -15,7 +15,7 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"lean_right": InputCommand.Action.LEAN_RIGHT,
 }
 ## Classes with satchels: the Q key and the back button on the mouse throw
-## one and set it off, and F swaps between the shotgun and the sword.
+## one and set it off, and F swaps between the shotgun and the sniper rifle.
 const SATCHEL_BINDINGS: Dictionary[StringName, int] = {
 	&"swap_kit": InputCommand.Action.SATCHEL,
 	&"satchel": InputCommand.Action.SATCHEL,

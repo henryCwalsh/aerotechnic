@@ -8,6 +8,7 @@ const SHOTS: Array[Array] = [
 	["res://models/rifle.tscn", 90.0, 0.0, "rifle"],
 	["res://models/katana.tscn", 90.0, -90.0, "katana"],
 	["res://models/shotgun.tscn", 90.0, 0.0, "junkrat"],
+	["res://models/sniper.tscn", 90.0, 0.0, "falcon"],
 ]
 
 
@@ -27,8 +28,9 @@ func _run() -> void:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		root.add_child(view)
 		var model := (load(shot[0]) as PackedScene).instantiate() as Node3D
-		if model.has_node(^"Shell"):
-			model.get_node(^"Shell").free()  # The empty one that flies out.
+		for empty: NodePath in [^"Shell", ^"Case"]:  # The empty one that flies out.
+			if model.has_node(empty):
+				model.get_node(empty).free()
 		model.basis = Basis(Vector3.BACK, deg_to_rad(shot[2])) * Basis(Vector3.UP, deg_to_rad(shot[1])) * model.basis
 		view.add_child(model)
 		var box := AABB()

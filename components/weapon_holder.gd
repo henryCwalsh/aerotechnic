@@ -23,13 +23,15 @@ signal grenade_bounced(at: Vector3)
 ## Only in a joined game: the host says your shot or projectile hurt someone.
 signal hit_confirmed(killed: bool, headshot: bool)
 
-enum Kit { GUN, SWORD, BOW, LAUNCHER }
+## The number is sent over the network, so add new ones at the end.
+enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER }
 
 const TAKE_ACTIONS: Dictionary[int, int] = {
 	InputCommand.Action.TAKE_GUN: Kit.GUN,
 	InputCommand.Action.TAKE_SWORD: Kit.SWORD,
 	InputCommand.Action.TAKE_BOW: Kit.BOW,
 	InputCommand.Action.TAKE_LAUNCHER: Kit.LAUNCHER,
+	InputCommand.Action.TAKE_SNIPER: Kit.SNIPER,
 }
 
 @export var rifle_tuning: RifleTuning
@@ -37,10 +39,13 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var bow_tuning: BowTuning
 @export var launcher_tuning: LauncherTuning
 @export var shotgun_tuning: ShotgunTuning
+@export var sniper_tuning: SniperTuning
 
 var data: WeaponData
 ## The gun kit's weapon. Some classes carry a Shotgun here.
 var rifle: Rifle
+## A second gun with its own ammo, see gun().
+var sniper: Rifle
 var sword: Sword
 var bow: Bow
 var launcher: Launcher
@@ -52,6 +57,8 @@ var motor: MovementMotor
 var returning_bullet: bool = false
 ## Weapons the class may take out.
 var _allowed_kits: Array[int] = [Kit.GUN, Kit.SWORD, Kit.BOW, Kit.LAUNCHER]
+## What a class starts with on the swap key.
+var _second_kit: int = Kit.SWORD
 var _player_tuning: PlayerTuning
 var _pressed: int = 0
 
@@ -62,6 +69,7 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
 	motor = owner_motor
 	stamina = owner_stamina
 	rifle = Rifle.new(rifle_tuning)
+	sniper = Rifle.new(sniper_tuning)
 	sword = Sword.new(sword_tuning)
 	bow = Bow.new(bow_tuning)
 	launcher = Launcher.new(launcher_tuning)
@@ -73,7 +81,8 @@ func simulate(command: InputCommand) -> void:
 	_pressed = command.buttons & ~data.previous_buttons
 	data.previous_buttons = command.buttons
 	_keep_countered_recoil(command)
-	rifle.cool_down(data)
+	gun().cool_down(data)
+	data.stowed_cooldown_ticks = maxi(0, data.stowed_cooldown_ticks - 1)
 	bow.cool_down(data)
 	launcher.cool_down(data)
 	RifleStance.update(self, command)
@@ -83,8 +92,8 @@ func simulate(command: InputCommand) -> void:
 		data.swap_ticks -= 1
 	elif wanted != data.kit:
 		_change_kit(wanted)
-	elif data.kit == Kit.GUN:
-		rifle.tick(self, command)
+	elif data.kit == Kit.GUN or data.kit == Kit.SNIPER:
+		gun().tick(self, command)
 	elif data.kit == Kit.SWORD:
 		sword.tick(self, command)
 	elif data.kit == Kit.BOW:
@@ -96,14 +105,14 @@ func simulate(command: InputCommand) -> void:
 		motor.data.speed_scale = sword.tuning.block_speed_multiplier
 	elif data.draw_ticks > 0:
 		motor.data.speed_scale = bow.tuning.draw_speed_multiplier
-	elif data.kit == Kit.GUN:
+	elif data.kit == Kit.GUN or data.kit == Kit.SNIPER:
 		motor.data.speed_scale = RifleStance.speed_multiplier(self)
 
 
 ## True once a burst is over and part of its recoil will stay.
 func has_settled_recoil() -> bool:
 	return data.recoil_kept != Vector2.ZERO \
-			and data.ticks_since_shot > Ticks.from_seconds(rifle.tuning.recoil_recovery_delay)
+			and data.ticks_since_shot > Ticks.from_seconds(gun().tuning.recoil_recovery_delay)
 
 
 ## Recoil that stays moves into the look angles, so it cannot pile up over
@@ -123,6 +132,11 @@ func _keep_countered_recoil(command: InputCommand) -> void:
 	data.facing_yaw = command.yaw
 	data.facing_pitch = command.pitch
 	data.recoil_kept = (data.recoil_kept - turned).clamp(data.recoil.min(Vector2.ZERO), data.recoil.max(Vector2.ZERO))
+
+
+## The gun that WeaponData's ammo, reload and recoil belong to right now.
+func gun() -> Rifle:
+	return sniper if data.kit == Kit.SNIPER else rifle
 
 
 func was_pressed(action: InputCommand.Action) -> bool:
@@ -191,7 +205,12 @@ func reset() -> void:
 		data.loadout = old.loadout
 		data.next_projectile_id = old.next_projectile_id
 	data.grenades = launcher.tuning.magazine_size
-	data.ammo = rifle.tuning.magazine_size
+	_fill_guns()
+
+
+func _fill_guns() -> void:
+	data.ammo = gun().tuning.magazine_size
+	data.stowed_ammo = (rifle if data.kit == Kit.SNIPER else sniper).tuning.magazine_size
 
 
 func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_bow: BowTuning,
@@ -204,25 +223,28 @@ func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_bow: BowTuni
 		rifle.tuning = new_rifle
 	sword.tuning = new_sword
 	_player_tuning = new_player
-	data.ammo = mini(data.ammo, rifle.tuning.magazine_size)
+	data.ammo = mini(data.ammo, gun().tuning.magazine_size)
 
 
-func allow_kits(with_bow: bool, with_launcher: bool) -> void:
-	_allowed_kits = [Kit.GUN, Kit.SWORD]
-	if with_bow:
+func allow_kits(mobility: MobilityClass) -> void:
+	_second_kit = Kit.SNIPER if mobility.sniper else Kit.SWORD
+	_allowed_kits = [_second_kit]
+	if mobility.gun:
+		_allowed_kits.push_front(Kit.GUN)
+	if mobility.bow:
 		_allowed_kits.append(Kit.BOW)
-	if with_launcher:
+	if mobility.launcher:
 		_allowed_kits.append(Kit.LAUNCHER)
 	if data.kit not in _allowed_kits:
-		_change_kit(Kit.GUN)
+		_change_kit(_allowed_kits[0])
 	if data.previous_kit not in _allowed_kits:
-		data.previous_kit = Kit.SWORD
+		data.previous_kit = _second_kit
 
 
-## A class starts with its gun, and gets it out before it can shoot.
-func start_with_gun() -> void:
-	_change_kit(Kit.GUN)
-	data.previous_kit = Kit.SWORD
+## A class starts with its first weapon, and gets it out before it can shoot.
+func start_with_first() -> void:
+	_change_kit(_allowed_kits[0])
+	data.previous_kit = _second_kit
 
 
 ## Puts a loaded shotgun or rifle in the gun kit. Does nothing if it is there.
@@ -232,7 +254,8 @@ func carry_shotgun(wanted: bool) -> void:
 			rifle.tuning = shotgun_tuning
 		return
 	set_gun(wanted)
-	data.ammo = rifle.tuning.magazine_size
+	_fill_guns()
+	data.stowed_cooldown_ticks = 0
 	data.reload_ticks = 0
 	data.fire_cooldown_ticks = 0
 	data.recoil = Vector2.ZERO
@@ -259,6 +282,15 @@ func _wanted_kit() -> int:
 
 
 func _change_kit(kit: int) -> void:
+	if (kit == Kit.SNIPER) != (data.kit == Kit.SNIPER):
+		# Each gun keeps its own ammo, and the wait after its last shot.
+		var ammo := data.ammo
+		data.ammo = data.stowed_ammo
+		data.stowed_ammo = ammo
+		var cooldown := data.fire_cooldown_ticks
+		data.fire_cooldown_ticks = data.stowed_cooldown_ticks
+		data.stowed_cooldown_ticks = cooldown
+		data.fire_buffer_ticks = 0
 	data.previous_kit = data.kit
 	data.kit = kit
 	data.swap_ticks = Ticks.from_seconds(_player_tuning.kit_swap_time)

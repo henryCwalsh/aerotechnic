@@ -7,6 +7,7 @@ const SWORD: int = InputCommand.Action.TAKE_SWORD
 const BOW: int = InputCommand.Action.TAKE_BOW
 const LAUNCHER: int = InputCommand.Action.TAKE_LAUNCHER
 const JUNKRAT: int = InputCommand.Action.CLASS_JUNKRAT
+const FALCON: int = InputCommand.Action.CLASS_FALCON
 const ORIGINAL: int = InputCommand.Action.CLASS_ORIGINAL
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const FIRE: int = InputCommand.Action.FIRE
@@ -24,7 +25,7 @@ var _logs: Array[String] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun,
+	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
 		"netbad": _bad, "netdrop": _drop, "netmany": _many}
 
 
@@ -466,6 +467,37 @@ func _sword() -> void:
 
 
 ## Uneven Wi-Fi: 20 to 50 ms each way and 5% of packets lost.
+func _falcon() -> void:
+	await _start(47885, ["Ann"])
+	var id := _client()
+	_find_lane()
+	var near := _lane
+	var close := _lane + Vector3(4, 0, 0)
+	await _set_up({1: close, id: near}, {1: GUN, id: FALCON})
+	var there := await _ask(id)
+	_check("both computers see the sniper rifle", _who(id).weapons.kit_name() == "Sniper" and there.shown[id].kit == WeaponHolder.Kit.SNIPER
+			and there.shown[id].ammo == 5, there.shown)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK})
+	await _wait(0.6)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("one shot from a client kills the host", _net.roster[id].kills == 1 and there.hits == 1, "%d kills, %d hits" % [_net.roster[id].kills, there.hits])
+	_check("shooting is predicted", there.corrections == 0, "%d corrections" % there.corrections)
+
+	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: FALCON})
+	var floor_height := _who(id).global_position.y
+	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": DASH})
+	var peak := 0.0
+	for i: int in 50:
+		await _wait(0.05)
+		peak = maxf(peak, _who(id).global_position.y)
+	there = await _ask(id)
+	_check("the updraft lifts a client without corrections", absf(peak - floor_height - 8.0) < 0.6 and there.corrections == 0, "%.1f m, %d corrections" % [peak - floor_height, there.corrections])
+
+
 func _shotgun() -> void:
 	await _start(47880, ["Ann"])
 	var id := _client()

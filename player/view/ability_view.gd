@@ -18,6 +18,7 @@ var _to: Vector3 = Vector3.ZERO
 @onready var _loaded: Node3D = $Launcher/Muzzle/Loaded
 @onready var _arms: ArmView = $"../Arms"
 @onready var _sword: SwordView = $"../WeaponView/Sword"
+@onready var _sniper: SniperView = $"../WeaponView/Sniper"
 @onready var _muzzle: Marker3D = $Launcher/Muzzle
 @onready var _mouth: Marker3D = $Launcher/Mouth
 @onready var _harpoon: Node3D = $Harpoon
@@ -36,6 +37,8 @@ func _ready() -> void:
 	_player.abilities.blinked.connect($Blink.play)
 	_player.abilities.bunny_hopped.connect(_on_bunny_hopped)
 	_player.abilities.blink_failed.connect($GrappleMiss.play)
+	_player.abilities.updrafted.connect(_on_updrafted)
+	_player.abilities.grapple_thrown.connect(_on_grapple_thrown)
 	# The jet sound is made to repeat without a gap.
 	var jet := $Hover.stream as AudioStreamWAV
 	jet.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -50,8 +53,20 @@ func _on_bunny_hopped() -> void:
 	$BunnyHop.play()
 
 
+func _on_updrafted() -> void:
+	$Updraft.pitch_scale = randf_range(0.97, 1.03)
+	$Updraft.play()
+	BulletEffects.updraft(self, _player.global_position)
+
+
+## The same gust, quicker and higher.
+func _on_grapple_thrown() -> void:
+	$Updraft.pitch_scale = randf_range(1.3, 1.4)
+	$Updraft.play()
+
+
 func _on_grapple_ready() -> void:
-	if _player.weapons.data.kit == WeaponHolder.Kit.SWORD:
+	if _player.abilities.can_grapple():
 		$GrappleReady.play()
 
 
@@ -77,7 +92,7 @@ func _process(_delta: float) -> void:
 	if hovering != $Hover.playing:
 		$Hover.playing = hovering
 	var data := _player.abilities.data
-	_launcher.visible = _sword.visible and _player.abilities.mobility.grapple
+	_launcher.visible = (_sword.visible or _sniper.visible) and _player.abilities.mobility.grapple
 	_launcher.global_transform = _arms.launcher_place
 	_rope.visible = data.harpoon != AbilityData.Harpoon.STOWED
 	_harpoon.visible = _rope.visible

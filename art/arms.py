@@ -21,7 +21,9 @@ from common import ROOT, link, material, reset, write_png
 
 CELL = 1.5
 CUFF = -36.0
-GRIPS = ("katana", "rifle")
+# For the sniper rifle the right hand is the one on the bolt knob; on the pistol
+# grip it is the rifle's.
+GRIPS = ("katana", "rifle", "sniper")
 MIRROR = np.diag([-1.0, 1, 1, 1])
 # Blender axes to Godot axes.
 GODOT = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1.0]])
@@ -271,7 +273,7 @@ def make_arm(side, parts, w, side_value, light, shapes):
 def weapon_parts(name):
     with bpy.data.libraries.load(os.path.join(ROOT, "art", name + ".blend")) as (source, wanted):
         wanted.objects = source.objects
-    return [o for o in wanted.objects if o.type == "MESH"]
+    return [o for o in wanted.objects if o.type == "MESH" and o.name != "Case"]
 
 
 # --- Textures. All repeat without a seam. ---

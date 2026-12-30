@@ -214,7 +214,7 @@ def reach(weapon, m, pose, name, target, facing, start, spread, limits, press=0.
     return value
 
 
-# --- The four grips. All are solved as a right hand. ---
+# --- The grips. All are solved as a right hand. ---
 
 def katana(weapon, low, high, forearm, slants=(10, 38)):
     """One hand on the handle. The handle bends, so its middle is looked up."""
@@ -279,6 +279,59 @@ def rifle_support(weapon):
     return best[1], best[2]
 
 
+def fore_end(weapon):
+    """Like rifle_support, for the sniper rifle's broad flat fore-end."""
+    best = None
+    straight = (THUMB_LIMITS[0], np.array([45, 45, 50, 32, 35]))
+    for tilt in (0.2, 0.35, 0.5):
+        for along in (58, 68):
+            m = press_palm(weapon, place((0, 1.0, 0), (-tilt, 0, 1.0), (0, 326, 54), 38, 40, along, 0), 1.6)
+            pose = H.rest_pose()
+            left = sum(fit(weapon, m, pose, f, splay, seeds=((50, 40, 25), (30, 60, 30)))
+                       for f, splay in zip(H.FINGERS, (3, 1, -1.5, -4)))
+            thumb = reach(weapon, m, pose, "thumb", (29, 368, 56), (-1, 0, 0), (0, 0, 0, 10, 12),
+                          (14, 14, 14, 10, 10), straight, rounds=600)
+            if best is None or left + thumb * 0.2 < best[0]:
+                best = (left + thumb * 0.2, m, pose, tilt, along, left, thumb)
+    print("FIT", [round(float(v), 2) for v in best[3:]])
+    return best[1], best[2]
+
+
+# KNOB in art/sniper.py, in millimetres, and how thick the closed fingers are around it.
+KNOB = np.array([56.0, -6.0, 50.0])
+KNOB_RADIUS = 10.5
+
+
+def bolt_knob(forearm):
+    """Right hand around the bolt knob: index and middle finger hook in front of
+    it, the thumb closes over them. The knob is short, so the fingers close on a
+    round stick with the knob at its upper end."""
+    axis = np.array([0.0, 40.0, 104.0])
+    axis /= np.linalg.norm(axis)
+    center = KNOB - axis * 20
+    shape = bmesh.new()
+    turn = Vector((0, 0, 1)).rotation_difference(Vector(axis)).to_matrix().to_4x4()
+    bmesh.ops.create_cone(shape, cap_ends=True, segments=40, radius1=KNOB_RADIUS, radius2=KNOB_RADIUS,
+                          depth=170, matrix=Matrix.Translation(Vector(center)) @ turn)
+    shape.normal_update()
+    stick = Weapon([], False)
+    stick.tree = BVHTree.FromBMesh(shape)
+    shape.free()
+    best = None
+    for along in (66, 74, 82):
+        m = press_palm(stick, aim(axis, forearm, center, 24, along, slants=(4, 30)), 1.2)
+        pose = H.rest_pose()
+        left = sum(fit(stick, m, pose, f, splay) for f, splay in zip(H.FINGERS, (2, 0.5, -1.5, -4)))
+        if best is None or left < best[0]:
+            best = (left, m, pose, along)
+    print("FIT", [round(float(best[0]), 1), best[3]])
+    _, m, pose, _ = best
+    side = -m[:3, 2]
+    guess = center + axis * 24 + side * 15 - m[:3, 1] * 7
+    reach(stick, m, pose, "thumb", guess, -side, (0, 0, 0, 20, 25), (14, 14, 14, 10, 10), THUMB_LIMITS)
+    return m, pose, [stick]
+
+
 # --- Where the forearms come from ---
 
 def _view(weapon):
@@ -303,6 +356,8 @@ def forearm_direction(weapon, side, near):
 def solve(name, side, objects):
     """Hand matrix and finger angles, and the surfaces the glove must stay out of."""
     left = side == "left"
+    if name == "sniper" and not left:  # Its pistol grip is the rifle's.
+        return bolt_knob(forearm_direction(name, side, KNOB))
     solid = Weapon(objects, left)
     if name == "katana":
         if left:
@@ -310,6 +365,9 @@ def solve(name, side, objects):
         else:
             m, pose = katana(solid, -128, -42, forearm_direction(name, side, (0, 0, -80)), (10, 24))
         return m, pose, [solid]
+    if name == "sniper":
+        skin = Weapon(objects, True, ((-40, 205, 20), (40, 480, 84)))
+        return *fore_end(skin), [skin, solid]
     if left:
         skin = Weapon(objects, True, ((-40, 228, 20), (40, 432, 97)))
         return *rifle_support(skin), [skin, solid]

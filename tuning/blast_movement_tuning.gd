@@ -1,6 +1,6 @@
 class_name BlastMovementTuning
 extends Resource
-## Satchels, the hop after a satchel launch, and wall kick. Edit blast_movement.tres in the inspector.
+## Satchels, the hop after a satchel launch or wall kick, and wall kick. Edit blast_movement.tres in the inspector.
 ## Speeds are m/s, times are seconds, distances are meters.
 
 enum SpeedFeel { SOFT, CHAIN, BURST }
@@ -30,10 +30,10 @@ enum SpeedFeel { SOFT, CHAIN, BURST }
 ## Share of upward speed you already had that is added to the launch.
 @export_range(0.0, 1.0) var launch_rise_carry: float = 0.5
 
-@export_group("Launch hop")
-## Landings that can hop after launching yourself. Jump must be held as you
-## land; landing without it ends the chain, and a new launch starts it over.
-@export var hop_count: int = 3
+@export_group("Hop")
+## Landings that can hop after launching yourself or kicking off a wall. Jump
+## must be held as you land. A new launch or kick starts it over. Was 3.
+@export var hop_count: int = 1
 ## Each hop multiplies your speed, as far as the speed feel below allows.
 @export var hop_speed_multiplier: float = 1.2
 
@@ -53,6 +53,8 @@ enum SpeedFeel { SOFT, CHAIN, BURST }
 @export var burst_fade: float = 6.0
 
 @export_group("Wall kick")
+## Kicks until you touch the ground again.
+@export var kick_count: int = 2
 ## You must be moving at least this fast. Running is 8, so a plain jump into a
 ## wall does nothing, but a slide jump, dash, hop or satchel launch kicks.
 @export var kick_min_travel_speed: float = 9.0

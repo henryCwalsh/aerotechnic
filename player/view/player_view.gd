@@ -2,6 +2,9 @@ class_name PlayerView
 extends Node3D
 ## First-person camera. Reads the simulation and never changes it.
 
+## How far the sniper rifle is up when the picture through the scope takes over.
+const SCOPE_FROM: float = 0.6
+
 @export var tuning: ViewTuning
 
 ## True for other players, whose view nobody looks through.
@@ -12,6 +15,9 @@ var _lean: float = 0.0
 var _dash: float = 0.0
 ## Field of view without the zoom of the sight.
 var _wide: float = 75.0
+## Field of view and mouse speed through the sight of the gun that aimed last.
+var _sight_view: float = 54.0
+var _sight_sensitivity: float = 1.0
 ## 0 to 1, how far the eye is at the sight right now. Eased.
 var aim: float = 0.0
 
@@ -56,10 +62,27 @@ func _process(delta: float) -> void:
 	_dash = lerpf(_dash, 1.0 if dashing else 0.0, 1.0 - exp(-(22.0 if dashing else 7.0) * delta))
 	var wanted := tuning.field_of_view + fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus
 	_wide = lerpf(_wide if aim > 0.0 else _camera.fov, wanted, blend)
-	_camera.fov = lerpf(_wide, tuning.aim_field_of_view, aim)
+	_choose_sight()
+	_camera.fov = lerpf(_wide, _sight_view, aim)
 	# The mouse slows down as much as the picture grows.
-	var zoom := tan(deg_to_rad(tuning.aim_field_of_view) * 0.5) / tan(deg_to_rad(tuning.field_of_view) * 0.5)
-	_player.input.mouse_degrees_per_count = tuning.mouse_degrees_per_count * lerpf(1.0, zoom * tuning.aim_sensitivity, aim)
+	var zoom := tan(deg_to_rad(_sight_view) * 0.5) / tan(deg_to_rad(tuning.field_of_view) * 0.5)
+	_player.input.mouse_degrees_per_count = tuning.mouse_degrees_per_count * lerpf(1.0, zoom * _sight_sensitivity, aim)
+
+
+func _choose_sight() -> void:
+	var weapons := _player.weapons
+	if weapons.data.swap_ticks > 0:
+		return  # Zooming out still belongs to the last gun.
+	_sight_view = tuning.aim_field_of_view
+	_sight_sensitivity = tuning.aim_sensitivity
+	if weapons.data.kit == WeaponHolder.Kit.SNIPER:
+		_sight_view = weapons.sniper_tuning.scope_field_of_view
+		_sight_sensitivity = weapons.sniper_tuning.scope_sensitivity
+
+
+## True when the eye is right behind the scope, so the rifle itself is not seen.
+func in_scope() -> bool:
+	return not is_remote and aim > SCOPE_FROM and _weapon.sniper.shown
 
 
 ## Moves the eyes up or down with a gentle start and stop, without overshooting.

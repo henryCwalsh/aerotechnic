@@ -34,6 +34,7 @@ var _draw_shown: float = 0.0
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
 @onready var _gun: Node3D = $Gun
 @onready var _sword: SwordView = $Sword
+@onready var sniper: SniperView = $Sniper
 @onready var _magazine: Node3D = $Gun/Model/Magazine
 @onready var _bolt: Node3D = $Gun/Model/Bolt
 @onready var _trigger: Node3D = $Gun/Model/Trigger
@@ -72,6 +73,7 @@ func _process(delta: float) -> void:
 	_launcher.visible = not _sword.visible and data.kit == WeaponHolder.Kit.LAUNCHER
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-18.0 * delta))
 	_move_parts(data)
+	sniper.pose(delta)
 	_lowered = lerpf(_lowered, 1.0 if data.swap_ticks > 0 else 0.0, 1.0 - exp(-14.0 * delta))
 	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD
 	_hidden = 1.0 if leaving else lerpf(_hidden, 0.0, 1.0 - exp(-16.0 * delta))
@@ -93,7 +95,7 @@ func _process(delta: float) -> void:
 ## Brings the sight in front of the eye. Fully up, the rifle points exactly where
 ## bullets go: it still bobs and kicks back, but does not turn.
 func _look_through_sight(share: float) -> void:
-	var at := Vector3(0.0, 0.0, -EYE_RELIEF) - SIGHT
+	var at := SniperView.AT_EYE if sniper.shown else Vector3(0.0, 0.0, -EYE_RELIEF) - SIGHT
 	at += motion.offset * Vector3(0.12, 0.12, 0.3) + Vector3(0.0, 0.0015, 0.022) * _kick
 	# A little sideways and tilted on the way up, like a shoulder coming in.
 	var between := sin(share * PI)
@@ -104,10 +106,16 @@ func _look_through_sight(share: float) -> void:
 ## Magazine, bolt and trigger. The shotgun's parts are in demolition_view.gd.
 func _move_parts(data: WeaponData) -> void:
 	var share := -1.0
-	if data.reload_ticks > 0 and data.kit == WeaponHolder.Kit.GUN:
-		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.rifle.tuning.reload_time))
+	var is_sniper := data.kit == WeaponHolder.Kit.SNIPER
+	if data.reload_ticks > 0 and (is_sniper or data.kit == WeaponHolder.Kit.GUN):
+		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.gun().tuning.reload_time))
 		share = clampf(1.0 - (data.reload_ticks - Engine.get_physics_interpolation_fraction()) / total, 0.0, 1.0)
-	reload.update(share, _player.weapons.rifle is Shotgun)
+	var way := ReloadMotion.Way.MAGAZINE
+	if is_sniper:
+		way = ReloadMotion.Way.BOLT_ACTION
+	elif _player.weapons.rifle is Shotgun:
+		way = ReloadMotion.Way.SHELLS
+	reload.update(share, way)
 	if reload.clicks > _clicks:
 		_play_click(reload.clicks)
 	_clicks = reload.clicks
@@ -119,6 +127,10 @@ func _move_parts(data: WeaponData) -> void:
 
 ## The bolt sounds heavier than the magazine, and shells click higher.
 func _play_click(number: int) -> void:
+	if _player.weapons.data.kit == WeaponHolder.Kit.SNIPER:
+		$ReloadStart.pitch_scale = 0.8 if number == 1 else 0.9  # A bigger magazine.
+		$ReloadStart.play()
+		return
 	if _player.weapons.rifle is Shotgun:
 		$ReloadStart.pitch_scale = randf_range(1.35, 1.45)
 		$ReloadStart.play()
@@ -156,6 +168,11 @@ func _on_projectile_hit(hit: ProjectileHit) -> void:
 
 
 func _on_fired(shot: ShotResult) -> void:
+	if _player.weapons.data.kit == WeaponHolder.Kit.SNIPER:
+		sniper.fire(shot)
+		if shot.damage > 0.0:
+			play_hit(shot.killed, shot.headshot)
+		return
 	_kick = 1.0
 	$Shot.pitch_scale = randf_range(0.96, 1.04)
 	$Shot.play()

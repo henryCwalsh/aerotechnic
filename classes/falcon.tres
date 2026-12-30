@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MobilityClass" format=3]
+
+[ext_resource type="Script" path="res://classes/mobility_class.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Falcon"
+summary = "Sniper rifle. Updraft, and a grapple that throws you above its target."
+bunny_hop = false
+wall_run = false
+blink = false
+hover = false
+bow = false
+launcher = false
+gun = false
+sniper = true
+grapple_throw = true
+updraft = true
