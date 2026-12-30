@@ -100,9 +100,9 @@ func _draw_speed_lines(center: Vector2) -> void:
 		var seed_value := hash(Vector2i(step + i * 7, i))
 		var angle := TAU * (i + (seed_value % 100) / 100.0) / 26.0
 		var direction := Vector2.from_angle(angle)
-		var from := size.length() * (0.40 + 0.10 * ((seed_value / 100) % 100) / 100.0)
+		var from := size.length() * (0.30 + 0.12 * ((seed_value / 100) % 100) / 100.0)
 		draw_line(center + direction * from, center + direction * (from + size.length() * 0.12 * strength),
-				Color(1, 1, 1, 0.28 * strength), 2.0, true)
+				Color(1, 1, 1, 0.38 * strength), 2.0, true)
 
 
 ## One box per satchel. The next one fills as it recharges, and a red dot
