@@ -20,6 +20,7 @@ func _ready() -> void:
 	top_level = true
 	process_priority = 20  # After the arms are in place.
 	add_child(_body)
+	_body.wear(_arms)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.pixel_size = 0.004

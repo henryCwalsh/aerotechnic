@@ -31,6 +31,7 @@ func _ready() -> void:
 	add_child(_body)
 	_body.add_child(_arms)
 	WorldLook.apply(_arms)
+	_body.wear(_arms)
 	health.reset(tuning.max_health)
 	health.damaged.connect(_on_damaged)
 	health.died.connect(_on_died)

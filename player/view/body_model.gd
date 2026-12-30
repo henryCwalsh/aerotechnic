@@ -30,6 +30,7 @@ var _in_air: float = 0.0
 var _pace: Vector3 = Vector3.ZERO  # Smoothed.
 var _cloth: ShaderMaterial
 var _plate: ShaderMaterial
+var _sleeve: ShaderMaterial
 var _model: Node3D
 var _parts: Dictionary[String, Node3D] = {}
 
@@ -45,14 +46,21 @@ func _init() -> void:
 		var left := _model.get_node(part).duplicate() as Node3D
 		_model.add_child(left)
 		_parts[part + "-1"] = left
-	_cloth = _own_material(&"body_cloth")
-	_plate = _own_material(&"body_plate")
+	_cloth = _own_material(_model, &"body_cloth")
+	_plate = _own_material(_model, &"body_plate")
+
+
+## The arms that go with this body get sleeves in its colour.
+func wear(arms: Node) -> void:
+	_sleeve = _own_material(arms, &"arm_sleeve")
 
 
 ## flash goes from 0 to 1 and turns everything white.
 func paint(color: Color, flash: float) -> void:
 	_plate.set_shader_parameter(&"finish_color", color.lerp(Color.WHITE, flash))
 	_cloth.set_shader_parameter(&"finish_color", (color * 0.42).lerp(Color.WHITE, flash))
+	if _sleeve:
+		_sleeve.set_shader_parameter(&"color", (color * 0.42).lerp(Color.WHITE, flash))
 
 
 ## Moves the legs, torso and head. pace is the speed over the ground, seen from
@@ -157,9 +165,9 @@ static func _limb(from: Vector3, to: Vector3, ahead: Vector3, side: int, stretch
 
 
 ## A copy of one material for this player alone, so it can have their colour.
-func _own_material(title: StringName) -> ShaderMaterial:
+static func _own_material(root: Node, title: StringName) -> ShaderMaterial:
 	var own: ShaderMaterial = null
-	for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for i: int in part.get_surface_override_material_count():
 			var material := part.get_surface_override_material(i)
 			if material and material.resource_name == title:

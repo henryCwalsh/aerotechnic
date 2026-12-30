@@ -12,6 +12,10 @@ const REST: Array[Vector3] = [Vector3(-0.01, 0.055, -0.03), Vector3(-35, 0, 12)]
 const BLOCK: Array[Vector3] = [Vector3(0.12, 0.02, -0.12), Vector3(-10, 0, 72)]
 const AWAY: Array[Vector3] = [Vector3(0.1, -0.75, 0.1), Vector3(-60, 0, 25)]
 
+## Where a broken block throws the blade: up and out to the side.
+const BROKEN: Array[Vector3] = [Vector3(0.05, -0.01, 0.05), Vector3(-2, -12, -30)]
+const BROKEN_TIME: float = 0.34
+
 ## On the model: between the two hands, and the blade from guard to tip.
 const GRIP: Vector3 = Vector3(0, -0.12, 0)
 const BLADE_BASE: Vector3 = Vector3(0, 0.22, 0.006)
@@ -51,6 +55,9 @@ var _idle_time: float = 10.0
 ## How far the drawn cut is behind the real one because of the hit pause.
 var _lag: float = 0.0
 var _pause_left: float = 0.0
+## Time left of being knocked aside.
+var _broken: float = 0.0
+var _jolt_side: float = 1.0
 var _trail_strength: float = 0.0
 var _trail_time: float = 0.0
 var _trail_mesh: ImmediateMesh = ImmediateMesh.new()
@@ -66,6 +73,8 @@ func _ready() -> void:
 	_trail.mesh = _trail_mesh
 	await _player.ready
 	_player.weapons.swung.connect(_on_swung)
+	_player.weapons.bullet_blocked.connect(_on_bullet_blocked)
+	_player.weapons.block_broken.connect(func() -> void: _broken = BROKEN_TIME)
 	_player.weapons.melee_hit.connect(
 			func(_hit: MeleeHit) -> void: _pause_left = _view.tuning.slash_hit_pause)
 
@@ -82,6 +91,7 @@ func _process(delta: float) -> void:
 	visible = in_hand or leaving
 	if data.blocking or data.swing_tick == 0 or not in_hand:
 		_cutting = false
+	_broken = 0.0 if _cutting or data.blocking or not in_hand else maxf(0.0, _broken - delta)
 	if _cutting:
 		_idle_time = 0.0
 		_follow_cut(data, delta)
@@ -97,6 +107,9 @@ func _process(delta: float) -> void:
 		elif leaving:
 			goal = AWAY
 			speed = 14.0
+		elif _broken > 0.0:
+			goal = BROKEN
+			speed = 24.0
 		transform = transform.interpolate_with(_pose(goal), 1.0 - exp(-speed * delta))
 		_trail_strength = move_toward(_trail_strength, 0.0, delta * (60.0 if leaving else 20.0))
 		tilt = lerpf(tilt, 0.0, 1.0 - exp(-12.0 * delta))
@@ -109,6 +122,16 @@ func _process(delta: float) -> void:
 func _is_leaving(data: WeaponData) -> bool:
 	var half := Ticks.from_seconds(_player.player_tuning.kit_swap_time) / 2
 	return data.previous_kit == WeaponHolder.Kit.SWORD and data.swap_ticks > half
+
+
+## A bullet knocks the blade back a little, to the other side every time. It
+## springs back into the block by itself.
+func _on_bullet_blocked() -> void:
+	if _cutting:
+		return
+	_jolt_side = -_jolt_side
+	transform.origin += Vector3(0.012 * _jolt_side, -0.012, 0.045)
+	transform.basis = Basis.from_euler(Vector3(0.10, 0.07 * _jolt_side, 0.13 * _jolt_side)) * transform.basis
 
 
 func _on_swung() -> void:
