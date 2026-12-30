@@ -3,7 +3,7 @@ extends PlayerInput
 ## Plays by simple orders instead of a keyboard, for network tests.
 ## Orders: move, hold, tap (a button pressed every other tick), aim (peer id),
 ## press and press_every (a button pressed once every so many ticks),
-## at (a point), yaw, pitch, random (seed), strafe (ticks each way).
+## free (random moves of an Avatar too), at (a point), yaw, pitch, random (seed), strafe (ticks each way).
 
 var orders: Dictionary = {}
 var view_model_aim: Vector3 = Vector3.ZERO
@@ -41,7 +41,11 @@ func sample(tick: int) -> InputCommand:
 					InputCommand.Action.SATCHEL, InputCommand.Action.LEAN_LEFT, InputCommand.Action.LEAN_RIGHT,
 					InputCommand.Action.SPEED_SHOT]:
 				orders.hold |= button if _random.randf() < 0.25 else 0
-			if _random.randf() < 0.05:
+			if orders.get("free", false):
+				for button: int in [InputCommand.Action.SPRINT, InputCommand.Action.BLINK, InputCommand.Action.UPDRAFT,
+						InputCommand.Action.POUND, InputCommand.Action.NEXT_KIT, InputCommand.Action.SWAP_KIT]:
+					orders.hold |= button if _random.randf() < 0.2 else 0
+			elif _random.randf() < 0.05:
 				orders.hold |= [InputCommand.Action.TAKE_GUN, InputCommand.Action.TAKE_SWORD,
 						InputCommand.Action.TAKE_BOW, InputCommand.Action.TAKE_LAUNCHER,
 						InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT, InputCommand.Action.CLASS_FALCON,

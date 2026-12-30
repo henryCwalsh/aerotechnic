@@ -35,6 +35,10 @@ const LEAST_DELAY: float = 2.0
 const MOST_DELAY: float = 14.0
 ## Corrections further than this are shown at once, like a respawn.
 const JUMP_DISTANCE: float = 3.0
+## Ticks between telling the others about new Avatar builds of one player.
+const BUILDS_EVERY: int = 6
+## Builds that may wait for their command. Older ones are given up.
+const MOST_BUILDS: int = 60
 const SPAWNS: Array[Vector3] = [
 	Vector3(0, 0.05, 29), Vector3(0, 0.05, -29), Vector3(21, 0.05, 27), Vector3(-15, 0.05, -27),
 	Vector3(-15, 0.05, 27), Vector3(21, 0.05, -27), Vector3(21, 0.05, 0), Vector3(-13, 0.05, 0)]
@@ -51,7 +55,10 @@ const EVENTS: Array[Array] = [
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
 	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
 	[&"abilities", &"injecting"], [&"abilities", &"speed_shot_started"], [&"abilities", &"speed_shot_ended"],
-	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"]]
+	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"],
+	[&"abilities", &"air_jumped"], [&"abilities", &"charge_jumped"], [&"abilities", &"slide_jumped"],
+	[&"abilities", &"power_slid"], [&"abilities", &"pound_started"], [&"abilities", &"pounded"],
+	[&"abilities", &"pound_bounced"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 
@@ -82,7 +89,14 @@ var players: Dictionary[int, Player] = {}
 var running: bool = false
 var tick: int = 0
 
+## Peer id to that player's AvatarBuild as sent. Clients hear them from the host.
+var _builds: Dictionary[int, PackedFloat32Array] = {}
+## The local build changed since the last tick.
+var _build_due: bool = false
+
 # Host.
+## Players whose build the others have not heard yet.
+var _untold: Array[int] = []
 var _clients: Dictionary[int, ClientInput] = {}
 var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, lean, yaw]}.
 var _fallen: Array[int] = []  # Died this tick.
@@ -108,6 +122,8 @@ var _looks: Dictionary[int, Array] = {}  # Peer id to [yaw and pitch before, now
 class ClientInput:
 	extends RefCounted
 	var queue: Dictionary[int, Array] = {}
+	## New builds as [first command that uses it, build], oldest first.
+	var builds: Array[Array] = []
 	var last_tick: int = -1
 	var flowing: bool = false
 	## Host tick of the latest packet.
@@ -133,10 +149,12 @@ func begin(own_player: Player) -> void:
 	local = own_player
 	local_id = multiplayer.get_unique_id()
 	_register(local_id, local)
+	_builds[local_id] = local.build.to_wire()
+	local.build_changed.connect(func() -> void: _build_due = true)
 	if Net.is_host():
 		_place_at_spawn(local_id)
 	else:
-		_ready_to_play.rpc_id(1)
+		_ready_to_play.rpc_id(1, _builds[local_id])
 
 
 func end() -> void:
@@ -146,8 +164,9 @@ func end() -> void:
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks]:
+			_newest_own, _offsets, _waiting_events, _looks, _builds, _untold]:
 		store.clear()
+	_build_due = false
 	tick = 0
 	_clock = 0
 	_view_tick = -1.0
@@ -165,8 +184,9 @@ func silence() -> float:
 func remove_player(id: int) -> void:
 	var player: Player = players.get(id)
 	players.erase(id)
-	for store: Dictionary in [_clients, _past, _looks]:
+	for store: Dictionary in [_clients, _past, _looks, _builds]:
 		store.erase(id)
+	_untold.erase(id)
 	if player and player != local:
 		NetState.peer_of.erase(player.get_instance_id())
 		player.queue_free()
@@ -222,6 +242,8 @@ func _add_player(id: int) -> void:
 	player.input.set_process_unhandled_input(false)
 	_looks[id] = [Vector2.ZERO, Vector2.ZERO]
 	_register(id, player)
+	if _builds.has(id):
+		player.show_build(AvatarBuild.from_wire(_builds[id]))
 
 
 func _spawn_point(for_id: int) -> Vector3:
@@ -264,13 +286,60 @@ func _face(yaw: float) -> void:
 # --- Host ---
 
 @rpc("any_peer", "call_remote", "reliable")
-func _ready_to_play() -> void:
+func _ready_to_play(build: Variant = null) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if running and Net.is_host() and Net.roster.has(id) and not players.has(id):
+		# Before their first command, so an Avatar never starts with the wrong moves.
+		_builds[id] = _clean_build(build)
 		_add_player(id)
 		_clients[id] = ClientInput.new()
 		_clients[id].heard = tick
 		_place_at_spawn(id)
+		for other: int in _builds:
+			if other != id:
+				_receive_build.rpc_id(id, other, _builds[other])
+		_untold.append(id)
+
+
+## Someone changed their Avatar, starting with this command. Waits in line with
+## their commands, so both computers change at the same moment. At most one is
+## used per command, however many are sent.
+@rpc("any_peer", "call_remote", "reliable")
+func _change_build(first_command: Variant, build: Variant) -> void:
+	var client: ClientInput = _clients.get(multiplayer.get_remote_sender_id())
+	if client == null or not first_command is int or not AvatarBuild.is_wire(build):
+		return
+	client.builds.append([first_command, build])
+	if client.builds.size() > MOST_BUILDS:
+		client.builds.pop_front()
+
+
+static func _clean_build(build: Variant) -> PackedFloat32Array:
+	return AvatarBuild.from_wire(build if AvatarBuild.is_wire(build) else PackedFloat32Array()).to_wire()
+
+
+## The newest build that is due by this command.
+func _use_build_for(id: int, client: ClientInput, command: int) -> void:
+	var due: Variant = null
+	while not client.builds.is_empty() and client.builds[0][0] <= command:
+		due = client.builds.pop_front()[1]
+	if due == null:
+		return
+	var build := AvatarBuild.from_wire(due)
+	_builds[id] = build.to_wire()
+	players[id].use_build(build)
+	if not _untold.has(id):
+		_untold.append(id)
+
+
+func _tell_builds() -> void:
+	if tick % BUILDS_EVERY != 0:
+		return
+	for id: int in _untold:
+		for other: int in _clients:
+			if other != id:
+				_receive_build.rpc_id(other, id, _builds[id])
+	_untold.clear()
 
 
 @rpc("any_peer", "call_remote", "unreliable")
@@ -299,6 +368,12 @@ func _host_tick() -> void:
 	for id: int in _clients:
 		_check_away(id, _clients[id])
 		_run_client(id, _clients[id])
+	if _build_due:
+		_build_due = false
+		_builds[local_id] = local.build.to_wire()
+		if not _untold.has(local_id):
+			_untold.append(local_id)
+	_tell_builds()
 	_acting = local_id
 	local.simulate_tick(local.input.sample(local.current_tick))
 	_acting = 0
@@ -361,6 +436,7 @@ func _run_client(id: int, client: ClientInput) -> void:
 		client.credit -= 1.0
 		var command: InputCommand = sent[0]
 		_acting = id
+		_use_build_for(id, client, number)
 		_rewind(id, sent[1])
 		player.simulate_tick(command)
 		_undo_rewind(id)
@@ -459,7 +535,7 @@ func _send_snapshots() -> void:
 	for id: int in _clients:
 		var player := players[id]
 		_send(id, &"_receive_snapshot", snapshot)
-		_send(id, &"_receive_own", var_to_bytes([_clients[id].last_tick, NetState.save(player),
+		_send(id, &"_receive_own", _squeeze([_clients[id].last_tick, NetState.save(player),
 				player.health.current]))
 		var news := _outbox.filter(func(one: Array) -> bool:
 			if one[0] == id:
@@ -482,6 +558,16 @@ func _describe(id: int) -> Array:
 
 
 # --- Clients ---
+
+## Another player's Avatar.
+@rpc("authority", "call_remote", "reliable")
+func _receive_build(id: int, build: PackedFloat32Array) -> void:
+	if not running or id == local_id:
+		return
+	_builds[id] = build
+	if players.has(id):
+		players[id].show_build(AvatarBuild.from_wire(build))
+
 
 @rpc("authority", "call_remote", "unreliable")
 func _receive_snapshot(bytes: PackedByteArray) -> void:
@@ -511,7 +597,7 @@ func _receive_snapshot(bytes: PackedByteArray) -> void:
 func _receive_own(bytes: PackedByteArray) -> void:
 	if not running:
 		return
-	var own: Array = bytes_to_var(bytes)
+	var own := _unsqueeze(bytes)
 	if own[0] >= _answered:
 		_answered = own[0]
 		_newest_own = own
@@ -543,7 +629,7 @@ func _client_tick() -> void:
 	if _snapshots.is_empty():
 		# The host may still have been loading when this was first sent.
 		if _clock % Ticks.RATE == 0:
-			_ready_to_play.rpc_id(1)
+			_ready_to_play.rpc_id(1, local.build.to_wire())
 		return
 	if not _newest_own.is_empty():
 		_correct(_newest_own)
@@ -556,6 +642,9 @@ func _client_tick() -> void:
 	if silence() > PLAY_ON_FOR:
 		local.previous_position = local.global_position
 		return
+	if _build_due:
+		_build_due = false
+		_change_build.rpc_id(1, local.current_tick, local.build.to_wire())
 	var command := NetState.as_sent(local.input.sample(local.current_tick))
 	_commands.append([command, _view_tick])
 	if _commands.size() > MOST_UNANSWERED:
