@@ -101,9 +101,7 @@ def body():
     for i in range(5):
         y = -0.0155 + i * 0.0278
         cup = turned("Cup", "polymer", [(0.0530, 0.0126), (0.0720, 0.0126)], sides=32)
-        cup.data.transform(Matrix(((1, 0, 0, -0.0372), (0, 0, 1, y), (0, 1, 0, 0), (0, 0, 0, 1))))
-        cup = finish(cup, 0.0008, 2)
-        parts.append(cup)
+        parts.append(finish(stand_up(cup, -0.0372, y), 0.0008, 2))
         if i != 3:  # One is already used.
             parts += standing_shell(-0.0372, y, 0.0360)
 

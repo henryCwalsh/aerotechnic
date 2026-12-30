@@ -11,6 +11,11 @@ const LEFT_ELBOW: Vector3 = Vector3(-0.20, -0.55, -0.02)
 const RIGHT_ELBOW_UP: Vector3 = Vector3(0.34, -0.24, -0.02)
 const LEFT_ELBOW_UP: Vector3 = Vector3(-0.14, -0.34, 0.04)
 const FOREARM: float = 0.43
+## Where the left hand points the harpoon launcher, and its elbow then.
+const AIMING: Transform3D = Transform3D(Basis.IDENTITY, Vector3(-0.17, -0.20, -0.44))
+const AIMING_ELBOW: Vector3 = Vector3(-0.25, -0.33, 0.0)
+## The launcher sits on the back of the left forearm.
+const LAUNCHER_ON_ARM: Vector3 = Vector3(0.0, 0.075, 0.175)
 ## A wrist does not bend further than this.
 const MOST_BEND: float = deg_to_rad(75.0)
 
@@ -21,8 +26,18 @@ const MOST_BEND: float = deg_to_rad(75.0)
 ## Where the forearms end, in the world. The body of other players starts here.
 var right_elbow: Vector3 = Vector3.ZERO
 var left_elbow: Vector3 = Vector3.ZERO
+## Where the harpoon launcher is, in the world.
+var launcher_place: Transform3D = Transform3D.IDENTITY
 
 var _grip: StringName = &""
+## 1 while the left hand has let go of the katana to aim the launcher.
+var _aiming: float = 0.0
+
+var _closed: float = 0.0
+
+@onready var _player: Player = owner
+@onready var _reload: ReloadMotion = ($"../WeaponView" as WeaponView).reload
+@onready var _closed_left: ArmPose = ReloadMotion.closed_hand(right_poses[&"rifle"])
 
 @onready var _right: Skeleton3D = $Model/RightRig/Skeleton3D
 @onready var _left: Skeleton3D = $Model/LeftRig/Skeleton3D
@@ -39,7 +54,7 @@ func _ready() -> void:
 	process_priority = 10
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var grip := &""
 	var weapon: Node3D = null
 	var left_weapon: Node3D = null
@@ -59,13 +74,28 @@ func _process(_delta: float) -> void:
 		return
 	if grip != _grip:
 		_grip = grip
-		_close_hand(_right, right_poses[grip])
-		_close_hand(_left, left_poses[grip])
-	right_elbow = _place(_right, weapon, right_poses[grip], RIGHT_ELBOW.lerp(RIGHT_ELBOW_UP, _sword.elbows_up))
-	left_elbow = _place(_left, left_weapon if left_weapon else weapon, left_poses[grip], LEFT_ELBOW.lerp(LEFT_ELBOW_UP, _sword.elbows_up))
+		_closed = 0.0
+		close_hand(_right, right_poses[grip], grip)
+		close_hand(_left, left_poses[grip], grip)
+	var free := grip == &"katana" and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+	_aiming = lerpf(_aiming, 1.0 if free else 0.0, 1.0 - exp(-(26.0 if free else 11.0) * delta))
+	var aiming := smoothstep(0.0, 1.0, _aiming * (1.0 - _sword.left_arm_busy))
+	var right_bend := place_arm(_right, weapon.global_transform * right_poses[grip].hand, global_transform * RIGHT_ELBOW.lerp(RIGHT_ELBOW_UP, _sword.elbows_up))
+	right_elbow = forearm_end(_right, right_bend)
+	var left := (left_weapon if left_weapon else weapon).global_transform * left_poses[grip].hand
+	if grip == &"rifle" and (_reload.closed > 0.0 or _closed > 0.0):
+		left = left.interpolate_with(weapon.global_transform * _reload.hand, _reload.grab)
+		_closed = _reload.closed
+		_change_fingers(_left, left_poses[grip], _closed_left, _closed)
+	left = left.interpolate_with(global_transform * AIMING, aiming)
+	var left_from := LEFT_ELBOW.lerp(LEFT_ELBOW_UP, _sword.elbows_up).lerp(AIMING_ELBOW, aiming)
+	var left_bend := place_arm(_left, left, global_transform * left_from)
+	left_elbow = forearm_end(_left, left_bend)
+	var wrist := _left.global_transform
+	launcher_place = Transform3D(wrist.basis * Basis(left_bend), wrist * (left_bend * LAUNCHER_ON_ARM))
 
 
-func _close_hand(arm: Skeleton3D, pose: ArmPose) -> void:
+static func close_hand(arm: Skeleton3D, pose: ArmPose, grip: StringName) -> void:
 	# Parents come before their children, so each one is ready when needed.
 	var turned: Dictionary[int, Basis] = {}
 	for bone: int in arm.get_bone_count():
@@ -76,14 +106,27 @@ func _close_hand(arm: Skeleton3D, pose: ArmPose) -> void:
 			arm.set_bone_pose_rotation(bone, (turned[parent].inverse() * turned[bone]).get_rotation_quaternion())
 	var mesh := arm.get_child(0) as MeshInstance3D
 	for shape: int in mesh.get_blend_shape_count():
-		mesh.set_blend_shape_value(shape, 1.0 if mesh.mesh.get_blend_shape_name(shape) == _grip else 0.0)
+		mesh.set_blend_shape_value(shape, 1.0 if mesh.mesh.get_blend_shape_name(shape) == grip else 0.0)
 
 
-## Returns where the forearm ends.
-func _place(arm: Skeleton3D, weapon: Node3D, pose: ArmPose, elbow: Vector3) -> Vector3:
-	arm.global_transform = weapon.global_transform * pose.hand
+## Between two ways to hold the fingers. The glove goes from the shape for the
+## handguard to the shape for the handle.
+static func _change_fingers(arm: Skeleton3D, from: ArmPose, to: ArmPose, share: float) -> void:
+	var between := ArmPose.new()
+	for bone: String in from.turns:
+		between.turns[bone] = from.turns[bone].slerp(to.turns[bone], share)
+	close_hand(arm, between, &"rifle")
+	var mesh := arm.get_child(0) as MeshInstance3D
+	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(&"rifle"), 1.0 - share)
+	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(&"katana"), share)
+
+
+## Puts a hand somewhere in the world and bends the wrist so the forearm runs to
+## the elbow. Returns that bend; the forearm goes along +Z of it.
+static func place_arm(arm: Skeleton3D, hand: Transform3D, elbow: Vector3) -> Quaternion:
+	arm.global_transform = hand
 	# The arm model has its forearm along +Z, with the wrist at the origin.
-	var way := (arm.global_transform.affine_inverse() * (global_transform * elbow)).normalized()
+	var way := (hand.affine_inverse() * elbow).normalized()
 	var bend := Quaternion(Vector3.BACK, way)
 	if bend.get_angle() > MOST_BEND:
 		bend = Quaternion(bend.get_axis(), MOST_BEND)
@@ -91,4 +134,8 @@ func _place(arm: Skeleton3D, weapon: Node3D, pose: ArmPose, elbow: Vector3) -> V
 	var parent := arm.get_bone_global_rest(arm.get_bone_parent(bone)).basis
 	var rest := arm.get_bone_global_rest(bone).basis
 	arm.set_bone_pose_rotation(bone, (parent.inverse() * Basis(bend) * rest).get_rotation_quaternion())
+	return bend
+
+
+static func forearm_end(arm: Skeleton3D, bend: Quaternion) -> Vector3:
 	return arm.global_transform * (bend * Vector3.BACK * FOREARM)

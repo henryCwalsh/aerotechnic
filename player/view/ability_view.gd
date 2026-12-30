@@ -1,6 +1,6 @@
 class_name AbilityView
 extends Node3D
-## Placeholder harpoon, launcher and cable, and ability sounds.
+## Harpoon, launcher and cable, and ability sounds.
 ## Only reads the simulation and never changes it.
 
 ## The harpoon flies along the crosshair, so its drawn path starts at the
@@ -9,17 +9,14 @@ const JOIN_DISTANCE: float = 9.0
 ## Keeps the shaft visible when the hook is in the middle of an enemy.
 const ENEMY_DEPTH: float = 0.3
 
-## Moves the launcher clear of the blade during a cut.
-const DIP: Vector3 = Vector3(-0.08, -0.34, 0.1)
-
 var _from: Vector3 = Vector3.ZERO
 var _to: Vector3 = Vector3.ZERO
 
 @onready var _player: Player = owner
 @onready var _rope: MeshInstance3D = $Rope
 @onready var _launcher: Node3D = $Launcher
-@onready var _launcher_rest: Vector3 = _launcher.position
-@onready var _weapon: WeaponView = $"../WeaponView"
+@onready var _loaded: Node3D = $Launcher/Muzzle/Loaded
+@onready var _arms: ArmView = $"../Arms"
 @onready var _sword: SwordView = $"../WeaponView/Sword"
 @onready var _muzzle: Marker3D = $Launcher/Muzzle
 @onready var _mouth: Marker3D = $Launcher/Mouth
@@ -28,6 +25,8 @@ var _to: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
+	process_priority = 11  # After the arms, which carry the launcher.
+	WorldLook.apply($Harpoon)
 	await _player.ready
 	_player.abilities.dashed.connect($Dash.play)
 	_player.abilities.grapple_fired.connect($Grapple.play)
@@ -69,12 +68,12 @@ func _process(_delta: float) -> void:
 	if hovering != $Hover.playing:
 		$Hover.playing = hovering
 	var data := _player.abilities.data
-	_launcher.visible = _player.weapons.data.kit == WeaponHolder.Kit.SWORD and _player.abilities.mobility.grapple
-	_launcher.position = _launcher_rest + DIP * _sword.left_arm_busy + _weapon.motion.offset
+	_launcher.visible = _sword.visible and _player.abilities.mobility.grapple
+	_launcher.global_transform = _arms.launcher_place
 	_rope.visible = data.harpoon != AbilityData.Harpoon.STOWED
-	_harpoon.visible = _launcher.visible or _rope.visible
+	_harpoon.visible = _rope.visible
+	_loaded.visible = not _rope.visible
 	if not _rope.visible:
-		_harpoon.global_transform = _muzzle.global_transform
 		return
 	var tip := _from.lerp(_to, Engine.get_physics_interpolation_fraction())
 	if data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.REELING]:

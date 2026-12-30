@@ -6,6 +6,8 @@ extends TargetDummy
 
 ## It holds fire until its aim is at least this close, in degrees.
 const FIRE_ANGLE: float = 8.0
+const RIGHT_HAND: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
+const LEFT_HAND: ArmPose = preload("res://models/arm_poses/rifle_left.tres")
 
 @export var shooter_tuning: ShooterTuning
 @export var rifle_tuning: RifleTuning
@@ -23,6 +25,7 @@ var _wander_time: float = 0.0
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 
 @onready var _gun: Node3D = $Gun
+@onready var _rifle_model: Node3D = $Gun/Model
 @onready var _muzzle: Marker3D = $Gun/Muzzle
 @onready var _shot_sound: AudioStreamPlayer3D = $Shot
 
@@ -30,6 +33,9 @@ var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 func _ready() -> void:
 	super()
 	add_to_group(&"shooters")
+	WorldLook.apply(_gun)
+	ArmView.close_hand(_right_arm, RIGHT_HAND, &"rifle")
+	ArmView.close_hand(_left_arm, LEFT_HAND, &"rifle")
 	_aim = -global_basis.z
 	_wander_time = _random.randf() * 100.0
 	set_shooter_tuning(shooter_tuning, rifle_tuning)
@@ -68,6 +74,22 @@ func set_shooter_tuning(new_shooter: ShooterTuning, new_rifle: RifleTuning) -> v
 
 func toggle() -> void:
 	enabled = not enabled
+
+
+func _facing() -> float:
+	return atan2(-_aim.x, -_aim.z) - global_rotation.y
+
+
+func _pitch() -> float:
+	return asin(clampf(_aim.y, -1.0, 1.0))
+
+
+## Both hands on the rifle.
+func _pose_arms() -> void:
+	var place := _rifle_model.global_transform
+	var right := ArmView.place_arm(_right_arm, place * RIGHT_HAND.hand, _gun.global_transform * Vector3(0.32, -0.32, 0.02))
+	var left := ArmView.place_arm(_left_arm, place * LEFT_HAND.hand, _gun.global_transform * Vector3(-0.18, -0.34, -0.02))
+	_body.reach(ArmView.forearm_end(_right_arm, right), ArmView.forearm_end(_left_arm, left))
 
 
 func _status() -> String:

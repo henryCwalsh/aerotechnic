@@ -1,9 +1,13 @@
 class_name WeaponView
 extends Node3D
-## Placeholder weapon models and sounds.
+## Shows the held weapon, its moving parts and its sounds.
 ## Only reacts to signals and never changes the simulation.
 
 const REST: Vector3 = Vector3(0.24, -0.22, -0.45)
+## Where the weapon goes during a reload, and how it turns, in degrees.
+const RELOAD_PLACE: Vector3 = Vector3(-0.05, 0.035, 0.02)
+const RELOAD_TURN: Vector3 = Vector3(12.0, 8.0, -20.0)
+const RIGHT_GRIP: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
 ## Bow string, in the bow's own space.
 const LIMB_TIP: Vector3 = Vector3(0, 0.48, 0.1)
 const STRING_REST: Vector3 = Vector3(0, 0, 0.1)
@@ -11,6 +15,7 @@ const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
 
 ## How the body carries the weapon.
 var motion: WeaponMotion = WeaponMotion.new()
+var reload: ReloadMotion = ReloadMotion.new(RIGHT_GRIP.hand)
 var _kick: float = 0.0
 var _lowered: float = 0.0
 ## 1 while the sword is being put away, so the next weapon rises from below.
@@ -21,6 +26,9 @@ var _draw_shown: float = 0.0
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
 @onready var _gun: Node3D = $Gun
 @onready var _sword: SwordView = $Sword
+@onready var _magazine: Node3D = $Gun/Model/Magazine
+@onready var _bolt: Node3D = $Gun/Model/Bolt
+@onready var _trigger: Node3D = $Gun/Model/Trigger
 @onready var _bow: Node3D = $Bow
 @onready var _launcher: Node3D = $Launcher
 @onready var _muzzle: Marker3D = $Gun/Muzzle
@@ -55,12 +63,14 @@ func _process(delta: float) -> void:
 	_bow.visible = not _sword.visible and data.kit == WeaponHolder.Kit.BOW
 	_launcher.visible = not _sword.visible and data.kit == WeaponHolder.Kit.LAUNCHER
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-18.0 * delta))
-	var busy := data.reload_ticks > 0 or data.swap_ticks > 0
-	_lowered = lerpf(_lowered, 1.0 if busy else 0.0, 1.0 - exp(-14.0 * delta))
+	_move_parts(data)
+	_lowered = lerpf(_lowered, 1.0 if data.swap_ticks > 0 else 0.0, 1.0 - exp(-14.0 * delta))
 	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD
 	_hidden = 1.0 if leaving else lerpf(_hidden, 0.0, 1.0 - exp(-16.0 * delta))
 	position = REST + Vector3(0.0, -0.14 * _lowered - (0.0 if leaving else 0.4 * _hidden), 0.07 * _kick)
 	rotation = Vector3(deg_to_rad(3.0 * _kick - 28.0 * _lowered), 0.0, 0.0)
+	position += RELOAD_PLACE * reload.tilt + Vector3(0.0, 0.010, 0.004) * reload.jolt
+	rotation += (RELOAD_TURN * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
 	motion.update(_player, _view.tuning, delta)
 	# A cut keeps its exact path.
 	var share := 1.0 - _sword.left_arm_busy
@@ -68,6 +78,19 @@ func _process(delta: float) -> void:
 	rotation += motion.turn * share
 	if _bow.visible:
 		_pose_bow(data, delta)
+
+
+## Magazine, bolt and trigger. The shotgun's parts are in demolition_view.gd.
+func _move_parts(data: WeaponData) -> void:
+	var share := -1.0
+	if data.reload_ticks > 0 and data.kit == WeaponHolder.Kit.GUN:
+		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.rifle.tuning.reload_time))
+		share = clampf(1.0 - (data.reload_ticks - Engine.get_physics_interpolation_fraction()) / total, 0.0, 1.0)
+	reload.update(share, _player.weapons.rifle is Shotgun)
+	_magazine.position = reload.magazine
+	# The bolt also jumps back with every shot.
+	_bolt.position.z = maxf(reload.bolt, ReloadMotion.BOLT_TRAVEL * clampf(_kick * 1.6 - 0.6, 0.0, 1.0))
+	_trigger.position.z = 0.004 * _kick
 
 
 ## The string follows the draw, and the arrow sits on it.

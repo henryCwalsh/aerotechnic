@@ -5,13 +5,7 @@
 [ext_resource type="Resource" path="res://tuning/shooter.tres" id="3"]
 [ext_resource type="Resource" path="res://tuning/rifle.tres" id="4"]
 [ext_resource type="AudioStream" path="res://audio/shot.wav" id="5"]
-
-[sub_resource type="StandardMaterial3D" id="dark"]
-albedo_color = Color(0.2, 0.21, 0.23, 1)
-
-[sub_resource type="BoxMesh" id="gun"]
-material = SubResource("dark")
-size = Vector3(0.09, 0.12, 0.8)
+[ext_resource type="PackedScene" path="res://models/rifle.tscn" id="rifle"]
 
 [node name="ShootingDummy" instance=ExtResource("1")]
 script = ExtResource("2")
@@ -21,12 +15,11 @@ rifle_tuning = ExtResource("4")
 [node name="Gun" type="Node3D" parent="."]
 position = Vector3(0, 1.35, 0)
 
-[node name="Model" type="MeshInstance3D" parent="Gun"]
-position = Vector3(0.25, 0, -0.5)
-mesh = SubResource("gun")
+[node name="Model" parent="Gun" instance=ExtResource("rifle")]
+position = Vector3(0.2, 0.02, -0.42)
 
 [node name="Muzzle" type="Marker3D" parent="Gun"]
-position = Vector3(0.25, 0, -0.95)
+position = Vector3(0.2, 0.09, -0.98)
 
 [node name="Shot" type="AudioStreamPlayer3D" parent="."]
 position = Vector3(0, 1.4, 0)

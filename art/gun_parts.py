@@ -221,12 +221,19 @@ def bake_openness(objects, reach=0.035, rays=28):
             layer.data[loop.index].color = (c[0], open_share[loop.vertex_index], 0.0, 1.0)
 
 
-def save_gun(name, objects):
+def stand_up(obj, x, y):
+    """Turns a lathe part from pointing forward to pointing up."""
+    obj.data.transform(Matrix(((1, 0, 0, x), (0, 0, 1, y), (0, 1, 0, 0), (0, 0, 0, 1))))
+    obj.data.flip_normals()  # The swap mirrors it.
+    return obj
+
+
+def save_gun(name, objects, layer=2):
     bake_openness(objects)
     for obj in objects:
         obj.data.color_attributes.active_color = obj.data.color_attributes["Wear"]
     save(name, objects)
-    write_scene(name, objects)
+    write_scene(name, objects, layer=layer)
 
 
 def write_scene(name, objects, prefix="gun_", layer=2):

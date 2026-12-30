@@ -18,6 +18,7 @@ var _wind: float = 0.0
 var _since_shot: float = 10.0
 var _pumped: bool = true
 var _shell_time: float = SHELL_TIME
+var _reload_pumped: bool = false
 var _kick_time_left: float = 0.0
 var _kick_normal: Vector3 = Vector3.BACK
 
@@ -26,6 +27,7 @@ var _kick_normal: Vector3 = Vector3.BACK
 @onready var _camera: Camera3D = get_parent()
 @onready var _shotgun: Node3D = $"../WeaponView/Shotgun"
 @onready var _sword: SwordView = $"../WeaponView/Sword"
+@onready var _reload: ReloadMotion = ($"../WeaponView" as WeaponView).reload
 @onready var _pump: Node3D = $"../WeaponView/Shotgun/Model/Pump"
 @onready var _shell: Node3D = $"../WeaponView/Shotgun/Model/Shell"
 @onready var _trigger: Node3D = $"../WeaponView/Shotgun/Model/Trigger"
@@ -36,6 +38,8 @@ var _kick_normal: Vector3 = Vector3.BACK
 
 
 func _ready() -> void:
+	WorldLook.apply(_satchel)
+	_boot.add_child(_kicking_leg())
 	await _player.ready
 	var wind := $Wind.stream as AudioStreamWAV
 	wind.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -82,7 +86,10 @@ func _pose_shotgun(delta: float) -> void:
 	if pumping > 0.0 and not _pumped:
 		_pumped = true
 		$Pump.play()
-	_pump.position.z = PUMP_REST + PUMP_TRAVEL * pull
+	_pump.position.z = PUMP_REST + PUMP_TRAVEL * maxf(pull, _reload.pump)
+	if _reload.pump > 0.0 and not _reload_pumped:
+		$Pump.play()
+	_reload_pumped = _reload.pump > 0.0
 	_trigger.position.z = 0.004 * clampf(1.0 - _since_shot * 6.0, 0.0, 1.0)
 	_throw_shell(pumping, delta)
 	_shotgun.position = Vector3(0.0, 0.03 * _recoil - 0.02 * pull, 0.2 * _recoil)
@@ -95,6 +102,11 @@ func _throw_shell(pumping: float, delta: float) -> void:
 		_shell_time = 0.0
 	if _shell_time >= 0.0:
 		_shell_time += delta
+	if _reload.active:
+		_shell.visible = _reload.shell_shown
+		_shell.transform = _reload.shell
+		_shell_time = SHELL_TIME
+		return
 	_shell.visible = _shell_time >= 0.0 and _shell_time < SHELL_TIME
 	if _shell.visible:
 		var t := _shell_time
@@ -112,6 +124,16 @@ func _pose_boot(delta: float) -> void:
 	var hip := _view.global_position + Vector3.DOWN * 0.75
 	var foot := hip - _kick_normal * (0.25 + 0.6 * reach)
 	_boot.look_at_from_position(foot, foot - _kick_normal, Vector3.UP)
+
+
+## The lower leg of the body that others see, sole first.
+func _kicking_leg() -> Node3D:
+	var leg := BodyModel.MODEL.instantiate() as Node3D
+	for part: Node3D in leg.get_children():
+		part.visible = part.name in [&"Shin", &"Foot"]
+	(leg.get_node(^"Shin") as Node3D).position.y = BodyModel.SHIN
+	leg.rotation.x = PI / 2
+	return leg
 
 
 func _pose_satchel() -> void:

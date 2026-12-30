@@ -2,6 +2,9 @@ class_name TargetDummy
 extends CharacterBody3D
 ## A target with health, the same size as a standing player.
 
+const ARMS: PackedScene = preload("res://models/arms.tscn")
+const COLOR: Color = Color(0.72, 0.42, 0.32)
+
 @export var tuning: DummyTuning
 @export var strafes: bool = false
 
@@ -11,10 +14,12 @@ var _direction: float = 1.0
 var _heal_ticks: int = 0
 var _respawn_ticks: int = 0
 var _flash: float = 0.0
-var _material: StandardMaterial3D
 
 @onready var health: HealthComponent = $Health
-@onready var _body: MeshInstance3D = $Body
+@onready var _body: BodyModel = BodyModel.new()
+@onready var _arms: Node3D = ARMS.instantiate() as Node3D
+@onready var _right_arm: Skeleton3D = _arms.get_node(^"RightRig/Skeleton3D")
+@onready var _left_arm: Skeleton3D = _arms.get_node(^"LeftRig/Skeleton3D")
 @onready var _label: Label3D = $Label3D
 @onready var _collider: CollisionShape3D = $CollisionShape3D
 
@@ -23,8 +28,9 @@ func _ready() -> void:
 	add_to_group(&"dummies")
 	_start = global_position
 	_previous_position = _start
-	_material = StandardMaterial3D.new()
-	_body.material_override = _material
+	add_child(_body)
+	_body.add_child(_arms)
+	WorldLook.apply(_arms)
 	health.reset(tuning.max_health)
 	health.damaged.connect(_on_damaged)
 	health.died.connect(_on_died)
@@ -58,11 +64,34 @@ func set_tuning(new_tuning: DummyTuning) -> void:
 func _process(delta: float) -> void:
 	# Smooth the visuals between ticks. The body itself only moves in ticks.
 	var shown := _previous_position.lerp(global_position, Engine.get_physics_interpolation_fraction())
-	_body.global_position = shown + Vector3.UP * 0.9
+	_body.global_position = shown
+	_body.rotation.y = _facing()
+	_body.animate(delta, velocity * _body.global_basis, BodyModel.STAND_HEIGHT, true, false, _pitch())
+	_pose_arms()
 	_label.global_position = shown + Vector3.UP * 2.15
 	_flash = move_toward(_flash, 0.0, delta * 6.0)
-	_material.albedo_color = Color(0.72, 0.42, 0.32).lerp(Color.WHITE, _flash)
+	_body.paint(COLOR, _flash)
 	_label.text = _status()
+
+
+## Which way the body turns, and how far up it looks. Relative to this node.
+func _facing() -> float:
+	return 0.0
+
+
+func _pitch() -> float:
+	return 0.0
+
+
+## Arms hang beside the body.
+func _pose_arms() -> void:
+	var elbows: Array[Vector3] = []
+	for side: int in [1, -1]:
+		var arm := _right_arm if side > 0 else _left_arm
+		var hand := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-78.0), 0.0, 0.0)), Vector3(0.27 * side, 0.86, -0.12))
+		var elbow := _body.global_transform * Vector3(0.25 * side, 1.25, 0.0)
+		elbows.append(ArmView.forearm_end(arm, ArmView.place_arm(arm, _body.global_transform * hand, elbow)))
+	_body.reach(elbows[0], elbows[1])
 
 
 ## Text shown above the head.

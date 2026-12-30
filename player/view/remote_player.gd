@@ -8,8 +8,6 @@ const COLORS: Array[Color] = [
 ## Sounds that only tell the shooter something.
 const PRIVATE_SOUNDS: Array[String] = ["Hit", "Kill", "GrappleReady"]
 
-static var _world_materials: Dictionary[Material, Material] = {}
-
 
 ## Call before the player enters the tree.
 static func dress(player: Player, id: int) -> void:
@@ -17,8 +15,7 @@ static func dress(player: Player, id: int) -> void:
 	view.is_remote = true
 	(view.get_node(^"Camera3D") as Camera3D).current = false
 	view.get_node(^"Camera3D/ViewModelLight").free()
-	for part: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
-		_show_in_world(part)
+	WorldLook.apply(view)
 	for sound: AudioStreamPlayer in view.find_children("*", "AudioStreamPlayer", true, false):
 		_give_place(sound)
 	var body := RemoteBody.new()
@@ -27,31 +24,6 @@ static func dress(player: Player, id: int) -> void:
 		body.color = COLORS[int(Net.roster[id].color) % COLORS.size()]
 	body.id = id
 	player.add_child(body)
-
-
-## Held weapons are drawn close to the camera and only lit by their own light.
-static func _show_in_world(part: MeshInstance3D) -> void:
-	part.layers = 1
-	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	if part.material_override:
-		part.material_override = _for_world(part.material_override)
-		return
-	if part.mesh:
-		for i: int in part.mesh.get_surface_count():
-			var material := part.get_active_material(i)
-			if material:
-				part.set_surface_override_material(i, _for_world(material))
-
-
-static func _for_world(material: Material) -> Material:
-	if not _world_materials.has(material):
-		var copy := material.duplicate() as Material
-		if copy is ShaderMaterial:
-			(copy as ShaderMaterial).set_shader_parameter(&"z_clip", 1.0)
-		elif copy is BaseMaterial3D:
-			(copy as BaseMaterial3D).use_z_clip_scale = false
-		_world_materials[material] = copy
-	return _world_materials[material]
 
 
 static func _give_place(sound: AudioStreamPlayer) -> void:

@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/harpoon.glb" id="1"]
+[ext_resource type="Material" path="res://models/materials/gun_bead.tres" id="bead"]
+[ext_resource type="Material" path="res://models/materials/gun_bright.tres" id="bright"]
+[ext_resource type="Material" path="res://models/materials/gun_steel.tres" id="steel"]
+
+[node name="HarpoonModel" instance=ExtResource("1")]
+
+[node name="Harpoon" parent="." index="0"]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("bright")
+surface_material_override/1 = ExtResource("steel")
+surface_material_override/2 = ExtResource("bead")

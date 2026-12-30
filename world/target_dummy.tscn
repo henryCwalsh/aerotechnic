@@ -8,10 +8,6 @@
 radius = 0.4
 height = 1.8
 
-[sub_resource type="CapsuleMesh" id="mesh"]
-radius = 0.4
-height = 1.8
-
 [node name="TargetDummy" type="CharacterBody3D"]
 collision_layer = 2
 collision_mask = 3
@@ -21,10 +17,6 @@ tuning = ExtResource("2")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.9, 0)
 shape = SubResource("shape")
-
-[node name="Body" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.9, 0)
-mesh = SubResource("mesh")
 
 [node name="Label3D" type="Label3D" parent="."]
 position = Vector3(0, 2.15, 0)
