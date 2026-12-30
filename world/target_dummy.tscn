@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/target_dummy.gd" id="1"]
+[ext_resource type="Resource" path="res://tuning/dummy.tres" id="2"]
+[ext_resource type="Script" path="res://components/health_component.gd" id="3"]
+
+[sub_resource type="CapsuleShape3D" id="shape"]
+radius = 0.4
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="mesh"]
+radius = 0.4
+height = 1.8
+
+[node name="TargetDummy" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 3
+script = ExtResource("1")
+tuning = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("shape")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("mesh")
+
+[node name="Label3D" type="Label3D" parent="."]
+position = Vector3(0, 2.15, 0)
+pixel_size = 0.006
+billboard = 1
+text = "100"
+font_size = 64
+outline_size = 16
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3")

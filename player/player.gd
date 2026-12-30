@@ -3,14 +3,18 @@ extends CharacterBody3D
 ## Connects input to the simulation. All gameplay happens in simulate_tick().
 
 @export var movement_tuning: MovementTuning
+@export var player_tuning: PlayerTuning
 
 var motor: MovementMotor
-## Feet position before the latest tick, so the camera can smooth between ticks.
+## Values before the latest tick, so the camera can smooth between ticks.
 var previous_position: Vector3
+var previous_recoil: Vector2
 var current_tick: int = 0
 var _spawn: Vector3
 
 @onready var input: PlayerInput = $PlayerInput
+@onready var health: HealthComponent = $Health
+@onready var weapons: WeaponHolder = $Weapons
 @onready var _collider: CollisionShape3D = $CollisionShape3D
 
 
@@ -20,6 +24,8 @@ func _ready() -> void:
 	input.yaw = global_rotation.y
 	global_rotation = Vector3.ZERO  # The body never turns, only the look angles do.
 	motor = MovementMotor.new(self, _collider, movement_tuning)
+	weapons.setup(self, motor, player_tuning)
+	health.reset(player_tuning.max_health)
 
 
 func _physics_process(_delta: float) -> void:
@@ -28,10 +34,22 @@ func _physics_process(_delta: float) -> void:
 
 func simulate_tick(command: InputCommand) -> void:
 	previous_position = global_position
+	previous_recoil = weapons.data.recoil
 	motor.simulate(command)
+	weapons.simulate(command)
 	current_tick += 1
 
 
 func respawn() -> void:
 	motor.teleport(_spawn)
+	weapons.reset()
+	health.reset(player_tuning.max_health)
 	previous_position = _spawn
+	previous_recoil = Vector2.ZERO
+
+
+func set_tuning(movement: MovementTuning, player: PlayerTuning, rifle: RifleTuning) -> void:
+	player_tuning = player
+	motor.set_tuning(movement)
+	weapons.set_tuning(rifle, player)
+	health.reset(player.max_health)

@@ -11,6 +11,8 @@ const FALL_LIMIT: float = -20.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	player.health.died.connect(player.respawn, CONNECT_DEFERRED)
+	_add_targets()
 
 
 func _physics_process(_delta: float) -> void:
@@ -27,7 +29,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"release_mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		player.input.capture_mouse()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"respawn"):
 		player.respawn()
 	elif event.is_action_pressed(&"toggle_fullscreen"):
@@ -42,10 +45,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Loads the saved .tres files again, so inspector edits apply without a restart.
 func _reload_tuning() -> void:
-	var movement := ResourceLoader.load(
-			"res://tuning/movement.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as MovementTuning
-	var view := ResourceLoader.load(
-			"res://tuning/view.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as ViewTuning
-	player.motor.set_tuning(movement)
-	(player.get_node(^"PlayerView") as PlayerView).tuning = view
+	player.set_tuning(_saved("movement"), _saved("player"), _saved("rifle"))
+	(player.get_node(^"PlayerView") as PlayerView).tuning = _saved("view")
+	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	print("Tuning reloaded")
+
+
+func _saved(tuning_name: String) -> Resource:
+	return ResourceLoader.load(
+			"res://tuning/%s.tres" % tuning_name, "", ResourceLoader.CACHE_MODE_IGNORE)
+
+
+## Targets live in "<map>_targets.tscn", so testing never touches the map itself.
+func _add_targets() -> void:
+	var map := get_parent()
+	var path := map.scene_file_path.get_basename() + "_targets.tscn"
+	if ResourceLoader.exists(path):
+		map.add_child.call_deferred((load(path) as PackedScene).instantiate())

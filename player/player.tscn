@@ -5,16 +5,56 @@
 [ext_resource type="Script" path="res://player/player_input.gd" id="3"]
 [ext_resource type="Script" path="res://player/view/player_view.gd" id="4"]
 [ext_resource type="Resource" path="res://tuning/view.tres" id="5"]
+[ext_resource type="Resource" path="res://tuning/player.tres" id="6"]
+[ext_resource type="Resource" path="res://tuning/rifle.tres" id="7"]
+[ext_resource type="Script" path="res://components/health_component.gd" id="8"]
+[ext_resource type="Script" path="res://components/weapon_holder.gd" id="9"]
+[ext_resource type="Script" path="res://player/view/weapon_view.gd" id="10"]
+[ext_resource type="AudioStream" path="res://audio/shot.wav" id="11"]
+[ext_resource type="AudioStream" path="res://audio/hit.wav" id="12"]
+[ext_resource type="AudioStream" path="res://audio/kill.wav" id="13"]
+[ext_resource type="AudioStream" path="res://audio/reload_start.wav" id="14"]
+[ext_resource type="AudioStream" path="res://audio/reload_end.wav" id="15"]
+[ext_resource type="AudioStream" path="res://audio/swap.wav" id="16"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
 height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="dark"]
+albedo_color = Color(0.2, 0.21, 0.23, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="light"]
+albedo_color = Color(0.66, 0.68, 0.7, 1)
+roughness = 0.6
+
+[sub_resource type="BoxMesh" id="gun_body"]
+material = SubResource("dark")
+size = Vector3(0.07, 0.11, 0.42)
+
+[sub_resource type="BoxMesh" id="gun_barrel"]
+material = SubResource("light")
+size = Vector3(0.035, 0.035, 0.28)
+
+[sub_resource type="BoxMesh" id="gun_magazine"]
+material = SubResource("light")
+size = Vector3(0.045, 0.16, 0.08)
+
+[sub_resource type="BoxMesh" id="sword_blade"]
+material = SubResource("light")
+size = Vector3(0.015, 0.75, 0.06)
+
+[sub_resource type="BoxMesh" id="sword_grip"]
+material = SubResource("dark")
+size = Vector3(0.04, 0.2, 0.05)
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
 collision_mask = 3
 script = ExtResource("1")
 movement_tuning = ExtResource("2")
+player_tuning = ExtResource("6")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.9, 0)
@@ -22,6 +62,13 @@ shape = SubResource("shape")
 
 [node name="PlayerInput" type="Node" parent="."]
 script = ExtResource("3")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("8")
+
+[node name="Weapons" type="Node" parent="."]
+script = ExtResource("9")
+rifle_tuning = ExtResource("7")
 
 [node name="PlayerView" type="Node3D" parent="."]
 script = ExtResource("4")
@@ -32,3 +79,70 @@ current = true
 fov = 75.0
 near = 0.05
 far = 500.0
+
+[node name="WeaponView" type="Node3D" parent="PlayerView/Camera3D"]
+position = Vector3(0.24, -0.22, -0.45)
+script = ExtResource("10")
+
+[node name="Gun" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+
+[node name="Body" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Gun"]
+cast_shadow = 0
+mesh = SubResource("gun_body")
+
+[node name="Barrel" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Gun"]
+position = Vector3(0, 0.015, -0.34)
+cast_shadow = 0
+mesh = SubResource("gun_barrel")
+
+[node name="Magazine" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Gun"]
+position = Vector3(0, -0.12, -0.05)
+cast_shadow = 0
+mesh = SubResource("gun_magazine")
+
+[node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/WeaponView/Gun"]
+position = Vector3(0, 0.015, -0.48)
+
+[node name="Sword" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+rotation_degrees = Vector3(-35, 0, 12)
+
+[node name="Blade" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Sword"]
+position = Vector3(0, 0.45, 0)
+cast_shadow = 0
+mesh = SubResource("sword_blade")
+
+[node name="Grip" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Sword"]
+position = Vector3(0, -0.02, 0)
+cast_shadow = 0
+mesh = SubResource("sword_grip")
+
+[node name="Shot" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("11")
+volume_db = -10.0
+max_polyphony = 4
+
+[node name="Hit" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("12")
+volume_db = -6.0
+max_polyphony = 4
+
+[node name="Kill" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("13")
+volume_db = -4.0
+max_polyphony = 2
+
+[node name="ReloadStart" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("14")
+volume_db = -10.0
+max_polyphony = 1
+
+[node name="ReloadEnd" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("15")
+volume_db = -8.0
+max_polyphony = 1
+
+[node name="Swap" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("16")
+volume_db = -12.0
+max_polyphony = 1

@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/target_dummy.tscn" id="1"]
+
+[node name="ArenaTargets" type="Node3D"]
+
+[node name="Stationary" parent="." instance=ExtResource("1")]
+position = Vector3(16.5, 0.01, 12)
+
+[node name="Strafing" parent="." instance=ExtResource("1")]
+position = Vector3(19.5, 0.01, 2)
+strafes = true

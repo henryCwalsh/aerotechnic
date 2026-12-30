@@ -36,16 +36,24 @@ func _refresh() -> void:
 	_show("Vertical", "%.1f m/s" % data.velocity.y)
 	_show("State", motor.state_name())
 	_show("Height", "%.1f m" % data.position.y)
-	# These rows fill in as their systems are built.
-	_show("Health", "")
-	_show("Stamina", "")
-	_show("Ammo", "")
+	_show("Kit", player.weapons.kit_name())
+	_show("Health", "%d / %d" % [ceili(player.health.current), roundi(player.health.maximum)])
+	_show("Stamina", "")  # Empty rows fill in as their systems are built.
+	_show("Ammo", _ammo())
+	_show("Spread", "%.2f°" % player.weapons.rifle.spread(player.weapons.data, motor))
 	_show("Fuel", "")
 	_show("Slide boost", _cooldown(data.slide_boost_cooldown_ticks))
 	_show("Dash", "")
 	_show("Grapple", "")
 	_show("Blink", "")
 	_show("FPS", "%d" % Engine.get_frames_per_second())
+
+
+func _ammo() -> String:
+	var data := player.weapons.data
+	if data.reload_ticks > 0:
+		return "reload %.1f s" % (data.reload_ticks * Ticks.DELTA)
+	return "%d / %d" % [data.ammo, player.weapons.rifle.tuning.magazine_size]
 
 
 func _cooldown(ticks: int) -> String:
@@ -60,7 +68,7 @@ func _show(title: String, value: String) -> void:
 		_rows.add_child(name_label)
 		var value_label := Label.new()
 		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value_label.custom_minimum_size.x = 90.0
+		value_label.custom_minimum_size.x = 110.0
 		_rows.add_child(value_label)
 		_values[title] = value_label
 	_values[title].text = value if value else "–"

@@ -127,6 +127,10 @@ func has_room(feet: Vector3, height: float) -> bool:
 	return _space().intersect_shape(query, 1).is_empty()
 
 
+func eye_position() -> Vector3:
+	return _body.global_position + Vector3.UP * (data.body_height - tuning.eye_offset_from_top)
+
+
 func can_slide() -> bool:
 	return data.velocity.length() >= tuning.slide_min_start_speed
 

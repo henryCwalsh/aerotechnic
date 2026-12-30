@@ -1,36 +1,14 @@
-extends SceneTree
-## Plays scripted input through the real player and checks the results.
-## Run one group or all of them, from the project folder:
-##   godot --headless --path . -s tests/run_movement_tests.gd -- basics slide mantle routes room arena
-
-const JUMP: int = InputCommand.Action.JUMP
-const CROUCH: int = InputCommand.Action.CROUCH
-const FORWARD: Vector2 = Vector2(0, 1)
-const NONE: Vector2 = Vector2.ZERO
-
-var _world: Node3D
-var _player: Player
-var _failures: int = 0
+extends GameTest
+## Plays scripted input through the real player and checks movement.
+## Groups: basics slide mantle routes room arena
 
 
-func _initialize() -> void:
-	_run.call_deferred()
-
-
-func _run() -> void:
-	var groups: Dictionary[String, Callable] = {
+func _groups() -> Dictionary[String, Callable]:
+	return {
 		"basics": _basics, "slide": _slide, "mantle": _mantle, "routes": _routes,
 		"room": _random_play.bind("res://world/movement_test_room.tscn", Vector2(40, 40)),
 		"arena": _random_play.bind("res://world/arena.tscn", Vector2(26, 32))}
-	var wanted := OS.get_cmdline_user_args()
-	for group: String in groups:
-		if wanted.is_empty() or wanted.has(group):
-			await groups[group].call()
-	print("FAILED: %d" % _failures if _failures else "ALL PASSED")
-	quit(1 if _failures else 0)
 
-
-# --- Groups ---
 
 func _basics() -> void:
 	await _flat_world()
@@ -231,7 +209,7 @@ func _routes() -> void:
 	_steps_facing(75, -90.0)
 	_check("ramp to house roof", _player.global_position.y > 3.55, _player.global_position)
 
-	await _load_map(arena, Vector3(19.5, 0.02, 31))
+	await _load_map(arena, Vector3(25, 0.02, 31))
 	var ticks := 0
 	while _player.global_position.z > -31.0 and ticks < 900:
 		_step(FORWARD)
@@ -266,18 +244,6 @@ func _route(title: String, map: String, start: Vector3, yaw_degrees: float, edge
 func _steps_facing(count: int, yaw_degrees: float) -> void:
 	for i: int in count:
 		_step(FORWARD, 0, deg_to_rad(yaw_degrees))
-
-
-func _load_map(path: String, at: Vector3) -> void:
-	_clear()
-	_world = (load(path) as PackedScene).instantiate()
-	root.add_child(_world)
-	_player = _world.get_node(^"TestRig/Player")
-	_player.set_physics_process(false)
-	await physics_frame
-	await physics_frame
-	_player.motor.teleport(at)
-	_steps(3, NONE)
 
 
 ## Random input on a real map: nothing may break or leave the map.
@@ -316,76 +282,3 @@ func _random_play(map: String, half_size: Vector2) -> void:
 				break
 		_check("random play, seed %d" % test_seed, problem.is_empty(),
 				problem if problem else "fastest %.1f m/s, %s" % [fastest, seen])
-
-
-# --- Helpers ---
-
-func _check(title: String, passed: bool, detail: Variant) -> void:
-	if not passed:
-		_failures += 1
-	print("%s  %s  (%s)" % ["ok  " if passed else "FAIL", title, detail])
-
-
-func _speed() -> float:
-	return MovementMotor.flatten(_player.motor.data.velocity).length()
-
-
-func _state(state: String) -> bool:
-	return _player.motor.state_name() == state
-
-
-func _step(move: Vector2, buttons: int = 0, yaw: float = 0.0) -> void:
-	var command := InputCommand.new()
-	command.move = move
-	command.buttons = buttons
-	command.yaw = yaw
-	_player.simulate_tick(command)
-
-
-func _steps(count: int, move: Vector2, buttons: int = 0) -> void:
-	for i: int in count:
-		_step(move, buttons)
-
-
-func _box(position: Vector3, size: Vector3) -> GrayboxBlock:
-	var block := GrayboxBlock.new()
-	block.position = position
-	block.size = size
-	return block
-
-
-func _flat_world() -> void:
-	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200))], Vector3(0, 0.02, 0))
-	_steps(5, NONE)
-
-
-## The ramp starts 3 m ahead of the player.
-func _ramp_world(height: float, length: float, uphill: bool) -> void:
-	var ramp := _box(Vector3(0, 0, -3.0 - length * 0.5), Vector3(8, height, length))
-	ramp.kind = GrayboxBlock.Kind.RAMP
-	var blocks: Array[GrayboxBlock] = [ramp, _box(Vector3(0, -1, 0), Vector3(200, 1, 200))]
-	if not uphill:
-		ramp.rotation.y = PI
-		blocks.append(_box(Vector3(0, 0, 2), Vector3(8, height, 10)))
-	await _new_world(blocks, Vector3(0, 0.02 if uphill else height + 0.02, 0))
-	_steps(3, NONE)
-
-
-func _new_world(blocks: Array[GrayboxBlock], spawn: Vector3) -> void:
-	_clear()
-	_world = Node3D.new()
-	root.add_child(_world)
-	for block: GrayboxBlock in blocks:
-		_world.add_child(block)
-	_player = (load("res://player/player.tscn") as PackedScene).instantiate()
-	_player.position = spawn
-	_world.add_child(_player)
-	_player.set_physics_process(false)
-	await physics_frame
-	await physics_frame
-
-
-func _clear() -> void:
-	if _world:
-		_world.free()
-		_world = null

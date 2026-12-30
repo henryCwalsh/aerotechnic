@@ -56,6 +56,8 @@ extends Resource
 @export var stand_height: float = 1.8
 @export var crouch_height: float = 1.0
 @export var body_radius: float = 0.4
+## Distance from the top of the body down to the eyes. Shots start here.
+@export var eye_offset_from_top: float = 0.15
 @export_range(0.0, 89.0) var max_floor_angle_degrees: float = 46.0
 ## Keeps you on the ground over bumps and downhill.
 @export var ground_snap_distance: float = 0.35

@@ -6,6 +6,9 @@ extends RefCounted
 enum Action {
 	JUMP = 1 << 0,
 	CROUCH = 1 << 1,
+	FIRE = 1 << 2,
+	RELOAD = 1 << 3,
+	SWAP_KIT = 1 << 4,
 }
 
 var tick: int = 0
