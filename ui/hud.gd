@@ -2,16 +2,20 @@ class_name Hud
 extends Control
 ## Crosshair, hit marker, stamina or fuel bar, and a red edge flash when hurt.
 ## The crosshair gap shows the rifle's real spread. The dot in the rifle's
-## sight replaces it while aiming. With the sword, a ring
-## close to the dot means the grapple is ready and something is in range, yellow for an enemy.
+## sight replaces it while aiming. The shotgun's circle is as wide as its
+## pellets spread. The sword has two blade marks that turn red when a slash
+## would reach an enemy, and a small ring when the grapple is ready and
+## something is in range, yellow for an enemy.
 
 const HIT_MARKER_TIME: float = 0.18
 const LINE_LENGTH: float = 7.0
 const HURT_TIME: float = 0.35
-## The wider ring fills while the grapple cools down, then flashes.
-const COOLDOWN_RADIUS: float = 27.0
-const COOLDOWN_COLOR: Color = Color(0.6, 0.88, 1.0)
-const READY_FLASH_TIME: float = 0.35
+const IN_REACH: Color = Color(1.0, 0.36, 0.28)
+## Half of the opening between two of the shotgun's four arcs, in radians.
+const ARC_GAP: float = 0.3
+## One of the sword's marks from tip to tip, like a short blade. The other is
+## the same turned around.
+const BLADE_MARK: PackedVector2Array = [Vector2(12.5, 9.0), Vector2(17.2, 1.8), Vector2(20.5, -9.0), Vector2(15.0, -0.2)]
 const BAR_SIZE: Vector2 = Vector2(90, 5)
 const OUTLINE: Color = Color(0, 0, 0, 0.6)
 
@@ -24,7 +28,9 @@ var _hit_color: Color = Color.WHITE
 var _hit_head: bool = false
 var _gap: float = 4.0
 var _hurt_time_left: float = 0.0
-var _ready_time_left: float = 0.0
+## 0 to 1, how much the sword marks show that an enemy is in reach.
+var _reach: float = 0.0
+var _enemy_in_reach: bool = false
 
 
 func _ready() -> void:
@@ -40,14 +46,21 @@ func _ready() -> void:
 			_mark_hit(hit.killed))
 	player.weapons.bullet_returned.connect(_on_fired)
 	player.weapons.hit_confirmed.connect(_mark_hit)
-	player.abilities.grapple_ready.connect(func() -> void: _ready_time_left = READY_FLASH_TIME)
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
+
+
+func _physics_process(_delta: float) -> void:
+	if player.motor == null:
+		return
+	var weapons := player.weapons
+	_enemy_in_reach = (weapons.data.kit == WeaponHolder.Kit.SWORD and weapons.data.swap_ticks == 0
+			and weapons.sword.enemy_in_reach(weapons, player.input.yaw, player.input.pitch))
 
 
 func _process(delta: float) -> void:
 	_hit_time_left = maxf(0.0, _hit_time_left - delta)
 	_hurt_time_left = maxf(0.0, _hurt_time_left - delta)
-	_ready_time_left = maxf(0.0, _ready_time_left - delta)
+	_reach = move_toward(_reach, 1.0 if _enemy_in_reach else 0.0, delta / 0.08)
 	_gap = lerpf(_gap, _spread_pixels(), 1.0 - exp(-25.0 * delta))
 	queue_redraw()
 
@@ -58,6 +71,8 @@ func _draw() -> void:
 	var crosshair := 1.0 - smoothstep(0.35, 0.75, player.weapons.data.aim)
 	if crosshair <= 0.0:
 		pass
+	elif kit == WeaponHolder.Kit.GUN and player.abilities.mobility.shotgun:
+		_draw_pellet_circle(center)
 	elif kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.LAUNCHER:
 		var gap := maxf(3.0, _gap) if kit == WeaponHolder.Kit.GUN else LAUNCHER_GAP
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
@@ -67,7 +82,7 @@ func _draw() -> void:
 		draw_circle(center, 3.5, OUTLINE)
 		draw_circle(center, 2.0, Color.WHITE)
 		if kit == WeaponHolder.Kit.SWORD:
-			_draw_grapple_cooldown(center)
+			_draw_blades(center)
 			_draw_grapple_ring(center)
 		else:
 			_draw_bow_ring(center)
@@ -92,19 +107,30 @@ func _draw_bow_ring(center: Vector2) -> void:
 		draw_arc(center, 14.0, -PI * 0.5, -PI * 0.5 + TAU * share, 48, color, 2.5, true)
 
 
-func _draw_grapple_cooldown(center: Vector2) -> void:
-	var ticks := player.abilities.data.grapple_cooldown_ticks
-	if ticks > 0:
-		var total := maxi(1, Ticks.from_seconds(player.abilities.sword_tuning.grapple_cooldown))
-		var share := clampf(1.0 - float(ticks) / total, 0.0, 1.0)
-		draw_arc(center, COOLDOWN_RADIUS, 0.0, TAU, 64, Color(0, 0, 0, 0.5), 5.0, true)
-		if share > 0.0:
-			draw_arc(center, COOLDOWN_RADIUS, -PI * 0.5, -PI * 0.5 + TAU * share, 64, COOLDOWN_COLOR, 3.0, true)
-	elif _ready_time_left > 0.0:
-		var left := _ready_time_left / READY_FLASH_TIME
-		var color := COOLDOWN_COLOR.lerp(Color.WHITE, left)
-		color.a = left
-		draw_arc(center, COOLDOWN_RADIUS + 5.0 * (1.0 - left), 0.0, TAU, 64, color, 2.0 + 3.0 * left, true)
+## As wide as the pellets really spread, broken at the top, bottom and sides.
+func _draw_pellet_circle(center: Vector2) -> void:
+	draw_circle(center, 3.0, OUTLINE)
+	draw_circle(center, 1.7, Color.WHITE)
+	for i: int in 4:
+		var from := TAU * i / 4.0 + ARC_GAP
+		var to := TAU * (i + 1) / 4.0 - ARC_GAP
+		var step := 1.0 / maxf(_gap, 1.0)
+		draw_arc(center, _gap, from - step, to + step, 24, OUTLINE, 4.5, true)
+		draw_arc(center, _gap, from, to, 24, Color.WHITE, 2.2, true)
+
+
+## Close in a little and turn red when an enemy is in reach.
+func _draw_blades(center: Vector2) -> void:
+	var color := Color.WHITE.lerp(IN_REACH, _reach)
+	for side: float in [1.0, -1.0]:
+		var points := PackedVector2Array()
+		for point: Vector2 in BLADE_MARK:
+			points.append(center + (point - Vector2(2.5 * _reach, 0.0)) * side)
+		var edge := points.duplicate()
+		edge.append(points[0])
+		draw_polyline(edge, OUTLINE, 3.5, true)
+		draw_colored_polygon(points, color)
+		draw_polyline(edge, color, 1.0, true)
 
 
 func _draw_grapple_ring(center: Vector2) -> void:

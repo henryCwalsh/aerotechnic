@@ -82,10 +82,32 @@ func _last_active_tick() -> int:
 	return Ticks.from_seconds(tuning.windup_time) + maxi(1, Ticks.from_seconds(tuning.active_time))
 
 
-## Hurts everything inside a box in front of the eyes, unless a wall is between.
+## True if a slash now would reach an enemy.
+func enemy_in_reach(holder: WeaponHolder, yaw: float, pitch: float) -> bool:
+	return not _targets(holder, yaw, pitch).is_empty()
+
+
+## Hurts everything in reach once per swing.
 func _strike(holder: WeaponHolder, command: InputCommand) -> void:
+	for target: Node3D in _targets(holder, command.yaw, command.pitch):
+		var id := target.get_instance_id()
+		if holder.data.swing_hits.has(id):
+			continue
+		holder.data.swing_hits.append(id)
+		var health := HealthComponent.of(target)
+		var hit := MeleeHit.new()
+		hit.position = target.global_position + Vector3.UP * 0.8
+		hit.damage = health.apply_damage(tuning.damage)
+		hit.killed = not health.is_alive()
+		if health.authority:
+			holder.melee_hit.emit(hit)
+
+
+## Everyone alive inside a box in front of the eyes, unless a wall is between.
+func _targets(holder: WeaponHolder, yaw: float, pitch: float) -> Array[Node3D]:
+	var found: Array[Node3D] = []
 	var eye := holder.motor.eye_position()
-	var aim := Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0))
+	var aim := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var box := BoxShape3D.new()
 	box.size = Vector3(tuning.hit_width, tuning.hit_height, tuning.reach)
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -97,16 +119,9 @@ func _strike(holder: WeaponHolder, command: InputCommand) -> void:
 	for overlap: Dictionary in space.intersect_shape(query, 16):
 		var target := overlap.collider as Node3D
 		var health := HealthComponent.of(target)
-		var id := target.get_instance_id()
-		if health == null or not health.is_alive() or holder.data.swing_hits.has(id):
+		if health == null or not health.is_alive():
 			continue
 		var middle := target.global_position + Vector3.UP * 0.8
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, middle, WORLD_MASK)).is_empty():
-			continue
-		holder.data.swing_hits.append(id)
-		var hit := MeleeHit.new()
-		hit.position = middle
-		hit.damage = health.apply_damage(tuning.damage)
-		hit.killed = not health.is_alive()
-		if health.authority:
-			holder.melee_hit.emit(hit)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, middle, WORLD_MASK)).is_empty():
+			found.append(target)
+	return found

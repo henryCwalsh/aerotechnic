@@ -10,7 +10,7 @@ var _hits: Array[MeleeHit] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms}
+	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms, "reach": _reach}
 
 
 func _sword() -> void:
@@ -118,6 +118,24 @@ func _arms() -> void:
 		_check("cut from the %s: hands stay on the handle" % name, slip < 0.001, "%.4f m" % slip)
 		_check("cut from the %s: wrists stay within their limit" % name, most_bend < rad_to_deg(ArmView.MOST_BEND) + 0.5, "%.0f" % most_bend)
 		_check("cut from the %s: forearms stay apart" % name, closest > 0.055, "%.3f m" % closest)
+
+
+## The crosshair's reach mark must agree with what a slash really hits.
+func _reach() -> void:
+	var wrong: Array[String] = []
+	var near := 0
+	for step: int in 12:
+		for yaw: float in [0.0, 0.3, 0.6, 1.2]:
+			await _range(1.0 + step * 0.25)
+			_step(NONE, InputCommand.Action.TAKE_SWORD)
+			_steps(25, NONE)
+			var shown := _player.weapons.sword.enemy_in_reach(_player.weapons, yaw, 0.0)
+			for i: int in 30:
+				_step(NONE, InputCommand.Action.FIRE, yaw)
+			near += int(shown)
+			if shown != (_dummy().health.current < 100.0):
+				wrong.append("%.2f m, %.1f" % [1.0 + step * 0.25, yaw])
+	_check("the crosshair shows exactly what a slash reaches", wrong.is_empty() and near > 5 and near < 43, "%d of 48 in reach %s" % [near, wrong])
 
 
 func _block() -> void:
