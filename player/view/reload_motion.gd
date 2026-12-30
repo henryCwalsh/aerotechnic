@@ -6,6 +6,9 @@ extends RefCounted
 ##
 ## Places are in the space of the weapon model: forward is -Z.
 
+## Changing a magazine, loading shells one by one, or a magazine and then the bolt.
+enum Way { MAGAZINE, SHELLS, BOLT_ACTION }
+
 ## Middle of what the left hand holds.
 const MAGAZINE: Vector3 = Vector3(0.0, -0.108, -0.131)
 const BOLT_KNOB: Vector3 = Vector3(-0.037, 0.069, -0.151)
@@ -19,6 +22,12 @@ const FIRST_SHELL: float = 0.08
 const SHELL_SHARE: float = 0.70 / SHELLS
 ## When something clicks: magazine out, magazine in, bolt.
 const MAGAZINE_CLICKS: Array[float] = [0.175, 0.545, 0.825]
+## The sniper rifle: its magazine is held higher up, and the right hand works
+## the bolt in the last part.
+const BOX_UP: Vector3 = Vector3(0.0, 0.026, 0.0)
+const BOX_CLICKS: Array[float] = [0.165, 0.505]
+const BOLT_FROM: float = 0.60
+const BOLT_UNTIL: float = 0.98
 ## Where the held shell is, seen from the left hand.
 const SHELL_IN_HAND: Vector3 = Vector3(0.012, -0.048, -0.105)
 
@@ -36,6 +45,8 @@ var bolt: float = 0.0
 var pump: float = 0.0
 var shell: Transform3D = Transform3D.IDENTITY
 var shell_shown: bool = false
+## 0 to 1, how far the sniper rifle's bolt has been worked. Below 0 it is not.
+var bolt_work: float = -1.0
 ## A short jolt when something locks into place.
 var jolt: float = 0.0
 
@@ -60,7 +71,7 @@ func _init(right_grip: Transform3D) -> void:
 
 
 ## share goes from 0 to 1 over the reload. Below 0 there is none.
-func update(share: float, is_shotgun: bool) -> void:
+func update(share: float, way: Way) -> void:
 	active = share >= 0.0
 	tilt = 0.0
 	grab = 0.0
@@ -68,15 +79,20 @@ func update(share: float, is_shotgun: bool) -> void:
 	magazine = Vector3.ZERO
 	bolt = 0.0
 	pump = 0.0
+	bolt_work = -1.0
 	jolt = 0.0
 	shell_shown = false
 	clicks = 0
 	if not active:
 		return
-	if is_shotgun:
+	if way == Way.SHELLS:
 		_load_shells(share)
 		for i: int in SHELLS:
 			clicks += int(share >= FIRST_SHELL + SHELL_SHARE * (i + 0.66))
+	elif way == Way.BOLT_ACTION:
+		_change_box(share)
+		for time: float in BOX_CLICKS:
+			clicks += int(share >= time)
 	else:
 		_change_magazine(share)
 		for time: float in MAGAZINE_CLICKS:
@@ -103,6 +119,18 @@ func _change_magazine(t: float) -> void:
 		grab = 1.0 - smoothstep(0.835, 0.98, t)
 		hand = pulled.translated(Vector3(-0.05, 0.0, 0.0) * sin(grab * PI))
 	closed = grab
+
+
+func _change_box(t: float) -> void:
+	tilt = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.52, 0.66, t))
+	var gone := pow(smoothstep(0.165, 0.32, t), 1.4) if t < 0.34 else 1.0 - smoothstep(0.34, 0.51, t)
+	magazine = Vector3(-0.14 * maxf(0.0, gone - 0.35), -0.36 * gone, 0.12 * maxf(0.0, gone - 0.35))
+	jolt = _pulse(t, 0.51) + 0.4 * _pulse(t, 0.17)
+	grab = smoothstep(0.02, 0.15, t) * (1.0 - smoothstep(0.54, 0.68, t))
+	hand = _on_magazine.translated(BOX_UP + magazine).translated(Vector3(-0.05, -0.05, 0.0) * sin(grab * PI))
+	closed = grab
+	if t > BOLT_FROM and t < BOLT_UNTIL:
+		bolt_work = inverse_lerp(BOLT_FROM, BOLT_UNTIL, t)
 
 
 func _load_shells(t: float) -> void:

@@ -7,9 +7,11 @@ class_name Classes
 ## What a class can do, by WeaponData.loadout. The order is sent over the
 ## network, so add new ones at the end.
 const LOADOUTS: Array[MobilityClass] = [
-	preload("res://classes/original.tres"), preload("res://classes/new_class.tres")]
+	preload("res://classes/original.tres"), preload("res://classes/new_class.tres"),
+	preload("res://classes/falcon.tres")]
 ## The button that changes to each loadout.
-const LOADOUT_ACTIONS: Array[int] = [InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT]
+const LOADOUT_ACTIONS: Array[int] = [InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT,
+	InputCommand.Action.CLASS_FALCON]
 
 ## A move is its key, what it does and perhaps a second key.
 ## "take" is the button for the class's only weapon, or 0 if it may swap.
@@ -30,10 +32,17 @@ const ALL: Array[Dictionary] = [
 	},
 	{
 		"name": "Junkrat", "loadout": 1, "kit": WeaponHolder.Kit.GUN, "take": 0,
-		"about": "Shotgun, satchels and wall kicks",
-		"moves": [[&"fire", "Shoot"], [&"block", "Push shot"], [&"swap_kit", "Throw or blow up satchel"],
-			[&"swap_kit_satchel", "Swap to the sword"]],
+		"about": "Shotgun, sniper rifle, satchels",
+		"moves": [[&"fire", "Shoot"], [&"block", "Push shot or scope"], [&"swap_kit", "Throw or blow up satchel"],
+			[&"swap_kit_satchel", "Swap to the sniper rifle"]],
 		"picture": "res://ui/class_pictures/junkrat.png",
+	},
+	{
+		"name": "Falcon", "loadout": 2, "kit": WeaponHolder.Kit.SNIPER, "take": InputCommand.Action.TAKE_SNIPER,
+		"about": "Sniper that owns the high ground",
+		"moves": [[&"fire", "Shoot"], [&"block", "Scope"], [&"reload", "Reload"],
+			[&"dash", "Updraft from the ground"], [&"grapple", "Grapple to build speed"]],
+		"picture": "res://ui/class_pictures/falcon.png",
 	},
 ]
 

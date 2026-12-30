@@ -93,7 +93,7 @@ func _change_class_if_asked(command: InputCommand) -> void:
 			_loadout = i
 			set_class(Classes.LOADOUTS[i])
 			abilities.data.satchel_charges = abilities.blast_tuning.satchel_charges
-			weapons.start_with_gun()
+			weapons.start_with_first()
 
 
 ## Makes the class fit weapons.data after that was replaced from outside.
@@ -103,7 +103,7 @@ func follow_loadout() -> void:
 	_loadout = weapons.data.loadout
 	var mobility := Classes.LOADOUTS[_loadout]
 	abilities.mobility = mobility
-	weapons.allow_kits(mobility.bow, mobility.launcher)
+	weapons.allow_kits(mobility)
 	weapons.set_gun(mobility.shotgun)
 	input.use_satchel_keys(mobility.satchels)
 
@@ -116,7 +116,7 @@ func set_class(mobility: MobilityClass) -> void:
 		abilities.data.hops_left = 0
 	if not mobility.grapple:
 		abilities.data.harpoon = AbilityData.Harpoon.STOWED
-	weapons.allow_kits(mobility.bow, mobility.launcher)
+	weapons.allow_kits(mobility)
 	weapons.carry_shotgun(mobility.shotgun)
 	input.use_satchel_keys(mobility.satchels)
 

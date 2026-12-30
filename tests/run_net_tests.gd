@@ -7,6 +7,7 @@ const SWORD: int = InputCommand.Action.TAKE_SWORD
 const BOW: int = InputCommand.Action.TAKE_BOW
 const LAUNCHER: int = InputCommand.Action.TAKE_LAUNCHER
 const JUNKRAT: int = InputCommand.Action.CLASS_JUNKRAT
+const FALCON: int = InputCommand.Action.CLASS_FALCON
 const ORIGINAL: int = InputCommand.Action.CLASS_ORIGINAL
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const FIRE: int = InputCommand.Action.FIRE
@@ -24,7 +25,7 @@ var _logs: Array[String] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun,
+	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
 		"netbad": _bad, "netdrop": _drop, "netmany": _many}
 
 
@@ -492,6 +493,61 @@ func _sword() -> void:
 
 
 ## Uneven Wi-Fi: 20 to 50 ms each way and 5% of packets lost.
+func _falcon() -> void:
+	await _start(47885, ["Ann"])
+	var id := _client()
+	_find_lane()
+	var near := _lane
+	var close := _lane + Vector3(4, 0, 0)
+	await _set_up({1: close, id: near}, {1: GUN, id: FALCON})
+	var there := await _ask(id)
+	_check("both computers see the sniper rifle", _who(id).weapons.kit_name() == "Sniper" and there.shown[id].kit == WeaponHolder.Kit.SNIPER
+			and there.shown[id].ammo == 5, there.shown)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK})
+	await _wait(0.6)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("one shot from a client kills the host", _net.roster[id].kills == 1 and there.hits == 1, "%d kills, %d hits" % [_net.roster[id].kills, there.hits])
+	_check("shooting is predicted", there.corrections == 0, "%d corrections" % there.corrections)
+
+	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: FALCON})
+	var floor_height := _who(id).global_position.y
+	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": DASH})
+	var peak := 0.0
+	for i: int in 50:
+		await _wait(0.05)
+		peak = maxf(peak, _who(id).global_position.y)
+	there = await _ask(id)
+	_check("the updraft lifts a client without corrections", absf(peak - floor_height - 8.0) < 0.6 and there.corrections == 0, "%.1f m, %d corrections" % [peak - floor_height, there.corrections])
+
+	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: FALCON})
+	var hook := _block_in_sight(near + Vector3.UP * 1.6)
+	_bench.order.rpc_id(id, {"at": hook, "move": Vector2(0, 1), "hold": GRAPPLE})
+	var pulled := 0
+	var quickest := 0.0
+	for i: int in 50:
+		await _wait(0.05)
+		pulled += 1 if _who(id).motor.data.state == MovementMotor.StateId.GRAPPLE else 0
+		quickest = maxf(quickest, _who(id).motor.data.velocity.length())
+	there = await _ask(id)
+	_check("a client is pulled without corrections", pulled >= 3 and quickest > 14.0 and there.corrections == 0, "%d looks, %.1f m/s, %d corrections" % [pulled, quickest, there.corrections])
+
+
+## The nearest floating block that can be hooked from a point.
+func _block_in_sight(from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	for block: Node3D in _who(1).get_tree().root.find_children("Float*", "StaticBody3D", true, false):
+		var middle := block.global_position + Vector3.UP * 0.5
+		var hit := block.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, middle, 1))
+		if not hit.is_empty() and hit.collider == block and middle.distance_to(from) < minf(30.0, best.distance_to(from)):
+			best = middle
+	_check("found a block to hook", best.is_finite(), best)
+	return best
+
+
 func _shotgun() -> void:
 	await _start(47880, ["Ann"])
 	var id := _client()

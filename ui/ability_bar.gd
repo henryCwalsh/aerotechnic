@@ -9,6 +9,8 @@ const ICONS: Dictionary[String, Array] = {
 	"Blink": [[Vector2(0.1, -0.7), Vector2(-0.6, 0), Vector2(0.1, 0.7)], [Vector2(0.7, -0.7), Vector2(0, 0), Vector2(0.7, 0.7)]],
 	"Hover": [[Vector2(-0.6, 0), Vector2(0, -0.6), Vector2(0.6, 0)], [Vector2(-0.35, 0.3), Vector2(-0.35, 0.75)],
 		[Vector2(0, 0.15), Vector2(0, 0.75)], [Vector2(0.35, 0.3), Vector2(0.35, 0.75)]],
+	"Updraft": [[Vector2(-0.55, -0.2), Vector2(0, -0.75), Vector2(0.55, -0.2)], [Vector2(-0.55, 0.25), Vector2(0, -0.3), Vector2(0.55, 0.25)],
+		[Vector2(-0.6, 0.75), Vector2(0.6, 0.75)]],
 	"Dash": [[Vector2(0.1, -0.6), Vector2(0.7, 0), Vector2(0.1, 0.6)], [Vector2(-0.7, 0), Vector2(0.6, 0)],
 		[Vector2(-0.5, -0.4), Vector2(-0.05, -0.4)], [Vector2(-0.5, 0.4), Vector2(-0.05, 0.4)]],
 	"Grapple": [[Vector2(-0.7, 0.7), Vector2(0.6, -0.6)], [Vector2(0.0, -0.65), Vector2(0.65, -0.65), Vector2(0.65, 0.0)],
@@ -24,6 +26,8 @@ const ICONS: Dictionary[String, Array] = {
 	"Speed shot": [[Vector2(-0.8, 0.8), Vector2(-0.4, 0.4)], [Vector2(-0.55, 0.25), Vector2(0.15, -0.45), Vector2(0.45, -0.15),
 		Vector2(-0.25, 0.55), Vector2(-0.55, 0.25)], [Vector2(0.3, -0.3), Vector2(0.65, -0.65)], [Vector2(0.45, -0.85), Vector2(0.85, -0.45)]],
 	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
+	"Sniper": [[Vector2(-0.85, 0.4), Vector2(-0.4, 0.1), Vector2(0.9, -0.15)], [Vector2(-0.3, 0.2), Vector2(-0.4, 0.55)],
+		[Vector2(-0.35, -0.25), Vector2(0.2, -0.36)], [Vector2(0.1, 0.05), Vector2(0.12, 0.35)]],
 	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
 }
@@ -91,14 +95,20 @@ func read() -> Array[Status]:
 		list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
 		list.append(Status.new("Hover", &"jump", data.fuel / abilities.gun_tuning.fuel_time,
 				data.fuel >= AbilityHolder.MIN_HOVER_FUEL, state == MovementMotor.StateId.HOVER))
+	elif weapon.kit == WeaponHolder.Kit.SNIPER:
+		if mobility.updraft:
+			var updraft := _on_cooldown("Updraft", &"dash", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
+			updraft.ready = updraft.ready and player.motor.data.grounded
+			list.append(updraft)
+		if mobility.grapple:
+			list.append(_grapple())
 	elif weapon.kit == WeaponHolder.Kit.SWORD:
 		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 				state == MovementMotor.StateId.DASH))
 		if _stab or weapon.stabbing and weapon.swing_tick > 0:
 			list.append(Status.new(_stab if _stab else "Stab", &"grapple", 1.0, true, _stab == "Backstab" or weapon.swing_tick > 0 and weapon.stabbing))
 		elif mobility.grapple:
-			list.append(_on_cooldown("Grapple", &"grapple", data.grapple_cooldown_ticks,
-					abilities.sword_tuning.grapple_cooldown, data.harpoon != AbilityData.Harpoon.STOWED))
+			list.append(_grapple())
 		if mobility.speed_shot:
 			list.append(_speed_shot())
 		var stamina := player.stamina
@@ -106,7 +116,7 @@ func read() -> Array[Status]:
 				weapon.blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, weapon.blocking))
 	if mobility.satchels:
 		list.append(_satchel())
-		list.append(Status.new("Sword" if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
+		list.append(Status.new(("Sniper" if mobility.sniper else "Sword") if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
 				1.0, weapon.swap_ticks == 0, false))
 	return list
 
@@ -119,6 +129,12 @@ func _speed_shot() -> Status:
 		var total := maxi(1, Ticks.from_seconds(tuning.speed_shot_time))
 		return Status.new("Speed shot", &"speed_shot", 1.0 if data.inject_ticks > 0 else float(data.speed_shot_ticks) / total, false, true)
 	return _on_cooldown("Speed shot", &"speed_shot", data.speed_shot_cooldown_ticks, tuning.speed_shot_cooldown, false)
+
+
+func _grapple() -> Status:
+	var data := player.abilities.data
+	return _on_cooldown("Grapple", &"grapple", data.grapple_cooldown_ticks,
+			player.abilities.grapple_cooldown(), data.harpoon != AbilityData.Harpoon.STOWED)
 
 
 func _satchel() -> Status:

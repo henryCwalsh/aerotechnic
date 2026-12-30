@@ -42,18 +42,19 @@ func _refresh() -> void:
 	_show("Stamina", "%d / %d" % [ceili(player.stamina.current), roundi(player.stamina.maximum())])
 	_show("Block", _block())
 	_show("Ammo", _ammo())
-	_show("Spread", "%.2f°" % player.weapons.rifle.spread(player.weapons.data, motor))
+	_show("Spread", "%.2f°" % player.weapons.gun().spread(player.weapons.data, motor))
 	_show("Fuel", "%.1f / %.1f s" % [player.abilities.data.fuel, player.abilities.gun_tuning.fuel_time]
 			if player.abilities.mobility.hover else "")
 	_show("Slide boost", _cooldown(data.slide_boost_cooldown_ticks))
 	_show("Dash", _cooldown(player.abilities.data.dash_cooldown_ticks))
 	_show("Grapple", _cooldown(player.abilities.data.grapple_cooldown_ticks) if player.abilities.mobility.grapple else "")
 	_show("Speed shot", _cooldown(player.abilities.data.speed_shot_cooldown_ticks) if player.abilities.mobility.speed_shot else "")
+	_show("Updraft", _cooldown(player.abilities.data.updraft_cooldown_ticks) if player.abilities.mobility.updraft else "")
 	_show("Blink", _cooldown(player.abilities.data.blink_cooldown_ticks) if player.abilities.mobility.blink else "")
 	_show("Satchels", _satchels())
 	_show("Speed feel", (BlastMovementTuning.SpeedFeel.find_key(player.abilities.blast_tuning.speed_feel) as String).capitalize()
 			if player.abilities.mobility.satchels else "")
-	_show("Hops left", str(player.abilities.data.hops_left) if player.abilities.mobility.satchels else "")
+	_show("Hops left", str(player.abilities.data.hops_left) if player.abilities.mobility.satchels or player.abilities.mobility.fast_harpoon else "")
 	_show("FPS", "%d" % Engine.get_frames_per_second())
 
 
@@ -65,7 +66,7 @@ func _ammo() -> String:
 		return "no limit"
 	if data.kit == WeaponHolder.Kit.LAUNCHER:
 		return "%d / %d" % [data.grenades, player.weapons.launcher.tuning.magazine_size]
-	return "%d / %d" % [data.ammo, player.weapons.rifle.tuning.magazine_size]
+	return "%d / %d" % [data.ammo, player.weapons.gun().tuning.magazine_size]
 
 
 func _block() -> String:

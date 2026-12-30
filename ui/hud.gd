@@ -38,6 +38,9 @@ var _enemy_in_reach: bool = false
 
 
 func _ready() -> void:
+	var scope := ScopeOverlay.new()
+	scope.player = player
+	add_child(scope)
 	if not player.is_node_ready():
 		await player.ready
 	player.weapons.fired.connect(_on_fired)
@@ -79,8 +82,8 @@ func _draw() -> void:
 		pass
 	elif kit == WeaponHolder.Kit.GUN and player.abilities.mobility.shotgun:
 		_draw_pellet_circle(center)
-	elif kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.LAUNCHER:
-		var gap := maxf(3.0, _gap) if kit == WeaponHolder.Kit.GUN else LAUNCHER_GAP
+	elif kit in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.LAUNCHER, WeaponHolder.Kit.SNIPER]:
+		var gap := LAUNCHER_GAP if kit == WeaponHolder.Kit.LAUNCHER else maxf(3.0, _gap)
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			var start := center + direction * gap
 			_line(start, start + direction * LINE_LENGTH, Color(1, 1, 1, crosshair))
@@ -147,7 +150,7 @@ func _draw_blades(center: Vector2) -> void:
 
 func _draw_grapple_ring(center: Vector2) -> void:
 	var abilities := player.abilities
-	if not abilities.mobility.grapple or not abilities.has_sword_moves() \
+	if not abilities.can_grapple() \
 			or abilities.data.grapple_cooldown_ticks > 0 or abilities.data.harpoon != AbilityData.Harpoon.STOWED:
 		return
 	var target := abilities.find_grapple_target(player.input.yaw, player.input.pitch)
@@ -214,7 +217,7 @@ func _line(from: Vector2, to: Vector2, color: Color) -> void:
 
 
 func _spread_pixels() -> float:
-	var degrees := player.weapons.rifle.spread(player.weapons.data, player.motor)
+	var degrees := player.weapons.gun().spread(player.weapons.data, player.motor)
 	var half_view := deg_to_rad(get_viewport().get_camera_3d().fov * 0.5)
 	return tan(deg_to_rad(degrees)) / tan(half_view) * size.y * 0.5
 

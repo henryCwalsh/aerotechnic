@@ -5,6 +5,8 @@ const TRACER_TIME: float = 0.07
 ## A tracer starts this far out, where the flash ends.
 const TRACER_GAP: float = 0.7
 const IMPACT_TIME: float = 0.32
+const GUST_TIME: float = 0.7
+const GUST_HEIGHT: float = 4.5
 const MARK_TIME: float = 8.0
 const MOST_MARKS: int = 60
 
@@ -14,6 +16,7 @@ static var _tracer: Mesh = _shape(BoxMesh.new(), preload("res://weapons/effects/
 static var _impact: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/impact.gdshader"))
 static var _mark: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
 static var _fireball: Mesh = _shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
+static var _gust: Mesh = _shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
 static var _marks: Array[MeshInstance3D] = []
 
 
@@ -47,6 +50,16 @@ static func explode(parent: Node3D, center: Vector3, radius: float, seconds: flo
 	tween.tween_method(_set_value.bind(fire, &"age"), 0.0, 1.0, seconds)
 	tween.tween_property(light, ^"light_energy", 0.0, seconds * 0.6)
 	tween.chain().tween_callback(fire.queue_free)
+
+
+## Wind rushing up from the floor around feet.
+static func updraft(parent: Node3D, feet: Vector3) -> void:
+	var gust := _add(parent, _gust)
+	gust.set_instance_shader_parameter(&"seed", randf() * 10.0)
+	gust.global_position = feet + Vector3.UP * GUST_HEIGHT * 0.5
+	var tween := gust.create_tween()
+	tween.tween_method(_set_value.bind(gust, &"age"), 0.0, 1.0, GUST_TIME)
+	tween.tween_callback(gust.queue_free)
 
 
 static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3, length: float) -> void:
@@ -102,6 +115,16 @@ static func _leave_mark(parent: Node3D, at: Vector3, out: Vector3) -> void:
 
 static func _set_value(value: float, effect: MeshInstance3D, title: StringName) -> void:
 	effect.set_instance_shader_parameter(title, value)
+
+
+static func _tube() -> CylinderMesh:
+	var tube := CylinderMesh.new()
+	tube.height = GUST_HEIGHT
+	tube.top_radius = 1.5
+	tube.bottom_radius = 0.9
+	tube.cap_top = false
+	tube.cap_bottom = false
+	return tube
 
 
 static func _shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:

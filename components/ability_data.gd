@@ -49,9 +49,15 @@ var satchel_triggered: bool = false
 var satchel_position: Vector3 = Vector3.ZERO
 var satchel_velocity: Vector3 = Vector3.ZERO
 var satchel_normal: Vector3 = Vector3.UP
-## Bunny hops left from the latest satchel launch.
+## Bunny hops left from the latest satchel launch, wall kick or grapple.
 var hops_left: int = 0
 var wall_kick_cooldown_ticks: int = 0
+## Since last touching the ground. A hop touches it too.
+var wall_kicks_used: int = 0
+var updraft_cooldown_ticks: int = 0
+## How fast this pull gets, and where it lets go. Only for HarpoonPull.
+var pull_speed: float = 0.0
+var pull_goal: Vector3 = Vector3.ZERO
 ## Hops and kicks since last standing on the ground.
 var boost_chain: int = 0
 ## The strong lift from a push shot works once, until you touch the ground.
@@ -94,6 +100,10 @@ func copy() -> AbilityData:
 	other.satchel_normal = satchel_normal
 	other.hops_left = hops_left
 	other.wall_kick_cooldown_ticks = wall_kick_cooldown_ticks
+	other.wall_kicks_used = wall_kicks_used
+	other.updraft_cooldown_ticks = updraft_cooldown_ticks
+	other.pull_speed = pull_speed
+	other.pull_goal = pull_goal
 	other.boost_chain = boost_chain
 	other.push_lift_used = push_lift_used
 	return other

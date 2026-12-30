@@ -1,5 +1,6 @@
 class_name RifleStance
-## Aiming down the sight and leaning around corners. Only the rifle can.
+## Aiming down the sight and leaning around corners. The rifle and the
+## sniper rifle aim; only the rifle leans.
 ## Keeps no state of its own; see WeaponData.aim and MoveData.lean.
 
 const HEAD_CLEARANCE: float = 0.15
@@ -10,13 +11,14 @@ static func update(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
 	var move := holder.motor.data
 	move.look_yaw = command.yaw
-	var ready := data.kit == WeaponHolder.Kit.GUN and holder.rifle is not Shotgun and data.swap_ticks == 0
+	var with_rifle := data.kit == WeaponHolder.Kit.GUN and holder.rifle is not Shotgun
+	var ready := (with_rifle or data.kit == WeaponHolder.Kit.SNIPER) and data.swap_ticks == 0
 	var busy := move.state in [MovementMotor.StateId.MANTLE, MovementMotor.StateId.DASH]
 	var aims := ready and not busy and data.reload_ticks == 0 and command.is_held(InputCommand.Action.BLOCK)
-	data.aim = move_toward(data.aim, 1.0 if aims else 0.0, _step(holder.rifle_tuning.aim_time))
+	data.aim = move_toward(data.aim, 1.0 if aims else 0.0, _step(holder.gun().tuning.aim_time))
 
 	var side := 0.0
-	if ready and move.state == MovementMotor.StateId.GROUND:
+	if ready and with_rifle and move.state == MovementMotor.StateId.GROUND:
 		side += 1.0 if command.is_held(InputCommand.Action.LEAN_RIGHT) else 0.0
 		side -= 1.0 if command.is_held(InputCommand.Action.LEAN_LEFT) else 0.0
 	move.lean = move_toward(move.lean, side, _step(holder.motor.tuning.lean_time))
@@ -27,7 +29,7 @@ static func update(holder: WeaponHolder, command: InputCommand) -> void:
 
 
 static func speed_multiplier(holder: WeaponHolder) -> float:
-	return minf(lerpf(1.0, holder.rifle_tuning.aim_speed_multiplier, holder.data.aim),
+	return minf(lerpf(1.0, holder.gun().tuning.aim_speed_multiplier, holder.data.aim),
 			lerpf(1.0, holder.motor.tuning.lean_speed_multiplier, absf(holder.motor.data.lean)))
 
 

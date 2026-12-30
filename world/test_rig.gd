@@ -80,6 +80,9 @@ func _reload_tuning() -> void:
 	player.weapons.shotgun_tuning = _saved("shotgun")
 	if player.weapons.rifle is Shotgun:
 		player.weapons.rifle.tuning = player.weapons.shotgun_tuning
+	player.weapons.sniper_tuning = _saved("sniper")
+	player.weapons.sniper.tuning = player.weapons.sniper_tuning
+	player.abilities.updraft_tuning = _saved("updraft")
 	_load_blast_tuning()
 	print("Tuning reloaded")
 

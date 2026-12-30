@@ -18,23 +18,28 @@ signal blink_failed
 signal satchel_thrown
 signal satchel_stuck
 signal satchel_exploded(center: Vector3, hurt: bool, killed: bool)
-## The hop after a satchel launch.
+## The hop after a satchel launch, a wall kick or a grapple.
 signal hopped
 ## A well timed jump on landing.
 signal bunny_hopped
 signal wall_kicked(normal: Vector3)
+signal updrafted
 
 const SWORD_STATES: Array[int] = [
-	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN, MovementMotor.StateId.GRAPPLE]
+	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN]
 const ENEMY_MASK: int = 2
 ## Too little fuel to be worth starting the jet, in seconds.
 const MIN_HOVER_FUEL: float = 0.1
 ## A blink shorter than this does not happen, and costs nothing.
 const MIN_BLINK_DISTANCE: float = 0.5
+## Between the lines the aim help looks along, in degrees. A floating block is
+## at least twice this wide at full range.
+const AIM_STEP: float = 1.25
 
 @export var sword_tuning: SwordMovementTuning
 @export var gun_tuning: GunMovementTuning
 @export var blast_tuning: BlastMovementTuning
+@export var updraft_tuning: UpdraftTuning
 ## Which of the moves below this player has.
 @export var mobility: MobilityClass
 
@@ -74,9 +79,11 @@ func simulate(command: InputCommand) -> void:
 			grapple_ready.emit()
 	data.blink_cooldown_ticks = maxi(0, data.blink_cooldown_ticks - 1)
 	data.wall_kick_cooldown_ticks = maxi(0, data.wall_kick_cooldown_ticks - 1)
+	data.updraft_cooldown_ticks = maxi(0, data.updraft_cooldown_ticks - 1)
 	if _motor.data.grounded:
 		data.wall_normal = Vector3.ZERO  # Touching the ground makes every wall fresh.
 		data.boost_chain = 0
+		data.wall_kicks_used = 0
 		data.push_lift_used = false
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
@@ -90,6 +97,8 @@ func simulate(command: InputCommand) -> void:
 			_simulate_sword(command, pressed)
 		elif has_gun_moves():
 			_simulate_gun(command, pressed)
+		elif has_sniper_moves():
+			_simulate_sniper(command, pressed)
 	_simulate_harpoon(command)
 
 
@@ -153,6 +162,27 @@ func has_gun_moves() -> bool:
 	return _weapons.data.kit == WeaponHolder.Kit.GUN and _weapons.data.swap_ticks == 0
 
 
+## Sniper rifle in hand and ready.
+func has_sniper_moves() -> bool:
+	return _weapons.data.kit == WeaponHolder.Kit.SNIPER and _weapons.data.swap_ticks == 0
+
+
+func can_grapple() -> bool:
+	return mobility.grapple and (has_sword_moves() or has_sniper_moves())
+
+
+func grapple_range() -> float:
+	return updraft_tuning.grapple_range if mobility.fast_harpoon else sword_tuning.grapple_range
+
+
+func grapple_cooldown() -> float:
+	return updraft_tuning.grapple_cooldown if mobility.fast_harpoon else sword_tuning.grapple_cooldown
+
+
+func can_updraft() -> bool:
+	return mobility.updraft and data.updraft_cooldown_ticks == 0 and _motor.data.grounded
+
+
 func can_wall_run() -> bool:
 	return mobility.wall_run and has_sword_moves()
 
@@ -165,7 +195,7 @@ func can_dash() -> bool:
 ## where enemy is an instance id or 0 for a surface.
 func find_grapple_target(yaw: float, pitch: float) -> Dictionary:
 	var direction := Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
-	return _find_hook(_motor.eye_position(), direction, sword_tuning.grapple_range)
+	return _find_hook(_motor.eye_position(), direction, grapple_range())
 
 
 ## The first thing a harpoon would catch on a straight path.
@@ -212,6 +242,24 @@ func _simulate_gun(command: InputCommand, pressed: int) -> void:
 		_motor.change_state(MovementMotor.StateId.HOVER, command)
 
 
+func _simulate_sniper(command: InputCommand, pressed: int) -> void:
+	if pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
+		_press_grapple(command)
+	elif pressed & InputCommand.Action.DASH and can_updraft():
+		data.updraft_cooldown_ticks = Ticks.from_seconds(updraft_tuning.updraft_cooldown)
+		_go_up(updraft_tuning.updraft_height)
+		updrafted.emit()
+
+
+func _go_up(height: float) -> void:
+	var move := _motor.data
+	move.velocity = Vector3.UP * sqrt(2.0 * _motor.tuning.gravity * height)
+	move.grounded = false
+	move.coyote_ticks = 0
+	move.jump_buffer_ticks = 0
+	move.state = MovementMotor.StateId.AIR
+
+
 func _can_hover(command: InputCommand) -> bool:
 	var move := _motor.data
 	if not mobility.hover:
@@ -252,6 +300,7 @@ func _blink(command: InputCommand) -> void:
 func _stop_moves_of_other_kit(command: InputCommand) -> void:
 	var state := _motor.data.state
 	if ((state in SWORD_STATES and not has_sword_moves())
+			or (state == MovementMotor.StateId.GRAPPLE and not can_grapple())
 			or (state == MovementMotor.StateId.HOVER and not has_gun_moves())):
 		_motor.change_state(MovementMotor.StateId.AIR, command)
 
@@ -310,6 +359,7 @@ func _hop(before: Vector3) -> void:
 		flat = arriving
 	speed = blast_tuning.boosted(speed, blast_tuning.hop_speed_multiplier, data.boost_chain)
 	data.boost_chain += 1
+	data.wall_kicks_used = 0
 	data.push_lift_used = false
 	move.velocity = flat.normalized() * speed + Vector3.UP * _motor.tuning.jump_speed()
 	move.grounded = false
@@ -320,6 +370,8 @@ func _hop(before: Vector3) -> void:
 
 func _try_wall_kick(before: Vector3) -> void:
 	if _motor.touched_wall == Vector3.ZERO or data.wall_kick_cooldown_ticks > 0:
+		return
+	if data.wall_kicks_used >= blast_tuning.kick_count:
 		return
 	if MovementMotor.flatten(before).length() < blast_tuning.kick_min_travel_speed:
 		return
@@ -336,6 +388,8 @@ func _try_wall_kick(before: Vector3) -> void:
 	data.boost_chain += 1
 	var move := _motor.data
 	move.velocity = leaving.normalized() * speed + Vector3.UP * maxf(move.velocity.y, blast_tuning.kick_up)
+	data.wall_kicks_used += 1
+	data.hops_left = blast_tuning.hop_count
 	data.wall_kick_cooldown_ticks = Ticks.from_seconds(blast_tuning.kick_cooldown)
 	wall_kicked.emit(normal)
 
@@ -371,19 +425,47 @@ func _press_grapple(command: InputCommand) -> void:
 		return
 	data.harpoon = AbilityData.Harpoon.FLYING
 	data.harpoon_position = _motor.eye_position()
-	data.harpoon_direction = Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)) * Vector3.FORWARD
+	data.harpoon_direction = _help_aim(Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)))
 	data.harpoon_distance = 0.0
 	data.harpoon_ticks = 0
 	grapple_fired.emit()
 
 
+## Straight ahead if that hits anything. Otherwise looks in growing circles
+## around the crosshair and takes the nearest surface of the first with any.
+func _help_aim(look: Basis) -> Vector3:
+	var ahead := look * Vector3.FORWARD
+	var from := _motor.eye_position()
+	if not mobility.fast_harpoon or not _find_hook(from, ahead, grapple_range()).is_empty():
+		return ahead
+	var space := _body.get_world_3d().direct_space_state
+	var angle := AIM_STEP
+	while angle <= updraft_tuning.aim_help:
+		var best := ahead
+		var nearest := INF
+		var count := ceili(TAU * angle / AIM_STEP)
+		for i: int in count:
+			var tilt := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(angle)).rotated(Vector3.FORWARD, TAU * i / count)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					from, from + look * tilt * grapple_range(), MovementMotor.WORLD_MASK))
+			if hit.is_empty() or _motor.is_walkable(hit.normal as Vector3):
+				continue  # Nobody misses the floor by accident.
+			if from.distance_to(hit.position as Vector3) < nearest:
+				nearest = from.distance_to(hit.position as Vector3)
+				best = look * tilt
+		if nearest < INF:
+			return best
+		angle += AIM_STEP
+	return ahead
+
+
 func _simulate_harpoon(command: InputCommand) -> void:
-	# The harpoon comes back if the pull ended or the sword was put away.
+	# The harpoon comes back if the pull ended or the weapon was put away.
 	if data.harpoon == AbilityData.Harpoon.PULLING and _motor.data.state != MovementMotor.StateId.GRAPPLE:
 		data.harpoon_position = data.grapple_point
 		data.harpoon = AbilityData.Harpoon.REELING
 	elif (data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.STUCK]
-			and not has_sword_moves()):
+			and not can_grapple()):
 		data.harpoon = AbilityData.Harpoon.REELING
 
 	match data.harpoon:
@@ -404,7 +486,7 @@ func _simulate_harpoon(command: InputCommand) -> void:
 
 func _fly_harpoon() -> void:
 	data.harpoon_ticks += 1
-	var step := minf(sword_tuning.harpoon_speed * Ticks.DELTA, sword_tuning.grapple_range - data.harpoon_distance)
+	var step := minf(sword_tuning.harpoon_speed * Ticks.DELTA, grapple_range() - data.harpoon_distance)
 	var hook := _find_hook(data.harpoon_position, data.harpoon_direction, step)
 	if not hook.is_empty():
 		data.grapple_point = hook.point
@@ -413,12 +495,12 @@ func _fly_harpoon() -> void:
 		data.harpoon = AbilityData.Harpoon.STUCK
 		# Only a hit costs the cooldown, and it counts from the shot.
 		data.grapple_cooldown_ticks = maxi(
-				1, Ticks.from_seconds(sword_tuning.grapple_cooldown) - data.harpoon_ticks)
+				1, Ticks.from_seconds(grapple_cooldown()) - data.harpoon_ticks)
 		grapple_hit.emit()
 		return
 	data.harpoon_position += data.harpoon_direction * step
 	data.harpoon_distance += step
-	if data.harpoon_distance >= sword_tuning.grapple_range - 0.001:
+	if data.harpoon_distance >= grapple_range() - 0.001:
 		data.harpoon = AbilityData.Harpoon.REELING
 		grapple_missed.emit()
 

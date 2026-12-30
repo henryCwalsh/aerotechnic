@@ -44,7 +44,8 @@ func sample(tick: int) -> InputCommand:
 			if _random.randf() < 0.05:
 				orders.hold |= [InputCommand.Action.TAKE_GUN, InputCommand.Action.TAKE_SWORD,
 						InputCommand.Action.TAKE_BOW, InputCommand.Action.TAKE_LAUNCHER,
-						InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT][_random.randi() % 6]
+						InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT, InputCommand.Action.CLASS_FALCON,
+						InputCommand.Action.TAKE_SNIPER][_random.randi() % 8]
 	var target := Vector3.INF
 	if orders.has("aim"):
 		var enemy: Player = player.get_node(^"/root/Net").match_.players.get(int(orders.aim))

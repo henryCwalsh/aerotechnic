@@ -25,6 +25,8 @@ enum Action {
 	## WeaponHolder.settle_recoil().
 	SETTLE = 1 << 17,
 	SPEED_SHOT = 1 << 18,
+	TAKE_SNIPER = 1 << 19,
+	CLASS_FALCON = 1 << 20,
 }
 
 var tick: int = 0

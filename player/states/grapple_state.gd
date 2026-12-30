@@ -1,6 +1,7 @@
 class_name GrappleState
 extends MovementState
 ## Pulls the player to a surface or an enemy. Jump or grapple again lets go.
+## Some classes are pulled to surfaces in their own way, see HarpoonPull.
 
 const STUCK_TICKS: int = 8
 
@@ -10,6 +11,8 @@ func enter(motor: MovementMotor, _command: InputCommand) -> void:
 	motor.data.jump_buffer_ticks = 0  # A jump made while the harpoon flew must not let go.
 	motor.abilities.data.grapple_ticks = Ticks.from_seconds(motor.abilities.sword_tuning.grapple_max_time)
 	motor.abilities.data.grapple_stuck_ticks = 0
+	if _builds_speed(motor):
+		HarpoonPull.enter(motor)
 
 
 func tick(motor: MovementMotor, command: InputCommand) -> int:
@@ -26,6 +29,9 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 		release(motor)
 		data.velocity.y = maxf(data.velocity.y, motor.tuning.jump_speed())
 		return AirState.fly(motor, command)
+
+	if _builds_speed(motor):
+		return HarpoonPull.tick(motor, command)
 
 	var middle := motor.body_position() + Vector3.UP * data.body_height * 0.5
 	var to_point := ability.grapple_point - middle
@@ -52,8 +58,17 @@ static func release(motor: MovementMotor) -> void:
 	var limit := tuning.grapple_exit_speed
 	if motor.abilities.data.grapple_enemy != 0:
 		limit = tuning.grapple_enemy_exit_speed
-	motor.data.velocity = motor.data.velocity.limit_length(limit)
+	if _builds_speed(motor):
+		HarpoonPull.let_go(motor)
+	else:
+		motor.data.velocity = motor.data.velocity.limit_length(limit)
 	motor.abilities.data.grapple_enemy = 0
+	if motor.abilities.mobility.fast_harpoon:
+		motor.abilities.data.hops_left = motor.abilities.updraft_tuning.grapple_hops
+
+
+static func _builds_speed(motor: MovementMotor) -> bool:
+	return motor.abilities.mobility.fast_harpoon and motor.abilities.data.grapple_enemy == 0
 
 
 ## Keeps the hook on a moving enemy. False once it is gone or dead.

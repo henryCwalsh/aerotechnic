@@ -47,7 +47,7 @@ func _moves() -> void:
 		_use(path)
 		_draw_sword()
 		_step(NONE, DASH)
-		_check("%s: still dashes" % title, _state("Dash"), _player.motor.state_name())
+		_check("%s: dash is %s" % [title, has], _state("Dash") == has, _player.motor.state_name())
 
 		await _flat_world()
 		_use(path)
@@ -81,14 +81,14 @@ func _maps() -> void:
 	_player = _world.get_node(^"TestRig/Player")
 	_check("the game starts with the original class", _player.abilities.mobility.wall_run and _player.weapons.rifle is not Shotgun, _player.abilities.mobility.display_name)
 	# Every card on the class screen leads to its own weapon and moves.
-	for i: int in [2, 1, 0, 2, 0]:
+	for i: int in [2, 1, 3, 0, 2, 3, 0]:
 		Classes.chosen = i
 		await _wait_ticks(60)
 		var wanted: Dictionary = Classes.ALL[i]
 		var data := _player.weapons.data
 		_check("%s card" % wanted.name, data.kit == wanted.kit and _player.weapons.rifle is Shotgun == (i == 2)
 				and _player.abilities.mobility == Classes.LOADOUTS[wanted.loadout]
-				and data.ammo == _player.weapons.rifle.tuning.magazine_size, "%s, %d loaded" % [_player.weapons.kit_name(), data.ammo])
+				and data.ammo == _player.weapons.gun().tuning.magazine_size, "%s, %d loaded" % [_player.weapons.kit_name(), data.ammo])
 	Classes.chosen = 2
 	await _wait_ticks(60)
 	_world.get_node(^"TestRig")._reload_tuning()
@@ -106,7 +106,8 @@ func _wait_ticks(count: int) -> void:
 
 func _loadouts() -> void:
 	await _flat_world()
-	for case: Array in [[InputCommand.Action.TAKE_BOW, WeaponHolder.Kit.BOW], [InputCommand.Action.TAKE_LAUNCHER, WeaponHolder.Kit.LAUNCHER]]:
+	for case: Array in [[InputCommand.Action.TAKE_BOW, WeaponHolder.Kit.BOW], [InputCommand.Action.TAKE_LAUNCHER, WeaponHolder.Kit.LAUNCHER],
+			[InputCommand.Action.TAKE_SWORD, WeaponHolder.Kit.SWORD]]:
 		_use(ORIGINAL)
 		_step(NONE, case[0])
 		_steps(25, NONE)
@@ -116,9 +117,14 @@ func _loadouts() -> void:
 		_steps(25, NONE)
 		_step(NONE, case[0])
 		_check("and cannot take it out", _player.weapons.data.kit == WeaponHolder.Kit.GUN, _player.weapons.kit_name())
+	_use(ORIGINAL)
+	_step(NONE, InputCommand.Action.TAKE_SNIPER)
+	_steps(25, NONE)
+	_check("only classes with a sniper rifle can take it out", _player.weapons.data.kit == WeaponHolder.Kit.GUN, _player.weapons.kit_name())
+	_use(NEW)
 	_step(NONE, SWAP)
 	_steps(25, NONE)
-	_check("swap goes to the sword", _player.weapons.data.kit == WeaponHolder.Kit.SWORD, _player.weapons.kit_name())
+	_check("swap goes to the sniper rifle", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER, _player.weapons.kit_name())
 
 
 func _use(path: String) -> void:

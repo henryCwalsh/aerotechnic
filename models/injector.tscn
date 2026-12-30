@@ -4,7 +4,7 @@
 [ext_resource type="Material" path="res://models/materials/gun_bead.tres" id="bead"]
 [ext_resource type="Material" path="res://models/materials/gun_bright.tres" id="bright"]
 [ext_resource type="Material" path="res://models/materials/gun_fluid.tres" id="fluid"]
-[ext_resource type="Material" path="res://models/materials/gun_glass.tres" id="glass"]
+[ext_resource type="Material" path="res://models/materials/injector_glass.tres" id="glass"]
 [ext_resource type="Material" path="res://models/materials/gun_polymer.tres" id="polymer"]
 
 [node name="InjectorModel" instance=ExtResource("1")]

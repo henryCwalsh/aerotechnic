@@ -14,6 +14,7 @@ extends Resource
 
 @export_group("Sword moves")
 @export var wall_run: bool = true
+## Also works with the sniper rifle.
 @export var grapple: bool = true
 @export var speed_shot: bool = true
 
@@ -22,13 +23,24 @@ extends Resource
 @export var hover: bool = true
 
 @export_group("Weapons")
+## The rifle, or the shotgun for classes that have it.
+@export var gun: bool = true
 @export var bow: bool = true
 @export var launcher: bool = true
 
 @export_group("Demolition")
 ## Carries a shotgun in place of the rifle.
 @export var shotgun: bool = false
+## Carries a sniper rifle in place of the sword.
+@export var sniper: bool = false
 ## Satchels take over the swap key, and swapping moves to F.
 @export var satchels: bool = false
 ## Kicks off any wall hit in the air.
 @export var wall_kick: bool = false
+
+@export_group("Height")
+## Launches straight up from the ground.
+@export var updraft: bool = false
+## A longer, quicker grapple that builds speed with every hook and helps you
+## aim, with a bunny hop after. See updraft.tres.
+@export var fast_harpoon: bool = false
