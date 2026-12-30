@@ -4,6 +4,8 @@ extends Control
 
 const WIDTH: float = 420.0
 
+@export var class_screen: ClassScreen
+
 var _name: LineEdit
 var _address: LineEdit
 var _status: Label
@@ -17,7 +19,7 @@ var _info: Label
 
 func _ready() -> void:
 	_hint = Label.new()
-	_hint.text = "M  Play with others"
+	_hint.text = "M  Play with others     Tab  Change class"
 	_hint.modulate.a = 0.6
 	add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
@@ -41,8 +43,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			open()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.is_pressed() and _panel.visible:
-		# A click beside the panel goes on to the map, which takes the mouse.
-		_hide_panel()
+		# A click beside the panel.
+		close()
+		get_viewport().set_input_as_handled()
 
 
 func open() -> void:
@@ -55,13 +58,20 @@ func open() -> void:
 
 
 func close() -> void:
-	_hide_panel()
+	hide_panel()
+	if Classes.chosen < 0:
+		class_screen.open()
+		return
 	var player := (get_tree().get_first_node_in_group(&"local_player") as Player)
 	if player:
 		player.input.capture_mouse()
 
 
-func _hide_panel() -> void:
+func is_open() -> bool:
+	return _panel.visible
+
+
+func hide_panel() -> void:
 	_panel.hide()
 	_hint.visible = not Net.is_online()
 	if not Net.is_online():

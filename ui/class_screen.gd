@@ -1,0 +1,165 @@
+class_name ClassScreen
+extends Control
+## Choose a class. Opens by itself the first time, then with Tab.
+## Also shows the scores while in a game with others.
+
+const CARD: Vector2 = Vector2(300, 370)
+const DIM: Color = Color(0.03, 0.04, 0.06, 0.82)
+const ACCENT: Color = Color(1.0, 0.92, 0.2)
+
+@export var player: Player
+@export var menu: MultiplayerMenu
+
+var _cards: Array[Button] = []
+var _scores: GridContainer
+var _hint: Label
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build()
+	Net.roster_changed.connect(_list_scores)
+	hide()
+	if Classes.chosen < 0 and not menu.is_open():
+		open()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.physical_keycode == KEY_TAB:
+		if visible:
+			close()
+		else:
+			open()
+	elif not visible:
+		return
+	elif key.physical_keycode == KEY_ESCAPE:
+		close()
+	elif key.physical_keycode >= KEY_1 and key.physical_keycode < KEY_1 + Classes.ALL.size():
+		choose(key.physical_keycode - KEY_1)
+	elif key.physical_keycode == KEY_M:
+		hide()  # The multiplayer menu opens instead.
+		return
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), DIM)
+
+
+func open() -> void:
+	menu.hide_panel()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for i: int in _cards.size():
+		_cards[i].add_theme_stylebox_override(&"normal", _style(0.13, i == Classes.chosen))
+	_hint.text = "Click a class or press its number" + ("" if Classes.chosen < 0 else ".  Tab closes this.")
+	_list_scores()
+	show()
+
+
+## Stays open until there is a first choice.
+func close() -> void:
+	if Classes.chosen < 0:
+		return
+	hide()
+	player.input.capture_mouse()
+
+
+func choose(index: int) -> void:
+	Classes.chosen = index
+	close()
+
+
+func _build() -> void:
+	var middle := CenterContainer.new()
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(middle)
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override(&"separation", 16)
+	middle.add_child(rows)
+	_text(rows, "Choose your class", 32, HORIZONTAL_ALIGNMENT_CENTER)
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override(&"separation", 22)
+	rows.add_child(line)
+	for i: int in Classes.ALL.size():
+		line.add_child(_new_card(i))
+	_hint = _text(rows, "", 16, HORIZONTAL_ALIGNMENT_CENTER)
+	_hint.modulate.a = 0.7
+	_scores = GridContainer.new()
+	_scores.columns = 3
+	_scores.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_scores.add_theme_constant_override(&"h_separation", 40)
+	rows.add_child(_scores)
+
+
+func _new_card(index: int) -> Button:
+	var info: Dictionary = Classes.ALL[index]
+	var card := Button.new()
+	card.custom_minimum_size = CARD
+	card.focus_mode = Control.FOCUS_NONE
+	card.add_theme_stylebox_override(&"hover", _style(0.2, true))
+	card.add_theme_stylebox_override(&"pressed", _style(0.1, true))
+	card.pressed.connect(choose.bind(index))
+	_cards.append(card)
+	var rows := VBoxContainer.new()
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override(&"separation", 8)
+	card.add_child(rows)
+	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+	var picture := TextureRect.new()
+	picture.texture = load(info.picture)
+	picture.custom_minimum_size = Vector2(0, 130)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_child(picture)
+	_text(rows, "%d   %s" % [index + 1, info.name], 26)
+	_text(rows, info.about, 16).modulate.a = 0.7
+	for move: Array in info.moves:
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rows.add_child(line)
+		_text(line, move[1], 16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_text(line, AbilityBar.key_name(move[0]), 16).modulate = ACCENT
+	return card
+
+
+func _list_scores() -> void:
+	for old: Node in _scores.get_children():
+		old.free()
+	if not Net.is_online():
+		return
+	for title: String in ["Player", "Kills", "Deaths"]:
+		_text(_scores, title, 16).modulate.a = 0.6
+	var entries: Array = Net.roster.values()
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.kills > b.kills if a.kills != b.kills else a.deaths < b.deaths)
+	for entry: Dictionary in entries:
+		_text(_scores, entry.name, 18)
+		_text(_scores, str(entry.kills), 18, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(_scores, str(entry.deaths), 18, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _style(shade: float, outlined: bool) -> StyleBoxFlat:
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(shade, shade * 1.15, shade * 1.4, 0.96)
+	back.set_corner_radius_all(10)
+	back.border_color = ACCENT if outlined else Color(1, 1, 1, 0.12)
+	back.set_border_width_all(2)
+	return back
+
+
+func _text(parent: Node, text: String, font_size: int,
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = align
+	label.add_theme_font_size_override(&"font_size", font_size)
+	parent.add_child(label)
+	return label

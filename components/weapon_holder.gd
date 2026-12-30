@@ -10,6 +10,8 @@ signal kit_swapped(kit: Kit)
 signal swung
 signal melee_hit(hit: MeleeHit)
 signal bullet_blocked
+## The same bullet on its way back. It belongs to this player now.
+signal bullet_returned(shot: ShotResult)
 signal block_broken
 signal bow_drawn
 signal projectile_launched(kind: ProjectileData.Kind)
@@ -40,6 +42,9 @@ var launcher: Launcher
 var stamina: StaminaComponent
 var body: CharacterBody3D
 var motor: MovementMotor
+
+## True while a blocked bullet flies back, so its harm counts for this player.
+var returning_bullet: bool = false
 
 var _player_tuning: PlayerTuning
 var _pressed: int = 0
@@ -97,6 +102,19 @@ func try_block_bullet(from: Vector3) -> bool:
 
 func is_covered(from: Vector3) -> bool:
 	return sword.is_covered(self, from)
+
+
+## Sends a bullet this player just blocked back to where it came from.
+func return_bullet(shot: ShotResult, max_range: float, damage_at: Callable, returns: int) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = hash([shot.from, shot.to])
+	var back := (shot.from - shot.to).normalized()
+	var up := Vector3.RIGHT if absf(back.y) > 0.99 else Vector3.UP
+	var direction := Hitscan.spread_direction(Basis.looking_at(back, up), sword.tuning.bullet_return_spread, random)
+	returning_bullet = true
+	var returned := Hitscan.fire(body, shot.to, direction, max_range, damage_at, returns)
+	returning_bullet = false
+	bullet_returned.emit(returned)
 
 
 ## Takes over an arrow or grenade this player just blocked and sends it back.

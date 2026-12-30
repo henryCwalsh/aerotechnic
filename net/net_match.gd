@@ -10,7 +10,6 @@ extends Node
 signal respawned
 
 const PLAYER: PackedScene = preload("res://player/player.tscn")
-const RESPAWN_TIME: float = 2.0
 const FALL_LIMIT: float = -20.0
 ## Each packet repeats the last commands, so a lost one does no harm.
 const COMMANDS_PER_PACKET: int = 10
@@ -37,7 +36,8 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"bullet_blocked"], [&"weapons", &"block_broken"], [&"weapons", &"bow_drawn"],
 	[&"weapons", &"projectile_launched"], [&"weapons", &"projectile_hit"], [&"weapons", &"grenade_bounced"],
 	[&"abilities", &"dashed"], [&"abilities", &"grapple_fired"], [&"abilities", &"grapple_hit"],
-	[&"abilities", &"grapple_missed"], [&"abilities", &"blinked"], [&"weapons", &"hit_confirmed"]]
+	[&"abilities", &"grapple_missed"], [&"abilities", &"blinked"], [&"weapons", &"hit_confirmed"],
+	[&"weapons", &"bullet_returned"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 
@@ -68,8 +68,7 @@ var tick: int = 0
 # Host.
 var _clients: Dictionary[int, ClientInput] = {}
 var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height]}.
-var _dead: Dictionary[int, int] = {}  # Peer id to ticks until respawn.
-var _killers: Dictionary[int, int] = {}
+var _fallen: Array[int] = []  # Died this tick.
 var _acting: int = 0
 var _outbox: Array = []
 
@@ -120,7 +119,7 @@ func end() -> void:
 	players.clear()
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
-	for store: Variant in [_clients, _past, _dead, _killers, _outbox, _commands, _predicted, _snapshots,
+	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
 			_newest_own, _offsets, _waiting_events, _looks]:
 		store.clear()
 	tick = 0
@@ -133,17 +132,13 @@ func end() -> void:
 func remove_player(id: int) -> void:
 	var player: Player = players.get(id)
 	players.erase(id)
-	for store: Dictionary in [_clients, _past, _dead, _killers, _looks]:
+	for store: Dictionary in [_clients, _past, _looks]:
 		store.erase(id)
 	if player and player != local:
 		NetState.peer_of.erase(player.get_instance_id())
 		player.queue_free()
 	NetState.instance_of.erase(id)
-
-
-## Seconds until you are back, or 0 while alive.
-func respawn_wait() -> float:
-	return _dead.get(local_id, 0) * Ticks.DELTA
+	_fallen.erase(id)
 
 
 func _physics_process(_delta: float) -> void:
@@ -273,7 +268,7 @@ func _host_tick() -> void:
 			player.health.apply_damage(10000.0)
 		_past[id][tick] = [player.motor.data.position, player.motor.data.body_height]
 		_past[id].erase(tick - MOST_REWIND - 2)
-	_count_down_respawns()
+	_bring_back()
 	_send_snapshots()
 	tick_usec = Time.get_ticks_usec() - started
 
@@ -337,22 +332,21 @@ func _undo_rewind(shooter: int) -> void:
 
 
 func _on_died(id: int) -> void:
-	if _dead.has(id):
+	if _fallen.has(id):
 		return
-	_dead[id] = Ticks.from_seconds(RESPAWN_TIME)
-	_killers[id] = _acting
-	players[id].collision_layer = 0
-	# Not at once: it may have been this player's own grenade.
-	players[id].weapons.data.projectiles.clear.call_deferred()
-	Net.count_kill.call_deferred(_acting, id)
+	_fallen.append(id)
+	var killer := _acting
+	for other: int in players:
+		if players[other].weapons.returning_bullet:
+			killer = other
+	Net.count_kill.call_deferred(killer, id)
 
 
-func _count_down_respawns() -> void:
-	for id: int in _dead.keys():
-		_dead[id] -= 1
-		if _dead[id] <= 0:
-			_dead.erase(id)
-			_place_at_spawn(id)
+## Free for all: everyone who died this tick is back at once, far from the others.
+func _bring_back() -> void:
+	for id: int in _fallen:
+		_place_at_spawn(id)
+	_fallen.clear()
 
 
 ## Keeps what just happened, for the players who did not see it themselves.
@@ -379,7 +373,7 @@ func _send_snapshots() -> void:
 		var player := players[id]
 		_send(id, &"_receive_snapshot", snapshot)
 		_send(id, &"_receive_own", var_to_bytes([_clients[id].last_tick, NetState.save(player),
-				player.health.current, _dead.get(id, 0)]))
+				player.health.current]))
 		var news := _outbox.filter(func(one: Array) -> bool:
 			if one[0] == id:
 				return not one[3]
@@ -494,7 +488,6 @@ func _correct(own: Array) -> void:
 	for number: int in _predicted.keys():
 		if number <= done:
 			_predicted.erase(number)
-	_dead[local_id] = own[3]
 	var was_alive := local.health.is_alive()
 	local.health.follow(own[2])
 	local.collision_layer = 2 if local.health.is_alive() else 0

@@ -9,5 +9,5 @@ var hit_something: bool = false
 ## Above zero only if something with health was hurt.
 var damage: float = 0.0
 var killed: bool = false
-## Stopped by a sword block.
+## Stopped by a sword block and sent back.
 var blocked: bool = false

@@ -19,7 +19,12 @@ extends Resource
 ## Total angle covered in front of you. 120 leaves your sides and back open.
 @export_range(0.0, 360.0) var block_arc_degrees: float = 120.0
 @export var stamina_per_second: float = 10.0
-@export var stamina_per_bullet: float = 8.0
+## Every bullet, arrow or grenade stopped. At 10 a second for holding the block,
+## 5 takes half a second off how long it lasts.
+@export var stamina_per_bullet: float = 5.0
+## Blocked bullets fly back at the shooter, off by up to this many degrees, so
+## shooting at a block is most dangerous up close.
+@export var bullet_return_spread: float = 2.0
 ## Blocked arrows and grenades fly back the way they came at this share of their
 ## speed. At 1 they retrace their path exactly.
 @export var deflect_speed_multiplier: float = 1.0

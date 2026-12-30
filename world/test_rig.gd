@@ -9,8 +9,12 @@ const FALL_LIMIT: float = -20.0
 @export var player: Player
 
 
-func _ready() -> void:
+## Before the menus are ready, because they may want the mouse free.
+func _enter_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _ready() -> void:
 	player.add_to_group(&"local_player")
 	if Net.is_online():
 		Net.match_.begin(player)

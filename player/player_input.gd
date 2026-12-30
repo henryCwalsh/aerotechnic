@@ -1,20 +1,16 @@
 class_name PlayerInput
 extends Node
 ## Turns keyboard and mouse into one InputCommand per tick.
+## Weapons have no keys of their own: they come with the class, see Classes.
 
 const BINDINGS: Dictionary[StringName, int] = {
 	&"jump": InputCommand.Action.JUMP,
 	&"crouch": InputCommand.Action.CROUCH,
 	&"fire": InputCommand.Action.FIRE,
 	&"reload": InputCommand.Action.RELOAD,
-	&"swap_kit": InputCommand.Action.SWAP_KIT,
 	&"block": InputCommand.Action.BLOCK,
 	&"dash": InputCommand.Action.DASH,
 	&"grapple": InputCommand.Action.GRAPPLE,
-	&"take_gun": InputCommand.Action.TAKE_GUN,
-	&"take_sword": InputCommand.Action.TAKE_SWORD,
-	&"take_bow": InputCommand.Action.TAKE_BOW,
-	&"take_launcher": InputCommand.Action.TAKE_LAUNCHER,
 }
 const MAX_PITCH: float = deg_to_rad(89.0)
 
@@ -62,4 +58,7 @@ func sample(tick: int) -> InputCommand:
 		command.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 		command.buttons = (held | _tapped) & ~_ignored
 	_tapped = 0
+	# Pressed every other tick until the chosen class's weapon is in hand.
+	if tick % 2 == 0:
+		command.buttons |= Classes.button_for((get_parent() as Player).weapons.data.kit)
 	return command

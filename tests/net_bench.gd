@@ -28,6 +28,9 @@ func _process(_delta: float) -> void:
 			player.weapons.hit_confirmed.connect(func(killed: bool) -> void:
 				hits += 1
 				kills += 1 if killed else 0)
+			player.weapons.bullet_returned.connect(func(shot: ShotResult) -> void:
+				hits += 1 if shot.damage > 0.0 else 0
+				kills += 1 if shot.killed else 0)
 			player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void:
 				hits += 1
 				kills += 1 if hit.killed else 0)

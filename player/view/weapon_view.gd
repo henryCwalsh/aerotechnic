@@ -38,6 +38,7 @@ func _ready() -> void:
 	weapons.bow_drawn.connect($BowDraw.play)
 	weapons.projectile_launched.connect(_on_projectile_launched)
 	weapons.projectile_hit.connect(_on_projectile_hit)
+	weapons.bullet_returned.connect(_on_bullet_returned)
 	weapons.hit_confirmed.connect(func(killed: bool) -> void: ($Kill if killed else $Hit).play())
 	_player.health.damaged.connect(func(_amount: float) -> void: $Hurt.play())
 
@@ -93,6 +94,12 @@ func _on_fired(shot: ShotResult) -> void:
 	if shot.damage > 0.0:
 		($Kill if shot.killed else $Hit).play()
 	BulletEffects.show(self, _muzzle.global_position, shot)
+
+
+func _on_bullet_returned(shot: ShotResult) -> void:
+	if shot.damage > 0.0:
+		($Kill if shot.killed else $Hit).play()
+	BulletEffects.show(self, shot.from, shot)
 
 
 func _on_melee_hit(hit: MeleeHit) -> void:

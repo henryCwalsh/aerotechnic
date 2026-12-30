@@ -270,19 +270,17 @@ func _guns() -> void:
 	there = await _ask(id)
 	_check("a kill counts", _net.roster[id].kills >= 1 and _net.roster[1].deaths == deaths + 1 and there.kills == 1,
 			"%s, seen by client %d" % [_net.roster, there.kills])
-	_check("dead players stay down", not _who(1).health.is_alive(), _who(1).health.current)
-	await _wait(2.3)
-	_check("and come back", _who(1).health.current == 100.0, _who(1).health.current)
-	there = await _ask(id)
-	_check("for the client too", there.shown[1].health == 100.0 and there.roster[id].kills == _net.roster[id].kills, there.roster)
+	_check("the victim is back at once, somewhere else", _who(1).health.current == 100.0
+			and _who(1).global_position.distance_to(far) > 5.0, "%s %.0f" % [_who(1).global_position, _who(1).health.current])
+	_check("the client sees that too", there.shown[1].health == 100.0 and there.roster[id].kills == _net.roster[id].kills, there.roster)
 
 	# The client dies and must return on its own screen as well.
 	await _set_up({1: near, id: far}, {1: GUN, id: GUN})
 	_who(id).health.apply_damage(200.0)
-	await _wait(0.5)
+	await _wait(0.2)
 	there = await _ask(id)
-	_check("the client knows it died", there.shown[id].health <= 0.0, there.shown[id].health)
-	await _wait(2.3)
+	_check("a dead client is back at once", there.shown[id].health == 100.0
+			and (there.places[id] as Vector3).distance_to(far) > 5.0, there.places[id])
 	_bench.order.rpc_id(id, {"yaw": 0.0, "move": FORWARD})
 	await _wait(0.5)
 	there = await _ask(id)
@@ -350,6 +348,25 @@ func _sword() -> void:
 			and there.seen.get("%d:bullet_blocked" % id, 0) > 0,
 			"health %.0f, client saw %d" % [_who(id).health.current, there.seen.get("%d:bullet_blocked" % id, 0)])
 
+	# Bullets come back too, and count for whoever blocked them.
+	for blocker: int in [1, id]:
+		var shooter := id if blocker == 1 else 1
+		await _set_up({shooter: _lane + Vector3(5, 0, 0), blocker: _lane}, {shooter: GUN, blocker: SWORD})
+		_bench.order.rpc_id(blocker, {"aim": shooter, "hold": BLOCK})
+		await _wait(0.4)
+		var kills: int = _net.roster[blocker].kills
+		_who(shooter).health.current = 40.0
+		_bench.order.rpc_id(shooter, {"aim": blocker, "hold": FIRE, "steady": true})
+		await _wait(0.45)
+		_bench.order.rpc_id(shooter, {})
+		await _wait(0.3)
+		there = await _ask(id)
+		var marks: int = there.hits if blocker == id else _bench.hits
+		_check("%s sends bullets back and gets the kill" % ["host" if blocker == 1 else "client"],
+				_net.roster[blocker].kills == kills + 1 and marks >= 2 and _who(blocker).health.current == 100.0
+				and there.seen.get("%d:bullet_returned" % blocker, 0) == _bench.seen.get("%d:bullet_returned" % blocker, -1),
+				"%d marks, %s" % [marks, _net.roster])
+
 	# Arrows and grenades come back, whoever blocks.
 	for kit: int in [BOW, LAUNCHER]:
 		var name := "arrow" if kit == BOW else "grenade"
@@ -399,6 +416,7 @@ func _bad() -> void:
 	await _wait(1.5)
 	await _set_up({1: _lane + Vector3(14, 0, 0), id: _lane}, {1: GUN, id: GUN})
 	# The host runs side to side. The client aims at what it sees, with no lead.
+	_who(1).health.current = 1000.0  # Dying would move them.
 	_bench.order({"yaw": PI / 2, "strafe": 40})
 	await _wait(0.5)
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})

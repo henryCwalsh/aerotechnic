@@ -128,14 +128,32 @@ func _block() -> void:
 	_steps(59, NONE, BLOCK)
 	_check("holding costs 10 stamina a second", absf(stamina.current - 90.0) < 0.2, stamina.current)
 	var shot := _bullet(0.0)
-	_check("front bullet stopped for 8 stamina", shot.blocked and _player.health.current == 100.0
-			and absf(stamina.current - 82.0) < 0.2, stamina.current)
+	_check("front bullet stopped for 5 stamina", shot.blocked and _player.health.current == 100.0
+			and absf(stamina.current - 85.0) < 0.2, stamina.current)
 	for setup: Array in [[50.0, true], [-50.0, true], [70.0, false], [-70.0, false], [180.0, false]]:
 		await _sword_range(20.0)
 		_step(NONE, BLOCK)
 		shot = _bullet(setup[0])
 		_check("bullet from %d degrees -> %s" % [setup[0], "blocked" if setup[1] else "hurts"],
 				shot.blocked == bool(setup[1]) and (_player.health.current == 100.0) == bool(setup[1]), _player.health.current)
+
+	# Bullets go back to whoever fired them, less precisely the further they fly.
+	var hits_at: Dictionary[int, int] = {}
+	for distance: int in [5, 40]:
+		await _sword_range(float(distance))
+		var returned: Array[ShotResult] = []
+		_player.weapons.bullet_returned.connect(func(back: ShotResult) -> void: returned.append(back))
+		hits_at[distance] = 0
+		for i: int in 20:
+			_player.stamina.reset()
+			_step(NONE, BLOCK)
+			_dummy().health.reset(100.0)
+			var chest := _player.global_position + Vector3(i * 0.01 - 0.1, 1.2, 0)
+			var from := _dummy().global_position + Vector3(0, 1.2, 0)
+			Hitscan.fire(_dummy(), from, (chest - from).normalized(), 200.0, func(_d: float) -> float: return 18.0)
+			hits_at[distance] += int(_dummy().health.current == 82.0)
+		_check("every blocked bullet flies back from %d m" % distance, returned.size() == 20 and _player.health.current == 100.0, returned.size())
+	_check("returned bullets hit up close, rarely from afar", hits_at[5] == 20 and hits_at[40] < 12, hits_at)
 
 	# Real rifle fire rate against a held block.
 	await _sword_range(20.0)
@@ -148,7 +166,7 @@ func _block() -> void:
 		if ticks % 6 == 0:
 			stopped += int(_bullet(0.0).blocked)
 		ticks += 1
-	_check("accurate rifle fire breaks block in about 1.1 s", breaks.size() == 1 and ticks > 55 and ticks < 80,
+	_check("accurate rifle fire breaks block in about 1.7 s", breaks.size() == 1 and ticks > 90 and ticks < 115,
 			"%.2f s, %d bullets stopped" % [ticks / 60.0, stopped])
 	while not _player.weapons.data.blocking and _player.current_tick < breaks[0] + 300:
 		_step(NONE, BLOCK)
