@@ -1,16 +1,17 @@
 extends GameTest
 ## Checks sword, block, stamina and the shooting dummy.
-## Groups: sword block shooter balance slash arms
+## Groups: sword block shooter balance slash arms reach stab
 
 const ATTACK: int = InputCommand.Action.FIRE
 const BLOCK: int = InputCommand.Action.BLOCK
+const GRAPPLE: int = InputCommand.Action.GRAPPLE
 const SWAP: int = InputCommand.Action.SWAP_KIT
 
 var _hits: Array[MeleeHit] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms, "reach": _reach}
+	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms, "reach": _reach, "stab": _stab}
 
 
 func _sword() -> void:
@@ -55,8 +56,7 @@ func _slash() -> void:
 		var worst := 1.0
 		var crossing := -1.0
 		var start := view.cut_pose(tuning.swing_time, side, view.transform)
-		var highest := -INF
-		var lowest := INF
+		var tips: Array[Vector3] = []
 		var biggest_jump := 0.0
 		var time := tuning.windup_time * 0.9
 		while time < tuning.windup_time + tuning.active_time * 1.2:
@@ -65,11 +65,10 @@ func _slash() -> void:
 			var tip := view.blade_point(now, SwordView.BLADE_TIP) + WeaponView.REST
 			var middle := view.blade_point(now, SwordView.BLADE_BASE.lerp(SwordView.BLADE_TIP, 0.6))
 			var travel := view.blade_point(next, SwordView.BLADE_BASE.lerp(SwordView.BLADE_TIP, 0.6)) - middle
+			tips.append(tip)
 			worst = minf(worst, travel.normalized().dot(view.edge_direction(now)))
-			if crossing < 0.0 and tip.y < 0.0:
+			if crossing < 0.0 and (tip.x < 0.0 if side > 0.0 else tip.x > 0.0):
 				crossing = time
-			highest = maxf(highest, tip.y)
-			lowest = minf(lowest, tip.y)
 			time += 0.001
 		time = 0.0
 		while time < tuning.swing_time:
@@ -80,8 +79,10 @@ func _slash() -> void:
 		_check("cut from the %s: the edge leads all the way" % name, worst > 0.95, "%.3f of 1" % worst)
 		_check("cut from the %s: passes the middle during the hit" % name, crossing > tuning.windup_time
 				and crossing < tuning.windup_time + tuning.active_time, "%.3f s" % crossing)
-		_check("cut from the %s: high to low, no jumps" % name, highest > 0.35 and lowest < -0.5 and biggest_jump < 0.03,
-				"%.2f to %.2f m, step %.3f m" % [highest, lowest, biggest_jump])
+		# Down to the left, and back up to the right.
+		var path := (tips[-1] - tips[0]) * side
+		_check("cut from the %s: long and slanted, no jumps" % name, path.x < -0.5 and path.y < -0.5 and biggest_jump < 0.035,
+				"%.2f, %.2f m, step %.3f m" % [path.x, path.y, biggest_jump])
 
 
 ## The drawn arms: hands on the handle, wrists that a person could do, and
@@ -94,14 +95,14 @@ func _arms() -> void:
 	var tuning := _player.weapons.sword.tuning
 	var rest := SwordView._pose(SwordView.REST)
 	sword.visible = true
-	for side: float in [1.0, -1.0]:
+	for side: float in [1.0, -1.0, 0.0]:  # 0 is the stab.
 		var most_bend := 0.0
 		var closest := INF
 		var slip := 0.0
 		var time := 0.0
-		while time < tuning.swing_time:
-			sword.transform = sword.cut_pose(time, side, rest)
-			sword.elbows_up = sword.elbows_share(time)
+		while time < (tuning.swing_time if side else tuning.stab_time):
+			sword.transform = sword.cut_pose(time, side, rest) if side else sword.stab_pose(time, rest)
+			sword.elbows = sword.cut_elbows(time, side, SwordView.REST_ELBOWS) if side else sword.stab_elbows(time, SwordView.REST_ELBOWS)
 			arms._process(0.0)
 			var lines: Array[Vector3] = []
 			for arm: Skeleton3D in [arms._right, arms._left]:
@@ -114,10 +115,58 @@ func _arms() -> void:
 			var near := Geometry3D.get_closest_points_between_segments(lines[0], lines[1], lines[2], lines[3])
 			closest = minf(closest, near[0].distance_to(near[1]))
 			time += 0.005
-		var name := "right" if side > 0.0 else "left"
+		var name := "right" if side > 0.0 else "left" if side else "hip (stab)"
 		_check("cut from the %s: hands stay on the handle" % name, slip < 0.001, "%.4f m" % slip)
 		_check("cut from the %s: wrists stay within their limit" % name, most_bend < rad_to_deg(ArmView.MOST_BEND) + 0.5, "%.0f" % most_bend)
 		_check("cut from the %s: forearms stay apart" % name, closest > 0.055, "%.3f m" % closest)
+
+
+## [distance, how far the dummy is turned, damage]. At 0 it looks away from the player.
+func _stab() -> void:
+	for case: Array in [[2.0, 0.0, 100.0], [2.0, 50.0, 100.0], [2.0, -50.0, 100.0], [2.0, 70.0, 50.0], [2.0, 90.0, 50.0],
+			[2.0, 180.0, 50.0], [2.9, 180.0, 50.0], [1.0, 180.0, 50.0], [3.2, 0.0, 0.0]]:
+		await _sword_range(case[0])
+		_dummy().rotation_degrees.y = case[1]
+		_step(NONE, GRAPPLE)
+		var hooked := _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+		var ticks := 1
+		while _hits.is_empty() and ticks < 40:
+			_step(NONE)
+			ticks += 1
+		var dealt := 100.0 - _dummy().health.current
+		_check("stab at %.1f m, turned %d -> %d damage" % case, dealt == case[2] and hooked == (case[2] == 0.0)
+				and _hits.size() == int(dealt > 0.0), "%d damage after %d ticks, grapple %s" % [dealt, ticks, hooked])
+	await _sword_range(2.0)
+	_dummy().rotation_degrees.y = 180.0
+	_step(NONE, GRAPPLE)
+	_steps(45, NONE, BLOCK)
+	_check("no slash or second hit until it is over", _hits.size() == 1 and _player.weapons.data.stabbing, _hits.size())
+	_step(NONE, GRAPPLE)
+	_steps(20, NONE)
+	_check("two from the front kill", _hits.size() == 2 and _hits[1].killed, _hits.size())
+
+	await _sword_range(2.0)
+	_dummy().rotation_degrees.y = 180.0
+	_step(NONE, ATTACK)
+	_steps(4, NONE)
+	_step(NONE, GRAPPLE)
+	_steps(30, NONE)
+	_check("pressed during a slash, follows it", _hits.size() == 2 and _hits[1].stab and _dummy().health.current == 10.0, _hits.size())
+
+	await _sword_range(2.2, [_box(Vector3(0, 0, -1.2), Vector3(4, 3, 0.2))])
+	_step(NONE, GRAPPLE)
+	_steps(30, NONE)
+	_check("not through walls", _hits.is_empty() and not _player.weapons.data.stabbing, _hits.size())
+	await _sword_range(2.0)
+	_step(NONE, GRAPPLE)
+	_step(NONE, SWAP)
+	_steps(30, NONE)
+	_check("putting the sword away stops it", _hits.is_empty(), _hits.size())
+	await _sword_range(2.9)
+	_step(NONE, GRAPPLE)
+	_steps(25, NONE)
+	var gap := _player.global_position.distance_to(_dummy().global_position)
+	_check("steps in, but not into them", gap < 2.0 and gap > 1.0, "%.2f m" % gap)
 
 
 ## The crosshair's reach mark must agree with what a slash really hits.

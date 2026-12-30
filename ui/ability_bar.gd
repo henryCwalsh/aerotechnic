@@ -13,6 +13,8 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.5, -0.4), Vector2(-0.05, -0.4)], [Vector2(-0.5, 0.4), Vector2(-0.05, 0.4)]],
 	"Grapple": [[Vector2(-0.7, 0.7), Vector2(0.6, -0.6)], [Vector2(0.0, -0.65), Vector2(0.65, -0.65), Vector2(0.65, 0.0)],
 		[Vector2(-0.15, -0.3), Vector2(0.3, -0.3), Vector2(0.3, 0.15)]],
+	"Stab": [[Vector2(-0.8, 0), Vector2(0.8, 0)], [Vector2(0.45, -0.3), Vector2(0.8, 0), Vector2(0.45, 0.3)], [Vector2(-0.4, -0.4), Vector2(-0.4, 0.4)]],
+	"Backstab": [[Vector2(-0.8, 0), Vector2(0.8, 0)], [Vector2(0.45, -0.3), Vector2(0.8, 0), Vector2(0.45, 0.3)], [Vector2(-0.4, -0.4), Vector2(-0.4, 0.4)]],
 	"Block": [[Vector2(0, -0.75), Vector2(0.6, -0.5), Vector2(0.55, 0.15), Vector2(0, 0.75), Vector2(-0.55, 0.15),
 		Vector2(-0.6, -0.5), Vector2(0, -0.75)]],
 	"Push shot": [[Vector2(-0.7, 0), Vector2(0.15, 0)], [Vector2(-0.35, -0.35), Vector2(-0.7, 0), Vector2(-0.35, 0.35)],
@@ -39,6 +41,8 @@ const EMPTY: Color = Color(0.95, 0.4, 0.3)
 
 ## Seconds left of the flash each ability gives when it is ready again.
 var _flashes: Dictionary[String, float] = {}
+## What the grapple key would do right now: "" for the grapple.
+var _stab: String = ""
 var _was_ready: Dictionary[String, bool] = {}
 
 
@@ -90,7 +94,9 @@ func read() -> Array[Status]:
 	elif weapon.kit == WeaponHolder.Kit.SWORD:
 		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 				state == MovementMotor.StateId.DASH))
-		if mobility.grapple:
+		if _stab or weapon.stabbing and weapon.swing_tick > 0:
+			list.append(Status.new(_stab if _stab else "Stab", &"grapple", 1.0, true, _stab == "Backstab" or weapon.swing_tick > 0 and weapon.stabbing))
+		elif mobility.grapple:
 			list.append(_on_cooldown("Grapple", &"grapple", data.grapple_cooldown_ticks,
 					abilities.sword_tuning.grapple_cooldown, data.harpoon != AbilityData.Harpoon.STOWED))
 		if mobility.speed_shot:
@@ -149,6 +155,17 @@ static func key_name(action: StringName) -> String:
 				MOUSE_BUTTON_RIGHT: return "Right click"
 			return "Mouse %d" % button.button_index
 	return "?"
+
+
+## Up close the grapple key stabs, and lights up when that would kill.
+func _physics_process(_delta: float) -> void:
+	_stab = ""
+	var weapons := player.weapons
+	if weapons.data == null or not player.is_node_ready() or player.abilities.data == null or not player.abilities.has_sword_moves():
+		return
+	var target := weapons.sword.stab_target(weapons, player.input.yaw, player.input.pitch)
+	if target:
+		_stab = "Backstab" if weapons.sword.is_behind(weapons, target) else "Stab"
 
 
 func _process(delta: float) -> void:

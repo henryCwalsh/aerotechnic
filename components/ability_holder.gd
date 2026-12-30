@@ -131,7 +131,11 @@ func speed_boost() -> float:
 
 
 func _simulate_sword(command: InputCommand, pressed: int) -> void:
-	if pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
+	if pressed & InputCommand.Action.GRAPPLE and _weapons.sword.try_stab(_weapons, command):
+		if _motor.data.state == MovementMotor.StateId.GRAPPLE:
+			GrappleState.release(_motor)
+			_motor.change_state(MovementMotor.StateId.AIR, command)
+	elif pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
 		_press_grapple(command)
 	elif pressed & InputCommand.Action.DASH and can_dash():
 		data.dash_cooldown_ticks = Ticks.from_seconds(sword_tuning.dash_cooldown)

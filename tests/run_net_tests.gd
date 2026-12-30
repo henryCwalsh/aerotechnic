@@ -388,6 +388,22 @@ func _sword() -> void:
 	_check("client sword hits once per swing", there.hits == _bench.seen.get("%d:melee_hit" % id, 0) and there.hits > 0
 			and there.hits <= there.seen.get("%d:swung" % id, 0), "%d hits, health %.0f" % [there.hits, _who(1).health.current])
 
+	# A client stabs the host: 50 from the front, dead from behind.
+	for facing: float in [PI * 0.5, -PI * 0.5]:
+		await _set_up({1: _lane + Vector3(2.0, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+		_bench.order({"yaw": facing})
+		_bench.order.rpc_id(id, {"aim": 1})
+		await _wait(0.4)
+		var before: int = _net.roster[id].kills
+		_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.GRAPPLE})
+		await _wait(0.7)
+		there = await _ask(id)
+		var behind := facing < 0.0
+		_check("a client's stab from %s" % ("behind kills" if behind else "the front does 50"), there.seen.get("%d:stabbed" % id, 0) == 1
+				and _net.roster[id].kills - before == int(behind) and (behind or _who(1).health.current == 50.0),
+				"%d kills, health %.0f, %d corrections" % [_net.roster[id].kills - before, _who(1).health.current, there.corrections])
+		_bench.order.rpc_id(id, {})
+
 	# The speed shot also works on the host, and starts once.
 	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
 	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.SPEED_SHOT})

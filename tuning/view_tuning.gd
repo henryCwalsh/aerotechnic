@@ -37,5 +37,7 @@ extends Resource
 @export_range(0.0, 1.0) var slash_trail_opacity: float = 0.5
 ## Seconds the blade sticks when it hits. Only the picture waits. 0 is off.
 @export var slash_hit_pause: float = 0.05
+## The same for a stab that goes in.
+@export var stab_hit_pause: float = 0.12
 ## How quickly height, roll and field of view catch up. Higher is snappier.
 @export var smoothing: float = 14.0

@@ -23,6 +23,7 @@ static func update(holder: WeaponHolder, command: InputCommand) -> void:
 	if move.lean != 0.0:
 		_stay_out_of_walls(holder.motor)
 	holder.motor.hit_lean = holder.motor.lean_offset()
+	holder.motor.hit_yaw = holder.motor.data.look_yaw
 
 
 static func speed_multiplier(holder: WeaponHolder) -> float:

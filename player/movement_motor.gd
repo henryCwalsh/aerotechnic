@@ -19,6 +19,8 @@ var touched_wall: Vector3 = Vector3.ZERO
 ## Where the head is hit while leaning, away from its place when upright. The
 ## host moves it back in time together with the body.
 var hit_lean: Vector3 = Vector3.ZERO
+## Which way they faced then.
+var hit_yaw: float = 0.0
 
 var _body: CharacterBody3D
 var _collider: CollisionShape3D
@@ -85,12 +87,14 @@ func restore(saved: MoveData) -> void:
 	_body.global_position = data.position
 	set_body_height(data.body_height)
 	hit_lean = lean_offset()
+	hit_yaw = data.look_yaw
 
 
 ## Moves the body so that others can already hit it there within this tick. The
 ## physics engine would otherwise wait for its next step. Leaves the state alone.
-func place_now(position: Vector3, height: float, lean: Vector3) -> void:
+func place_now(position: Vector3, height: float, lean: Vector3, yaw: float) -> void:
 	hit_lean = lean
+	hit_yaw = yaw
 	var body := _body.get_rid()
 	var space := _body.get_world_3d().space
 	PhysicsServer3D.body_set_space(body, RID())

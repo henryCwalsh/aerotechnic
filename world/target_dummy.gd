@@ -76,6 +76,10 @@ func _process(delta: float) -> void:
 
 
 ## Which way the body turns, and how far up it looks. Relative to this node.
+func facing_yaw() -> float:
+	return global_rotation.y + _facing()
+
+
 func _facing() -> float:
 	return 0.0
 

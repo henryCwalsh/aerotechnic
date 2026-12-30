@@ -5,3 +5,5 @@ extends RefCounted
 var position: Vector3
 var damage: float = 0.0
 var killed: bool = false
+var stab: bool = false
+var from_behind: bool = false

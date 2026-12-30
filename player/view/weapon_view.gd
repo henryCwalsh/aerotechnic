@@ -53,6 +53,7 @@ func _ready() -> void:
 	_player.abilities.blinked.connect(func() -> void: motion.blink = 1.0)
 	weapons.kit_swapped.connect(func(_kit: int) -> void: $Swap.play())
 	weapons.swung.connect($Swing.play)
+	weapons.stabbed.connect($Stab.play)
 	weapons.melee_hit.connect(_on_melee_hit)
 	weapons.bullet_blocked.connect(_on_bullet_blocked)
 	weapons.block_broken.connect($BlockBreak.play)
@@ -187,7 +188,7 @@ func _on_bullet_returned(shot: ShotResult) -> void:
 
 
 func _on_melee_hit(hit: MeleeHit) -> void:
-	$SwordHit.play()
+	($StabHit if hit.stab else $SwordHit).play()
 	if hit.killed:
 		$Kill.play()
 

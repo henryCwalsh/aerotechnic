@@ -19,6 +19,8 @@
 [ext_resource type="Resource" path="res://tuning/sword.tres" id="17"]
 [ext_resource type="Script" path="res://components/stamina_component.gd" id="18"]
 [ext_resource type="AudioStream" path="res://audio/swing.wav" id="19"]
+[ext_resource type="AudioStream" path="res://audio/stab.wav" id="stab"]
+[ext_resource type="AudioStream" path="res://audio/stab_hit.wav" id="stab_hit"]
 [ext_resource type="AudioStream" path="res://audio/sword_hit.wav" id="20"]
 [ext_resource type="AudioStream" path="res://audio/block.wav" id="21"]
 [ext_resource type="AudioStream" path="res://audio/block_break.wav" id="22"]
@@ -382,6 +384,16 @@ max_polyphony = 1
 stream = ExtResource("19")
 volume_db = -10.0
 max_polyphony = 2
+
+[node name="Stab" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("stab")
+volume_db = -7.0
+max_polyphony = 1
+
+[node name="StabHit" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("stab_hit")
+volume_db = -3.0
+max_polyphony = 1
 
 [node name="SwordHit" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
 stream = ExtResource("20")
