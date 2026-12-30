@@ -4,6 +4,40 @@ extends Rifle
 ## rifle's; only the shot itself is different.
 
 
+## The block button fires a normal shell that also pushes you backwards.
+func tick(holder: WeaponHolder, command: InputCommand) -> void:
+	var data := holder.data
+	var ready := data.reload_ticks == 0 and data.ammo > 0 and data.fire_cooldown_ticks == 0
+	if (ready and command.is_held(InputCommand.Action.BLOCK)
+			and holder.motor.data.state != MovementMotor.StateId.MANTLE):
+		_fire(holder, command)
+		_push(holder, command)
+		return
+	super(holder, command)
+
+
+## Adds to the speed you have, so it can stretch, bend or brake a satchel launch.
+func _push(holder: WeaponHolder, command: InputCommand) -> void:
+	var values := _pellet_tuning()
+	var move := holder.motor.data
+	var push := Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)) * Vector3.BACK * values.push_speed
+	var flat := MovementMotor.flatten(move.velocity)
+	var back := MovementMotor.flatten(push)
+	if move.grounded:
+		# Running forward would cancel the push, so that part of your speed goes first.
+		var direction := back.normalized()
+		flat -= direction * minf(flat.dot(direction), 0.0)
+		push.y = maxf(push.y, values.push_ground_lift)
+		move.velocity.y = 0.0
+		move.grounded = false
+		move.coyote_ticks = 0
+		move.state = MovementMotor.StateId.AIR
+	var limit := maxf(holder.motor.abilities.blast_tuning.blast_speed_cap, flat.length())
+	flat = (flat + back).limit_length(limit)
+	move.velocity = Vector3(flat.x, move.velocity.y + push.y, flat.z)
+	holder.push_fired.emit()
+
+
 func _pellet_tuning() -> ShotgunTuning:
 	return tuning as ShotgunTuning
 

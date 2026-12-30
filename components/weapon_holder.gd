@@ -6,6 +6,7 @@ extends Node
 signal fired(shot: ShotResult)
 ## All pellets of one shotgun blast.
 signal volley_fired(shots: Array[ShotResult])
+signal push_fired
 signal reload_started
 signal reload_finished
 signal kit_swapped(kit: Kit)

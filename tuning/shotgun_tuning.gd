@@ -12,6 +12,12 @@ extends RifleTuning
 ## How far pellets stray from their place in the pattern. 0 is the same every time.
 @export_range(0.0, 1.0) var pellet_scatter: float = 0.35
 
+@export_group("Push shot")
+## Speed added away from where you aim, in m/s. Aim down to go up.
+@export var push_speed: float = 7.0
+## Upward speed when used on the ground, so your feet do not stop you.
+@export var push_ground_lift: float = 3.5
+
 
 func _init() -> void:
 	damage = 6.0

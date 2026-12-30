@@ -1,15 +1,16 @@
 extends GameTest
 ## Checks satchels, the bunny hop, the wall kick, the shotgun and their keys.
-## Groups: satchel reach hop wallkick shotgun keys chaos
+## Groups: satchel reach hop wallkick shotgun push keys chaos
 
 const SATCHEL: int = InputCommand.Action.SATCHEL
+const BLOCK: int = InputCommand.Action.BLOCK
 const FIRE: int = InputCommand.Action.FIRE
 const CLASS: String = "res://classes/new_class.tres"
 const DOWN: float = -1.5
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "shotgun": _shotgun, "keys": _keys, "chaos": _chaos}
+	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "shotgun": _shotgun, "push": _push, "keys": _keys, "chaos": _chaos}
 
 
 func _data() -> AbilityData:
@@ -206,6 +207,40 @@ func _shotgun() -> void:
 	_check("the original class gets its rifle back", _player.weapons.rifle is not Shotgun and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
 
 
+func _push() -> void:
+	await _flat()
+	_steps(30, FORWARD)
+	var start := _player.global_position
+	_step(NONE, BLOCK)
+	_check("pushes back even from a run", absf(_player.motor.data.velocity.z - 7.0) < 0.1 and _player.weapons.data.ammo == 5, _player.motor.data.velocity)
+	_step(NONE)
+	while not _player.motor.data.grounded and _player.current_tick < 200:
+		_step(NONE)
+	var far := _player.global_position.z - start.z
+	_check("a small hop back", far > 1.5 and far < 3.5, "%.2f m" % far)
+	_steps(10, NONE, BLOCK)
+	_check("waits for the pump", _player.weapons.data.ammo == 5, _player.weapons.data.ammo)
+
+	await _launch()
+	_steps(10, FORWARD)
+	var before := _player.motor.data.velocity
+	var hops := _data().hops_left
+	_step(NONE, BLOCK, PI)
+	_check("facing back in the air adds forward speed", absf(before.z - _player.motor.data.velocity.z - 7.0) < 0.1 and _data().hops_left == hops, "%.1f -> %.1f" % [before.z, _player.motor.data.velocity.z])
+
+	await _flat()
+	_step(NONE, BLOCK, 0.0, deg_to_rad(-89.0))
+	var top := 0.0
+	for i: int in 60:
+		_step(NONE)
+		top = maxf(top, _player.global_position.y)
+	_check("aiming down is about a jump, not a launch", top > 0.8 and top < 1.5, "%.2f m" % top)
+	_player.set_class(load("res://classes/original.tres"))
+	_steps(60, NONE)
+	_step(NONE, BLOCK)
+	_check("the rifle has no push", _state("Ground") and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
+
+
 func _keys() -> void:
 	await _flat()
 	var original: MobilityClass = load("res://classes/original.tres")
@@ -241,4 +276,4 @@ func _chaos() -> void:
 		for test_seed: int in 5:
 			await _load_map(map[0], Vector3(0, 0.02, 29))
 			_player.set_class(load(CLASS))
-			_chaos_run(map, test_seed, [JUMP, SATCHEL], [CROUCH, FIRE, InputCommand.Action.SWAP_KIT, InputCommand.Action.DASH])
+			_chaos_run(map, test_seed, [JUMP, SATCHEL], [CROUCH, FIRE, BLOCK, InputCommand.Action.SWAP_KIT, InputCommand.Action.DASH])

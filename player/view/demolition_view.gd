@@ -30,6 +30,7 @@ var _kick_normal: Vector3 = Vector3.BACK
 func _ready() -> void:
 	await _player.ready
 	_player.weapons.volley_fired.connect(_on_volley_fired)
+	_player.weapons.push_fired.connect(_shake.bind(1.5, 5.0))
 	var abilities := _player.abilities
 	abilities.satchel_thrown.connect($Throw.play)
 	abilities.satchel_stuck.connect($Stick.play)
