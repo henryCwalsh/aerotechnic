@@ -8,7 +8,7 @@ extends Node3D
 ## of time, so later the hands can follow the same motion.
 
 ## Poses as [position, rotation in degrees].
-const REST: Array[Vector3] = [Vector3.ZERO, Vector3(-35, 0, 12)]
+const REST: Array[Vector3] = [Vector3(-0.01, 0.055, -0.03), Vector3(-35, 0, 12)]
 const BLOCK: Array[Vector3] = [Vector3(0.12, 0.02, -0.12), Vector3(-10, 0, 72)]
 const AWAY: Array[Vector3] = [Vector3(0.1, -0.75, 0.1), Vector3(-60, 0, 25)]
 
@@ -19,13 +19,13 @@ const BLADE_TIP: Vector3 = Vector3(0, 0.71, 0.049)
 
 ## Blade angle in the cutting plane. 90 is straight up, 0 points ahead.
 const RAISED_ANGLE: float = 122.0
-const LOW_ANGLE: float = -36.0
+const LOW_ANGLE: float = -21.0
 ## The arms swing through less than the blade does.
 const ARMS_RAISED: float = 66.0
-const ARMS_LOW: float = -14.0
+const ARMS_LOW: float = -25.0
 const ARM_LENGTH: float = 0.36
 ## How far the plane leans from upright, to the side the cut starts on.
-const PLANE_LEAN: float = 36.0
+const PLANE_LEAN: float = 30.0
 ## Turns the plane towards the side the cut ends on, so the blade sweeps across
 ## the view instead of pointing straight away from you.
 const PLANE_TURN: float = 36.0
@@ -41,6 +41,8 @@ const TRAIL_STEPS: int = 20
 var tilt: float = 0.0
 ## 1 while the left arm is needed for a cut, easing back to 0 after.
 var left_arm_busy: float = 0.0
+## 1 at the bottom of a cut, where the elbows are up beside the body.
+var elbows_up: float = 0.0
 
 var _side: float = 1.0  # 1 cuts from the upper right, -1 from the upper left.
 var _cutting: bool = false
@@ -98,6 +100,7 @@ func _process(delta: float) -> void:
 		transform = transform.interpolate_with(_pose(goal), 1.0 - exp(-speed * delta))
 		_trail_strength = move_toward(_trail_strength, 0.0, delta * (60.0 if leaving else 20.0))
 		tilt = lerpf(tilt, 0.0, 1.0 - exp(-12.0 * delta))
+		elbows_up = lerpf(elbows_up, 0.0, 1.0 - exp(-speed * delta))
 	left_arm_busy = lerpf(left_arm_busy, 1.0 if _cutting else 0.0, 1.0 - exp(-(20.0 if _cutting else 9.0) * delta))
 	_draw_trail()
 
@@ -128,6 +131,7 @@ func _follow_cut(data: WeaponData, delta: float) -> void:
 	var time := maxf(0.0, real - _lag)
 	transform = cut_pose(time, _side, _start)
 	tilt = _side * _tilt_at(time)
+	elbows_up = elbows_share(time)
 	_trail_time = time
 	_trail_strength = 1.0
 
@@ -138,13 +142,22 @@ func _follow_cut(data: WeaponData, delta: float) -> void:
 func cut_pose(time: float, side: float, start: Transform3D) -> Transform3D:
 	var tuning := _player.weapons.sword.tuning
 	var raise := smoothstep(0.0, tuning.windup_time * 0.85, time)
-	var back := smoothstep(_cut_end() + 0.05, tuning.swing_time, time)
+	var back := _return_share(time)
 	var pose := _on_arc(cut_share(time), side)
 	if raise < 1.0:
 		pose = start.interpolate_with(pose, raise)
 	if back > 0.0:
 		pose = pose.interpolate_with(_pose(REST), back)
 	return pose
+
+
+func elbows_share(time: float) -> float:
+	return cut_share(time) * (1.0 - _return_share(time))
+
+
+## 0 = still in the cut, 1 = back at rest.
+func _return_share(time: float) -> float:
+	return smoothstep(_cut_end() + 0.05, _player.weapons.sword.tuning.swing_time, time)
 
 
 ## 0 = raised, 1 = all the way down. Fast through the middle, then settling.

@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks sword, block, stamina and the shooting dummy.
-## Groups: sword block shooter balance slash
+## Groups: sword block shooter balance slash arms
 
 const ATTACK: int = InputCommand.Action.FIRE
 const BLOCK: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ var _hits: Array[MeleeHit] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash}
+	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms}
 
 
 func _sword() -> void:
@@ -82,6 +82,42 @@ func _slash() -> void:
 				and crossing < tuning.windup_time + tuning.active_time, "%.3f s" % crossing)
 		_check("cut from the %s: high to low, no jumps" % name, highest > 0.35 and lowest < -0.5 and biggest_jump < 0.03,
 				"%.2f to %.2f m, step %.3f m" % [highest, lowest, biggest_jump])
+
+
+## The drawn arms: hands on the handle, wrists that a person could do, and
+## forearms that do not pass through each other.
+func _arms() -> void:
+	await _sword_range(20.0)
+	var camera := _player.get_node(^"PlayerView/Camera3D")
+	var arms := camera.get_node(^"Arms") as ArmView
+	var sword := camera.get_node(^"WeaponView/Sword") as SwordView
+	var tuning := _player.weapons.sword.tuning
+	var rest := SwordView._pose(SwordView.REST)
+	sword.visible = true
+	for side: float in [1.0, -1.0]:
+		var most_bend := 0.0
+		var closest := INF
+		var slip := 0.0
+		var time := 0.0
+		while time < tuning.swing_time:
+			sword.transform = sword.cut_pose(time, side, rest)
+			sword.elbows_up = sword.elbows_share(time)
+			arms._process(0.0)
+			var lines: Array[Vector3] = []
+			for arm: Skeleton3D in [arms._right, arms._left]:
+				var poses := arms.right_poses if arm == arms._right else arms.left_poses
+				var forearm := arm.global_transform * arm.get_bone_global_pose(arm.find_bone("wrist"))
+				var way := forearm.basis.y.normalized()
+				most_bend = maxf(most_bend, rad_to_deg(way.angle_to(arm.global_basis.z)))
+				slip = maxf(slip, arm.global_position.distance_to(sword._model.global_transform * poses[&"katana"].hand.origin))
+				lines.append_array([arm.global_position + way * 0.03, arm.global_position + way * 0.26])
+			var near := Geometry3D.get_closest_points_between_segments(lines[0], lines[1], lines[2], lines[3])
+			closest = minf(closest, near[0].distance_to(near[1]))
+			time += 0.005
+		var name := "right" if side > 0.0 else "left"
+		_check("cut from the %s: hands stay on the handle" % name, slip < 0.001, "%.4f m" % slip)
+		_check("cut from the %s: wrists stay within their limit" % name, most_bend < rad_to_deg(ArmView.MOST_BEND) + 0.5, "%.0f" % most_bend)
+		_check("cut from the %s: forearms stay apart" % name, closest > 0.055, "%.3f m" % closest)
 
 
 func _block() -> void:

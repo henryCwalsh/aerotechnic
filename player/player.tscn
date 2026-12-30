@@ -46,6 +46,12 @@
 [ext_resource type="AudioStream" path="res://audio/explosion.wav" id="44"]
 [ext_resource type="AudioStream" path="res://audio/grenade_bounce.wav" id="45"]
 [ext_resource type="Script" path="res://player/view/sword_view.gd" id="46"]
+[ext_resource type="Script" path="res://player/view/arm_view.gd" id="arm_view"]
+[ext_resource type="PackedScene" path="res://models/arms.tscn" id="arms"]
+[ext_resource type="Resource" path="res://models/arm_poses/katana_right.tres" id="katana_right"]
+[ext_resource type="Resource" path="res://models/arm_poses/rifle_right.tres" id="rifle_right"]
+[ext_resource type="Resource" path="res://models/arm_poses/katana_left.tres" id="katana_left"]
+[ext_resource type="Resource" path="res://models/arm_poses/rifle_left.tres" id="rifle_left"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -381,6 +387,19 @@ max_polyphony = 1
 stream = ExtResource("23")
 volume_db = -6.0
 max_polyphony = 3
+
+[node name="Arms" type="Node3D" parent="PlayerView/Camera3D"]
+script = ExtResource("arm_view")
+right_poses = {
+&"katana": ExtResource("katana_right"),
+&"rifle": ExtResource("rifle_right")
+}
+left_poses = {
+&"katana": ExtResource("katana_left"),
+&"rifle": ExtResource("rifle_left")
+}
+
+[node name="Model" parent="PlayerView/Camera3D/Arms" instance=ExtResource("arms")]
 
 [node name="AbilityView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("26")
