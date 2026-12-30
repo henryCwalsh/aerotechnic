@@ -59,10 +59,11 @@ func respawn() -> void:
 
 
 func set_tuning(movement: MovementTuning, player: PlayerTuning,
-		rifle: RifleTuning, sword: SwordTuning, sword_movement: SwordMovementTuning) -> void:
+		rifle: RifleTuning, sword: SwordTuning, sword_movement: SwordMovementTuning,
+		gun_movement: GunMovementTuning) -> void:
 	player_tuning = player
 	motor.set_tuning(movement)
 	stamina.setup(player)
 	weapons.set_tuning(rifle, sword, player)
-	abilities.sword_tuning = sword_movement
+	abilities.set_tuning(sword_movement, gun_movement)
 	health.reset(player.max_health)

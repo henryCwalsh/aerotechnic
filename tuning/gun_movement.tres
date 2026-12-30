@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="GunMovementTuning" format=3]
+
+[ext_resource type="Script" path="res://tuning/gun_movement_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")

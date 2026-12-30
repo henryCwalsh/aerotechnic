@@ -14,3 +14,4 @@ strafes = true
 
 [node name="Shooting" parent="." instance=ExtResource("2")]
 position = Vector3(19.5, 0.01, -20)
+rotation_degrees = Vector3(0, 180, 0)

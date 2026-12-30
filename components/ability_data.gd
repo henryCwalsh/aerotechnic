@@ -20,6 +20,11 @@ var grapple_point: Vector3 = Vector3.ZERO
 ## Instance id of the grappled enemy, or 0 for a surface.
 var grapple_enemy: int = 0
 
+## Seconds of hover left.
+var fuel: float = 0.0
+var fuel_delay_ticks: int = 0
+var blink_cooldown_ticks: int = 0
+
 
 func copy() -> AbilityData:
 	var other := AbilityData.new()
@@ -35,4 +40,7 @@ func copy() -> AbilityData:
 	other.grapple_stuck_ticks = grapple_stuck_ticks
 	other.grapple_point = grapple_point
 	other.grapple_enemy = grapple_enemy
+	other.fuel = fuel
+	other.fuel_delay_ticks = fuel_delay_ticks
+	other.blink_cooldown_ticks = blink_cooldown_ticks
 	return other

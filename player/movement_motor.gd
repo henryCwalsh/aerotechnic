@@ -4,7 +4,7 @@ extends RefCounted
 ## the shared tools states use: jumping, crouching, colliding, finding ground.
 ## Knows nothing about cameras, input devices or UI.
 
-enum StateId { GROUND, AIR, SLIDE, MANTLE, DASH, WALL_RUN, GRAPPLE }
+enum StateId { GROUND, AIR, SLIDE, MANTLE, DASH, WALL_RUN, GRAPPLE, HOVER }
 
 const WORLD_MASK: int = 1
 const COLLISION_MARGIN: float = 0.001
@@ -27,6 +27,7 @@ var _states: Dictionary[int, MovementState] = {
 	StateId.DASH: DashState.new(),
 	StateId.WALL_RUN: WallRunState.new(),
 	StateId.GRAPPLE: GrappleState.new(),
+	StateId.HOVER: HoverState.new(),
 }
 
 
@@ -233,6 +234,19 @@ func update_ground() -> bool:
 		data.ground_normal = surface
 		return true
 	return false
+
+
+## Jumps straight through the air along the floor, stopping at anything solid.
+## Returns the distance covered.
+func blink(direction: Vector3, distance: float) -> float:
+	var start := _body.global_position
+	var motion := direction * distance
+	for i: int in MAX_BOUNCES:
+		var hit := _body.move_and_collide(motion, false, COLLISION_MARGIN)
+		if hit == null or not is_walkable(hit.get_normal()):
+			break
+		motion = follow_floor(hit.get_remainder(), hit.get_normal())
+	return start.distance_to(_body.global_position)
 
 
 ## The normal of a flat, upright wall in this direction, or zero if there is none.

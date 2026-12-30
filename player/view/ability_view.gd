@@ -14,11 +14,20 @@ func _ready() -> void:
 	_player.abilities.dashed.connect($Dash.play)
 	_player.abilities.grapple_fired.connect($Grapple.play)
 	_player.abilities.grapple_missed.connect($GrappleMiss.play)
+	_player.abilities.blinked.connect($Blink.play)
+	_player.abilities.blink_failed.connect($GrappleMiss.play)
+	# The jet sound is made to repeat without a gap.
+	var jet := $Hover.stream as AudioStreamWAV
+	jet.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	jet.loop_end = roundi(jet.get_length() * jet.mix_rate)
 
 
 func _process(_delta: float) -> void:
 	if _player.motor == null:
 		return
+	var hovering := _player.motor.data.state == MovementMotor.StateId.HOVER
+	if hovering != $Hover.playing:
+		$Hover.playing = hovering
 	_rope.visible = _player.motor.data.state == MovementMotor.StateId.GRAPPLE
 	if not _rope.visible:
 		return

@@ -10,6 +10,7 @@ extends Resource
 @export var speed_fov_bonus: float = 6.0
 @export var run_speed_reference: float = 8.0
 @export var fast_speed_reference: float = 16.0
+## Sword kit only. Sliding with the gun keeps the view level.
 @export var slide_roll_degrees: float = 3.0
 ## Camera leans away from the wall during a wall run.
 @export var wall_run_roll_degrees: float = 9.0

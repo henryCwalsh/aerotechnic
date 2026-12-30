@@ -48,7 +48,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Loads the saved .tres files again, so inspector edits apply without a restart.
 func _reload_tuning() -> void:
 	player.set_tuning(_saved("movement"), _saved("player"),
-			_saved("rifle"), _saved("sword"), _saved("sword_movement"))
+			_saved("rifle"), _saved("sword"), _saved("sword_movement"), _saved("gun_movement"))
 	(player.get_node(^"PlayerView") as PlayerView).tuning = _saved("view")
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))

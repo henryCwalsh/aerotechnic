@@ -29,6 +29,9 @@
 [ext_resource type="AudioStream" path="res://audio/dash.wav" id="27"]
 [ext_resource type="AudioStream" path="res://audio/grapple.wav" id="28"]
 [ext_resource type="AudioStream" path="res://audio/grapple_miss.wav" id="29"]
+[ext_resource type="Resource" path="res://tuning/gun_movement.tres" id="30"]
+[ext_resource type="AudioStream" path="res://audio/hover.wav" id="31"]
+[ext_resource type="AudioStream" path="res://audio/blink.wav" id="32"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -94,6 +97,7 @@ sword_tuning = ExtResource("17")
 [node name="Abilities" type="Node" parent="."]
 script = ExtResource("25")
 sword_tuning = ExtResource("24")
+gun_tuning = ExtResource("30")
 
 [node name="PlayerView" type="Node3D" parent="."]
 script = ExtResource("4")
@@ -217,3 +221,11 @@ volume_db = -9.0
 [node name="GrappleMiss" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
 stream = ExtResource("29")
 volume_db = -12.0
+
+[node name="Hover" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("31")
+volume_db = -14.0
+
+[node name="Blink" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("32")
+volume_db = -8.0

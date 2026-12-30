@@ -275,7 +275,7 @@ func _random_play(map: String, half_size: Vector2) -> void:
 				problem = "left the map at %s" % at
 			elif at.distance_to(before) > 0.75:
 				problem = "teleported %s -> %s" % [before, at]
-			elif not _player.motor.has_room(at + Vector3.UP * 0.02, _player.motor.data.body_height) and not _state("Mantle"):
+			elif _is_stuck(at) and not _state("Mantle"):
 				problem = "stuck inside a block at %s" % at
 			if problem:
 				problem += " (tick %d, %s)" % [i, _player.motor.state_name()]

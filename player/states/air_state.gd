@@ -20,10 +20,7 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 	if WallRunState.try_start(motor, wish):
 		return MovementMotor.StateId.WALL_RUN
 
-	var flat := MovementMotor.flatten(data.velocity)
-	var speed_limit := maxf(tuning.run_speed * data.speed_scale, flat.length())
-	flat = (flat + wish * tuning.air_acceleration * Ticks.DELTA).limit_length(speed_limit)
-	data.velocity = Vector3(flat.x, data.velocity.y, flat.z)
+	steer(motor, wish)
 
 	# Half the gravity before moving and half after gives the exact jump height.
 	_apply_gravity(data, tuning)
@@ -36,6 +33,15 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 	if command.is_held(InputCommand.Action.CROUCH) and motor.can_slide():
 		return MovementMotor.StateId.SLIDE
 	return MovementMotor.StateId.GROUND
+
+
+## Turns and speeds up in the air, without adding speed beyond what you had.
+static func steer(motor: MovementMotor, wish: Vector3) -> void:
+	var data := motor.data
+	var flat := MovementMotor.flatten(data.velocity)
+	var speed_limit := maxf(motor.tuning.run_speed * data.speed_scale, flat.length())
+	flat = (flat + wish * motor.tuning.air_acceleration * Ticks.DELTA).limit_length(speed_limit)
+	data.velocity = Vector3(flat.x, data.velocity.y, flat.z)
 
 
 static func _apply_gravity(data: MoveData, tuning: MovementTuning) -> void:

@@ -1,13 +1,13 @@
 class_name Hud
 extends Control
-## Crosshair, hit marker, stamina bar and a red edge flash when hurt.
+## Crosshair, hit marker, stamina or fuel bar, and a red edge flash when hurt.
 ## The crosshair gap shows the rifle's real spread. With the sword, a ring
 ## means the grapple is ready and something is in range, yellow for an enemy.
 
 const HIT_MARKER_TIME: float = 0.18
 const LINE_LENGTH: float = 7.0
 const HURT_TIME: float = 0.35
-const STAMINA_BAR: Vector2 = Vector2(90, 5)
+const BAR_SIZE: Vector2 = Vector2(90, 5)
 const OUTLINE: Color = Color(0, 0, 0, 0.6)
 
 @export var player: Player
@@ -46,7 +46,7 @@ func _draw() -> void:
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
-	_draw_stamina(center)
+	_draw_bar(center)
 	if _hurt_time_left > 0.0:
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
@@ -63,16 +63,20 @@ func _draw_grapple_ring(center: Vector2) -> void:
 	draw_arc(center, 8.0, 0.0, TAU, 32, Color(1.0, 0.92, 0.2) if target.enemy else Color.WHITE, 2.0, true)
 
 
-## Only shown when it matters: sword in hand and stamina not full.
-func _draw_stamina(center: Vector2) -> void:
-	var stamina := player.stamina
-	if player.weapons.data.kit != WeaponHolder.Kit.SWORD or stamina.current >= stamina.maximum():
+## Stamina with the sword, hover fuel with the gun. Hidden while full.
+func _draw_bar(center: Vector2) -> void:
+	var share := player.abilities.data.fuel / player.abilities.gun_tuning.fuel_time
+	var low := share < 0.2
+	if player.weapons.data.kit == WeaponHolder.Kit.SWORD:
+		share = player.stamina.current / player.stamina.maximum()
+		low = (not player.weapons.data.blocking
+				and player.stamina.current < player.weapons.sword.tuning.stamina_to_raise)
+	if share >= 1.0:
 		return
-	var bar := Rect2(center + Vector2(-STAMINA_BAR.x * 0.5, 34.0), STAMINA_BAR)
+	var bar := Rect2(center + Vector2(-BAR_SIZE.x * 0.5, 34.0), BAR_SIZE)
 	draw_rect(bar.grow(2.0), OUTLINE)
-	var tired := not player.weapons.data.blocking and stamina.current < player.weapons.sword.tuning.stamina_to_raise
-	bar.size.x *= stamina.current / stamina.maximum()
-	draw_rect(bar, Color(0.95, 0.4, 0.3) if tired else Color.WHITE)
+	bar.size.x *= share
+	draw_rect(bar, Color(0.95, 0.4, 0.3) if low else Color.WHITE)
 
 
 func _line(from: Vector2, to: Vector2, color: Color) -> void:

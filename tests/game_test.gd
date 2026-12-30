@@ -153,3 +153,59 @@ func _drive(player: Player, move: Vector2, buttons: int, yaw: float, pitch: floa
 	command.yaw = yaw
 	command.pitch = pitch
 	player.simulate_tick(command)
+
+
+## 6000 ticks of random input. map is [path, half size, outer wall height].
+## The only way out of a map must be over the top.
+func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int]) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = test_seed
+	var half: Vector2 = map[1]
+	var yaw := 0.0
+	var pitch := 0.0
+	var move := FORWARD
+	var buttons := 0
+	var problem := ""
+	var fastest := 0.0
+	var over := 0
+	var seen: Dictionary[String, int] = {}
+	for i: int in 6000:
+		if i % 10 == 0:
+			yaw += random.randf_range(-0.8, 0.8)
+			pitch = random.randf_range(-0.6, 1.0)
+			move = FORWARD if random.randf() < 0.75 else Vector2(random.randf_range(-1, 1), random.randf_range(-1, 1))
+			buttons = 0
+			for button: int in often:
+				buttons |= button if random.randf() < 0.35 else 0
+			for button: int in rarely:
+				buttons |= button if random.randf() < 0.2 else 0
+		var before := _player.global_position
+		var ready := _player.abilities.data.blink_cooldown_ticks
+		_step(move, buttons, yaw, pitch)
+		var blinked := _player.abilities.data.blink_cooldown_ticks > ready
+		var at := _player.global_position
+		seen[_player.motor.state_name()] = seen.get(_player.motor.state_name(), 0) + 1
+		fastest = maxf(fastest, _player.motor.data.velocity.length())
+		if absf(at.x) > half.x or absf(at.z) > half.y:
+			if at.y < float(map[2]) - 1.0:
+				problem = "went through the outer wall at %s" % at
+			else:
+				over += 1
+				_player.motor.teleport(Vector3(0, 0.02, 29))
+		elif not at.is_finite() or at.y < -0.05:
+			problem = "fell through at %s" % at
+		elif at.distance_to(before) > (0.75 if not blinked else 7.0):
+			problem = "teleported %s -> %s" % [before, at]
+		elif _is_stuck(at) and not _state("Mantle"):
+			problem = "stuck inside a block at %s" % at
+		if problem:
+			problem += " (tick %d, %s)" % [i, _player.motor.state_name()]
+			break
+	_check("chaos in %s, seed %d" % [(map[0] as String).get_file(), test_seed], problem.is_empty(),
+			problem if problem else "fastest %.1f, over the top %d, %s" % [fastest, over, seen])
+
+
+## Really inside something, not just touching a floor or a ceiling.
+func _is_stuck(at: Vector3) -> bool:
+	var height := _player.motor.data.body_height
+	return not _player.motor.has_room(at, height) and not _player.motor.has_room(at + Vector3.UP * 0.02, height)

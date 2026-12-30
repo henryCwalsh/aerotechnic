@@ -7,12 +7,19 @@ extends Node
 signal dashed
 signal grapple_fired
 signal grapple_missed
+signal blinked
+signal blink_failed
 
 const SWORD_STATES: Array[int] = [
 	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN, MovementMotor.StateId.GRAPPLE]
 const ENEMY_MASK: int = 2
+## Too little fuel to be worth starting the jet, in seconds.
+const MIN_HOVER_FUEL: float = 0.1
+## A blink shorter than this does not happen, and costs nothing.
+const MIN_BLINK_DISTANCE: float = 0.5
 
 @export var sword_tuning: SwordMovementTuning
+@export var gun_tuning: GunMovementTuning
 
 var data: AbilityData = AbilityData.new()
 
@@ -26,25 +33,39 @@ func setup(body: CharacterBody3D, motor: MovementMotor, weapons: WeaponHolder) -
 	_motor = motor
 	_weapons = weapons
 	motor.abilities = self
+	reset()
 
 
 func reset() -> void:
 	data = AbilityData.new()
+	data.fuel = gun_tuning.fuel_time
+
+
+func set_tuning(sword: SwordMovementTuning, gun: GunMovementTuning) -> void:
+	sword_tuning = sword
+	gun_tuning = gun
+	data.fuel = gun.fuel_time
 
 
 ## Runs before movement each tick.
 func simulate(command: InputCommand) -> void:
 	data.dash_cooldown_ticks = maxi(0, data.dash_cooldown_ticks - 1)
 	data.grapple_cooldown_ticks = maxi(0, data.grapple_cooldown_ticks - 1)
+	data.blink_cooldown_ticks = maxi(0, data.blink_cooldown_ticks - 1)
 	if _motor.data.grounded:
 		data.wall_normal = Vector3.ZERO  # Touching the ground makes every wall fresh.
-	if not has_sword_moves():
-		if _motor.data.state in SWORD_STATES:
-			_motor.change_state(MovementMotor.StateId.AIR, command)
-		return
+		_refill_fuel()
+	_stop_moves_of_other_kit(command)
 	if _motor.data.state == MovementMotor.StateId.MANTLE:
 		return
 	var pressed := command.buttons & ~_motor.data.previous_buttons
+	if has_sword_moves():
+		_simulate_sword(command, pressed)
+	elif has_gun_moves():
+		_simulate_gun(command, pressed)
+
+
+func _simulate_sword(command: InputCommand, pressed: int) -> void:
 	if pressed & InputCommand.Action.GRAPPLE:
 		_press_grapple(command)
 	elif pressed & InputCommand.Action.DASH and can_dash():
@@ -56,6 +77,11 @@ func simulate(command: InputCommand) -> void:
 ## Sword in hand and ready.
 func has_sword_moves() -> bool:
 	return _weapons.data.kit == WeaponHolder.Kit.SWORD and _weapons.data.swap_ticks == 0
+
+
+## Gun in hand and ready.
+func has_gun_moves() -> bool:
+	return _weapons.data.kit == WeaponHolder.Kit.GUN and _weapons.data.swap_ticks == 0
 
 
 func can_dash() -> bool:
@@ -100,6 +126,50 @@ func find_grapple_target(yaw: float, pitch: float) -> Dictionary:
 	if hit.is_empty():
 		return {}
 	return {"point": hit.position, "enemy": 0}
+
+
+func _simulate_gun(command: InputCommand, pressed: int) -> void:
+	if pressed & InputCommand.Action.DASH and data.blink_cooldown_ticks == 0:
+		_blink(command)
+	elif pressed & InputCommand.Action.JUMP and _can_hover():
+		_motor.change_state(MovementMotor.StateId.HOVER, command)
+
+
+func _can_hover() -> bool:
+	var move := _motor.data
+	if move.state != MovementMotor.StateId.AIR or move.coyote_ticks > 1 or data.fuel < MIN_HOVER_FUEL:
+		return false
+	# About to land: let the press count as an early jump instead.
+	var fall := maxf(0.0, -move.velocity.y) * _motor.tuning.jump_buffer_time
+	return fall == 0.0 or not _motor.is_floor_within(fall)
+
+
+func _refill_fuel() -> void:
+	if data.fuel_delay_ticks > 0:
+		data.fuel_delay_ticks -= 1
+		return
+	var per_second := gun_tuning.fuel_time / maxf(gun_tuning.fuel_refill_time, Ticks.DELTA)
+	data.fuel = minf(data.fuel + per_second * Ticks.DELTA, gun_tuning.fuel_time)
+
+
+## Always straight back from where you look, whatever keys are held.
+func _blink(command: InputCommand) -> void:
+	var back := -command.facing()
+	if _motor.blink(back, gun_tuning.blink_distance) < MIN_BLINK_DISTANCE:
+		blink_failed.emit()
+		return
+	data.blink_cooldown_ticks = Ticks.from_seconds(gun_tuning.blink_cooldown)
+	_motor.data.velocity = back * gun_tuning.blink_exit_speed
+	var on_ground := _motor.data.grounded and _motor.update_ground()
+	_motor.change_state(MovementMotor.StateId.GROUND if on_ground else MovementMotor.StateId.AIR, command)
+	blinked.emit()
+
+
+func _stop_moves_of_other_kit(command: InputCommand) -> void:
+	var state := _motor.data.state
+	if ((state in SWORD_STATES and not has_sword_moves())
+			or (state == MovementMotor.StateId.HOVER and not has_gun_moves())):
+		_motor.change_state(MovementMotor.StateId.AIR, command)
 
 
 func _press_grapple(command: InputCommand) -> void:

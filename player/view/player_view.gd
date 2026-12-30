@@ -38,7 +38,8 @@ func _process(delta: float) -> void:
 
 func _roll() -> float:
 	var state := _player.motor.data.state
-	if state == MovementMotor.StateId.SLIDE:
+	# With the gun, sliding keeps the view level so aiming stays steady.
+	if state == MovementMotor.StateId.SLIDE and _player.weapons.data.kit == WeaponHolder.Kit.SWORD:
 		return deg_to_rad(tuning.slide_roll_degrees)
 	if state == MovementMotor.StateId.WALL_RUN:
 		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
