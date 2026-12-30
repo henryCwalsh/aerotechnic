@@ -29,6 +29,8 @@ extends Resource
 @export_range(0.0, 2.0) var weapon_sway: float = 1.0
 ## Camera leans away from the wall during a wall run.
 @export var wall_run_roll_degrees: float = 9.0
+## The view tips to the side while climbing a ledge. Never moves the aim.
+@export var climb_roll_degrees: float = 3.0
 ## Camera lean in the direction of a katana cut. Never moves the aim. 0 is off.
 @export var slash_tilt_degrees: float = 2.5
 ## Faint streak behind the blade during a cut. 0 is off.

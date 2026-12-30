@@ -1,17 +1,18 @@
 extends GameTest
 ## Checks dash, wall run and grapple.
-## Groups: dash wallrun grapple harpoon flow chaos chase abilitybar
+## Groups: dash wallrun grapple harpoon flow chaos chase abilitybar speedshot
 
 const BLOCK: int = InputCommand.Action.BLOCK
 const ATTACK: int = InputCommand.Action.FIRE
 const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
+const SPEED_SHOT: int = InputCommand.Action.SPEED_SHOT
 const SWAP: int = InputCommand.Action.SWAP_KIT
 const ARENA: String = "res://world/arena.tscn"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"abilitybar": _ability_bar, "dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "harpoon": _harpoon, "flow": _flow, "chaos": _chaos, "chase": _chase}
+	return {"abilitybar": _ability_bar, "dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "harpoon": _harpoon, "flow": _flow, "chaos": _chaos, "chase": _chase, "speedshot": _speed_shot}
 
 
 func _dash() -> void:
@@ -360,7 +361,7 @@ func _chaos() -> void:
 		for test_seed: int in 5:
 			await _load_map(map[0], Vector3(0, 0.02, 29))
 			_draw_sword()
-			_chaos_run(map, test_seed, [JUMP, DASH, GRAPPLE, ATTACK], [CROUCH, BLOCK])
+			_chaos_run(map, test_seed, [JUMP, DASH, GRAPPLE, ATTACK, SPEED_SHOT], [CROUCH, BLOCK])
 
 
 ## Sword player with the full kit against a perfect-aim gunner standing still,
@@ -370,7 +371,9 @@ func _chase() -> void:
 			["30 m open ground, dash and grapple", 30.0, false, 24, "gun"],
 			["12 m open ground, gunner has full ammo", 12.0, false, 24, "gun"],
 			["15 m, gunner reloading", 15.0, false, 0, "sword"],
-			["15 m, gunner reloading and running away", 15.0, true, 0, "sword"]]:
+			["15 m, gunner reloading and running away", 15.0, true, 0, "sword"],
+			["30 m open ground, speed shot running", 30.0, false, 24, "gun", true],
+			["12 m open ground, speed shot running", 12.0, false, 24, "gun", true]]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(300, 1, 300))], Vector3(0, 0.02, 0))
 		var gunner := _player
 		var chaser := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
@@ -382,6 +385,8 @@ func _chase() -> void:
 			_drive(chaser, NONE, 0, PI)
 			_drive(gunner, NONE, 0, 0.0)
 		gunner.weapons.data.ammo = setup[3]
+		if setup.size() > 5:
+			chaser.abilities.data.speed_shot_ticks = 600
 		await physics_frame
 		await physics_frame
 		var ticks := 0
@@ -409,6 +414,80 @@ func _chase() -> void:
 				"%s wins in %.2f s, gunner %d hp, sword %d hp" % [winner, ticks / 60.0, gunner.health.current, chaser.health.current])
 
 
+func _speed_shot() -> void:
+	await _sword_flat()
+	var data := _player.abilities.data
+	var counts := {"injecting": 0, "started": 0, "ended": 0}
+	_player.abilities.injecting.connect(func() -> void: counts.injecting += 1)
+	_player.abilities.speed_shot_started.connect(func() -> void: counts.started += 1)
+	_player.abilities.speed_shot_ended.connect(func() -> void: counts.ended += 1)
+	_steps(30, FORWARD)
+	var before := _speed()
+	_step(FORWARD, SPEED_SHOT)
+	var ticks := 1  # From the press until it can be used again.
+	while counts.started == 0 and ticks < 60:
+		_step(FORWARD, ATTACK | GRAPPLE if ticks % 2 == 0 else BLOCK)
+		ticks += 1
+	_check("works 0.45 s after the press, no slash, block or grapple until then", absi(ticks - 28) <= 1
+			and _player.weapons.data.swing_tick == 0 and data.harpoon == AbilityData.Harpoon.STOWED, "%d ticks" % ticks)
+	_steps(30, FORWARD)
+	ticks += 30
+	_check("running goes from 8 to 10.4 m/s", absf(before - 8.0) < 0.05 and absf(_speed() - 10.4) < 0.05, "%.2f to %.2f" % [before, _speed()])
+	var boosted := 30
+	while data.speed_shot_ticks > 0 and boosted < 900:
+		_step(Vector2(sin(boosted * 0.05), cos(boosted * 0.05)))  # Circles stay on the floor.
+		boosted += 1
+		ticks += 1
+	_check("lasts 10 s", absi(boosted - 600) <= 1 and counts.ended == 1, "%.2f s" % (boosted / 60.0))
+	_steps(40, NONE)
+	_steps(30, FORWARD)
+	ticks += 70
+	_check("back to 8 m/s after", absf(_speed() - 8.0) < 0.05, "%.2f" % _speed())
+	while counts.injecting == 1 and ticks < 1200:
+		_step(NONE, SPEED_SHOT if ticks % 2 == 0 else 0)
+		ticks += 1
+	_check("15 s from press to press", absi(ticks - 900) <= 3, "%.2f s" % (ticks / 60.0))
+
+	await _sword_flat()
+	_step(NONE, SPEED_SHOT)
+	_steps(8, NONE)
+	_step(NONE, SWAP)
+	_steps(60, NONE)
+	data = _player.abilities.data
+	_check("putting the sword away cancels it and keeps the shot", data.inject_ticks == 0 and data.speed_shot_ticks == 0
+			and data.speed_shot_cooldown_ticks == 0, data.speed_shot_cooldown_ticks)
+	_step(NONE, SPEED_SHOT)
+	_check("not for the rifle", data.inject_ticks == 0, data.inject_ticks)
+
+	await _sword_flat()
+	data = _player.abilities.data
+	_step(NONE, ATTACK)
+	var swing := 1
+	while _player.weapons.data.swing_tick > 0:
+		_step(NONE)
+		swing += 1
+	await _sword_flat()
+	data = _player.abilities.data
+	_step(NONE, ATTACK)
+	_steps(swing - 12, NONE)
+	_step(NONE, SPEED_SHOT)
+	_check("pressed late in a slash, waits for it to end", data.inject_ticks == 0 and _player.weapons.data.swing_tick > 0, "slash of %d ticks" % swing)
+	_steps(14, NONE)
+	_check("then goes ahead by itself", data.inject_ticks > 0 and _player.weapons.data.swing_tick == 0, data.inject_ticks)
+	await _sword_flat()
+	data = _player.abilities.data
+	data.speed_shot_ticks = 600
+	_step(NONE, SWAP)
+	_steps(20, NONE)
+	_steps(40, FORWARD)
+	_check("the rifle never runs faster", absf(_speed() - 8.0) < 0.05 and _player.abilities.speed_boost() == 1.0, "%.2f" % _speed())
+	await _sword_flat()
+	_player.set_class(load("res://classes/new_class.tres"))
+	_step(NONE)
+	_step(NONE, SPEED_SHOT)
+	_check("not for Junkrat", _player.abilities.data.inject_ticks == 0, _player.abilities.data.inject_ticks)
+
+
 ## The bar must show exactly what the simulation allows.
 func _ability_bar() -> void:
 	await _load_map("res://world/arena.tscn", Vector3(0, 0.02, 20))
@@ -423,14 +502,14 @@ func _ability_bar() -> void:
 			and absf(blink.seconds_left - 0.8) < 0.05, "%.2f, %.2f s left" % [blink.share, blink.seconds_left])
 	_step(NONE, SWAP)
 	_steps(25, NONE)
-	_check("katana shows dash, grapple and block", _bar_text(bar)
-			== "Dash Shift 1.00 ready, Grapple E 1.00 ready, Block Right click 1.00 ready", _bar_text(bar))
+	_check("katana shows dash, grapple, speed shot and block", _bar_text(bar)
+			== "Dash Shift 1.00 ready, Grapple E 1.00 ready, Speed shot Q 1.00 ready, Block Right click 1.00 ready", _bar_text(bar))
 	_step(NONE, DASH)
 	_check("dash lights up while dashing", bar.read()[0].active and not bar.read()[0].ready, _bar_text(bar))
 	_steps(240, NONE)
 	_check("dash is back after 4 s", bar.read()[0].ready and bar.read()[0].share == 1.0, _bar_text(bar))
 	_steps(60, NONE, InputCommand.Action.BLOCK)
-	var block := bar.read()[2]
+	var block := bar.read()[3]
 	_check("block drains while held", block.active and block.share < 0.95, "%.2f" % block.share)
 	_step(NONE, InputCommand.Action.TAKE_BOW)
 	_check("bow has no abilities to show", bar.read().is_empty(), bar.read().size())

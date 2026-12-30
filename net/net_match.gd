@@ -49,18 +49,21 @@ const EVENTS: Array[Array] = [
 	[&"abilities", &"grapple_missed"], [&"abilities", &"blinked"], [&"weapons", &"hit_confirmed"],
 	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"push_fired"],
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
-	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"]]
+	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
+	[&"abilities", &"injecting"], [&"abilities", &"speed_shot_started"], [&"abilities", &"speed_shot_ended"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 
 ## What others need to draw a player, as [component data, variables].
 const SHOWN: Array[Array] = [
-	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"lean", &"look_yaw"]],
+	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"lean", &"look_yaw",
+		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
 	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
 		&"swing_tick", &"draw_ticks", &"nock_ticks", &"projectiles"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
-		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal"]]]
+		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal",
+		&"inject_ticks", &"speed_shot_ticks"]]]
 
 ## For testing bad connections: extra delay in seconds, and share of packets lost.
 var fake_delay: Vector2 = Vector2.ZERO

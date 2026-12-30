@@ -14,6 +14,18 @@ extends Resource
 ## Speed kept afterwards. If you were already faster, you keep that instead.
 @export var dash_exit_speed: float = 11.0
 
+@export_group("Speed shot")
+## How much faster you run, crouch, wall run and slide while it works.
+@export var speed_shot_multiplier: float = 1.3
+@export var speed_shot_time: float = 10.0
+## Counted from pressing the button. Short while testing.
+@export var speed_shot_cooldown: float = 15.0
+## From pressing the button until it works. You can move, but not slash, block
+## or grapple.
+@export var speed_shot_inject_time: float = 0.45
+## Pressed this long before a slash or the harpoon is done, it still happens.
+@export var speed_shot_buffer_time: float = 0.4
+
 @export_group("Wall run")
 @export var wall_run_time: float = 1.5
 @export var wall_run_speed: float = 10.0

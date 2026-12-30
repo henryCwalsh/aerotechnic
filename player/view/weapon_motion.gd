@@ -9,6 +9,7 @@ var turn: Vector3 = Vector3.ZERO
 ## 0 to 1, eased.
 var crouch: float = 0.0
 var slide: float = 0.0
+## Set from ClimbMotion.
 var climb: float = 0.0
 var dash: float = 0.0
 var hover: float = 0.0
@@ -39,7 +40,6 @@ func update(player: Player, tuning: ViewTuning, delta: float) -> void:
 	var low := inverse_lerp(player.motor.tuning.stand_height, player.motor.tuning.crouch_height, move.body_height)
 	crouch = _ease(crouch, clampf(low, 0.0, 1.0), 13.0, delta)
 	slide = _ease(slide, 1.0 if state == MovementMotor.StateId.SLIDE else 0.0, 11.0, delta)
-	climb = _ease(climb, 1.0 if state == MovementMotor.StateId.MANTLE else 0.0, 16.0, delta)
 	var dashing := state == MovementMotor.StateId.DASH
 	if dashing:
 		_dash_way = Basis(Vector3.UP, -player.input.yaw) * player.abilities.data.dash_direction
@@ -76,9 +76,9 @@ func update(player: Player, tuning: ViewTuning, delta: float) -> void:
 
 	var breath := sin(_time * 1.6) * 0.0018
 	offset = Vector3(
-			cos(_stride) * 0.008 * bob - 0.025 * crouch - 0.03 * slide - 0.055 * _dash_way.x * dash,
-			-absf(sin(_stride)) * 0.010 * bob + breath + dip - 0.012 * crouch - 0.15 * climb - 0.025 * dash,
-			0.02 * crouch + 0.05 * climb - 0.06 * _dash_way.z * dash)
+			cos(_stride) * 0.008 * bob + 0.07 * climb - 0.025 * crouch - 0.03 * slide - 0.055 * _dash_way.x * dash,
+			-absf(sin(_stride)) * 0.010 * bob + breath + dip - 0.012 * crouch - 0.25 * climb - 0.025 * dash,
+			0.02 * crouch + 0.10 * climb - 0.06 * _dash_way.z * dash)
 	# The jet pack holds you up: the weapon floats and shakes a little.
 	var shake := Vector3(sin(_time * 61.0), sin(_time * 47.0 + 1.0), 0.0) * 0.0011
 	offset += hover * (shake + Vector3(-0.006, 0.014 + 0.007 * sin(_time * 3.1), 0.012))
@@ -86,9 +86,9 @@ func update(player: Player, tuning: ViewTuning, delta: float) -> void:
 	offset += Vector3(-0.030 * wall, 0.012 * absf(wall), 0.0)
 	offset += Vector3(0.0, -0.025, -0.07) * blink
 	turn = Vector3(
-			-_sway.y - deg_to_rad(22.0) * climb + dip * 0.9 + deg_to_rad(3.0) * hover + deg_to_rad(6.0) * blink,
-			-_sway.x + deg_to_rad(4.0) * _dash_way.x * dash,
-			cos(_stride) * 0.010 * bob + deg_to_rad(6.0) * crouch + deg_to_rad(7.0) * slide
+			-_sway.y - deg_to_rad(34.0) * climb + dip * 0.9 + deg_to_rad(3.0) * hover + deg_to_rad(6.0) * blink,
+			-_sway.x - deg_to_rad(16.0) * climb + deg_to_rad(4.0) * _dash_way.x * dash,
+			cos(_stride) * 0.010 * bob + deg_to_rad(6.0) * crouch + deg_to_rad(7.0) * slide - deg_to_rad(20.0) * climb
 					+ deg_to_rad(11.0) * wall - deg_to_rad(5.0) * blink
 					- _sway.x * 0.8 - deg_to_rad(9.0) * _dash_way.x * dash)
 

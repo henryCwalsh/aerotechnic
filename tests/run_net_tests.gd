@@ -388,6 +388,16 @@ func _sword() -> void:
 	_check("client sword hits once per swing", there.hits == _bench.seen.get("%d:melee_hit" % id, 0) and there.hits > 0
 			and there.hits <= there.seen.get("%d:swung" % id, 0), "%d hits, health %.0f" % [there.hits, _who(1).health.current])
 
+	# The speed shot also works on the host, and starts once.
+	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.SPEED_SHOT})
+	await _wait(0.3)
+	var injecting := _who(id).abilities.data.inject_ticks
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("a client's speed shot works on the host too", injecting > 0 and _who(id).abilities.speed_boost() > 1.0
+			and there.seen.get("%d:speed_shot_started" % id, 0) == 1, "%d ticks, x%.1f" % [injecting, _who(id).abilities.speed_boost()])
+
 	# Blocking works both ways round.
 	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: GUN})
 	_bench.order({"aim": id, "hold": BLOCK})

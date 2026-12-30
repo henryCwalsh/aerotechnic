@@ -24,7 +24,8 @@ const ALL: Array[Dictionary] = [
 	{
 		"name": "Katana", "loadout": 0, "kit": WeaponHolder.Kit.SWORD, "take": InputCommand.Action.TAKE_SWORD,
 		"about": "Fast, and deadly up close",
-		"moves": [[&"fire", "Slash"], [&"block", "Block and deflect"], [&"dash", "Dash"], [&"grapple", "Grapple"]],
+		"moves": [[&"fire", "Slash"], [&"block", "Block and deflect"], [&"dash", "Dash"], [&"grapple", "Grapple"],
+			[&"speed_shot", "Speed shot"]],
 		"picture": "res://ui/class_pictures/katana.png",
 	},
 	{

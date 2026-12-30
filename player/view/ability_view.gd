@@ -18,6 +18,7 @@ var _to: Vector3 = Vector3.ZERO
 @onready var _loaded: Node3D = $Launcher/Muzzle/Loaded
 @onready var _arms: ArmView = $"../Arms"
 @onready var _sword: SwordView = $"../WeaponView/Sword"
+@onready var _climb: ClimbMotion = ($"../WeaponView" as WeaponView).climb
 @onready var _muzzle: Marker3D = $Launcher/Muzzle
 @onready var _mouth: Marker3D = $Launcher/Mouth
 @onready var _harpoon: Node3D = $Harpoon
@@ -34,6 +35,9 @@ func _ready() -> void:
 	_player.abilities.grapple_missed.connect($GrappleMiss.play)
 	_player.abilities.grapple_ready.connect(_on_grapple_ready)
 	_player.abilities.blinked.connect($Blink.play)
+	_player.abilities.injecting.connect($Inject.play)
+	_player.abilities.speed_shot_started.connect($SpeedShotOn.play)
+	_player.abilities.speed_shot_ended.connect($SpeedShotOff.play)
 	_player.abilities.bunny_hopped.connect(_on_bunny_hopped)
 	_player.abilities.blink_failed.connect($GrappleMiss.play)
 	# The jet sound is made to repeat without a gap.
@@ -73,6 +77,9 @@ func _physics_process(_delta: float) -> void:
 func _process(_delta: float) -> void:
 	if _player.motor == null:
 		return
+	if _climb.started:
+		$Climb.pitch_scale = randf_range(0.94, 1.06)
+		$Climb.play()
 	var hovering := _player.motor.data.state == MovementMotor.StateId.HOVER
 	if hovering != $Hover.playing:
 		$Hover.playing = hovering

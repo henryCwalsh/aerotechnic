@@ -10,6 +10,9 @@ signal grapple_hit
 signal grapple_missed
 ## The cooldown just ran out.
 signal grapple_ready
+signal injecting
+signal speed_shot_started
+signal speed_shot_ended
 signal blinked
 signal blink_failed
 signal satchel_thrown
@@ -79,6 +82,7 @@ func simulate(command: InputCommand) -> void:
 	_stop_moves_of_other_kit(command)
 	_stop_moves_of_other_class(command)
 	var pressed := command.buttons & ~_motor.data.previous_buttons
+	_simulate_speed_shot(pressed)
 	if mobility.satchels:
 		Satchel.simulate(self, command, (pressed & InputCommand.Action.SATCHEL) != 0)
 	if _motor.data.state != MovementMotor.StateId.MANTLE:
@@ -87,6 +91,43 @@ func simulate(command: InputCommand) -> void:
 		elif has_gun_moves():
 			_simulate_gun(command, pressed)
 	_simulate_harpoon(command)
+
+
+func _simulate_speed_shot(pressed: int) -> void:
+	data.speed_shot_cooldown_ticks = maxi(0, data.speed_shot_cooldown_ticks - 1)
+	data.speed_shot_buffer_ticks = maxi(0, data.speed_shot_buffer_ticks - 1)
+	if data.speed_shot_ticks > 0:
+		data.speed_shot_ticks -= 1
+		if data.speed_shot_ticks == 0 and has_sword_moves():
+			speed_shot_ended.emit()
+	if not mobility.speed_shot or not has_sword_moves():
+		if data.inject_ticks > 0:
+			data.inject_ticks = 0  # Not used up if the sword was put away first.
+			data.speed_shot_cooldown_ticks = 0
+		return
+	if data.inject_ticks > 0:
+		data.inject_ticks += 1
+		if data.inject_ticks > Ticks.from_seconds(sword_tuning.speed_shot_inject_time):
+			data.inject_ticks = 0
+			data.speed_shot_ticks = Ticks.from_seconds(sword_tuning.speed_shot_time)
+			speed_shot_started.emit()
+		return
+	if pressed & InputCommand.Action.SPEED_SHOT:
+		data.speed_shot_buffer_ticks = Ticks.from_seconds(sword_tuning.speed_shot_buffer_time)
+	# Both hands must be free.
+	if (data.speed_shot_buffer_ticks > 0 and data.speed_shot_cooldown_ticks == 0
+			and _weapons.data.swing_tick == 0 and data.harpoon == AbilityData.Harpoon.STOWED
+			and _motor.data.state != MovementMotor.StateId.MANTLE):
+		data.speed_shot_buffer_ticks = 0
+		data.inject_ticks = 1
+		data.speed_shot_cooldown_ticks = Ticks.from_seconds(sword_tuning.speed_shot_cooldown)
+		injecting.emit()
+
+
+## Multiplies running speed. Only for the katana, also after changing class.
+func speed_boost() -> float:
+	var on := data.speed_shot_ticks > 0 and mobility.speed_shot and _weapons.data.kit == WeaponHolder.Kit.SWORD
+	return sword_tuning.speed_shot_multiplier if on else 1.0
 
 
 func _simulate_sword(command: InputCommand, pressed: int) -> void:
@@ -322,7 +363,7 @@ func _press_grapple(command: InputCommand) -> void:
 		GrappleState.release(_motor)
 		_motor.change_state(MovementMotor.StateId.AIR, command)
 		return
-	if data.grapple_cooldown_ticks > 0 or data.harpoon != AbilityData.Harpoon.STOWED:
+	if data.grapple_cooldown_ticks > 0 or data.harpoon != AbilityData.Harpoon.STOWED or data.inject_ticks > 0:
 		return
 	data.harpoon = AbilityData.Harpoon.FLYING
 	data.harpoon_position = _motor.eye_position()

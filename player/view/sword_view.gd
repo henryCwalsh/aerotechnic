@@ -10,6 +10,10 @@ extends Node3D
 ## Poses as [position, rotation in degrees].
 const REST: Array[Vector3] = [Vector3(-0.01, 0.055, -0.03), Vector3(-35, 0, 12)]
 const BLOCK: Array[Vector3] = [Vector3(0.12, 0.02, -0.12), Vector3(-10, 0, 72)]
+## The right forearm turned up for the injector, with the blade out of its way.
+const INJECT: Array[Vector3] = [Vector3(-0.31, 0.04, -0.04), Vector3(-30, 40, 40)]
+## Down beside the leg while climbing.
+const CLIMB: Array[Vector3] = [Vector3(0.10, -0.32, 0.06), Vector3(-80, 0, 35)]
 const AWAY: Array[Vector3] = [Vector3(0.1, -0.75, 0.1), Vector3(-60, 0, 25)]
 
 ## Where a broken block throws the blade: up and out to the side.
@@ -65,6 +69,8 @@ var _trail_mesh: ImmediateMesh = ImmediateMesh.new()
 @onready var _player: Player = owner
 @onready var _model: Node3D = $Model
 @onready var _trail: MeshInstance3D = $"../SwordTrail"
+@onready var _inject: InjectMotion = (get_parent() as WeaponView).inject
+@onready var _climb: ClimbMotion = (get_parent() as WeaponView).climb
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
 
 
@@ -107,6 +113,12 @@ func _process(delta: float) -> void:
 		elif leaving:
 			goal = AWAY
 			speed = 14.0
+		elif _climb.stowed:
+			goal = CLIMB
+			speed = 22.0
+		elif _inject.offered > 0.5:
+			goal = INJECT
+			speed = 24.0
 		elif _broken > 0.0:
 			goal = BROKEN
 			speed = 24.0

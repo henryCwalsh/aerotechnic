@@ -24,6 +24,7 @@ enum Action {
 	## Not a key: the look angles now include the recoil that stays, see
 	## WeaponHolder.settle_recoil().
 	SETTLE = 1 << 17,
+	SPEED_SHOT = 1 << 18,
 }
 
 var tick: int = 0

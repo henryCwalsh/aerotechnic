@@ -15,6 +15,7 @@ extends Resource
 @export_group("Sword moves")
 @export var wall_run: bool = true
 @export var grapple: bool = true
+@export var speed_shot: bool = true
 
 @export_group("Gun moves")
 @export var blink: bool = true

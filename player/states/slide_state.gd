@@ -10,7 +10,7 @@ func enter(motor: MovementMotor, _command: InputCommand) -> void:
 	if data.slide_boost_cooldown_ticks > 0:
 		return
 	var speed := data.velocity.length()
-	var boosted := minf(speed + tuning.slide_boost, tuning.slide_boost_speed_cap)
+	var boosted := minf(speed + tuning.slide_boost, tuning.slide_boost_speed_cap * motor.abilities.speed_boost())
 	if boosted > speed:
 		data.velocity = data.velocity.normalized() * boosted
 		data.slide_boost_cooldown_ticks = Ticks.from_seconds(tuning.slide_boost_cooldown)

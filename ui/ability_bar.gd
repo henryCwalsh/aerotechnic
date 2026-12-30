@@ -19,6 +19,8 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(0.35, -0.3), Vector2(0.7, -0.55)], [Vector2(0.4, 0), Vector2(0.8, 0)], [Vector2(0.35, 0.3), Vector2(0.7, 0.55)]],
 	"Satchel": [[Vector2(-0.7, -0.15), Vector2(0.7, -0.15), Vector2(0.7, 0.65), Vector2(-0.7, 0.65), Vector2(-0.7, -0.15)],
 		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
+	"Speed shot": [[Vector2(-0.8, 0.8), Vector2(-0.4, 0.4)], [Vector2(-0.55, 0.25), Vector2(0.15, -0.45), Vector2(0.45, -0.15),
+		Vector2(-0.25, 0.55), Vector2(-0.55, 0.25)], [Vector2(0.3, -0.3), Vector2(0.65, -0.65)], [Vector2(0.45, -0.85), Vector2(0.85, -0.45)]],
 	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
 	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
@@ -91,6 +93,8 @@ func read() -> Array[Status]:
 		if mobility.grapple:
 			list.append(_on_cooldown("Grapple", &"grapple", data.grapple_cooldown_ticks,
 					abilities.sword_tuning.grapple_cooldown, data.harpoon != AbilityData.Harpoon.STOWED))
+		if mobility.speed_shot:
+			list.append(_speed_shot())
 		var stamina := player.stamina
 		list.append(Status.new("Block", &"block", stamina.current / stamina.maximum(),
 				weapon.blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, weapon.blocking))
@@ -99,6 +103,16 @@ func read() -> Array[Status]:
 		list.append(Status.new("Sword" if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
 				1.0, weapon.swap_ticks == 0, false))
 	return list
+
+
+## Runs down while it works, then recharges.
+func _speed_shot() -> Status:
+	var data := player.abilities.data
+	var tuning := player.abilities.sword_tuning
+	if data.inject_ticks > 0 or data.speed_shot_ticks > 0:
+		var total := maxi(1, Ticks.from_seconds(tuning.speed_shot_time))
+		return Status.new("Speed shot", &"speed_shot", 1.0 if data.inject_ticks > 0 else float(data.speed_shot_ticks) / total, false, true)
+	return _on_cooldown("Speed shot", &"speed_shot", data.speed_shot_cooldown_ticks, tuning.speed_shot_cooldown, false)
 
 
 func _satchel() -> Status:

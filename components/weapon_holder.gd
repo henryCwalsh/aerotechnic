@@ -98,6 +98,7 @@ func simulate(command: InputCommand) -> void:
 		motor.data.speed_scale = bow.tuning.draw_speed_multiplier
 	elif data.kit == Kit.GUN:
 		motor.data.speed_scale = RifleStance.speed_multiplier(self)
+	motor.data.speed_scale *= motor.abilities.speed_boost()
 
 
 ## True once a burst is over and part of its recoil will stay.

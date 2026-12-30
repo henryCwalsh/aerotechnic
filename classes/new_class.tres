@@ -9,6 +9,7 @@ summary = "Shotgun and sword. Satchels, wall kicks, bunny hops."
 bunny_hop = false
 wall_run = false
 grapple = false
+speed_shot = false
 blink = false
 hover = false
 bow = false

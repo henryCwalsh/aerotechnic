@@ -22,6 +22,8 @@ const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
 ## How the body carries the weapon.
 var motion: WeaponMotion = WeaponMotion.new()
 var reload: ReloadMotion = ReloadMotion.new(RIGHT_GRIP.hand)
+var climb: ClimbMotion = ClimbMotion.new()
+var inject: InjectMotion = InjectMotion.new(RIGHT_GRIP.hand)
 var effects: GunEffects = GunEffects.new()
 var _clicks: int = 0
 var _kick: float = 0.0
@@ -79,6 +81,9 @@ func _process(delta: float) -> void:
 	rotation = Vector3(deg_to_rad(3.0 * _kick - 28.0 * _lowered), 0.0, 0.0)
 	position += RELOAD_PLACE * reload.tilt + Vector3(0.0, 0.010, 0.004) * reload.jolt
 	rotation += (RELOAD_TURN * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
+	climb.update(_player, delta)
+	inject.update(_player, delta)
+	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
 	# A cut keeps its exact path.
 	var share := 1.0 - _sword.left_arm_busy

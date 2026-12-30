@@ -20,7 +20,8 @@ func tick(holder: WeaponHolder, command: InputCommand) -> void:
 		if data.swing_tick > Ticks.from_seconds(tuning.swing_time):
 			data.swing_tick = 0
 	_update_block(holder, command)
-	if data.swing_tick == 0 and not data.blocking and command.is_held(InputCommand.Action.FIRE):
+	var injecting := holder.motor.abilities.data.inject_ticks > 0
+	if data.swing_tick == 0 and not data.blocking and not injecting and command.is_held(InputCommand.Action.FIRE):
 		data.swing_tick = 1
 		data.swing_hits.clear()
 		holder.swung.emit()
@@ -58,8 +59,8 @@ func _update_block(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
 	# A swing must finish its strike first. After that, block can cut it short.
 	var striking := data.swing_tick > 0 and data.swing_tick <= _last_active_tick()
-	# Firing the harpoon takes the left hand off the sword.
-	var busy := (holder.motor.data.state in [MovementMotor.StateId.DASH, MovementMotor.StateId.GRAPPLE]
+	# An injection takes both hands. Firing the harpoon takes the left hand off the sword.
+	var busy := (holder.motor.abilities.data.inject_ticks > 0 or holder.motor.data.state in [MovementMotor.StateId.DASH, MovementMotor.StateId.GRAPPLE]
 			or holder.motor.abilities.data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.STUCK])
 	var needed := 0.0 if data.blocking else tuning.stamina_to_raise
 	data.blocking = (command.is_held(InputCommand.Action.BLOCK) and not striking and not busy
