@@ -1,0 +1,351 @@
+extends GameTest
+## The maps and the rules of the game modes. The other players are puppets
+## without a computer of their own. See game_test.gd for how to run.
+
+## Copies of MatchRules' numbers. That script needs "Net", which does not exist
+## yet when a test script is read.
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS }
+enum FlagState { HOME, CARRIED, DROPPED }
+const CONTESTED: int = -1
+
+## Keeps the samples off the edges of blocks, where rays slip through.
+const OFF_EDGES: Vector2 = Vector2(0.23, 0.17)
+
+var _net: Node
+var _rules: Object
+
+
+func _groups() -> Dictionary[String, Callable]:
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "next": _next, "points": _points}
+	for i: int in Maps.ALL.size():
+		all["wild%d" % i] = _wild.bind(i)
+	return all
+
+
+func _run() -> void:
+	_net = root.get_node(^"Net")
+	await super()
+
+
+# --- Helpers ---
+
+func _host(mode: int, map: int, others: int) -> void:
+	_net.announce = false
+	_net.next_mode = mode
+	_net.next_map = map
+	_net.host(48000 + randi() % 900)
+	await _loaded()
+	_rules = _net.match_.rules
+	for id: int in range(2, others + 2):
+		_net.roster[id] = _net._new_entry("P%d" % id)
+		_net.match_._add_player(id)
+		_net.match_._place_at_spawn(id)
+	await _wait(3)
+
+
+func _loaded() -> void:
+	for i: int in 200:
+		await physics_frame
+		if _net.match_.running:
+			break
+
+
+func _wait(ticks: int) -> void:
+	for i: int in ticks:
+		await physics_frame
+
+
+func _who(id: int) -> Player:
+	return _net.match_.players[id]
+
+
+func _put(id: int, at: Vector3) -> void:
+	_who(id).motor.teleport(at + Vector3.UP * 0.03)
+
+
+## As if the first had shot the second.
+func _hit(attacker: int, victim: int, damage: float = 1000.0) -> float:
+	_net.match_._set_acting(attacker)
+	var dealt := _who(victim).health.apply_damage(damage)
+	_net.match_._set_acting(0)
+	return dealt
+
+
+func _stop() -> void:
+	_net.leave()
+	await _wait(5)
+
+
+# --- Modes ---
+
+func _free() -> void:
+	await _host(Mode.FREE_FOR_ALL, 0, 2)
+	_check("no teams", _net.team_of(1) == 0 and _hit(1, 2, 10.0) == 10.0, _net.team_of(1))
+	for i: int in 24:
+		_hit(2, 3)
+		await _wait(2)
+	_check("a kill is a point", _net.roster[2].score == 24 and _net.roster[3].deaths == 24 and not _rules.over, _net.roster[2])
+	_put(1, Vector3(0, -40, 0))
+	await _wait(3)
+	_check("a fall is no point for anyone", _net.roster[1].deaths == 1 and _net.roster[1].score == 0 and _net.roster[2].score == 24, _net.roster[1])
+	_hit(2, 1)
+	await _wait(3)
+	_check("25 kills win", _rules.over and _rules.winner == "P2", _rules.winner)
+	_check("nobody is hurt after the match", _hit(1, 2) == 0.0, _who(2).health.current)
+	await _stop()
+	_check("peace ends with the match", not HealthComponent.peace and HealthComponent.acting == null, HealthComponent.peace)
+
+
+func _teams() -> void:
+	await _host(Mode.TEAM_FIGHT, 3, 3)
+	var sides: Array = _net.roster.values().map(func(one: Dictionary) -> int: return one.team)
+	_check("even teams", sides.count(1) == 2 and sides.count(2) == 2, sides)
+	var friend: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == _net.team_of(1))[0]
+	var enemy: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) != _net.team_of(1))[0]
+	_check("friends cannot be hurt", _hit(1, friend) == 0.0 and _who(friend).health.current == 100.0, _who(friend).health.current)
+	_check("you can still hurt yourself", _hit(1, 1, 5.0) == 5.0, "")
+	# The sword does not even aim at friends.
+	var me := _who(1)
+	me.weapons.data.kit = WeaponHolder.Kit.SWORD
+	_put(1, Vector3(0, 0, 1.0))
+	_put(friend, Vector3(0, 0, -0.6))
+	_put(enemy, Vector3(14, 0, 16))
+	await _wait(3)
+	_check("no stab for a friend", me.weapons.sword.stab_target(me.weapons, 0.0, 0.0) == null, "")
+	_put(enemy, Vector3(0, 0, -0.6))
+	_put(friend, Vector3(14, 0, 16))
+	await _wait(3)
+	_check("but for an enemy", me.weapons.sword.stab_target(me.weapons, 0.0, 0.0) == _who(enemy), "")
+	_hit(1, enemy)
+	await _wait(3)
+	_check("a kill counts for the team", _rules.team_scores[_net.team_of(1)] == 1 and _net.roster[1].score == 1, _rules.team_scores)
+	var before: int = _net.team_of(1)
+	_net.switch_team()
+	_check("switching sides", _net.team_of(1) == 3 - before, _net.team_of(1))
+	var lone: int = [1, 2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == before)[0]
+	_net._switch(lone)
+	_check("but nobody may empty a team", _net.team_of(lone) == before, _net.team_of(lone))
+	await _stop()
+
+
+func _hill() -> void:
+	await _host(Mode.HILL, 0, 2)
+	var spot: Vector3 = _rules.hill_place()
+	var far := Vector3(21, 0, 27)
+	for id: int in [1, 2, 3]:
+		_put(id, far + Vector3(-id * 1.2, 0, 0))
+	await _wait(5)
+	_check("nobody on it", _rules.hill_owner == 0, _rules.hill_owner)
+	_put(2, spot + Vector3(1, 0, 2))
+	await _wait(125)
+	_check("alone on the hill scores each second", _rules.hill_owner == 2 and _net.roster[2].score == 2, _net.roster[2].score)
+	_put(3, spot + Vector3(-1, 0, 2))
+	await _wait(65)
+	_check("two on it score nothing", _rules.hill_owner == CONTESTED and _net.roster[2].score == 2 and _net.roster[3].score == 0, _rules.hill_owner)
+	_put(3, spot + Vector3(-1, -3.6, 2))
+	await _wait(5)
+	_check("under the roof is not on it", _rules.hill_owner == 2, _rules.hill_owner)
+	_rules._hill_ticks = 2
+	await _wait(5)
+	_check("the hill moves on", _rules.hill == 1 and _rules.hill_owner == 0 and _rules.hill_place() != spot, _rules.hill)
+	var close := []
+	for i: int in 30:
+		_net.match_._place_at_spawn(2)
+		var away := MovementMotor.flatten(_who(2).motor.data.position - _rules.hill_place()).length()
+		if away < 12.0:
+			close.append(away)
+	_check("nobody comes back next to it", close.is_empty(), close)
+	_net.roster[2].score = 59
+	_put(1, far)
+	_put(3, far + Vector3(-2, 0, 0))
+	_put(2, _rules.hill_place())
+	await _wait(65)
+	_check("60 seconds win", _rules.over and _rules.winner == "P2", _rules.winner)
+	await _stop()
+
+
+func _flags() -> void:
+	await _host(Mode.FLAGS, 1, 1)
+	var points: MatchPoints = _net.match_.points
+	var mine: int = _net.team_of(1)
+	var theirs := 3 - mine
+	var home := points.flag(mine)
+	var goal := points.flag(theirs)
+	_check("both spawn at home", signf(_who(1).global_position.z) == signf(home.z) and signf(_who(2).global_position.z) == signf(goal.z), _who(1).global_position)
+	_put(1, home)
+	await _wait(3)
+	_check("your own flag stays", _rules.flags[mine][0] == FlagState.HOME, _rules.flags)
+	_put(2, Vector3(20, 0, 1))
+	_put(1, goal)
+	await _wait(3)
+	_check("theirs you take", _rules.flags[theirs][0] == FlagState.CARRIED and _rules.flags[theirs][1] == 1, _rules.flags)
+	_put(1, Vector3(0, 3.2, 0))
+	await _wait(3)
+	_hit(2, 1)
+	await _wait(3)
+	var lies: Vector3 = _rules.flags[theirs][2]
+	_check("whoever dies drops it there", _rules.flags[theirs][0] == FlagState.DROPPED and lies.distance_to(Vector3(0, 3.2, 0)) < 0.2, _rules.flags)
+	_put(2, lies)
+	await _wait(3)
+	_check("its team brings it back", _rules.flags[theirs][0] == FlagState.HOME, _rules.flags)
+	_put(2, home)
+	await _wait(3)
+	_put(1, goal)
+	await _wait(3)
+	_put(1, home)
+	await _wait(3)
+	_check("no score while your own is away", _rules.team_scores == [0, 0, 0] and _rules.flags[theirs][0] == FlagState.CARRIED, _rules.flags)
+	_put(2, Vector3(20, 0, 1))
+	await _wait(2)
+	_hit(1, 2)
+	await _wait(3)
+	_put(1, _rules.flags[mine][2])
+	await _wait(3)
+	_put(1, home)
+	await _wait(3)
+	_check("a flag brought home scores", _rules.team_scores[mine] == 1 and _net.roster[1].score == 1 and _rules.flags[theirs][0] == FlagState.HOME, _rules.team_scores)
+	_put(1, goal)
+	await _wait(3)
+	_put(1, Vector3(20, 0, 1))
+	await _wait(2)
+	_hit(2, 1)
+	await _wait(1100)
+	_check("a dropped flag waits", _rules.flags[theirs][0] == FlagState.DROPPED, _rules.flags[theirs])
+	await _wait(120)
+	_check("and goes home after 20 seconds", _rules.flags[theirs][0] == FlagState.HOME, _rules.flags[theirs])
+	_put(1, goal)
+	await _wait(3)
+	_put(1, Vector3(0, -40, 0))
+	await _wait(3)
+	_check("a flag out of reach goes home at once", _rules.flags[theirs][0] == FlagState.HOME, _rules.flags[theirs])
+	_put(2, home)
+	await _wait(3)
+	_net._remove(2)
+	await _wait(3)
+	_check("someone who leaves drops it", _rules.flags[mine][0] == FlagState.DROPPED, _rules.flags[mine])
+	await _stop()
+
+
+## The clock, the result and the next match.
+func _next() -> void:
+	await _host(Mode.FREE_FOR_ALL, 0, 0)
+	await _wait(70)
+	_check("the clock waits for a second player", _rules.seconds_left == 600, _rules.seconds_left)
+	_net.roster[2] = _net._new_entry("P2")
+	_net.match_._add_player(2)
+	await _wait(70)
+	_check("then it runs", _rules.seconds_left in [598, 599], _rules.seconds_left)
+	_rules._ticks_left = 2
+	await _wait(5)
+	_check("no points at the end is a draw", _rules.over and _rules.winner == "", _rules.winner)
+	_net.roster[1].kills = 5
+	_rules._ticks_left = 2
+	await _wait(3)
+	_net._remove(2)
+	await _loaded()
+	await _wait(5)
+	_check("the next match is on the next map", _net.map == 1 and current_scene.scene_file_path == Maps.path_of(1) and _net.match_.running and not _rules.over, current_scene.scene_file_path)
+	_check("with fresh scores", _net.roster[1].kills == 0 and _rules.seconds_left == 600 and not HealthComponent.peace, _net.roster)
+	_net.next_mode = Mode.FLAGS
+	_net.next_map = 3
+	_rules._end()
+	_rules._ticks_left = 2
+	await _wait(3)
+	await _loaded()
+	await _wait(5)
+	_check("unless the host chose something", _net.map == 3 and _net.game_mode == Mode.FLAGS and _rules.mode == Mode.FLAGS, _net.map)
+	_net.next_mode = 0
+	_net.next_map = 0
+	await _stop()
+	_check("back to the start map", current_scene.scene_file_path == Maps.path_of(0), current_scene.scene_file_path)
+
+
+# --- Maps ---
+
+## Every spawn, hill and flag has room and can be walked, jumped and climbed to.
+func _points() -> void:
+	for map: Dictionary in Maps.ALL:
+		await _load_map(map.path, Vector3(0, 60, 0))
+		var points: MatchPoints = _world.get_node(^"MatchPoints")
+		var places: Dictionary[String, Vector3] = {"flag 1": points.flag_1, "flag 2": points.flag_2}
+		for list: Array in [["spawn", points.spawns], ["home 1", points.home_spawns_1], ["home 2", points.home_spawns_2], ["hill", points.hills]]:
+			for i: int in list[1].size():
+				places["%s %d" % [list[0], i]] = list[1][i]
+		var blocked := places.keys().filter(func(title: String) -> bool:
+			return not _player.motor.has_room(places[title] + Vector3.UP * 0.06, 1.8) or not _has_floor(places[title]))
+		_check("%s: everything has room" % map.name, blocked.is_empty(), blocked)
+		var reached := _walk_from(points.spawns[0])
+		var cut_off := places.keys().filter(func(title: String) -> bool: return not _was_reached(reached, places[title]))
+		_check("%s: everything can be reached" % map.name, cut_off.is_empty(), "%d places, not: %s" % [reached.size(), cut_off])
+		var mean := INF
+		for i: int in points.spawns.size():
+			for j: int in i:
+				mean = minf(mean, points.spawns[i].distance_to(points.spawns[j]))
+		_check("%s: enough spawns, well apart" % map.name, points.spawns.size() >= 8 and mean > 4.0 and points.hills.size() >= 4, "%d, %.1f m" % [points.spawns.size(), mean])
+
+
+func _has_floor(at: Vector3) -> bool:
+	return not _ray(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.3).is_empty()
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return _player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+
+
+## Floods the map in steps of a metre. Up by at most a jump and a climb.
+func _walk_from(start: Vector3) -> Dictionary[Vector3i, float]:
+	var levels: Dictionary[Vector2i, Array] = {}
+	var seen: Dictionary[Vector3i, float] = {}
+	var waiting: Array[Vector3] = [Vector3(roundf(start.x), start.y, roundf(start.z))]
+	while not waiting.is_empty():
+		var at: Vector3 = waiting.pop_back()
+		for way: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var cell := Vector2i(roundi(at.x), roundi(at.z)) + way
+			if not levels.has(cell):
+				levels[cell] = _levels(cell)
+			for y: float in levels[cell]:
+				var key := Vector3i(cell.x, roundi(y * 10.0), cell.y)
+				if seen.has(key) or y - at.y > 2.6:
+					continue
+				var to := Vector3(cell.x + OFF_EDGES.x, y, cell.y + OFF_EDGES.y)
+				var high := maxf(at.y, y) + 0.1
+				var clear := _player.motor.has_room(Vector3(at.x, high, at.z), 1.0) and _player.motor.has_room(Vector3(to.x, high, to.z), 1.0) \
+						and _player.motor.has_room(Vector3((at.x + to.x) * 0.5, high, (at.z + to.z) * 0.5), 1.0)
+				if clear:
+					seen[key] = y
+					waiting.append(to)
+	return seen
+
+
+## The heights of every floor above one spot.
+func _levels(cell: Vector2i) -> Array:
+	var found: Array = []
+	var y := 30.0
+	while true:
+		var hit := _ray(Vector3(cell.x + OFF_EDGES.x, y, cell.y + OFF_EDGES.y), Vector3(cell.x + OFF_EDGES.x, -2, cell.y + OFF_EDGES.y))
+		if hit.is_empty():
+			return found
+		y = hit.position.y - 0.05
+		if hit.normal.y > 0.7 and _player.motor.has_room(hit.position + Vector3.UP * (0.1 if hit.normal.y > 0.99 else 0.3), 1.0):
+			found.append(hit.position.y)
+	return found
+
+
+func _was_reached(reached: Dictionary[Vector3i, float], place: Vector3) -> bool:
+	for key: Vector3i in reached:
+		if Vector2(key.x - place.x, key.z - place.z).length() < 1.3 and absf(reached[key] - place.y) < 0.6:
+			return true
+	return false
+
+
+## Random play with each weapon must not get out of the map or stuck in it.
+func _wild(index: int) -> void:
+	var path := Maps.path_of(index)
+	var half: Vector2 = Vector2(26, 32) if index == 0 else ((load(path) as PackedScene).instantiate().get_node(^"SkyWalls") as SkyWalls).half_size - Vector2.ONE
+	for kit: int in [InputCommand.Action.TAKE_SWORD, InputCommand.Action.TAKE_GUN]:
+		await _load_map(path, Vector3(0, 0.02, 0))
+		var start: Vector3 = (_world.get_node(^"MatchPoints") as MatchPoints).spawns[0]
+		_player.motor.teleport(start)
+		_step(NONE, kit)
+		_steps(40, NONE)
+		await _chaos_run([path, half, 9.0], 5 + index, [JUMP, InputCommand.Action.GRAPPLE, InputCommand.Action.DASH], [CROUCH, InputCommand.Action.FIRE])

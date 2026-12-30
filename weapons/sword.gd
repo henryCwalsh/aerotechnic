@@ -226,10 +226,11 @@ func _inside(holder: WeaponHolder, place: Transform3D, size: Vector3, from: Vect
 	query.collision_mask = TARGET_MASK
 	query.exclude = [holder.body.get_rid()]
 	var space := holder.body.get_world_3d().direct_space_state
+	var own := HealthComponent.of(holder.body)
 	for overlap: Dictionary in space.intersect_shape(query, 16):
 		var target := overlap.collider as Node3D
 		var health := HealthComponent.of(target)
-		if health == null or not health.is_alive():
+		if health == null or not health.is_alive() or health.is_friend_of(own):
 			continue
 		var middle := target.global_position + Vector3.UP * 0.8
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, middle, WORLD_MASK)).is_empty():

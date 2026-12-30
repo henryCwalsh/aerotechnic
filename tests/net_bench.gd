@@ -11,10 +11,15 @@ var heads: int = 0
 ## Signals seen, as "peer:signal" to count.
 var seen: Dictionary[String, int] = {}
 var worst_step: float = 0.0
+var news: Array[String] = []
 var _last: Dictionary[int, Vector3] = {}
 var _watched: Dictionary[int, Player] = {}
 
 @onready var net: Node = get_node(^"/root/Net")
+
+
+func _ready() -> void:
+	net.news.connect(func(text: String) -> void: news.append(text))
 
 
 func _process(_delta: float) -> void:
@@ -37,7 +42,7 @@ func _process(_delta: float) -> void:
 				hits += 1
 				kills += 1 if hit.killed else 0)
 			player.health.damaged.connect(func(_amount: float) -> void: hurt += 1)
-		for part: Object in [player.weapons, player.abilities]:
+		for part: Object in [player.weapons, player.abilities, player.health]:
 			for one: Dictionary in part.get_script().get_script_signal_list():
 				var key := "%d:%s" % [id, one.name]
 				part.connect(one.name, func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
@@ -99,7 +104,8 @@ func describe() -> Dictionary:
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0,
 				"aim": player.weapons.data.aim, "lean": player.motor.data.lean}
-	return {"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "seen": seen,
+	return {"map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
+			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),
 			"tick": game.local.current_tick, "view_delay": game.tick - game._view_tick}

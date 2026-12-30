@@ -11,7 +11,7 @@ const ANSWER: String = "AEROTECHNIC!"
 const ASK_EVERY: float = 1.0
 const FORGET_AFTER: float = 3.5
 
-## Address to {name, players, limit, port, protocol}.
+## Address to {name, players, limit, port, protocol, what}.
 var games: Dictionary[String, Dictionary] = {}
 ## Fills in what a host says about its game.
 var describe: Callable
@@ -87,7 +87,8 @@ func _add(from: String, answer: Variant) -> void:
 		return
 	var game := {
 		"name": str(answer.name).left(24), "players": int(answer.players), "limit": int(answer.limit),
-		"port": clampi(int(answer.port), 1, 65535), "protocol": int(answer.protocol)}
+		"port": clampi(int(answer.port), 1, 65535), "protocol": int(answer.protocol),
+		"what": str(answer.get("what", "")).left(48)}
 	# The same computer can answer on several addresses.
 	if from == "127.0.0.1" or from in IP.get_local_addresses():
 		from = "127.0.0.1"

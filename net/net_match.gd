@@ -35,9 +35,8 @@ const LEAST_DELAY: float = 2.0
 const MOST_DELAY: float = 14.0
 ## Corrections further than this are shown at once, like a respawn.
 const JUMP_DISTANCE: float = 3.0
-const SPAWNS: Array[Vector3] = [
-	Vector3(0, 0.05, 29), Vector3(0, 0.05, -29), Vector3(21, 0.05, 27), Vector3(-15, 0.05, -27),
-	Vector3(-15, 0.05, 27), Vector3(21, 0.05, -27), Vector3(21, 0.05, 0), Vector3(-13, 0.05, 0)]
+## Nobody comes back this close to the hill.
+const SPAWN_OFF_HILL: float = 12.0
 
 ## Signals the host passes on, as [component, signal].
 const EVENTS: Array[Array] = [
@@ -51,7 +50,7 @@ const EVENTS: Array[Array] = [
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
 	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
 	[&"abilities", &"injecting"], [&"abilities", &"speed_shot_started"], [&"abilities", &"speed_shot_ended"],
-	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"]]
+	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"], [&"health", &"died"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 
@@ -76,6 +75,10 @@ var largest_packet: int = 0
 ## How long the host's last tick took.
 var tick_usec: int = 0
 
+## The score, the clock and the goals of the mode.
+var rules: MatchRules = MatchRules.new()
+var points: MatchPoints
+
 var local: Player
 var local_id: int = 0
 var players: Dictionary[int, Player] = {}
@@ -88,6 +91,7 @@ var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, heig
 var _fallen: Array[int] = []  # Died this tick.
 var _acting: int = 0
 var _outbox: Array = []
+var _told: Array = []  # What the others know about the rules.
 
 # Clients.
 var _commands: Array[Array] = []  # [command, view tick], oldest first.
@@ -132,6 +136,10 @@ func begin(own_player: Player) -> void:
 	running = true
 	local = own_player
 	local_id = multiplayer.get_unique_id()
+	points = own_player.get_tree().get_first_node_in_group(&"match_points")
+	rules.start(Net.game_mode as MatchRules.Mode, points)
+	if Net.game_mode in [MatchRules.Mode.HILL, MatchRules.Mode.FLAGS]:
+		points.add_child(Objectives.new())
 	_register(local_id, local)
 	if Net.is_host():
 		_place_at_spawn(local_id)
@@ -146,8 +154,10 @@ func end() -> void:
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks]:
+			_newest_own, _offsets, _waiting_events, _looks, _told]:
 		store.clear()
+	HealthComponent.acting = null
+	HealthComponent.peace = false
 	tick = 0
 	_clock = 0
 	_view_tick = -1.0
@@ -164,6 +174,8 @@ func silence() -> float:
 
 func remove_player(id: int) -> void:
 	var player: Player = players.get(id)
+	if player and Net.is_host():
+		rules.on_gone(id, player.motor.data.position)
 	players.erase(id)
 	for store: Dictionary in [_clients, _past, _looks]:
 		store.erase(id)
@@ -177,6 +189,9 @@ func remove_player(id: int) -> void:
 func _physics_process(_delta: float) -> void:
 	if not running or not is_instance_valid(local):
 		return
+	HealthComponent.peace = rules.over
+	for id: int in players:
+		players[id].health.team = Net.team_of(id)
 	if Net.is_host():
 		_host_tick()
 	else:
@@ -225,17 +240,29 @@ func _add_player(id: int) -> void:
 
 
 func _spawn_point(for_id: int) -> Vector3:
-	var best := SPAWNS[0]
+	var team := Net.team_of(for_id)
+	var spots := points.home_spawns(team) if rules.mode == MatchRules.Mode.FLAGS else points.spawns
+	if rules.mode == MatchRules.Mode.HILL:
+		spots = spots.filter(func(spot: Vector3) -> bool:
+			return MovementMotor.flatten(spot - rules.hill_place()).length() > SPAWN_OFF_HILL)
+	var best := spots[0]
 	var best_distance := -1.0
-	for spot: Vector3 in SPAWNS:
+	for spot: Vector3 in spots:
 		var nearest := 1000.0
 		for id: int in players:
-			if id != for_id and players[id].health.is_alive():
+			if id != for_id and players[id].health.is_alive() and (team == 0 or Net.team_of(id) != team):
 				nearest = minf(nearest, spot.distance_to(players[id].motor.data.position))
 		if nearest > best_distance:
 			best = spot
 			best_distance = nearest
 	return best
+
+
+## Starts again at the new home.
+func changed_side(id: int) -> void:
+	if players.has(id):
+		rules.on_gone(id, players[id].motor.data.position)
+		_place_at_spawn(id)
 
 
 func _place_at_spawn(id: int) -> void:
@@ -270,13 +297,16 @@ func _ready_to_play() -> void:
 		_add_player(id)
 		_clients[id] = ClientInput.new()
 		_clients[id].heard = tick
+		_told.clear()  # So that the new one hears it all.
 		_place_at_spawn(id)
 
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _receive_commands(bytes: PackedByteArray) -> void:
 	var client: ClientInput = _clients.get(multiplayer.get_remote_sender_id())
-	if client == null or bytes.size() % NetState.COMMAND_SIZE != 0 or bytes.size() > NetState.COMMAND_SIZE * 32:
+	# The last byte says which match this is for.
+	if (client == null or bytes.size() % NetState.COMMAND_SIZE != 1 or bytes.size() > NetState.COMMAND_SIZE * 32
+			or bytes[-1] != Net.round_number):
 		return
 	client.heard = tick
 	var buffer := StreamPeerBuffer.new()
@@ -299,9 +329,11 @@ func _host_tick() -> void:
 	for id: int in _clients:
 		_check_away(id, _clients[id])
 		_run_client(id, _clients[id])
-	_acting = local_id
+	_set_acting(local_id)
 	local.simulate_tick(local.input.sample(local.current_tick))
-	_acting = 0
+	_set_acting(0)
+	rules.host_tick(players)
+	_tell_rules()
 	for id: int in players:
 		var player := players[id]
 		if player.health.is_alive() and player.global_position.y < FALL_LIMIT:
@@ -312,6 +344,25 @@ func _host_tick() -> void:
 	_bring_back()
 	_send_snapshots()
 	tick_usec = Time.get_ticks_usec() - started
+
+
+func _set_acting(id: int) -> void:
+	_acting = id
+	HealthComponent.acting = players[id].health if id else null
+
+
+## Only sent when it changed, which is about once a second.
+func _tell_rules() -> void:
+	var now := rules.pack()
+	if now != _told:
+		_told = now.duplicate(true)
+		_receive_rules.rpc(now, Net.round_number)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_rules(state: Array, number: int) -> void:
+	if running and number == Net.round_number:
+		rules.follow(state)
 
 
 ## Nobody should be an easy target because their Wi-Fi went away.
@@ -360,12 +411,12 @@ func _run_client(id: int, client: ClientInput) -> void:
 		client.last_tick = number
 		client.credit -= 1.0
 		var command: InputCommand = sent[0]
-		_acting = id
+		_set_acting(id)
 		_rewind(id, sent[1])
 		player.simulate_tick(command)
 		_undo_rewind(id)
 		look[1] = Vector2(command.yaw, command.pitch)
-	_acting = 0
+	_set_acting(0)
 	player.previous_position = before
 	player.previous_recoil = recoil
 	player.previous_aim = aim
@@ -401,6 +452,7 @@ func _on_died(id: int) -> void:
 	if _fallen.has(id):
 		return
 	_fallen.append(id)
+	rules.on_gone(id, players[id].motor.data.position)
 	var killer := _acting
 	for other: int in players:
 		if players[other].weapons.returning_bullet:
@@ -455,18 +507,18 @@ func _send_snapshots() -> void:
 	for id: int in players:
 		everyone[id] = _describe(id)
 	# The same for everybody, so it is only packed once.
-	var snapshot := _squeeze([tick, everyone])
+	var snapshot := _squeeze([tick, everyone, Net.round_number])
 	for id: int in _clients:
 		var player := players[id]
 		_send(id, &"_receive_snapshot", snapshot)
 		_send(id, &"_receive_own", var_to_bytes([_clients[id].last_tick, NetState.save(player),
-				player.health.current]))
+				player.health.current, Net.round_number]))
 		var news := _outbox.filter(func(one: Array) -> bool:
 			if one[0] == id:
 				return not one[3]
 			return one[1] != HIT_CONFIRMED)
 		if not news.is_empty():
-			_receive_events.rpc_id(id, var_to_bytes([tick, news]))
+			_receive_events.rpc_id(id, var_to_bytes([tick, news, Net.round_number]))
 	_outbox.clear()
 
 
@@ -488,6 +540,8 @@ func _receive_snapshot(bytes: PackedByteArray) -> void:
 	if not running:
 		return
 	var sent := _unsqueeze(bytes)
+	if sent[2] != Net.round_number:
+		return
 	var number: int = sent[0]
 	_heard_msec = Time.get_ticks_msec()
 	# If all of them are late, the host froze and its clock is behind now.
@@ -512,7 +566,7 @@ func _receive_own(bytes: PackedByteArray) -> void:
 	if not running:
 		return
 	var own: Array = bytes_to_var(bytes)
-	if own[0] >= _answered:
+	if own[3] == Net.round_number and own[0] >= _answered:
 		_answered = own[0]
 		_newest_own = own
 
@@ -522,6 +576,8 @@ func _receive_events(bytes: PackedByteArray) -> void:
 	if not running:
 		return
 	var sent: Array = bytes_to_var(bytes)
+	if sent[2] != Net.round_number:
+		return
 	for event: Array in sent[1]:
 		if event[0] == local_id:
 			_replay_event(event)
@@ -539,6 +595,7 @@ func _replay_event(event: Array) -> void:
 
 
 func _client_tick() -> void:
+	HealthComponent.acting = local.health
 	_clock += 1
 	if _snapshots.is_empty():
 		# The host may still have been loading when this was first sent.
@@ -569,6 +626,7 @@ func _send_commands() -> void:
 	var buffer := StreamPeerBuffer.new()
 	for i: int in range(maxi(0, _commands.size() - COMMANDS_PER_PACKET), _commands.size()):
 		NetState.write_command(buffer, _commands[i][0], _commands[i][1])
+	buffer.put_u8(Net.round_number)
 	_send(1, &"_receive_commands", buffer.data_array)
 
 

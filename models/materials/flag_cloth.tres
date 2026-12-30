@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://models/flag_cloth.gdshader" id="1"]
+
+[resource]
+resource_name = "flag_cloth"
+shader = ExtResource("1")

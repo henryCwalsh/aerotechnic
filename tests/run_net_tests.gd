@@ -14,6 +14,12 @@ const FIRE: int = InputCommand.Action.FIRE
 const BLOCK: int = InputCommand.Action.BLOCK
 const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
+## Copies of MatchRules' numbers. That script needs "Net", which does not exist
+## yet when a test script is read.
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS }
+enum FlagState { HOME, CARRIED, DROPPED }
+const CONTESTED: int = -1
+
 ## Open floor in the arena, found by _find_lane().
 var _lane: Vector3
 
@@ -26,7 +32,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match}
 
 
 func _run() -> void:
@@ -186,7 +192,7 @@ func _join() -> void:
 	var spots: Array = _net.match_.players.values().map(func(player: Player) -> Vector3: return player.global_position)
 	_check("spawned apart", spots[0].distance_to(spots[1]) > 15.0 and spots[1].distance_to(spots[2]) > 15.0, spots)
 	var id := _client()
-	var bad: Array = (_net.match_.SPAWNS as Array).filter(func(spot: Vector3) -> bool:
+	var bad: Array = (_net.match_.points.spawns as Array).filter(func(spot: Vector3) -> bool:
 		return not _who(1).motor.has_room(spot + Vector3.UP * 0.05, 1.8))
 	_check("every spawn point is free", bad.is_empty(), bad)
 	var before: Array = _net.match_.players.keys()
@@ -832,6 +838,80 @@ func _door() -> void:
 			["1.2.3.4:abc", []], ["1.2.3.4:99999", []], ["", []], ["not an address", []]]:
 		_check("reads '%s'" % case[0], NetDoor.read_address(case[0], 47800) == case[1], NetDoor.read_address(case[0], 47800))
 	await _wait(0.5)
+
+
+## Another mode and map in the middle of a game, played by everyone.
+func _match() -> void:
+	await _start(47950, ["Ann", "Bob"])
+	_net.start_match(Mode.FLAGS, 1)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3:
+			break
+	_check("everyone follows to the next map", _net.match_.players.size() == 3 and current_scene.scene_file_path == Maps.path_of(1), _net.match_.players.size())
+	await _wait(1.5)
+	var ann := _client(0)
+	var bob := _client(1)
+	var there := await _ask(ann)
+	_check("they see the same match", there.map == Maps.path_of(1) and there.rules[1] == _net.match_.rules.seconds_left and there.places.size() == 3
+			and there.places[ann].distance_to(_who(ann).motor.data.position) < 0.01, there.rules)
+	var rules: Object = _net.match_.rules
+	var team: int = _net.team_of(ann)
+	var sides := [_net.team_of(1), team, _net.team_of(bob)]
+	_check("in teams", there.team == team and sides.count(1) in [1, 2] and sides.count(2) in [1, 2], sides)
+	var enemy: int = [1, bob].filter(func(id: int) -> bool: return _net.team_of(id) != team)[0]
+	var points: MatchPoints = _net.match_.points
+	for id: int in [1, bob]:
+		_put(id, Vector3(20 if id == 1 else -20, 0.05, 8))
+	_put(ann, points.flag(3 - team))
+	await _wait(0.6)
+	there = await _ask(ann)
+	_check("a client takes the flag and sees it", there.rules[8][3 - team][0] == FlagState.CARRIED and there.rules[8][3 - team][1] == ann, there.rules[8])
+	_put(ann, points.flag(team))
+	await _wait(0.6)
+	there = await _ask(ann)
+	_check("and scores", rules.team_scores[team] == 1 and there.rules[4][team] == 1 and there.roster[ann].score == 1, there.rules[4])
+	_check("news reaches them", there.news.any(func(text: String) -> bool: return text.contains("captured")), there.news)
+	# Shoots a friend, then an enemy.
+	var friend: int = [1, bob].filter(func(id: int) -> bool: return _net.team_of(id) == team).front() if sides.count(team) == 2 else 0
+	if friend == 0:
+		_net._switch(1 if sides.count(3 - team) == 2 else bob)
+		friend = [1, bob].filter(func(id: int) -> bool: return _net.team_of(id) == team)[0]
+		enemy = 1 + bob - friend
+	for case: Array in [[friend, false], [enemy, true]]:
+		var other: int = 1 + bob - case[0]
+		await _set_up({ann: Vector3(21, 0.05, 40), case[0]: Vector3(21, 0.05, 28), other: Vector3(-20, 0.05, 8)}, {ann: GUN, case[0]: GUN, other: GUN})
+		_bench.order.rpc_id(ann, {"aim": case[0], "hold": FIRE, "steady": true})
+		await _wait(0.6)
+		_bench.order.rpc_id(ann, {})
+		await _wait(0.4)
+		there = await _ask(ann)
+		_check("bullets %s" % ("hurt an enemy" if case[1] else "spare a friend"), (there.hits > 0) == case[1] and (_who(case[0]).health.current < 100.0 or _net.roster[case[0]].deaths > 0) == case[1],
+				"%d hits, %s" % [there.hits, _who(case[0]).health.current])
+	# Dying is seen where it happens.
+	_check("others see a death", int(there.seen.get("%d:died" % enemy, 0)) == _net.roster[enemy].deaths, there.seen)
+	rules._end()
+	rules._ticks_left = 30
+	await _wait(0.2)
+	there = await _ask(bob)
+	_check("they see the result", there.rules[0] and there.rules[2] == rules.winner, there.rules)
+	for i: int in 900:
+		await physics_frame
+		if _net.map == 2 and _net.match_.running and _net.match_.players.size() == 3:
+			break
+	await _wait(1.0)
+	there = await _ask(bob)
+	_check("then the next map starts by itself", there.map == Maps.path_of(2) and not there.rules[0] and there.places.size() == 3 and there.roster[ann].score == 0, there.map)
+	_bench.order.rpc_id(bob, {"random": 3})
+	await _wait(4.0)
+	_bench.order.rpc_id(bob, {})
+	await _wait(1.0)
+	there = await _ask(bob)
+	var off: float = there.places[bob].distance_to(_who(bob).motor.data.position)
+	_check("and can be played", off < 0.01, "%.4f m off, %d corrections" % [off, there.corrections])
+	_net.next_mode = 0
+	_net.next_map = 0
+	await _finish()
 
 
 ## Eight players fighting at random.

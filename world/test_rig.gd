@@ -2,7 +2,7 @@ extends Node3D
 ## Everything a test map needs: player, light, overlay and test-only controls.
 ## Move the TestRig node in a map to change where the player spawns.
 
-const MAPS: Array[String] = ["res://world/arena.tscn", "res://world/movement_test_room.tscn"]
+const TEST_ROOM: String = "res://world/movement_test_room.tscn"
 
 ## Tries the next BlastMovementTuning.SpeedFeel. Reloading tuning keeps it.
 const FEEL_KEY: Key = KEY_B
@@ -52,8 +52,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"respawn"):
 		player.respawn()
 	elif event.is_action_pressed(&"switch_map"):
-		var current := MAPS.find(get_tree().current_scene.scene_file_path)
-		get_tree().change_scene_to_file(MAPS[(current + 1) % MAPS.size()])
+		var maps: Array = Maps.ALL.map(func(one: Dictionary) -> String: return one.path) + [TEST_ROOM]
+		var next := (maps.find(get_tree().current_scene.scene_file_path) + 1) % maps.size()
+		Net.map = next if next < Maps.ALL.size() else 0
+		get_tree().change_scene_to_file(maps[next])
 	elif event.is_action_pressed(&"toggle_shooter"):
 		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):

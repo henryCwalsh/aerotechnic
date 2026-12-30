@@ -105,7 +105,7 @@ func _build() -> void:
 	_hint = _text(rows, "", 16, HORIZONTAL_ALIGNMENT_CENTER)
 	_hint.modulate.a = 0.7
 	_scores = GridContainer.new()
-	_scores.columns = 3
+	_scores.columns = 4
 	_scores.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_scores.add_theme_constant_override(&"h_separation", 40)
 	rows.add_child(_scores)
@@ -151,13 +151,21 @@ func _list_scores() -> void:
 		old.free()
 	if not Net.is_online():
 		return
-	for title: String in ["Player", "Kills", "Deaths"]:
+	for title: String in ["Player", "Score", "Kills", "Deaths"]:
 		_text(_scores, title, 16).modulate.a = 0.6
+	var teams: bool = MatchRules.MODES[Net.game_mode].teams
 	var entries: Array = Net.roster.values()
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if teams and a.team != b.team:
+			return a.team < b.team
+		if a.score != b.score:
+			return a.score > b.score
 		return a.kills > b.kills if a.kills != b.kills else a.deaths < b.deaths)
 	for entry: Dictionary in entries:
-		_text(_scores, entry.name, 18)
+		var title := _text(_scores, entry.name, 18)
+		if teams:
+			title.modulate = MatchRules.TEAM_COLORS[entry.team].lightened(0.35)
+		_text(_scores, str(entry.score), 18, HORIZONTAL_ALIGNMENT_RIGHT)
 		_text(_scores, str(entry.kills), 18, HORIZONTAL_ALIGNMENT_RIGHT)
 		_text(_scores, str(entry.deaths), 18, HORIZONTAL_ALIGNMENT_RIGHT)
 

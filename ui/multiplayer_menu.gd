@@ -18,6 +18,10 @@ var _games: VBoxContainer
 var _info: Label
 var _copy: Button
 var _go_online: Button
+var _switch: Button
+var _start: Button
+## Every pair of pickers shows the same choice.
+var _pickers: Array[Array] = []
 var _title: Label
 var _back: ColorRect
 var _play: Button
@@ -99,8 +103,7 @@ func _begin(action: Callable) -> void:
 
 
 func _play_alone() -> void:
-	Net.started = true
-	Net.last_notice = ""
+	Net.play_alone()
 	close()
 
 
@@ -138,6 +141,7 @@ func _build() -> void:
 	_address.text_submitted.connect(func(_text_now: String) -> void: _join_typed())
 	_button(line, "Join", _join_typed)
 	_alone.add_child(HSeparator.new())
+	_add_pickers(_alone)
 	_button(_alone, "Host for friends online", func() -> void:
 		_save_name()
 		_begin(Net.host_online))
@@ -155,6 +159,9 @@ func _build() -> void:
 		DisplayServer.clipboard_set(Net.door.address)
 		_copy.text = "Copied. Send it to your friends")
 	_go_online = _button(_together, "", Net.host_online)
+	_switch = _button(_together, "Switch team", Net.switch_team)
+	_add_pickers(_together)
+	_start = _button(_together, "Start this now", func() -> void: Net.start_match(Net.next_mode, Net.next_map))
 	_button(_together, "Back to the game", close)
 	_button(_together, "Leave", func() -> void: Net.leave())
 
@@ -187,8 +194,36 @@ func _refresh() -> void:
 	_copy.visible = Net.is_host() and Net.door.status == NetDoor.Status.OPEN
 	_copy.text = "Copy the address"
 	_go_online.visible = Net.is_host() and Net.door.status in [NetDoor.Status.SHUT, NetDoor.Status.FAILED]
+	_switch.visible = Net.team_of(Net.match_.local_id) > 0
+	_start.visible = Net.is_host()
+	_show_choice()
 	_go_online.text = "Try again" if Net.door.status == NetDoor.Status.FAILED else "Let friends join online"
 	_list_games()
+
+
+## Two buttons that step through the modes and the maps. Only for whoever hosts.
+func _add_pickers(parent: Node) -> void:
+	var box := _column(parent)
+	var mode := _button(box, "", func() -> void:
+		Net.next_mode = (Net.next_mode + 1) % MatchRules.MODES.size()
+		_show_choice())
+	var map := _button(box, "", func() -> void:
+		Net.next_map = Maps.after(Net.next_map)
+		_show_choice())
+	var about := _text(box, "", 14)
+	about.modulate.a = 0.7
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pickers.append([box, mode, map, about])
+
+
+func _show_choice() -> void:
+	var mode := MatchRules.MODES[Net.next_mode]
+	var map := Maps.ALL[Net.next_map]
+	for picker: Array in _pickers:
+		(picker[0] as Control).visible = not Net.is_online() or Net.is_host()
+		(picker[1] as Button).text = "Mode:  %s   >" % mode.name
+		(picker[2] as Button).text = "Map:  %s   >" % map.name
+		(picker[3] as Label).text = "%s. %s." % [mode.about, map.about]
 
 
 ## For the host: whether friends elsewhere can get in.
@@ -226,6 +261,8 @@ func _list_games() -> void:
 	for address: String in Net.finder.games:
 		var game: Dictionary = Net.finder.games[address]
 		var title := "%s's game   %d/%d" % [game.name, game.players, game.limit]
+		if game.what:
+			title += "\n%s" % game.what
 		if game.protocol != Net.PROTOCOL:
 			title += "   (other version)"
 		_button(_games, title, func() -> void:

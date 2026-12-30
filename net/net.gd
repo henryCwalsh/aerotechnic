@@ -6,15 +6,16 @@ signal roster_changed
 ## Something the player should read, such as why joining failed.
 signal notice(text: String)
 signal kill(killer: String, victim: String)
+## Something about the match that everyone should know.
+signal news(text: String)
 
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 12
+const PROTOCOL: int = 13
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
-const MAP: String = "res://world/arena.tscn"
 ## Wi-Fi often goes quiet for a few seconds, and so does a computer that is
 ## loading. Only this many milliseconds of silence count as gone.
 const SILENCE_ALLOWED: int = 15000
@@ -25,10 +26,18 @@ const REJOIN_EVERY: float = 4.0
 const SETTINGS: String = "user://multiplayer.cfg"
 
 var mode: Mode = Mode.OFFLINE
-## Peer id to {name, color, kills, deaths}. The host is always 1.
+## Peer id to {name, color, team, score, kills, deaths}. The host is always 1.
 var roster: Dictionary[int, Dictionary] = {}
 var player_name: String = ""
 var port: int = PORT
+## What is being played, as numbers in MatchRules.MODES and Maps.ALL.
+var game_mode: int = 0
+var map: int = 0
+## Counts the matches, so late packets from the last one can be told apart.
+var round_number: int = 0
+## What the player chose for the next match they host.
+var next_mode: int = 0
+var next_map: int = 0
 var last_notice: String = ""
 ## False while the start screen is up.
 var started: bool = false
@@ -44,6 +53,7 @@ var door: NetDoor
 
 var _address: String = ""
 var _give_up_at: int = 0
+var _sharing: bool = false
 ## Proves to the host that a returning player is the same one.
 var _key: String = Crypto.new().generate_random_bytes(12).hex_encode()
 # Host only: who has which key, and the scores of those who dropped out.
@@ -56,10 +66,13 @@ func _ready() -> void:
 	match_ = NetMatch.new()
 	match_.name = "Match"
 	add_child(match_)
+	match_.rules.news.connect(func(text: String) -> void: _tell_news.rpc(text))
+	match_.rules.finished.connect(_play_next)
 	finder = NetFinder.new()
 	finder.name = "Finder"
 	finder.describe = func() -> Dictionary:
-		return {"name": player_name, "players": roster.size(), "limit": MAX_PLAYERS, "port": port, "protocol": PROTOCOL}
+		return {"name": player_name, "players": roster.size(), "limit": MAX_PLAYERS, "port": port, "protocol": PROTOCOL,
+				"what": "%s on %s" % [MatchRules.MODES[game_mode].name, Maps.ALL[map].name]}
 	add_child(finder)
 	door = NetDoor.new()
 	door.name = "Door"
@@ -130,6 +143,9 @@ func host(first_port: int = PORT) -> bool:
 	mode = Mode.HOST
 	started = true
 	_tell("")
+	game_mode = next_mode
+	map = next_map
+	round_number = 0
 	roster = {1: _new_entry(player_name)}
 	if announce:
 		finder.answer_as_host()
@@ -170,8 +186,93 @@ func leave(reason: String = "") -> void:
 	if was_playing:
 		started = false
 	_tell(reason)
+	map = 0
+	game_mode = 0
 	if was_playing:
 		_open_map()
+
+
+## Leaves the start screen without anyone else, on the chosen map.
+func play_alone() -> void:
+	started = true
+	last_notice = ""
+	if map != next_map:
+		map = next_map
+		_open_map()
+
+
+## Host only. Starts a new match with everyone who is here.
+func start_match(new_mode: int, new_map: int) -> void:
+	if not is_host():
+		return
+	game_mode = new_mode
+	map = new_map
+	next_mode = new_mode
+	next_map = new_map
+	round_number = (round_number + 1) % 256
+	for entry: Dictionary in roster.values():
+		entry.score = 0
+		entry.kills = 0
+		entry.deaths = 0
+	_gone.clear()
+	_even_out_teams()
+	_share_roster()
+	_new_match.rpc(game_mode, map, round_number)
+
+
+## The same mode on the next map, unless the host chose something else meanwhile.
+func _play_next() -> void:
+	var chosen := next_mode != game_mode or next_map != map
+	start_match.call_deferred(next_mode, next_map if chosen else Maps.after(map))
+
+
+## People who left can leave one team short.
+func _even_out_teams() -> void:
+	while absi(_team_size(1) - _team_size(2)) > 1:
+		var larger := 1 if _team_size(1) > _team_size(2) else 2
+		var last: Dictionary = roster.values().filter(func(entry: Dictionary) -> bool: return entry.team == larger).back()
+		last.team = 3 - larger
+
+
+func _team_size(team: int) -> int:
+	return roster.values().filter(func(entry: Dictionary) -> bool: return entry.team == team).size()
+
+
+## 0 when the mode has no teams.
+func team_of(id: int) -> int:
+	return roster[id].team if roster.has(id) and MatchRules.MODES[game_mode].teams else 0
+
+
+func color_of(id: int) -> Color:
+	if not roster.has(id):
+		return Color.WHITE
+	var team := team_of(id)
+	return MatchRules.TEAM_COLORS[team] if team else RemotePlayer.COLORS[int(roster[id].color) % RemotePlayer.COLORS.size()]
+
+
+## Allowed as long as it does not leave a team empty or two short.
+func switch_team() -> void:
+	if is_host():
+		_switch(1)
+	elif is_online():
+		_ask_to_switch.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ask_to_switch() -> void:
+	_switch(multiplayer.get_remote_sender_id())
+
+
+func _switch(id: int) -> void:
+	if not is_host() or not team_of(id):
+		return
+	var own: int = roster[id].team
+	var left := _team_size(own) - 1
+	if left == 0 or _team_size(3 - own) + 1 - left > 2:
+		return
+	roster[id].team = 3 - own
+	match_.changed_side(id)
+	_share_roster()
 
 
 ## Tells the others that this was on purpose, so they do not try to get back in.
@@ -221,6 +322,7 @@ func count_kill(killer: int, victim: int) -> void:
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
 		roster[killer].kills += 1
+	match_.rules.on_kill(killer, victim)
 	_share_roster()
 	_show_kill.rpc(name_of(killer) if killer and killer != victim else "", name_of(victim))
 
@@ -247,7 +349,7 @@ func _close() -> void:
 
 
 func _open_map() -> void:
-	get_tree().change_scene_to_file.call_deferred(MAP)
+	get_tree().change_scene_to_file.call_deferred(Maps.path_of(map))
 
 
 func _tell(text: String) -> void:
@@ -264,7 +366,8 @@ func _new_entry(wanted: String) -> Dictionary:
 	var color := 0
 	while roster.values().any(func(entry: Dictionary) -> bool: return entry.color == color):
 		color += 1
-	return {"name": unique, "color": color, "kills": 0, "deaths": 0}
+	var team := 1 if _team_size(1) <= _team_size(2) else 2
+	return {"name": unique, "color": color, "team": team, "score": 0, "kills": 0, "deaths": 0}
 
 
 func _on_peer_left(id: int) -> void:
@@ -288,7 +391,17 @@ func _remove(id: int) -> void:
 	match_.remove_player(id)
 
 
+## Once at the end of this frame, however often it is asked for.
+func share_roster_soon() -> void:
+	if not _sharing:
+		_sharing = true
+		_share_roster.call_deferred()
+
+
 func _share_roster() -> void:
+	_sharing = false
+	if mode != Mode.HOST:
+		return
 	_set_roster.rpc(roster)
 	roster_changed.emit()
 
@@ -311,10 +424,10 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 	roster[id] = _new_entry(clean_name(wanted_name))
 	_keys[id] = key
 	if key and _gone.has(key):
-		roster[id].kills = _gone[key].kills
-		roster[id].deaths = _gone[key].deaths
+		for what: String in ["kills", "deaths", "score"]:
+			roster[id][what] = _gone[key][what]
 		_gone.erase(key)
-	_welcome.rpc_id(id)
+	_welcome.rpc_id(id, game_mode, map, round_number)
 	_share_roster()
 
 
@@ -329,12 +442,29 @@ func _goodbye() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome() -> void:
+func _welcome(playing: int, on_map: int, number: int) -> void:
 	mode = Mode.CLIENT
+	game_mode = playing
+	map = on_map
+	round_number = number
 	rejoining = false
 	started = true
 	_tell("")
 	_open_map()
+
+
+@rpc("authority", "call_local", "reliable")
+func _new_match(playing: int, on_map: int, number: int) -> void:
+	match_.end()
+	game_mode = playing
+	map = on_map
+	round_number = number
+	_open_map()
+
+
+@rpc("authority", "call_local", "reliable")
+func _tell_news(text: String) -> void:
+	news.emit(text)
 
 
 @rpc("authority", "call_remote", "reliable")

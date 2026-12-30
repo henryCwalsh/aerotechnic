@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/flag.glb" id="1"]
+[ext_resource type="Material" path="res://models/materials/flag_cloth.tres" id="cloth"]
+[ext_resource type="Material" path="res://models/materials/flag_metal.tres" id="metal"]
+[ext_resource type="Material" path="res://models/materials/flag_trim.tres" id="trim"]
+
+[node name="FlagModel" instance=ExtResource("1")]
+
+[node name="Cloth" parent="." index="0"]
+surface_material_override/0 = ExtResource("cloth")
+
+[node name="Foot" parent="." index="1"]
+surface_material_override/0 = ExtResource("metal")
+surface_material_override/1 = ExtResource("trim")
+
+[node name="Pole" parent="." index="2"]
+surface_material_override/0 = ExtResource("metal")
+surface_material_override/1 = ExtResource("trim")

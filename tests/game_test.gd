@@ -170,6 +170,7 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 	var fastest := 0.0
 	var over := 0
 	var seen: Dictionary[String, int] = {}
+	var start: Vector3 = (_world.get_node(^"TestRig") as Node3D).position
 	for i: int in 6000:
 		if i % 10 == 0:
 			yaw += random.randf_range(-0.8, 0.8)
@@ -192,7 +193,7 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 				problem = "went through the outer wall at %s" % at
 			else:
 				over += 1
-				_player.motor.teleport(Vector3(0, 0.02, 29))
+				_player.motor.teleport(start)
 		elif not at.is_finite() or at.y < -0.05:
 			problem = "fell through at %s" % at
 		elif at.distance_to(before) > (0.75 if not blinked else 8.0):
