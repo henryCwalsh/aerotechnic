@@ -1,49 +1,120 @@
 class_name BulletEffects
-## Tracers and impacts, shared by every gun. Visual only.
+## Tracers, impacts and explosions, shared by every weapon. Visual only.
 
 const TRACER_TIME: float = 0.07
 ## A tracer starts this far out, where the flash ends.
 const TRACER_GAP: float = 0.7
-const IMPACT_TIME: float = 0.4
+const IMPACT_TIME: float = 0.32
+const MARK_TIME: float = 8.0
+const MOST_MARKS: int = 60
+
+## Every effect of a kind shares one mesh and one material. Making new ones for
+## each bullet costs time in the middle of a fight.
+static var _tracer: Mesh = _shape(BoxMesh.new(), preload("res://weapons/effects/tracer.gdshader"))
+static var _impact: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/impact.gdshader"))
+static var _mark: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
+static var _fireball: Mesh = _shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
+static var _marks: Array[MeshInstance3D] = []
 
 
 static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
 	if length > 0.5:
-		var start := muzzle.move_toward(shot.to, TRACER_GAP)
-		var box := BoxMesh.new()
-		box.size = Vector3(0.012, 0.012, length)
-		var tracer := _add(parent, box, Color(1.0, 0.93, 0.75), TRACER_TIME)
-		var steep := absf((shot.to - muzzle).normalized().y) > 0.99
-		tracer.look_at_from_position(
-				(start + shot.to) * 0.5, shot.to, Vector3.RIGHT if steep else Vector3.UP)
+		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to, length)
 	# Marks on your own body would sit right in front of the camera.
 	var camera := parent.get_viewport().get_camera_3d()
 	var in_your_face := camera != null and camera.global_position.distance_to(shot.to) < 1.0
 	if shot.hit_something and not in_your_face:
-		var color := Color(0.15, 0.15, 0.16)
-		if shot.damage > 0.0:
-			color = Color(0.9, 0.3, 0.2)
-		elif shot.blocked:
-			color = Color(0.6, 0.8, 0.95)
-		var ball := SphereMesh.new()
-		ball.radius = 0.05
-		ball.height = 0.1
-		_add(parent, ball, color, IMPACT_TIME).global_position = shot.to
+		_show_impact(parent, muzzle, shot)
 
 
-static func _add(parent: Node3D, mesh: Mesh, color: Color, seconds: float) -> MeshInstance3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = color
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+## A ball of fire that grows to radius, so you can see how far it reached.
+static func explode(parent: Node3D, center: Vector3, radius: float, seconds: float) -> void:
+	var fire := _add(parent, _fireball)
+	fire.set_instance_shader_parameter(&"seed", randf() * 50.0)
+	fire.global_position = center
+	fire.scale = Vector3.ONE * 0.5
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.62, 0.3)
+	light.light_energy = 6.0
+	light.omni_range = radius * 2.5
+	light.top_level = true
+	fire.add_child(light)
+	light.global_position = center
+	var tween := fire.create_tween().set_parallel()
+	tween.tween_property(fire, ^"scale", Vector3.ONE * radius * 2.0, seconds * 0.7) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
+	tween.tween_method(_set_value.bind(fire, &"age"), 0.0, 1.0, seconds)
+	tween.tween_property(light, ^"light_energy", 0.0, seconds * 0.6)
+	tween.chain().tween_callback(fire.queue_free)
+
+
+static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3, length: float) -> void:
+	var tracer := _add(parent, _tracer)
+	var steep := absf((to - from).normalized().y) > 0.99
+	tracer.look_at_from_position((from + to) * 0.5, to, Vector3.RIGHT if steep else Vector3.UP)
+	tracer.scale = Vector3(0.012, 0.012, length)
+	var fade := tracer.create_tween()
+	fade.tween_method(_set_value.bind(tracer, &"strength"), 1.0, 0.0, TRACER_TIME) \
+			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fade.tween_callback(tracer.queue_free)
+
+
+static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
+	var out := shot.normal if shot.normal.length() > 0.5 else (muzzle - shot.to).normalized()
+	var spark := Color(1.0, 0.80, 0.45)
+	var dust := Color(0.62, 0.62, 0.64)
+	var size := 0.75
+	if shot.damage > 0.0:
+		spark = Color(1.0, 0.36, 0.20)
+		dust = Color(0.55, 0.12, 0.08)
+	elif shot.blocked:
+		spark = Color(0.80, 0.92, 1.0)
+		size = 1.1
+	else:
+		_leave_mark(parent, shot.to, out)
+	var impact := _add(parent, _impact)
+	impact.global_position = shot.to + out * 0.06
+	impact.scale = Vector3.ONE * size
+	impact.set_instance_shader_parameter(&"seed", randf() * 10.0)
+	impact.set_instance_shader_parameter(&"spark_color", spark)
+	impact.set_instance_shader_parameter(&"dust_color", dust)
+	impact.set_instance_shader_parameter(&"dust", 0.0 if shot.blocked else 0.55)
+	var tween := impact.create_tween()
+	tween.tween_method(_set_value.bind(impact, &"age"), 0.0, 1.0, IMPACT_TIME)
+	tween.tween_callback(impact.queue_free)
+
+
+static func _leave_mark(parent: Node3D, at: Vector3, out: Vector3) -> void:
+	# The wall keeps it, not the gun.
+	var scene := parent.get_tree().current_scene
+	var mark := _add(scene if scene else parent, _mark)
+	mark.look_at_from_position(at + out * 0.004, at - out, Vector3.RIGHT if absf(out.y) > 0.99 else Vector3.UP)
+	mark.scale = Vector3.ONE * randf_range(0.17, 0.22)
+	var tween := mark.create_tween()
+	tween.tween_method(_set_value.bind(mark, &"strength"), 1.0, 0.0, 1.5).set_delay(MARK_TIME - 1.5)
+	tween.tween_callback(mark.queue_free)
+	_marks = _marks.filter(func(one: Variant) -> bool: return is_instance_valid(one) and not one.is_queued_for_deletion())
+	if _marks.size() >= MOST_MARKS:
+		_marks.pop_front().queue_free()
+	_marks.append(mark)
+
+
+static func _set_value(value: float, effect: MeshInstance3D, title: StringName) -> void:
+	effect.set_instance_shader_parameter(title, value)
+
+
+static func _shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	mesh.material = material
+	return mesh
+
+
+static func _add(parent: Node, mesh: Mesh) -> MeshInstance3D:
 	var effect := MeshInstance3D.new()
 	effect.mesh = mesh
-	effect.material_override = material
 	effect.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	effect.top_level = true
 	parent.add_child(effect)
-	var fade := effect.create_tween()
-	fade.tween_property(material, ^"albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	fade.tween_callback(effect.queue_free)
 	return effect

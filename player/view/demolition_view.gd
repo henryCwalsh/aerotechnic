@@ -11,7 +11,7 @@ const PUMP_TRAVEL: float = 0.09
 const PUMP_REST: float = -0.045
 const SHELL_TIME: float = 0.7
 const KICK_TIME: float = 0.28
-const BLAST_TIME: float = 0.35
+const BLAST_TIME: float = 0.55
 
 var _recoil: float = 0.0
 var _wind: float = 0.0
@@ -207,21 +207,4 @@ func _widen(degrees: float) -> void:
 
 
 func _show_blast(center: Vector3) -> void:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(1.0, 0.62, 0.2, 0.55)
-	var ball := SphereMesh.new()
-	ball.material = material
-	var blast := MeshInstance3D.new()
-	blast.mesh = ball
-	blast.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	blast.top_level = true
-	add_child(blast)
-	blast.global_position = center
-	blast.scale = Vector3.ONE * 0.5
-	var full := Vector3.ONE * _player.abilities.blast_tuning.blast_radius * 2.0
-	var tween := blast.create_tween().set_parallel()
-	tween.tween_property(blast, ^"scale", full, BLAST_TIME).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
-	tween.tween_property(material, ^"albedo_color", Color(0.5, 0.2, 0.1, 0.0), BLAST_TIME)
-	tween.chain().tween_callback(blast.queue_free)
+	BulletEffects.explode(self, center, _player.abilities.blast_tuning.blast_radius, BLAST_TIME)
