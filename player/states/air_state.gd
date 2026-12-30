@@ -17,6 +17,8 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 	var wish := command.wish_direction()
 	if MantleState.try_press(motor, command):
 		return MovementMotor.StateId.MANTLE
+	if WallClimbState.try_start(motor, command):
+		return MovementMotor.StateId.WALL_CLIMB
 	if WallRunState.try_start(motor, wish):
 		return MovementMotor.StateId.WALL_RUN
 

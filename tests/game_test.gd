@@ -157,8 +157,9 @@ func _drive(player: Player, move: Vector2, buttons: int, yaw: float, pitch: floa
 
 
 ## 6000 ticks of random input. map is [path, half size, outer wall height].
-## The only way out of a map must be over the top.
-func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int]) -> void:
+## The only way out of a map must be over the top. furthest_step is how far one
+## tick may move the player.
+func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int], furthest_step: float = 0.75) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = test_seed
 	var half: Vector2 = map[1]
@@ -195,7 +196,7 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 				_player.motor.teleport(Vector3(0, 0.02, 29))
 		elif not at.is_finite() or at.y < -0.05:
 			problem = "fell through at %s" % at
-		elif at.distance_to(before) > (0.75 if not blinked else 8.0):
+		elif at.distance_to(before) > (furthest_step if not blinked else 8.0):
 			problem = "teleported %s -> %s" % [before, at]
 		elif _is_stuck(at) and not _state("Mantle"):
 			problem = "stuck inside a block at %s" % at
