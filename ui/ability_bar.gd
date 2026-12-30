@@ -15,6 +15,8 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.5, -0.4), Vector2(-0.05, -0.4)], [Vector2(-0.5, 0.4), Vector2(-0.05, 0.4)]],
 	"Grapple": [[Vector2(-0.7, 0.7), Vector2(0.6, -0.6)], [Vector2(0.0, -0.65), Vector2(0.65, -0.65), Vector2(0.65, 0.0)],
 		[Vector2(-0.15, -0.3), Vector2(0.3, -0.3), Vector2(0.3, 0.15)]],
+	"Stab": [[Vector2(-0.8, 0), Vector2(0.8, 0)], [Vector2(0.45, -0.3), Vector2(0.8, 0), Vector2(0.45, 0.3)], [Vector2(-0.4, -0.4), Vector2(-0.4, 0.4)]],
+	"Backstab": [[Vector2(-0.8, 0), Vector2(0.8, 0)], [Vector2(0.45, -0.3), Vector2(0.8, 0), Vector2(0.45, 0.3)], [Vector2(-0.4, -0.4), Vector2(-0.4, 0.4)]],
 	"Block": [[Vector2(0, -0.75), Vector2(0.6, -0.5), Vector2(0.55, 0.15), Vector2(0, 0.75), Vector2(-0.55, 0.15),
 		Vector2(-0.6, -0.5), Vector2(0, -0.75)]],
 	"Push shot": [[Vector2(-0.7, 0), Vector2(0.15, 0)], [Vector2(-0.35, -0.35), Vector2(-0.7, 0), Vector2(-0.35, 0.35)],
@@ -24,6 +26,8 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(0, -0.85), Vector2(0, -0.25)], [Vector2(0, 0.25), Vector2(0, 0.85)]],
 	"Satchel": [[Vector2(-0.7, -0.15), Vector2(0.7, -0.15), Vector2(0.7, 0.65), Vector2(-0.7, 0.65), Vector2(-0.7, -0.15)],
 		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
+	"Speed shot": [[Vector2(-0.8, 0.8), Vector2(-0.4, 0.4)], [Vector2(-0.55, 0.25), Vector2(0.15, -0.45), Vector2(0.45, -0.15),
+		Vector2(-0.25, 0.55), Vector2(-0.55, 0.25)], [Vector2(0.3, -0.3), Vector2(0.65, -0.65)], [Vector2(0.45, -0.85), Vector2(0.85, -0.45)]],
 	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
 	"Sniper": [[Vector2(-0.85, 0.4), Vector2(-0.4, 0.1), Vector2(0.9, -0.15)], [Vector2(-0.3, 0.2), Vector2(-0.4, 0.55)],
 		[Vector2(-0.35, -0.25), Vector2(0.2, -0.36)], [Vector2(0.1, 0.05), Vector2(0.12, 0.35)]],
@@ -44,6 +48,8 @@ const EMPTY: Color = Color(0.95, 0.4, 0.3)
 
 ## Seconds left of the flash each ability gives when it is ready again.
 var _flashes: Dictionary[String, float] = {}
+## What the grapple key would do right now: "" for the grapple.
+var _stab: String = ""
 var _was_ready: Dictionary[String, bool] = {}
 
 
@@ -105,8 +111,12 @@ func read() -> Array[Status]:
 	elif weapon.kit == WeaponHolder.Kit.SWORD:
 		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 				state == MovementMotor.StateId.DASH))
-		if mobility.grapple:
+		if _stab or weapon.stabbing and weapon.swing_tick > 0:
+			list.append(Status.new(_stab if _stab else "Stab", &"grapple", 1.0, true, _stab == "Backstab" or weapon.swing_tick > 0 and weapon.stabbing))
+		elif mobility.grapple:
 			list.append(_grapple())
+		if mobility.speed_shot:
+			list.append(_speed_shot())
 		var stamina := player.stamina
 		list.append(Status.new("Block", &"block", stamina.current / stamina.maximum(),
 				weapon.blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, weapon.blocking))
@@ -115,6 +125,16 @@ func read() -> Array[Status]:
 		list.append(Status.new(("Sniper" if mobility.sniper else "Sword") if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
 				1.0, weapon.swap_ticks == 0, false))
 	return list
+
+
+## Runs down while it works, then recharges.
+func _speed_shot() -> Status:
+	var data := player.abilities.data
+	var tuning := player.abilities.sword_tuning
+	if data.inject_ticks > 0 or data.speed_shot_ticks > 0:
+		var total := maxi(1, Ticks.from_seconds(tuning.speed_shot_time))
+		return Status.new("Speed shot", &"speed_shot", 1.0 if data.inject_ticks > 0 else float(data.speed_shot_ticks) / total, false, true)
+	return _on_cooldown("Speed shot", &"speed_shot", data.speed_shot_cooldown_ticks, tuning.speed_shot_cooldown, false)
 
 
 func _grapple() -> Status:
@@ -157,6 +177,17 @@ static func key_name(action: StringName) -> String:
 				MOUSE_BUTTON_RIGHT: return "Right click"
 			return "Mouse %d" % button.button_index
 	return "?"
+
+
+## Up close the grapple key stabs, and lights up when that would kill.
+func _physics_process(_delta: float) -> void:
+	_stab = ""
+	var weapons := player.weapons
+	if weapons.data == null or not player.is_node_ready() or player.abilities.data == null or not player.abilities.has_sword_moves():
+		return
+	var target := weapons.sword.stab_target(weapons, player.input.yaw, player.input.pitch)
+	if target:
+		_stab = "Backstab" if weapons.sword.is_behind(weapons, target) else "Stab"
 
 
 func _process(delta: float) -> void:

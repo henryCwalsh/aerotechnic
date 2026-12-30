@@ -44,8 +44,13 @@ var facing_pitch: float = 0.0
 var blocking: bool = false
 ## 0 when idle, otherwise counts up from 1 through the swing.
 var swing_tick: int = 0
+## The swing is a stab, not a slash.
+var stabbing: bool = false
+var stab_buffer_ticks: int = 0
 ## Instance ids already hit by the current swing.
 var swing_hits: Array[int] = []
+## Who the latest dash has cut already.
+var dash_hits: Array[int] = []
 
 var draw_ticks: int = 0
 ## Lowered with block. Fire must be let go before drawing again.
@@ -83,7 +88,10 @@ func copy() -> WeaponData:
 	other.facing_pitch = facing_pitch
 	other.blocking = blocking
 	other.swing_tick = swing_tick
+	other.stabbing = stabbing
+	other.stab_buffer_ticks = stab_buffer_ticks
 	other.swing_hits = swing_hits.duplicate()
+	other.dash_hits = dash_hits.duplicate()
 	other.draw_ticks = draw_ticks
 	other.draw_cancelled = draw_cancelled
 	other.nock_ticks = nock_ticks

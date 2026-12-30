@@ -13,6 +13,7 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"grapple": InputCommand.Action.GRAPPLE,
 	&"lean_left": InputCommand.Action.LEAN_LEFT,
 	&"lean_right": InputCommand.Action.LEAN_RIGHT,
+	&"speed_shot": InputCommand.Action.SPEED_SHOT,
 }
 ## Classes with satchels: the Q key and the back button on the mouse throw
 ## one and set it off, and F swaps between the shotgun and the sniper rifle.
@@ -43,6 +44,8 @@ func _ready() -> void:
 	# Only the rifle leans, and Q and E do nothing else while holding it.
 	_add_action(&"lean_left", _key(KEY_Q))
 	_add_action(&"lean_right", _key(KEY_E))
+	# Only with the katana, which does not lean.
+	_add_action(&"speed_shot", _key(KEY_Q))
 
 
 func use_satchel_keys(on: bool) -> void:
@@ -51,6 +54,7 @@ func use_satchel_keys(on: bool) -> void:
 		bindings.merge(SATCHEL_BINDINGS, true)
 		bindings.erase(&"lean_left")  # Same key as the satchel, and there is no rifle.
 		bindings.erase(&"lean_right")
+		bindings.erase(&"speed_shot")
 
 
 static func _key(code: Key) -> InputEventKey:

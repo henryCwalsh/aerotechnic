@@ -11,6 +11,9 @@ signal reload_started
 signal reload_finished
 signal kit_swapped(kit: Kit)
 signal swung
+signal stabbed
+## The sword cuts someone the player dashes through.
+signal dash_cut
 signal melee_hit(hit: MeleeHit)
 signal bullet_blocked
 ## The same bullet on its way back. It belongs to this player now.
@@ -107,6 +110,7 @@ func simulate(command: InputCommand) -> void:
 		motor.data.speed_scale = bow.tuning.draw_speed_multiplier
 	elif data.kit == Kit.GUN or data.kit == Kit.SNIPER:
 		motor.data.speed_scale = RifleStance.speed_multiplier(self)
+	motor.data.speed_scale *= motor.abilities.speed_boost()
 
 
 ## True once a burst is over and part of its recoil will stay.

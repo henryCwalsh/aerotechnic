@@ -19,6 +19,8 @@
 [ext_resource type="Resource" path="res://tuning/sword.tres" id="17"]
 [ext_resource type="Script" path="res://components/stamina_component.gd" id="18"]
 [ext_resource type="AudioStream" path="res://audio/swing.wav" id="19"]
+[ext_resource type="AudioStream" path="res://audio/stab.wav" id="stab"]
+[ext_resource type="AudioStream" path="res://audio/stab_hit.wav" id="stab_hit"]
 [ext_resource type="AudioStream" path="res://audio/sword_hit.wav" id="20"]
 [ext_resource type="AudioStream" path="res://audio/block.wav" id="21"]
 [ext_resource type="AudioStream" path="res://audio/block_break.wav" id="22"]
@@ -66,6 +68,11 @@
 [ext_resource type="AudioStream" path="res://audio/satchel_stick.wav" id="67"]
 [ext_resource type="AudioStream" path="res://audio/satchel_blast.wav" id="68"]
 [ext_resource type="AudioStream" path="res://audio/satchel_hop.wav" id="69"]
+[ext_resource type="AudioStream" path="res://audio/inject.wav" id="inject"]
+[ext_resource type="AudioStream" path="res://audio/speed_shot_on.wav" id="speed_shot_on"]
+[ext_resource type="AudioStream" path="res://audio/speed_shot_off.wav" id="speed_shot_off"]
+[ext_resource type="AudioStream" path="res://audio/climb.wav" id="climb"]
+[ext_resource type="PackedScene" path="res://models/injector.tscn" id="injector"]
 [ext_resource type="AudioStream" path="res://audio/wall_kick.wav" id="70"]
 [ext_resource type="AudioStream" path="res://audio/wind.wav" id="71"]
 [ext_resource type="Resource" path="res://tuning/sniper.tres" id="80"]
@@ -411,6 +418,16 @@ stream = ExtResource("19")
 volume_db = -10.0
 max_polyphony = 2
 
+[node name="Stab" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("stab")
+volume_db = -7.0
+max_polyphony = 1
+
+[node name="StabHit" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("stab_hit")
+volume_db = -3.0
+max_polyphony = 1
+
 [node name="SwordHit" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
 stream = ExtResource("20")
 volume_db = -5.0
@@ -445,6 +462,10 @@ left_poses = {
 }
 
 [node name="Model" parent="PlayerView/Camera3D/Arms" instance=ExtResource("arms")]
+
+[node name="Injector" parent="PlayerView/Camera3D/Arms" instance=ExtResource("injector")]
+visible = false
+top_level = true
 
 [node name="AbilityView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("26")
@@ -505,6 +526,26 @@ top_level = true
 
 [node name="Tail" type="Marker3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.285)
+
+[node name="Inject" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("inject")
+volume_db = -6.0
+max_polyphony = 1
+
+[node name="SpeedShotOn" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("speed_shot_on")
+volume_db = -7.0
+max_polyphony = 1
+
+[node name="SpeedShotOff" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("speed_shot_off")
+volume_db = -12.0
+max_polyphony = 1
+
+[node name="Climb" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("climb")
+volume_db = -10.0
+max_polyphony = 1
 
 [node name="BunnyHop" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
 stream = ExtResource("69")

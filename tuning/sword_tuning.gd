@@ -15,6 +15,34 @@ extends Resource
 @export var hit_width: float = 1.8
 @export var hit_height: float = 1.6
 
+@export_group("Dash cut")
+## Dashing through someone cuts them, once per dash. Blocks do not stop it.
+@export var dash_damage: float = 30.0
+## Width of the path that cuts. 0.8 is just your own body.
+@export var dash_cut_width: float = 0.8
+
+@export_group("Stab")
+## E with an enemy this close in front of you stabs. Further away it is the grapple.
+@export var stab_start_reach: float = 2.6
+@export var stab_damage: float = 50.0
+## From behind it kills. More than anyone's health, whatever is left of it.
+@export var backstab_damage: float = 1000.0
+## How wide "behind" is, centered on their back. 120 is
+## the back third.
+@export_range(0.0, 360.0) var backstab_arc_degrees: float = 120.0
+@export var stab_time: float = 0.8
+@export var stab_windup_time: float = 0.17
+@export var stab_active_time: float = 0.1
+## The hit area is long and narrow, and goes through everyone in it.
+@export var stab_reach: float = 3.0
+@export var stab_width: float = 0.9
+@export var stab_height: float = 1.4
+## You step in at this speed until the enemy is stab_step_until away.
+@export var stab_step_speed: float = 8.0
+@export var stab_step_until: float = 1.5
+## Pressed during a slash, it waits this long for it.
+@export var stab_buffer_time: float = 0.25
+
 @export_group("Block")
 ## Total angle covered in front of you. 120 leaves your sides and back open.
 @export_range(0.0, 360.0) var block_arc_degrees: float = 120.0

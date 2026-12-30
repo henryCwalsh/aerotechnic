@@ -50,18 +50,21 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"push_fired"],
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
 	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
-	[&"abilities", &"updrafted"]]
+	[&"abilities", &"injecting"], [&"abilities", &"speed_shot_started"], [&"abilities", &"speed_shot_ended"],
+	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 
 ## What others need to draw a player, as [component data, variables].
 const SHOWN: Array[Array] = [
-	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"lean", &"look_yaw"]],
+	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"lean", &"look_yaw",
+		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
 	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
-		&"swing_tick", &"draw_ticks", &"nock_ticks", &"projectiles"]],
+		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
-		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal"]]]
+		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal",
+		&"inject_ticks", &"speed_shot_ticks"]]]
 
 ## For testing bad connections: extra delay in seconds, and share of packets lost.
 var fake_delay: Vector2 = Vector2.ZERO
@@ -81,7 +84,7 @@ var tick: int = 0
 
 # Host.
 var _clients: Dictionary[int, ClientInput] = {}
-var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, lean]}.
+var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, lean, yaw]}.
 var _fallen: Array[int] = []  # Died this tick.
 var _acting: int = 0
 var _outbox: Array = []
@@ -303,7 +306,8 @@ func _host_tick() -> void:
 		var player := players[id]
 		if player.health.is_alive() and player.global_position.y < FALL_LIMIT:
 			player.health.apply_damage(10000.0)
-		_past[id][tick] = [player.motor.data.position, player.motor.data.body_height, player.motor.lean_offset()]
+		_past[id][tick] = [player.motor.data.position, player.motor.data.body_height, player.motor.lean_offset(),
+				player.motor.data.look_yaw]
 		_past[id].erase(tick - MOST_REWIND - 2)
 	_bring_back()
 	_send_snapshots()
@@ -383,14 +387,14 @@ func _rewind(shooter: int, view_tick: float) -> void:
 			a = b
 		if not a.is_empty():
 			players[id].motor.place_now((a[0] as Vector3).lerp(b[0], at - early), a[1],
-					(a[2] as Vector3).lerp(b[2], at - early))
+					(a[2] as Vector3).lerp(b[2], at - early), lerp_angle(a[3], b[3], at - early))
 
 
 func _undo_rewind(shooter: int) -> void:
 	for id: int in players:
 		if id != shooter:
 			var data := players[id].motor.data
-			players[id].motor.place_now(data.position, data.body_height, players[id].motor.lean_offset())
+			players[id].motor.place_now(data.position, data.body_height, players[id].motor.lean_offset(), data.look_yaw)
 
 
 func _on_died(id: int) -> void:
@@ -655,7 +659,7 @@ func _show(id: int, a: Array, b: Array, share: float) -> void:
 	var at := from.lerp(to, share) if from.distance_to(to) < 8.0 else from
 	player.previous_position = player.global_position if player.global_position.distance_to(at) < 8.0 else at
 	player.motor.data.position = at
-	player.motor.place_now(at, player.motor.data.body_height, player.motor.lean_offset())
+	player.motor.place_now(at, player.motor.data.body_height, player.motor.lean_offset(), player.motor.data.look_yaw)
 	player.health.follow(a[1])
 	player.collision_layer = 2 if player.health.is_alive() else 0
 

@@ -11,6 +11,9 @@ const HIT_MARKER_TIME: float = 0.18
 const LINE_LENGTH: float = 7.0
 const HURT_TIME: float = 0.35
 const IN_REACH: Color = Color(1.0, 0.36, 0.28)
+## The edges of the view light up when the speed shot starts to work.
+const RUSH_TIME: float = 0.5
+const RUSH: Color = Color(1.0, 0.55, 0.12)
 ## Half of the opening between two of the shotgun's four arcs, in radians.
 const ARC_GAP: float = 0.3
 ## One of the sword's marks from tip to tip, like a short blade. The other is
@@ -30,6 +33,7 @@ var _gap: float = 4.0
 var _hurt_time_left: float = 0.0
 ## 0 to 1, how much the sword marks show that an enemy is in reach.
 var _reach: float = 0.0
+var _rush_time_left: float = 0.0
 var _enemy_in_reach: bool = false
 
 
@@ -49,6 +53,7 @@ func _ready() -> void:
 			_mark_hit(hit.killed))
 	player.weapons.bullet_returned.connect(_on_fired)
 	player.weapons.hit_confirmed.connect(_mark_hit)
+	player.abilities.speed_shot_started.connect(func() -> void: _rush_time_left = RUSH_TIME)
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
 
 
@@ -63,6 +68,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	_hit_time_left = maxf(0.0, _hit_time_left - delta)
 	_hurt_time_left = maxf(0.0, _hurt_time_left - delta)
+	_rush_time_left = maxf(0.0, _rush_time_left - delta)
 	_reach = move_toward(_reach, 1.0 if _enemy_in_reach else 0.0, delta / 0.08)
 	_gap = lerpf(_gap, _spread_pixels(), 1.0 - exp(-25.0 * delta))
 	queue_redraw()
@@ -97,8 +103,14 @@ func _draw() -> void:
 			_line(center + direction * 9.0, center + direction * (22.0 if _hit_head else 17.0), _hit_color)
 	_draw_bar(center)
 	if player.abilities.mobility.satchels:
-		_draw_speed_lines(center)
+		var tuning := player.abilities.blast_tuning
+		_draw_speed_lines(center, clampf(inverse_lerp(11.0, tuning.speed_cap(), player.motor.data.velocity.length()), 0.0, 1.0))
 		_draw_satchels(center)
+	elif player.abilities.speed_boost() > 1.0:
+		# Running with the speed shot already shows them.
+		_draw_speed_lines(center, clampf(inverse_lerp(7.0, 16.0, player.motor.data.velocity.length()), 0.0, 1.0))
+	if _rush_time_left > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(RUSH, 0.35 * _rush_time_left / RUSH_TIME), false, 60.0)
 	if _hurt_time_left > 0.0:
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
@@ -173,12 +185,9 @@ func _draw_bar(center: Vector2) -> void:
 	draw_rect(bar, Color(0.95, 0.4, 0.3) if low else Color.WHITE)
 
 
-## Streaks at the edge of the view that build from a run to the speed cap, so
-## speed reads clearly without having to go faster.
-func _draw_speed_lines(center: Vector2) -> void:
-	var speed := player.motor.data.velocity.length()
-	var tuning := player.abilities.blast_tuning
-	var strength := clampf(inverse_lerp(11.0, tuning.speed_cap(), speed), 0.0, 1.0)
+## Streaks at the edge of the view that build with speed, so it reads clearly
+## without having to go faster.
+func _draw_speed_lines(center: Vector2, strength: float) -> void:
 	if strength <= 0.0:
 		return
 	var step := int(Time.get_ticks_msec() / 45.0)

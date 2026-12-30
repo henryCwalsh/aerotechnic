@@ -114,6 +114,8 @@ func _roll() -> float:
 	if state == MovementMotor.StateId.WALL_RUN:
 		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
 		return -deg_to_rad(tuning.wall_run_roll_degrees) * right.dot(_player.abilities.data.wall_normal)
+	if state == MovementMotor.StateId.MANTLE:
+		return deg_to_rad(tuning.climb_roll_degrees)
 	if state == MovementMotor.StateId.DASH:
 		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
 		return -deg_to_rad(tuning.dash_roll_degrees) * right.dot(_player.abilities.data.dash_direction)

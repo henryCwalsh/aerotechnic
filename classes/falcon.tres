@@ -7,6 +7,7 @@ script = ExtResource("1")
 display_name = "Falcon"
 summary = "Sniper rifle. Updraft, and a grapple that builds speed."
 bunny_hop = false
+speed_shot = false
 wall_run = false
 blink = false
 hover = false

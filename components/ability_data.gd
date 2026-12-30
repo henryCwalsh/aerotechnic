@@ -9,11 +9,20 @@ var dash_cooldown_ticks: int = 0
 var dash_ticks: int = 0
 var dash_direction: Vector3 = Vector3.FORWARD
 var dash_exit_speed: float = 0.0
+## After a dash or blink, until you are clear of everyone you went through.
+var passing: bool = false
 
 var wall_ticks: int = 0
 ## Points away from the wall.
 var wall_normal: Vector3 = Vector3.ZERO
 var wall_start_height: float = 0.0
+
+var speed_shot_cooldown_ticks: int = 0
+var speed_shot_buffer_ticks: int = 0
+## Counts up from 1 while injecting.
+var inject_ticks: int = 0
+## Time left of the extra speed.
+var speed_shot_ticks: int = 0
 
 var grapple_cooldown_ticks: int = 0
 var grapple_ticks: int = 0
@@ -63,9 +72,14 @@ func copy() -> AbilityData:
 	other.dash_ticks = dash_ticks
 	other.dash_direction = dash_direction
 	other.dash_exit_speed = dash_exit_speed
+	other.passing = passing
 	other.wall_ticks = wall_ticks
 	other.wall_normal = wall_normal
 	other.wall_start_height = wall_start_height
+	other.speed_shot_cooldown_ticks = speed_shot_cooldown_ticks
+	other.speed_shot_buffer_ticks = speed_shot_buffer_ticks
+	other.inject_ticks = inject_ticks
+	other.speed_shot_ticks = speed_shot_ticks
 	other.grapple_cooldown_ticks = grapple_cooldown_ticks
 	other.grapple_ticks = grapple_ticks
 	other.grapple_stuck_ticks = grapple_stuck_ticks

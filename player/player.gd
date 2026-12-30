@@ -62,6 +62,11 @@ func simulate_tick(command: InputCommand) -> void:
 	current_tick += 1
 
 
+## Which way this player faces for whoever strikes now.
+func facing_yaw() -> float:
+	return motor.hit_yaw
+
+
 func respawn_at(point: Vector3) -> void:
 	_spawn = point
 	respawn()

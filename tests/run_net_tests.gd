@@ -389,6 +389,53 @@ func _sword() -> void:
 	_check("client sword hits once per swing", there.hits == _bench.seen.get("%d:melee_hit" % id, 0) and there.hits > 0
 			and there.hits <= there.seen.get("%d:swung" % id, 0), "%d hits, health %.0f" % [there.hits, _who(1).health.current])
 
+	# A client stabs the host: 50 from the front, dead from behind.
+	for facing: float in [PI * 0.5, -PI * 0.5]:
+		await _set_up({1: _lane + Vector3(2.0, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+		_bench.order({"yaw": facing})
+		_bench.order.rpc_id(id, {"aim": 1})
+		await _wait(0.4)
+		var before: int = _net.roster[id].kills
+		_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.GRAPPLE})
+		await _wait(0.7)
+		there = await _ask(id)
+		var behind := facing < 0.0
+		_check("a client's stab from %s" % ("behind kills" if behind else "the front does 50"), there.seen.get("%d:stabbed" % id, 0) == 1
+				and _net.roster[id].kills - before == int(behind) and (behind or _who(1).health.current == 50.0),
+				"%d kills, health %.0f, %d corrections" % [_net.roster[id].kills - before, _who(1).health.current, there.corrections])
+		_bench.order.rpc_id(id, {})
+
+	# A client dashes through the host.
+	await _set_up({1: _lane + Vector3(2.2, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.3)
+	_bench.order.rpc_id(id, {"aim": 1, "tap": DASH})
+	await _wait(0.8)
+	there = await _ask(id)
+	_check("a client dashes through the host and cuts once", _who(1).health.current == 70.0 and there.hits == 1
+			and there.seen.get("%d:dash_cut" % id, 0) == 1 and _who(id).global_position.x > _who(1).global_position.x + 0.7 and there.corrections <= 1,
+			"health %.0f, %d hits, %d corrections, %.2f m past" % [_who(1).health.current, there.hits, there.corrections,
+			_who(id).global_position.x - _who(1).global_position.x])
+	# And the host through the client, who must not be shoved.
+	await _set_up({1: _lane, id: _lane + Vector3(2.2, 0, 0)}, {1: SWORD, id: SWORD})
+	_bench.order({"yaw": -PI * 0.5, "tap": DASH})
+	await _wait(0.8)
+	there = await _ask(id)
+	_check("the host dashes through a client", _who(id).health.current == 70.0 and there.corrections <= 1
+			and _who(1).global_position.x > _who(id).global_position.x + 0.7, "health %.0f, %d corrections" % [_who(id).health.current, there.corrections])
+	_bench.order({})
+	_bench.order.rpc_id(id, {})
+
+	# The speed shot also works on the host, and starts once.
+	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.SPEED_SHOT})
+	await _wait(0.3)
+	var injecting := _who(id).abilities.data.inject_ticks
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("a client's speed shot works on the host too", injecting > 0 and _who(id).abilities.speed_boost() > 1.0
+			and there.seen.get("%d:speed_shot_started" % id, 0) == 1, "%d ticks, x%.1f" % [injecting, _who(id).abilities.speed_boost()])
+
 	# Blocking works both ways round.
 	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: GUN})
 	_bench.order({"aim": id, "hold": BLOCK})
