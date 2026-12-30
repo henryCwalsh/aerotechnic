@@ -1,0 +1,32 @@
+class_name InputCommand
+extends RefCounted
+## Everything the simulation may know about a player's input for one tick.
+## A server can later run the same simulation from these.
+
+enum Action {
+	JUMP = 1 << 0,
+	CROUCH = 1 << 1,
+}
+
+var tick: int = 0
+## x = right, y = forward. Length is at most 1.
+var move: Vector2 = Vector2.ZERO
+## Look angles in radians.
+var yaw: float = 0.0
+var pitch: float = 0.0
+## Buttons held this tick, as a bitmask of Action values.
+var buttons: int = 0
+
+
+func is_held(button: Action) -> bool:
+	return (buttons & button) != 0
+
+
+## Movement input as a flat world-space vector.
+func wish_direction() -> Vector3:
+	var clamped := move.limit_length(1.0)
+	return Basis(Vector3.UP, yaw) * Vector3(clamped.x, 0.0, -clamped.y)
+
+
+func facing() -> Vector3:
+	return Basis(Vector3.UP, yaw) * Vector3.FORWARD

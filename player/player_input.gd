@@ -1,0 +1,44 @@
+class_name PlayerInput
+extends Node
+## Turns keyboard and mouse into one InputCommand per tick.
+
+const BINDINGS: Dictionary[StringName, int] = {
+	&"jump": InputCommand.Action.JUMP,
+	&"crouch": InputCommand.Action.CROUCH,
+}
+const MAX_PITCH: float = deg_to_rad(89.0)
+
+var mouse_degrees_per_count: float = 0.05
+var yaw: float = 0.0
+var pitch: float = 0.0
+## Remembers presses between ticks so a very quick tap is never lost.
+var _tapped: int = 0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var motion := event as InputEventMouseMotion
+	if motion:
+		var step := deg_to_rad(mouse_degrees_per_count)
+		yaw = wrapf(yaw - motion.screen_relative.x * step, -PI, PI)
+		pitch = clampf(pitch - motion.screen_relative.y * step, -MAX_PITCH, MAX_PITCH)
+		return
+	for action: StringName in BINDINGS:
+		if event.is_action_pressed(action):
+			_tapped |= BINDINGS[action]
+
+
+func sample(tick: int) -> InputCommand:
+	var command := InputCommand.new()
+	command.tick = tick
+	command.yaw = yaw
+	command.pitch = pitch
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		command.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
+		command.buttons = _tapped
+		for action: StringName in BINDINGS:
+			if Input.is_action_pressed(action):
+				command.buttons |= BINDINGS[action]
+	_tapped = 0
+	return command

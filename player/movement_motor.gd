@@ -1,0 +1,309 @@
+class_name MovementMotor
+extends RefCounted
+## Runs one player's movement, one tick at a time. Holds the state machine and
+## the shared tools states use: jumping, crouching, colliding, finding ground.
+## Knows nothing about cameras, input devices or UI.
+
+enum StateId { GROUND, AIR, SLIDE, MANTLE }
+
+const WORLD_MASK: int = 1
+const COLLISION_MARGIN: float = 0.001
+const MAX_BOUNCES: int = 5
+const LANDING_PROBE: float = 0.05
+
+var tuning: MovementTuning
+var data: MoveData = MoveData.new()
+
+var _body: CharacterBody3D
+var _collider: CollisionShape3D
+var _capsule: CapsuleShape3D
+var _pressed: int = 0
+var _states: Dictionary[int, MovementState] = {
+	StateId.GROUND: GroundState.new(),
+	StateId.AIR: AirState.new(),
+	StateId.SLIDE: SlideState.new(),
+	StateId.MANTLE: MantleState.new(),
+}
+
+
+func _init(body: CharacterBody3D, collider: CollisionShape3D, movement_tuning: MovementTuning) -> void:
+	_body = body
+	_collider = collider
+	tuning = movement_tuning
+	_capsule = CapsuleShape3D.new()
+	_collider.shape = _capsule
+	data.position = body.global_position
+	set_body_height(tuning.stand_height)
+
+
+func simulate(command: InputCommand) -> void:
+	_pressed = command.buttons & ~data.previous_buttons
+	data.coyote_ticks = maxi(0, data.coyote_ticks - 1)
+	data.jump_buffer_ticks = maxi(0, data.jump_buffer_ticks - 1)
+	data.slide_boost_cooldown_ticks = maxi(0, data.slide_boost_cooldown_ticks - 1)
+	if was_pressed(InputCommand.Action.JUMP):
+		data.jump_buffer_ticks = Ticks.from_seconds(tuning.jump_buffer_time) + 1
+
+	var next := _states[data.state].tick(self, command)
+	if next != data.state:
+		data.state = next
+		_states[next].enter(self, command)
+
+	data.previous_buttons = command.buttons
+	data.position = _body.global_position
+
+
+## Puts the player back into a saved state.
+func restore(saved: MoveData) -> void:
+	data = saved.copy()
+	_body.global_position = data.position
+	set_body_height(data.body_height)
+
+
+func teleport(position: Vector3) -> void:
+	var fresh := MoveData.new()
+	fresh.position = position
+	fresh.body_height = tuning.stand_height
+	restore(fresh)
+
+
+func set_tuning(movement_tuning: MovementTuning) -> void:
+	tuning = movement_tuning
+	set_body_height(tuning.crouch_height if is_crouched() else tuning.stand_height)
+
+
+func state_name() -> String:
+	if data.state == StateId.GROUND and is_crouched():
+		return "Crouch"
+	return (StateId.find_key(data.state) as String).capitalize()
+
+
+func was_pressed(button: InputCommand.Action) -> bool:
+	return (_pressed & button) != 0
+
+
+# --- Jump and crouch ---
+
+## Starts a jump if one is buffered and allowed. True if it happened.
+func try_jump() -> bool:
+	if data.jump_buffer_ticks == 0:
+		return false
+	if not data.grounded and data.coyote_ticks == 0:
+		return false
+	data.velocity.y = maxf(data.velocity.y, 0.0) * tuning.ramp_jump_carry + tuning.jump_speed()
+	data.jump_buffer_ticks = 0
+	data.coyote_ticks = 0
+	data.grounded = false
+	return true
+
+
+func is_crouched() -> bool:
+	return _capsule.height < tuning.stand_height - 0.01
+
+
+func update_crouch(wants_crouch: bool) -> void:
+	if wants_crouch:
+		set_body_height(tuning.crouch_height)
+	elif is_crouched() and has_room(_body.global_position, tuning.stand_height):
+		set_body_height(tuning.stand_height)
+
+
+func set_body_height(height: float) -> void:
+	data.body_height = height
+	_capsule.radius = tuning.body_radius
+	_capsule.height = height
+	_collider.position.y = height * 0.5
+
+
+func has_room(feet: Vector3, height: float) -> bool:
+	var probe := CapsuleShape3D.new()
+	# Slightly smaller, so touching the floor or a wall does not count as blocked.
+	probe.radius = tuning.body_radius - 0.02
+	probe.height = height - 0.04
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * height * 0.5)
+	query.collision_mask = WORLD_MASK
+	return _space().intersect_shape(query, 1).is_empty()
+
+
+func can_slide() -> bool:
+	return data.velocity.length() >= tuning.slide_min_start_speed
+
+
+# --- Velocity ---
+
+## Flat direction of travel, with the full speed along the slope.
+func flat_velocity() -> Vector3:
+	return flatten(data.velocity).normalized() * data.velocity.length()
+
+
+static func flatten(vector: Vector3) -> Vector3:
+	return Vector3(vector.x, 0.0, vector.z)
+
+
+## Bends a vector to follow a floor, keeping its length and flat heading.
+static func follow_floor(vector: Vector3, normal: Vector3) -> Vector3:
+	var flat := flatten(vector)
+	if flat.length_squared() < 1e-8:
+		return vector.slide(normal)
+	flat.y = -(normal.x * flat.x + normal.z * flat.z) / normal.y
+	return flat.normalized() * vector.length()
+
+
+func is_walkable(normal: Vector3) -> bool:
+	return normal.y >= cos(deg_to_rad(tuning.max_floor_angle_degrees))
+
+
+# --- Collision ---
+
+func body_position() -> Vector3:
+	return _body.global_position
+
+
+func set_body_position(position: Vector3) -> void:
+	_body.global_position = position
+
+
+## Moves by the current velocity for one tick, sliding along whatever it hits.
+func move_and_slide_along() -> void:
+	var motion := data.velocity * Ticks.DELTA
+	var walls: Array[Vector3] = []
+	for i: int in MAX_BOUNCES:
+		if motion.length_squared() < 1e-10:
+			return
+		var hit := _body.move_and_collide(motion, false, COLLISION_MARGIN)
+		if hit == null:
+			return
+		var normal := hit.get_normal()
+		var remainder := hit.get_remainder()
+		if is_walkable(normal):
+			var surface := _surface_normal(hit.get_position(), normal)
+			if data.grounded:
+				data.velocity = follow_floor(data.velocity, surface)
+				motion = follow_floor(remainder, normal)
+			else:
+				data.velocity = _remove_into(data.velocity, surface)
+				motion = _remove_into(remainder, normal)
+			continue
+		if data.grounded and normal.y > 0.0:
+			# Too steep to walk: treat it as a plain wall so running never climbs it.
+			normal = flatten(normal).normalized()
+		walls.append(normal)
+		data.velocity = _clip(data.velocity, walls)
+		motion = _clip(remainder, walls)
+
+
+## Looks for floor below, sticks to it, and updates data.grounded.
+func update_ground() -> bool:
+	var was_grounded := data.grounded
+	data.grounded = false
+	var reach := tuning.ground_snap_distance if was_grounded else LANDING_PROBE
+	var hit := _body.move_and_collide(Vector3.DOWN * reach, true, COLLISION_MARGIN, false, 4)
+	if hit == null:
+		return false
+	for i: int in hit.get_collision_count():
+		var contact := hit.get_normal(i)
+		if not is_walkable(contact):
+			continue
+		var surface := _surface_normal(hit.get_position(i), contact)
+		var leaving_speed := data.velocity.dot(surface)
+		if was_grounded:
+			if data.velocity.y > 0.0 and leaving_speed > tuning.ramp_launch_speed:
+				return false
+			data.velocity = follow_floor(data.velocity, surface)
+		else:
+			if leaving_speed > 0.1:
+				return false
+			data.velocity = _remove_into(data.velocity, surface)
+		_body.global_position.y += minf(hit.get_travel().y, 0.0)
+		data.grounded = true
+		data.ground_normal = surface
+		return true
+	return false
+
+
+## Finds a ledge to climb in the given flat direction.
+## Returns the feet position on top, or Vector3.INF if there is none.
+func find_ledge(direction: Vector3) -> Vector3:
+	var feet := _body.global_position
+	var hit := _body.move_and_collide(direction * tuning.mantle_reach, true, COLLISION_MARGIN)
+	if hit == null or is_walkable(hit.get_normal()):
+		return Vector3.INF
+	var into_wall := -flatten(hit.get_normal()).normalized()
+	if into_wall.dot(direction) < 0.5:
+		return Vector3.INF
+
+	var above := hit.get_position() + into_wall * 0.1
+	above.y = feet.y + tuning.mantle_max_height
+	var below := above
+	below.y = feet.y + tuning.mantle_min_height
+	var top := _ray(above, below)
+	if top.is_empty() or not is_walkable(top.normal as Vector3):
+		return Vector3.INF
+
+	var ledge_y := (top.position as Vector3).y
+	# Skip the climb if this jump will clear the ledge anyway.
+	var approach_speed := flatten(data.velocity).dot(direction)
+	if approach_speed > 1.0:
+		var time := hit.get_travel().length() / approach_speed
+		var height_on_arrival := feet.y + data.velocity.y * time - 0.5 * tuning.gravity * time * time
+		if height_on_arrival > ledge_y + 0.05:
+			return Vector3.INF
+
+	var target := hit.get_position() + into_wall * (tuning.body_radius + 0.05)
+	target.y = ledge_y + 0.02
+	if not has_room(target, tuning.crouch_height):
+		return Vector3.INF
+	# The way up, then over, must be clear.
+	var rise := Vector3.UP * (target.y - feet.y)
+	if _body.test_move(_body.global_transform, rise):
+		return Vector3.INF
+	var raised := _body.global_transform.translated(rise)
+	if _body.test_move(raised, flatten(target - feet)):
+		return Vector3.INF
+	return target
+
+
+## Capsule contacts on a box edge report a tilted normal. This finds the real
+## surface next to the contact, so edges do not bend your velocity.
+func _surface_normal(point: Vector3, contact: Vector3) -> Vector3:
+	var start := point - flatten(contact).normalized() * 0.03 + Vector3.UP * 0.1
+	var hit := _ray(start, start + Vector3.DOWN * 0.3)
+	if hit.is_empty() or not is_walkable(hit.normal as Vector3):
+		return contact
+	return hit.normal
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return _space().intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
+
+
+func _space() -> PhysicsDirectSpaceState3D:
+	return _body.get_world_3d().direct_space_state
+
+
+static func _remove_into(vector: Vector3, normal: Vector3) -> Vector3:
+	return vector.slide(normal) if vector.dot(normal) < 0.0 else vector
+
+
+## Slides a vector along every wall hit this tick without entering any of them.
+static func _clip(vector: Vector3, walls: Array[Vector3]) -> Vector3:
+	for wall: Vector3 in walls:
+		if vector.dot(wall) >= -1e-6:
+			continue
+		var slid := vector.slide(wall)
+		var blocker := Vector3.ZERO
+		for other: Vector3 in walls:
+			if slid.dot(other) < -1e-5:
+				blocker = other
+				break
+		if blocker == Vector3.ZERO:
+			return slid
+		var crease := wall.cross(blocker).normalized()
+		slid = crease * vector.dot(crease)
+		for other: Vector3 in walls:
+			if slid.dot(other) < -1e-5:
+				return Vector3.ZERO
+		return slid
+	return vector
