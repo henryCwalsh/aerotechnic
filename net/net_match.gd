@@ -553,8 +553,24 @@ func _describe(id: int) -> Array:
 	for part: Array in SHOWN:
 		var data: Object = player.get(part[0]).data
 		for name: StringName in part[1]:
-			values.append(NetState._to_wire(name, data.get(name)))
+			var value: Variant = data.get(name)
+			if value is Vector3 and _is_left_over(player, name):
+				value = Vector3.ZERO
+			values.append(NetState._to_wire(name, value))
 	return values
+
+
+## Where things were the last time they were used. Nobody draws those, and
+## zeros take no room in the packet.
+static func _is_left_over(player: Player, name: StringName) -> bool:
+	match name:
+		&"satchel_position", &"satchel_velocity", &"satchel_normal":
+			return player.abilities.data.satchel_stage == Satchel.Stage.NONE
+		&"harpoon_position", &"harpoon_direction", &"grapple_point":
+			return player.abilities.data.harpoon == AbilityData.Harpoon.STOWED
+		&"mantle_to":
+			return player.motor.data.state != MovementMotor.StateId.MANTLE
+	return false
 
 
 # --- Clients ---
