@@ -1,6 +1,6 @@
 class_name BlastMovementTuning
 extends Resource
-## Satchels, bunny hop and wall kick. Edit blast_movement.tres in the inspector.
+## Satchels, the hop after a satchel launch, and wall kick. Edit blast_movement.tres in the inspector.
 ## Speeds are m/s, times are seconds, distances are meters.
 
 enum SpeedFeel { SOFT, CHAIN, BURST }
@@ -9,9 +9,11 @@ enum SpeedFeel { SOFT, CHAIN, BURST }
 @export var throw_speed: float = 25.0
 ## The satchel's own gravity. Lower throws flatter and further.
 @export var satchel_gravity: float = 20.3
-@export var satchel_charges: int = 2
+## Was 2, and later unlimited while testing.
+@export var satchel_charges: int = 3
 ## Seconds to get one charge back. Charges refill one at a time. 0 is unlimited.
-@export var satchel_recharge: float = 7.0
+## Short while testing. Was 7.0, and later 0.
+@export var satchel_recharge: float = 2.0
 ## Pressing sooner than this after the throw sets it off once this has passed.
 @export var satchel_arm_time: float = 0.1
 
@@ -28,7 +30,7 @@ enum SpeedFeel { SOFT, CHAIN, BURST }
 ## Share of upward speed you already had that is added to the launch.
 @export_range(0.0, 1.0) var launch_rise_carry: float = 0.5
 
-@export_group("Bunny hop")
+@export_group("Launch hop")
 ## Landings that can hop after launching yourself. Jump must be held as you
 ## land; landing without it ends the chain, and a new launch starts it over.
 @export var hop_count: int = 3

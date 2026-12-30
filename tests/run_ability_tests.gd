@@ -30,7 +30,7 @@ func _dash() -> void:
 	while not _state("Dash") and ticks < 400:
 		_step(NONE, DASH if ticks % 2 == 0 else 0)
 		ticks += 1
-	_check("3.2 s cooldown", absf(ticks - 192) <= 3, "%.2f s" % (ticks / 60.0))
+	_check("2 s cooldown", absf(ticks - 120) <= 3, "%.2f s" % (ticks / 60.0))
 
 	await _sword_flat()
 	_step(Vector2(1, 0), DASH)
@@ -225,7 +225,7 @@ func _harpoon() -> void:
 		_step(NONE)
 		ticks += 1
 	_steps(30, NONE)
-	_check("4.5 s cooldown from firing, one ready signal", absi(ticks - 270) <= 2 and ready_count[0] == 1, "%.2f s, %d signals" % [ticks / 60.0, ready_count[0]])
+	_check("2 s cooldown from firing, one ready signal", absi(ticks - 120) <= 2 and ready_count[0] == 1, "%.2f s, %d signals" % [ticks / 60.0, ready_count[0]])
 
 	# Missing: out, back, and straight away usable again.
 	await _sword_flat()
@@ -417,10 +417,10 @@ func _ability_bar() -> void:
 	_steps(25, NONE)
 	_check("rifle shows blink and hover, ready", _bar_text(bar) == "Blink Shift 1.00 ready, Hover Space 1.00 ready", _bar_text(bar))
 	_step(NONE, DASH)
-	_steps(180, NONE)
+	_steps(72, NONE)
 	var blink := bar.read()[0]
-	_check("blink is over half back after 3 of 5 s", absf(blink.share - 0.6) < 0.01 and not blink.ready
-			and absf(blink.seconds_left - 2.0) < 0.05, "%.2f, %.2f s left" % [blink.share, blink.seconds_left])
+	_check("blink is over half back after 1.2 of 2 s", absf(blink.share - 0.6) < 0.01 and not blink.ready
+			and absf(blink.seconds_left - 0.8) < 0.05, "%.2f, %.2f s left" % [blink.share, blink.seconds_left])
 	_step(NONE, SWAP)
 	_steps(25, NONE)
 	_check("katana shows dash, grapple and block", _bar_text(bar)

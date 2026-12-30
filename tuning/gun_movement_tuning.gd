@@ -17,7 +17,8 @@ extends Resource
 
 @export_group("Blink")
 @export var blink_distance: float = 7.0
-@export var blink_cooldown: float = 5.0
+## Short while testing. Was 5.0.
+@export var blink_cooldown: float = 2.0
 ## Backwards speed you leave the blink with.
 @export var blink_exit_speed: float = 8.0
 

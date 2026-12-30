@@ -26,13 +26,12 @@ func _satchel() -> void:
 	await _flat()
 	_step(NONE, SATCHEL)
 	_steps(3, NONE)
-	_check("unlimited for now", _data().satchel_charges == 2, _data().satchel_charges)
+	_check("holds three", _data().satchel_charges == 2 and _player.abilities.blast_tuning.satchel_charges == 3, _data().satchel_charges)
 
 	await _flat()
-	_player.abilities.blast_tuning = BlastMovementTuning.new()  # With the normal recharge.
 	var eye := _player.motor.eye_position()
 	_step(NONE, SATCHEL)
-	_check("throws one of two", _data().satchel_stage == Satchel.Stage.FLYING and _data().satchel_charges == 1, _data().satchel_charges)
+	_check("throws one of three", _data().satchel_stage == Satchel.Stage.FLYING and _data().satchel_charges == 2, _data().satchel_charges)
 	_steps(12, NONE)
 	var time := 12 / 60.0
 	var drop := eye.y - _data().satchel_position.y
@@ -44,10 +43,24 @@ func _satchel() -> void:
 	_step(NONE, SATCHEL)
 	_check("the same button sets it off, too far away to launch", _data().satchel_stage == Satchel.Stage.NONE and _player.global_position.distance_to(before) < 0.01 and _data().hops_left == 0, _player.global_position)
 	var ticks := 0
-	while _data().satchel_charges < 2 and ticks < 1000:
+	while _data().satchel_charges < 3 and ticks < 1000:
 		_step(NONE)
 		ticks += 1
-	_check("recharges 7 s after the throw", absf(ticks + 53 - 420) <= 2, "%.2f s" % ((ticks + 53) / 60.0))
+	_check("recharges 2 s after the throw", absf(ticks + 53 - 120) <= 2, "%.2f s" % ((ticks + 53) / 60.0))
+
+	await _flat()
+	for i: int in 3:
+		_step(NONE, SATCHEL)
+		_steps(8, NONE)
+		_step(NONE, SATCHEL)
+		_step(NONE)
+	_check("three can be used in a row", _data().satchel_charges == 0, _data().satchel_charges)
+	_step(NONE, SATCHEL)
+	_check("not a fourth", _data().satchel_stage == Satchel.Stage.NONE, _data().satchel_stage)
+	_steps(355 - 31, NONE)
+	var almost := _data().satchel_charges
+	_steps(8, NONE)
+	_check("all three are back 6 s after the first", almost == 2 and _data().satchel_charges == 3, almost)
 
 	await _flat()
 	_steps(30, FORWARD)

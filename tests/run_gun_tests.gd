@@ -102,7 +102,7 @@ func _blink() -> void:
 		ticks += 1
 		if _player.global_position.distance_to(before) > 3.0:
 			break
-	_check("5 s cooldown", absf(ticks - 301) <= 3, "%.2f s" % (ticks / 60.0))
+	_check("2 s cooldown", absf(ticks - 121) <= 3, "%.2f s" % (ticks / 60.0))
 
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, 3), Vector3(20, 4, 0.1))], Vector3(0, 0.02, 0))
 	_step(NONE, BLINK)

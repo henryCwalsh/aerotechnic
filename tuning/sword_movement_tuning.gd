@@ -9,7 +9,8 @@ extends Resource
 @export var dash_time: float = 0.25
 ## Share of the dash at full speed. After that it slows down smoothly.
 @export_range(0.0, 0.95) var dash_ease_start: float = 0.4
-@export var dash_cooldown: float = 3.2
+## Short while testing. Was 3.2.
+@export var dash_cooldown: float = 2.0
 ## Speed kept afterwards. If you were already faster, you keep that instead.
 @export var dash_exit_speed: float = 11.0
 
@@ -38,8 +39,8 @@ extends Resource
 ## How fast it pulls you.
 @export var grapple_speed: float = 30.0
 @export var grapple_acceleration: float = 90.0
-## Counted from firing. A miss costs nothing.
-@export var grapple_cooldown: float = 4.5
+## Counted from firing. A miss costs nothing. Short while testing, was 4.5.
+@export var grapple_cooldown: float = 2.0
 @export var grapple_max_time: float = 1.6
 ## Aim help against enemies, as a radius around the crosshair.
 @export var grapple_enemy_assist: float = 0.6

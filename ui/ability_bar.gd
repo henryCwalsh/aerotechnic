@@ -25,7 +25,9 @@ const ICONS: Dictionary[String, Array] = {
 }
 const TILE: float = 58.0
 const GAP: float = 26.0
-const FLASH_TIME: float = 0.4
+const FLASH_TIME: float = 0.3
+## Only waits longer than this show a number. For shorter ones the fill is enough.
+const NUMBER_FROM: float = 3.0
 const READY: Color = Color(1, 1, 1)
 const CHARGING: Color = Color(0.6, 0.88, 1.0)
 const ACTIVE: Color = Color(1.0, 0.92, 0.2)
@@ -51,6 +53,9 @@ class Status:
 	var seconds_left: float
 	## Shown in the corner if there can be more than one.
 	var count: String = ""
+	## How many of them there can be, and how far the next one has recharged.
+	var most: int = 0
+	var next: float = 0.0
 
 	func _init(ability: String, input_action: StringName, charge: float, is_ready: bool,
 			is_active: bool, wait: float = 0.0) -> void:
@@ -106,6 +111,9 @@ func _satchel() -> Status:
 			1.0 - float(wait) / maxi(1, Ticks.from_seconds(tuning.satchel_recharge)) if empty else 1.0,
 			not empty, out, wait * Ticks.DELTA if empty else 0.0)
 	status.count = str(data.satchel_charges) if tuning.satchel_recharge > 0.0 else "∞"
+	if tuning.satchel_recharge > 0.0:
+		status.most = tuning.satchel_charges
+		status.next = 1.0 - float(wait) / maxi(1, Ticks.from_seconds(tuning.satchel_recharge)) if wait > 0 else 0.0
 	return status
 
 
@@ -161,15 +169,20 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 	elif not status.ready:
 		color = CHARGING if status.seconds_left > 0.0 else EMPTY
 	var full := status.share >= 1.0
+	var share := status.share
+	var total := 0.0
+	if status.seconds_left > 0.0:
+		# The simulation moves in steps. Frames in between keep it smooth.
+		total = status.seconds_left / maxf(1.0 - share, 0.001)
+		share = minf(1.0, share + Engine.get_physics_interpolation_fraction() * Ticks.DELTA / total)
 	draw_style_box(_box(Color(0.06, 0.07, 0.09, 0.68), Color(color, 0.95 if status.ready else 0.45)), tile)
 	if not full:
 		# Rises from the bottom as it recharges, or falls as it is used up.
 		var fill := tile.grow(-3.0)
-		var height := fill.size.y * status.share
+		var height := fill.size.y * share
 		fill.position.y += fill.size.y - height
 		fill.size.y = height
-		draw_rect(fill, Color(color, 0.32))
-		draw_line(fill.position, fill.position + Vector2(fill.size.x, 0), Color(color, 0.9), 2.0)
+		draw_rect(fill, Color(color, 0.3))
 	var middle := tile.get_center()
 	var icon_color := Color(color, 1.0 if status.ready else 0.35)
 	for strip: Array in ICONS[status.name]:
@@ -178,13 +191,14 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 			points.append(middle + point * TILE * 0.27)
 		draw_polyline(points, icon_color, 3.0, true)
 	if status.count:
-		_text(status.count, tile.end - Vector2(9, 6), 16, Color.WHITE)
-	if status.seconds_left > 0.0:
-		var wait := "%.1f" % status.seconds_left if status.seconds_left < 1.0 else str(ceili(status.seconds_left))
-		_text(wait, middle + Vector2(0, 9), 25, Color.WHITE)
+		_text(status.count, Vector2(tile.end.x - 9.0, tile.position.y + 18.0), 16, Color.WHITE)
+	for i: int in status.most:
+		_draw_charge(tile, i, status)
+	if total > NUMBER_FROM:
+		_text(str(ceili(status.seconds_left)), middle + Vector2(0, 9), 25, Color.WHITE)
 	var flash: float = _flashes.get(status.name, 0.0) / FLASH_TIME
 	if flash > 0.0:
-		draw_style_box(_box(Color(1, 1, 1, 0.45 * flash), Color(1, 1, 1, flash)), tile.grow(7.0 * (1.0 - flash)))
+		draw_style_box(_box(Color(1, 1, 1, 0.5 * flash * flash), Color(1, 1, 1, flash)), tile.grow(4.0 * (1.0 - flash)))
 
 	_text(status.name, Vector2(middle.x, corner.y - 8.0), 14, Color(1, 1, 1, 0.9))
 	var key := key_name(status.action)
@@ -192,6 +206,16 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 	var cap := Rect2(middle.x - width * 0.5, tile.end.y + 8.0, width, 24.0)
 	draw_style_box(_box(Color(0.92, 0.93, 0.95, 0.92), Color(0.5, 0.52, 0.56)), cap)
 	_text(key, cap.get_center() + Vector2(0, 5), 14, Color(0.08, 0.09, 0.1), false)
+
+
+## A short bar for each one you can hold. The next to come back fills up.
+func _draw_charge(tile: Rect2, index: int, status: Status) -> void:
+	var held := int(status.count)
+	var width := (tile.size.x - 12.0 - (status.most - 1) * 3.0) / status.most
+	var slot := Rect2(tile.position.x + 6.0 + index * (width + 3.0), tile.end.y - 10.0, width, 4.0)
+	draw_rect(slot, Color(1, 1, 1, 0.22))
+	slot.size.x *= 1.0 if index < held else status.next if index == held else 0.0
+	draw_rect(slot, Color.WHITE if index < held else CHARGING)
 
 
 ## Centered on at.x, with at.y on the baseline.
