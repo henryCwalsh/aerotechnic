@@ -32,6 +32,8 @@
 [ext_resource type="Resource" path="res://tuning/gun_movement.tres" id="30"]
 [ext_resource type="AudioStream" path="res://audio/hover.wav" id="31"]
 [ext_resource type="AudioStream" path="res://audio/blink.wav" id="32"]
+[ext_resource type="AudioStream" path="res://audio/harpoon_hit.wav" id="33"]
+[ext_resource type="AudioStream" path="res://audio/grapple_ready.wav" id="34"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -47,7 +49,42 @@ roughness = 0.6
 
 [sub_resource type="BoxMesh" id="rope"]
 material = SubResource("dark")
-size = Vector3(0.02, 0.02, 1)
+size = Vector3(0.009, 0.009, 1)
+
+[sub_resource type="StandardMaterial3D" id="steel"]
+albedo_color = Color(0.72, 0.73, 0.75, 1)
+metallic = 0.85
+roughness = 0.3
+
+[sub_resource type="CylinderMesh" id="harpoon_shaft"]
+material = SubResource("steel")
+top_radius = 0.011
+bottom_radius = 0.011
+height = 0.36
+radial_segments = 16
+
+[sub_resource type="CylinderMesh" id="harpoon_tip"]
+material = SubResource("steel")
+top_radius = 0.0
+bottom_radius = 0.026
+height = 0.12
+radial_segments = 4
+
+[sub_resource type="PrismMesh" id="harpoon_barb"]
+material = SubResource("steel")
+left_to_right = 0.0
+size = Vector3(0.04, 0.09, 0.008)
+
+[sub_resource type="CylinderMesh" id="launcher_tube"]
+material = SubResource("dark")
+top_radius = 0.032
+bottom_radius = 0.032
+height = 0.26
+radial_segments = 24
+
+[sub_resource type="BoxMesh" id="launcher_base"]
+material = SubResource("dark")
+size = Vector3(0.07, 0.035, 0.2)
 
 [sub_resource type="BoxMesh" id="gun_body"]
 material = SubResource("dark")
@@ -229,3 +266,68 @@ volume_db = -14.0
 [node name="Blink" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
 stream = ExtResource("32")
 volume_db = -8.0
+
+[node name="HarpoonHit" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("33")
+volume_db = -9.0
+
+[node name="GrappleReady" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("34")
+volume_db = -16.0
+
+[node name="Launcher" type="Node3D" parent="PlayerView/Camera3D/AbilityView"]
+transform = Transform3D(0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7, -0.25, -0.24, -0.5)
+visible = false
+
+[node name="Tube" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Launcher"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("launcher_tube")
+
+[node name="Base" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Launcher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0.02)
+cast_shadow = 0
+mesh = SubResource("launcher_base")
+
+[node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/AbilityView/Launcher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.32)
+
+[node name="Mouth" type="Marker3D" parent="PlayerView/Camera3D/AbilityView/Launcher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.13)
+
+[node name="Harpoon" type="Node3D" parent="PlayerView/Camera3D/AbilityView"]
+visible = false
+top_level = true
+
+[node name="Shaft" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.29)
+cast_shadow = 0
+mesh = SubResource("harpoon_shaft")
+
+[node name="Tip" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.06)
+cast_shadow = 0
+mesh = SubResource("harpoon_tip")
+
+[node name="Barb1" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0.026, 0, 0.15)
+cast_shadow = 0
+mesh = SubResource("harpoon_barb")
+
+[node name="Barb2" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
+transform = Transform3D(0, 0, -1, 1, 0, 0, 0, -1, 0, 0, 0.026, 0.15)
+cast_shadow = 0
+mesh = SubResource("harpoon_barb")
+
+[node name="Barb3" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, -0.026, 0, 0.15)
+cast_shadow = 0
+mesh = SubResource("harpoon_barb")
+
+[node name="Barb4" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
+transform = Transform3D(0, 0, 1, -1, 0, 0, 0, -1, 0, 0, -0.026, 0.15)
+cast_shadow = 0
+mesh = SubResource("harpoon_barb")
+
+[node name="Tail" type="Marker3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.47)

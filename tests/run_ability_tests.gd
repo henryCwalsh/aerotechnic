@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks dash, wall run and grapple.
-## Groups: dash wallrun grapple flow chaos chase
+## Groups: dash wallrun grapple harpoon flow chaos chase
 
 const BLOCK: int = InputCommand.Action.BLOCK
 const ATTACK: int = InputCommand.Action.FIRE
@@ -11,7 +11,7 @@ const ARENA: String = "res://world/arena.tscn"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "flow": _flow, "chaos": _chaos, "chase": _chase}
+	return {"dash": _dash, "wallrun": _wall_run, "grapple": _grapple, "harpoon": _harpoon, "flow": _flow, "chaos": _chaos, "chase": _chase}
 
 
 func _dash() -> void:
@@ -142,9 +142,8 @@ func _grapple() -> void:
 	_check("wall at 30 m is out of range", target.is_empty(), target)
 	_step(NONE, GRAPPLE, deg_to_rad(12.0))
 	_check("a miss costs nothing", _player.abilities.data.grapple_cooldown_ticks == 0, _player.abilities.data.grapple_cooldown_ticks)
-	_step(NONE)
-	_step(NONE, GRAPPLE)
-	var ticks := 1
+	_steps(40, NONE)
+	var ticks := _hook()
 	while _state("Grapple") and ticks < 200:
 		_step(NONE)
 		ticks += 1
@@ -163,7 +162,7 @@ func _grapple() -> void:
 	await _range(18.0)
 	_draw_sword()
 	_steps(3, NONE, BLOCK)
-	_step(NONE, BLOCK | GRAPPLE)
+	_hook(0.0, 0.0, BLOCK)
 	_steps(5, NONE, BLOCK)
 	_check("block drops while grappling", _state("Grapple") and not _player.weapons.data.blocking, _player.motor.state_name())
 	_step(NONE, JUMP)
@@ -171,14 +170,14 @@ func _grapple() -> void:
 
 	await _range(18.0)
 	_draw_sword()
-	_step(NONE, GRAPPLE)
+	_hook()
 	_steps(8, NONE)
 	_dummy().health.apply_damage(500.0)
 	_steps(2, NONE)
 	_check("lets go when the enemy dies", not _state("Grapple"), _player.motor.state_name())
 	await _range(18.0)
 	_draw_sword()
-	_step(NONE, GRAPPLE)
+	_hook()
 	_steps(4, NONE)
 	_step(NONE, SWAP)
 	_steps(2, NONE)
@@ -203,6 +202,105 @@ func _grapple() -> void:
 	_check("replay from saved state matches", ends[0] == ends[1], ends[0])
 
 
+func _harpoon() -> void:
+	var stowed := AbilityData.Harpoon.STOWED
+	await _range(18.0)
+	_draw_sword()
+	var ability := _player.abilities
+	var ready_count := [0]
+	ability.grapple_ready.connect(func() -> void: ready_count[0] += 1)
+	var flight := _hook()
+	_check("flies about 100 m/s before it pulls", _state("Grapple") and flight >= 10 and flight <= 12, "%d ticks for 18 m" % flight)
+	var top := 0.0
+	var ticks := flight
+	while _state("Grapple") and ticks < 200:
+		_step(NONE)
+		top = maxf(top, _player.motor.data.velocity.length())
+		ticks += 1
+	_check("pulls at up to 30 m/s", top > 29.0 and top < 30.1, "%.1f m/s, %.2f s from press to arrival" % [top, ticks / 60.0])
+	_steps(5, NONE)
+	_check("reels in afterwards", ability.data.harpoon == stowed, ability.data.harpoon)
+	ticks += 5
+	while ability.data.grapple_cooldown_ticks > 0 and ticks < 500:
+		_step(NONE)
+		ticks += 1
+	_steps(30, NONE)
+	_check("6 s cooldown from firing, one ready signal", absi(ticks - 360) <= 2 and ready_count[0] == 1, "%.2f s, %d signals" % [ticks / 60.0, ready_count[0]])
+
+	# Missing: out, back, and straight away usable again.
+	await _sword_flat()
+	ability = _player.abilities
+	_step(NONE, GRAPPLE, 0.0, 0.5)
+	ticks = 1
+	var farthest := 0.0
+	while ability.data.harpoon != stowed and ticks < 200:
+		_step(NONE, GRAPPLE if ticks % 2 == 0 else 0, 0.0, 0.5)
+		farthest = maxf(farthest, ability.data.harpoon_position.distance_to(_player.motor.eye_position()))
+		ticks += 1
+	_check("a miss flies 22 m and returns with no cooldown", absf(farthest - 22.0) < 0.1 and ticks < 32
+			and ability.data.grapple_cooldown_ticks == 0, "%.1f m, back after %.2f s" % [farthest, ticks / 60.0])
+	_steps(2, NONE)
+	_step(NONE, GRAPPLE, 0.0, 0.5)
+	_check("and can be fired again", ability.data.harpoon == AbilityData.Harpoon.FLYING, ability.data.harpoon)
+	_step(NONE, SWAP)
+	_steps(12, NONE)
+	_check("swapping mid-flight brings it back", ability.data.harpoon == stowed and not _state("Grapple"), ability.data.harpoon)
+
+	# The body may move on while it flies.
+	await _range(18.0)
+	_draw_sword()
+	_step(FORWARD, GRAPPLE)
+	_steps(3, FORWARD)
+	_step(FORWARD, JUMP)
+	_steps(9, FORWARD)
+	_check("a jump during flight does not cancel the pull", _state("Grapple"), _player.motor.state_name())
+
+	# An enemy who leaves the line in time is not hooked.
+	await _range(20.0)
+	_draw_sword()
+	_step(NONE, GRAPPLE)
+	_dummy().global_position.x += 3.0
+	await physics_frame
+	await physics_frame
+	_steps(20, NONE)
+	_check("can be dodged", not _state("Grapple") and _player.abilities.data.grapple_cooldown_ticks == 0, _player.motor.state_name())
+
+	# Hits during a climb: the climb finishes first, then it pulls.
+	var climb_start := 0
+	for run: int in 2:
+		await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -6), Vector3(8, 1.4, 6)),
+				_box(Vector3(0, 0, -16), Vector3(20, 12, 1))], Vector3(0, 0.02, 0))
+		_draw_sword()
+		var waited := 0
+		var pulled := false
+		for i: int in 100:
+			var fire := GRAPPLE if run == 1 and i == climb_start - 6 else 0
+			_step(FORWARD, (JUMP if i == 5 else 0) | fire, 0.0, 0.3)
+			if run == 0 and _state("Mantle"):
+				climb_start = i
+				break
+			if _state("Mantle") and _player.abilities.data.harpoon == AbilityData.Harpoon.STUCK:
+				waited += 1
+			pulled = pulled or _state("Grapple")
+		if run == 1:
+			_check("waits for a climb to finish, then pulls", waited > 0 and pulled, "waited %d ticks, pulled %s" % [waited, pulled])
+
+	# Saved in mid-flight, it replays the same.
+	await _range(18.0)
+	_draw_sword()
+	_step(NONE, GRAPPLE)
+	_steps(4, NONE)
+	var move := _player.motor.data.copy()
+	var saved := _player.abilities.data.copy()
+	var ends: Array[Array] = []
+	for run: int in 2:
+		_player.motor.restore(move)
+		_player.abilities.data = saved.copy()
+		_steps(25, FORWARD)
+		ends.append([_player.global_position, _player.motor.data.velocity, _player.abilities.data.harpoon_position])
+	_check("replay from mid-flight matches", ends[0] == ends[1], ends[0])
+
+
 ## The arena routes that were out of reach before this step.
 func _flow() -> void:
 	# Alley gap on both walls, with different steering and jump points.
@@ -215,7 +313,7 @@ func _flow() -> void:
 	await _load_map(ARENA, Vector3(-10.5, 0.02, 29))
 	_draw_sword()
 	var up := _look_at(Vector3(-10.5, 6.3, 22))
-	_step(NONE, GRAPPLE, up.x, up.y)
+	_hook(up.x, up.y)
 	var landed := false
 	for i: int in 120:
 		_step(FORWARD)
@@ -228,7 +326,7 @@ func _flow() -> void:
 		await _load_map(ARENA, anchor[1])
 		_draw_sword()
 		var look := _look_at(anchor[2])
-		_step(NONE, GRAPPLE, look.x, look.y)
+		_hook(look.x, look.y)
 		var started := _state("Grapple")
 		var highest := 0.0
 		for i: int in 90:
@@ -312,6 +410,16 @@ func _chase() -> void:
 
 
 # --- Helpers ---
+
+## Fires the harpoon and waits until it pulls or is back. Returns ticks used.
+func _hook(yaw: float = 0.0, pitch: float = 0.0, held: int = 0) -> int:
+	_step(NONE, GRAPPLE | held, yaw, pitch)
+	var ticks := 1
+	while not _state("Grapple") and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED and ticks < 60:
+		_step(NONE, held, yaw, pitch)
+		ticks += 1
+	return ticks
+
 
 func _draw_sword() -> void:
 	_step(NONE, SWAP)

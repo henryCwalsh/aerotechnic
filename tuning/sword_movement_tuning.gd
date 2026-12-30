@@ -29,7 +29,12 @@ extends Resource
 
 @export_group("Grapple")
 @export var grapple_range: float = 22.0
-@export var grapple_speed: float = 20.0
+## How fast the harpoon flies out. Slower gives enemies time to dodge it.
+@export var harpoon_speed: float = 100.0
+## How fast it comes back. You cannot fire again until it has.
+@export var harpoon_reel_speed: float = 120.0
+## How fast it pulls you.
+@export var grapple_speed: float = 30.0
 @export var grapple_acceleration: float = 90.0
 ## Counted from firing. A miss costs nothing.
 @export var grapple_cooldown: float = 6.0

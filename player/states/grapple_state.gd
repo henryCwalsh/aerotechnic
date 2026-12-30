@@ -7,6 +7,7 @@ const STUCK_TICKS: int = 8
 
 func enter(motor: MovementMotor, _command: InputCommand) -> void:
 	motor.data.grounded = false
+	motor.data.jump_buffer_ticks = 0  # A jump made while the harpoon flew must not let go.
 	motor.abilities.data.grapple_ticks = Ticks.from_seconds(motor.abilities.sword_tuning.grapple_max_time)
 	motor.abilities.data.grapple_stuck_ticks = 0
 
