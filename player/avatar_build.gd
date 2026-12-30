@@ -152,7 +152,7 @@ func _init() -> void:
 	for line: Array in SWITCHES:
 		switches[line[0]] = start.get(line[0])
 	for line: Array in SLIDERS:
-		numbers[key_of(line)] = line[7]
+		set_number(line, line[7])  # Rounded like everyone else will see it.
 
 
 static func key_of(line: Array) -> StringName:
@@ -161,6 +161,11 @@ static func key_of(line: Array) -> StringName:
 
 func copy() -> AvatarBuild:
 	return from_wire(to_wire())
+
+
+## Whether something from the network can be a build at all.
+static func is_wire(wire: Variant) -> bool:
+	return wire is PackedFloat32Array and (wire as PackedFloat32Array).size() == SWITCHES.size() + SLIDERS.size()
 
 
 func is_same(other: AvatarBuild) -> bool:
