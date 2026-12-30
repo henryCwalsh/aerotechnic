@@ -1,9 +1,12 @@
 class_name Hud
 extends Control
-## Crosshair and hit marker. The crosshair gap shows the rifle's real spread.
+## Crosshair, hit marker, stamina bar and a red edge flash when hurt.
+## The crosshair gap shows the rifle's real spread.
 
 const HIT_MARKER_TIME: float = 0.18
 const LINE_LENGTH: float = 7.0
+const HURT_TIME: float = 0.35
+const STAMINA_BAR: Vector2 = Vector2(90, 5)
 const OUTLINE: Color = Color(0, 0, 0, 0.6)
 
 @export var player: Player
@@ -11,16 +14,20 @@ const OUTLINE: Color = Color(0, 0, 0, 0.6)
 var _hit_time_left: float = 0.0
 var _hit_color: Color = Color.WHITE
 var _gap: float = 4.0
+var _hurt_time_left: float = 0.0
 
 
 func _ready() -> void:
 	if not player.is_node_ready():
 		await player.ready
 	player.weapons.fired.connect(_on_fired)
+	player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _mark_hit(hit.killed))
+	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
 
 
 func _process(delta: float) -> void:
 	_hit_time_left = maxf(0.0, _hit_time_left - delta)
+	_hurt_time_left = maxf(0.0, _hurt_time_left - delta)
 	_gap = lerpf(_gap, _spread_pixels(), 1.0 - exp(-25.0 * delta))
 	queue_redraw()
 
@@ -37,6 +44,22 @@ func _draw() -> void:
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
+	_draw_stamina(center)
+	if _hurt_time_left > 0.0:
+		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
+		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
+
+
+## Only shown when it matters: sword in hand and stamina not full.
+func _draw_stamina(center: Vector2) -> void:
+	var stamina := player.stamina
+	if player.weapons.data.kit != WeaponHolder.Kit.SWORD or stamina.current >= stamina.maximum():
+		return
+	var bar := Rect2(center + Vector2(-STAMINA_BAR.x * 0.5, 34.0), STAMINA_BAR)
+	draw_rect(bar.grow(2.0), OUTLINE)
+	var tired := not player.weapons.data.blocking and stamina.current < player.weapons.sword.tuning.stamina_to_raise
+	bar.size.x *= stamina.current / stamina.maximum()
+	draw_rect(bar, Color(0.95, 0.4, 0.3) if tired else Color.WHITE)
 
 
 func _line(from: Vector2, to: Vector2, color: Color) -> void:
@@ -53,5 +76,9 @@ func _spread_pixels() -> float:
 
 func _on_fired(shot: ShotResult) -> void:
 	if shot.damage > 0.0:
-		_hit_time_left = HIT_MARKER_TIME * (1.8 if shot.killed else 1.0)
-		_hit_color = Color(1.0, 0.3, 0.25) if shot.killed else Color.WHITE
+		_mark_hit(shot.killed)
+
+
+func _mark_hit(killed: bool) -> void:
+	_hit_time_left = HIT_MARKER_TIME * (1.8 if killed else 1.0)
+	_hit_color = Color(1.0, 0.3, 0.25) if killed else Color.WHITE

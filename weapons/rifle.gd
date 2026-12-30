@@ -2,8 +2,6 @@ class_name Rifle
 extends RefCounted
 ## Mid-range hitscan rifle. Keeps no state of its own; see WeaponData.
 
-const HIT_MASK: int = 3  # World and players.
-
 var tuning: RifleTuning
 
 
@@ -71,7 +69,8 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	data.fire_cooldown_ticks = maxi(1, roundi(Ticks.RATE / tuning.shots_per_second))
 	data.ticks_since_shot = 0
 
-	var shot := _trace(holder, _aim(holder, command))
+	var shot := Hitscan.fire(holder.body, holder.motor.eye_position(),
+			_aim(holder, command), tuning.max_range, damage_at)
 	# The kick comes after the bullet, so the first shot goes exactly where you aim.
 	var kick := Vector2(
 			sin(data.burst_shots * 0.9) * tuning.recoil_side, tuning.recoil_up)
@@ -87,26 +86,6 @@ func _aim(holder: WeaponHolder, command: InputCommand) -> Vector3:
 	# Seeded by tick and shot, so a server gets the same spread from the same input.
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(Vector2i(command.tick, data.total_shots))
-	var angle := random.randf() * TAU
-	var offset := tan(deg_to_rad(spread(data, holder.motor))) * sqrt(random.randf())
 	var pitch := clampf(command.pitch + data.recoil.y, -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
 	var aim := Basis.from_euler(Vector3(pitch, command.yaw + data.recoil.x, 0.0))
-	return aim * Vector3(cos(angle) * offset, sin(angle) * offset, -1.0).normalized()
-
-
-func _trace(holder: WeaponHolder, direction: Vector3) -> ShotResult:
-	var shot := ShotResult.new()
-	shot.from = holder.motor.eye_position()
-	shot.to = shot.from + direction * tuning.max_range
-	var query := PhysicsRayQueryParameters3D.create(shot.from, shot.to, HIT_MASK, [holder.body.get_rid()])
-	var hit := holder.body.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return shot
-	shot.hit_something = true
-	shot.to = hit.position
-	shot.normal = hit.normal
-	var health := HealthComponent.of(hit.collider as Object)
-	if health:
-		shot.damage = health.apply_damage(damage_at(shot.from.distance_to(shot.to)))
-		shot.killed = shot.damage > 0.0 and not health.is_alive()
-	return shot
+	return Hitscan.spread_direction(aim, spread(data, holder.motor), random)

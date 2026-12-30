@@ -1,0 +1,7 @@
+class_name MeleeHit
+extends RefCounted
+## One target struck by a swing. Effects and UI read this.
+
+var position: Vector3
+var damage: float = 0.0
+var killed: bool = false

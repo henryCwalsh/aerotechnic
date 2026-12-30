@@ -19,6 +19,15 @@ var recoil: Vector2 = Vector2.ZERO
 var shot_spread: float = 0.0
 
 
+## Look yaw last tick. Block only covers the front.
+var facing_yaw: float = 0.0
+var blocking: bool = false
+## 0 when idle, otherwise counts up from 1 through the swing.
+var swing_tick: int = 0
+## Instance ids already hit by the current swing.
+var swing_hits: Array[int] = []
+
+
 func copy() -> WeaponData:
 	var other := WeaponData.new()
 	other.kit = kit
@@ -32,4 +41,8 @@ func copy() -> WeaponData:
 	other.total_shots = total_shots
 	other.recoil = recoil
 	other.shot_spread = shot_spread
+	other.facing_yaw = facing_yaw
+	other.blocking = blocking
+	other.swing_tick = swing_tick
+	other.swing_hits = swing_hits.duplicate()
 	return other

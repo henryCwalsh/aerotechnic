@@ -62,7 +62,12 @@ func _process(delta: float) -> void:
 	_label.global_position = shown + Vector3.UP * 2.15
 	_flash = move_toward(_flash, 0.0, delta * 6.0)
 	_material.albedo_color = Color(0.72, 0.42, 0.32).lerp(Color.WHITE, _flash)
-	_label.text = "%d" % ceili(health.current)
+	_label.text = _status()
+
+
+## Text shown above the head.
+func _status() -> String:
+	return "%d" % ceili(health.current)
 
 
 ## Moves side to side along its own X axis, turning around at walls and players.

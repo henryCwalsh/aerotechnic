@@ -7,13 +7,20 @@ signal fired(shot: ShotResult)
 signal reload_started
 signal reload_finished
 signal kit_swapped(kit: Kit)
+signal swung
+signal melee_hit(hit: MeleeHit)
+signal bullet_blocked
+signal block_broken
 
 enum Kit { GUN, SWORD }
 
 @export var rifle_tuning: RifleTuning
+@export var sword_tuning: SwordTuning
 
 var data: WeaponData
 var rifle: Rifle
+var sword: Sword
+var stamina: StaminaComponent
 var body: CharacterBody3D
 var motor: MovementMotor
 
@@ -21,10 +28,13 @@ var _player_tuning: PlayerTuning
 var _pressed: int = 0
 
 
-func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor, player_tuning: PlayerTuning) -> void:
+func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
+		owner_stamina: StaminaComponent, player_tuning: PlayerTuning) -> void:
 	body = owner_body
 	motor = owner_motor
+	stamina = owner_stamina
 	rifle = Rifle.new(rifle_tuning)
+	sword = Sword.new(sword_tuning)
 	_player_tuning = player_tuning
 	reset()
 
@@ -32,6 +42,7 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor, player_tunin
 func simulate(command: InputCommand) -> void:
 	_pressed = command.buttons & ~data.previous_buttons
 	data.previous_buttons = command.buttons
+	data.facing_yaw = command.yaw
 	rifle.cool_down(data)
 	if data.swap_ticks > 0:
 		data.swap_ticks -= 1
@@ -39,10 +50,18 @@ func simulate(command: InputCommand) -> void:
 		_swap_kit()
 	elif data.kit == Kit.GUN:
 		rifle.tick(self, command)
+	else:
+		sword.tick(self, command)
+	motor.data.speed_scale = sword.tuning.block_speed_multiplier if data.blocking else 1.0
 
 
 func was_pressed(action: InputCommand.Action) -> bool:
 	return (_pressed & action) != 0
+
+
+## True if a sword block stopped a bullet fired from this point.
+func try_block_bullet(from: Vector3) -> bool:
+	return sword.try_block_bullet(self, from)
 
 
 ## Full ammo, no recoil. Keeps the chosen kit.
@@ -53,8 +72,9 @@ func reset() -> void:
 	data.ammo = rifle.tuning.magazine_size
 
 
-func set_tuning(new_rifle: RifleTuning, new_player: PlayerTuning) -> void:
+func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_player: PlayerTuning) -> void:
 	rifle.tuning = new_rifle
+	sword.tuning = new_sword
 	_player_tuning = new_player
 	data.ammo = mini(data.ammo, new_rifle.magazine_size)
 
@@ -66,5 +86,6 @@ func kit_name() -> String:
 func _swap_kit() -> void:
 	data.kit = Kit.SWORD if data.kit == Kit.GUN else Kit.GUN
 	data.swap_ticks = Ticks.from_seconds(_player_tuning.kit_swap_time)
+	sword.put_away(data)
 	data.reload_ticks = 0  # Swapping away cancels a reload.
 	kit_swapped.emit(data.kit)

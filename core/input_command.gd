@@ -9,6 +9,7 @@ enum Action {
 	FIRE = 1 << 2,
 	RELOAD = 1 << 3,
 	SWAP_KIT = 1 << 4,
+	BLOCK = 1 << 5,
 }
 
 var tick: int = 0

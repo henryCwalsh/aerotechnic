@@ -12,6 +12,7 @@ const NONE: Vector2 = Vector2.ZERO
 var _world: Node3D
 var _player: Player
 var _failures: int = 0
+var _shots: Array[ShotResult] = []
 
 
 func _initialize() -> void:
@@ -120,3 +121,24 @@ func _load_map(path: String, at: Vector3) -> void:
 	await physics_frame
 	_player.motor.teleport(at)
 	_steps(3, NONE)
+
+
+## Flat floor with one stationary dummy straight ahead.
+func _range(distance: float, extra: Array[GrayboxBlock] = []) -> void:
+	var blocks: Array[GrayboxBlock] = [_box(Vector3(0, -1, 0), Vector3(200, 1, 200))]
+	blocks.append_array(extra)
+	await _new_world(blocks, Vector3(0, 0.02, 0))
+	var dummy := (load("res://world/target_dummy.tscn") as PackedScene).instantiate() as TargetDummy
+	dummy.name = "Dummy"
+	dummy.position = Vector3(0, 0.01, -distance)
+	_world.add_child(dummy)
+	dummy.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	_shots = []
+	_player.weapons.fired.connect(func(shot: ShotResult) -> void: _shots.append(shot))
+	_steps(5, NONE)
+
+
+func _dummy() -> TargetDummy:
+	return _world.get_node(^"Dummy")

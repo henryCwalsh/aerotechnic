@@ -38,10 +38,11 @@ func _refresh() -> void:
 	_show("Height", "%.1f m" % data.position.y)
 	_show("Kit", player.weapons.kit_name())
 	_show("Health", "%d / %d" % [ceili(player.health.current), roundi(player.health.maximum)])
-	_show("Stamina", "")  # Empty rows fill in as their systems are built.
+	_show("Stamina", "%d / %d" % [ceili(player.stamina.current), roundi(player.stamina.maximum())])
+	_show("Block", _block())
 	_show("Ammo", _ammo())
 	_show("Spread", "%.2f°" % player.weapons.rifle.spread(player.weapons.data, motor))
-	_show("Fuel", "")
+	_show("Fuel", "")  # Empty rows fill in as their systems are built.
 	_show("Slide boost", _cooldown(data.slide_boost_cooldown_ticks))
 	_show("Dash", "")
 	_show("Grapple", "")
@@ -54,6 +55,14 @@ func _ammo() -> String:
 	if data.reload_ticks > 0:
 		return "reload %.1f s" % (data.reload_ticks * Ticks.DELTA)
 	return "%d / %d" % [data.ammo, player.weapons.rifle.tuning.magazine_size]
+
+
+func _block() -> String:
+	if player.weapons.data.kit != WeaponHolder.Kit.SWORD:
+		return ""
+	if player.weapons.data.blocking:
+		return "up"
+	return "ready" if player.stamina.current >= player.weapons.sword.tuning.stamina_to_raise else "too tired"
 
 
 func _cooldown(ticks: int) -> String:

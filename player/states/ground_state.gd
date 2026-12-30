@@ -11,6 +11,7 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 	motor.update_crouch(command.is_held(InputCommand.Action.CROUCH))
 
 	var max_speed := tuning.crouch_speed if motor.is_crouched() else tuning.run_speed
+	max_speed *= data.speed_scale
 	var flat := _accelerate(motor.flat_velocity(), command.wish_direction(), max_speed, tuning)
 	if motor.was_pressed(InputCommand.Action.CROUCH) and motor.can_slide():
 		return MovementMotor.StateId.SLIDE

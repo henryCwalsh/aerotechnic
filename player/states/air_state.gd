@@ -19,7 +19,7 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 		return MovementMotor.StateId.MANTLE
 
 	var flat := MovementMotor.flatten(data.velocity)
-	var speed_limit := maxf(tuning.run_speed, flat.length())
+	var speed_limit := maxf(tuning.run_speed * data.speed_scale, flat.length())
 	flat = (flat + wish * tuning.air_acceleration * Ticks.DELTA).limit_length(speed_limit)
 	data.velocity = Vector3(flat.x, data.velocity.y, flat.z)
 

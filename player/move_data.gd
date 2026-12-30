@@ -11,6 +11,8 @@ var previous_buttons: int = 0
 var grounded: bool = false
 var ground_normal: Vector3 = Vector3.UP
 var body_height: float = 1.8
+## Multiplies run and crouch speed. Lowered while blocking.
+var speed_scale: float = 1.0
 
 var coyote_ticks: int = 0
 var jump_buffer_ticks: int = 0
@@ -31,6 +33,7 @@ func copy() -> MoveData:
 	other.grounded = grounded
 	other.ground_normal = ground_normal
 	other.body_height = body_height
+	other.speed_scale = speed_scale
 	other.coyote_ticks = coyote_ticks
 	other.jump_buffer_ticks = jump_buffer_ticks
 	other.slide_boost_cooldown_ticks = slide_boost_cooldown_ticks

@@ -6,8 +6,6 @@ const FIRE: int = InputCommand.Action.FIRE
 const RELOAD: int = InputCommand.Action.RELOAD
 const SWAP: int = InputCommand.Action.SWAP_KIT
 
-var _shots: Array[ShotResult] = []
-
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"rifle": _rifle, "dummies": _dummies}
@@ -192,7 +190,7 @@ func _dummies() -> void:
 
 	await _load_map("res://world/arena.tscn", Vector3(16.5, 0.02, 30))
 	var targets := _world.get_node_or_null(^"ArenaTargets")
-	_check("arena loads both dummies", targets != null and targets.get_child_count() == 2, targets)
+	_check("arena loads all three dummies", targets != null and targets.get_child_count() == 3, targets)
 	_player.weapons.fired.connect(func(shot: ShotResult) -> void: _shots.append(shot))
 	_shots.clear()
 	_step(NONE, FIRE)
@@ -200,27 +198,6 @@ func _dummies() -> void:
 
 
 # --- Helpers ---
-
-## Flat floor with one stationary dummy straight ahead.
-func _range(distance: float, extra: Array[GrayboxBlock] = []) -> void:
-	var blocks: Array[GrayboxBlock] = [_box(Vector3(0, -1, 0), Vector3(200, 1, 200))]
-	blocks.append_array(extra)
-	await _new_world(blocks, Vector3(0, 0.02, 0))
-	var dummy := (load("res://world/target_dummy.tscn") as PackedScene).instantiate() as TargetDummy
-	dummy.name = "Dummy"
-	dummy.position = Vector3(0, 0.01, -distance)
-	_world.add_child(dummy)
-	dummy.set_physics_process(false)
-	await physics_frame
-	await physics_frame
-	_shots = []
-	_player.weapons.fired.connect(func(shot: ShotResult) -> void: _shots.append(shot))
-	_steps(5, NONE)
-
-
-func _dummy() -> TargetDummy:
-	return _world.get_node(^"Dummy")
-
 
 func _spread() -> float:
 	return _player.weapons.rifle.spread(_player.weapons.data, _player.motor)

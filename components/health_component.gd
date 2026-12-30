@@ -8,6 +8,8 @@ signal died
 
 var maximum: float = 100.0
 var current: float = 100.0
+## Set for players, whose sword can block bullets. Null for dummies.
+var guard: WeaponHolder
 
 
 ## The health of a body that was hit, or null for walls.

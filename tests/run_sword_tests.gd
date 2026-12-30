@@ -1,0 +1,242 @@
+extends GameTest
+## Checks sword, block, stamina and the shooting dummy.
+## Groups: sword block shooter balance
+
+const ATTACK: int = InputCommand.Action.FIRE
+const BLOCK: int = InputCommand.Action.BLOCK
+const SWAP: int = InputCommand.Action.SWAP_KIT
+
+var _hits: Array[MeleeHit] = []
+
+
+func _groups() -> Dictionary[String, Callable]:
+	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance}
+
+
+func _sword() -> void:
+	await _sword_range(2.0)
+	_steps(6, NONE, ATTACK)
+	var early := _hits.size()
+	_step(NONE, ATTACK)
+	_check("blade hits after the 0.1 s windup", early == 0 and _hits.size() == 1, "%d, then %d" % [early, _hits.size()])
+	_steps(22, NONE, ATTACK)
+	_check("one hit per swing, 40 damage", _hits.size() == 1 and _dummy().health.current == 60.0, _dummy().health.current)
+	var ticks := 29
+	while _dummy().health.is_alive() and ticks < 200:
+		_step(NONE, ATTACK)
+		ticks += 1
+	_check("3 hits kill", _hits.size() == 3 and _hits[2].killed and ticks == 67, "%d hits, %.2f s" % [_hits.size(), ticks / 60.0])
+
+	# How forgiving the hitbox is: [distance, look yaw, look pitch, should hit].
+	for setup: Array in [[2.8, 0.0, 0.0, true], [3.1, 0.0, 0.0, false], [2.0, 30.0, 0.0, true], [2.0, -30.0, 0.0, true],
+			[1.5, 0.0, -50.0, true], [1.5, 0.0, 35.0, true], [2.0, 90.0, 0.0, false], [2.0, 180.0, 0.0, false]]:
+		await _sword_range(setup[0])
+		for i: int in 20:
+			_step(NONE, ATTACK, deg_to_rad(float(setup[1])), deg_to_rad(float(setup[2])))
+		_check("swing at %.1f m, yaw %d, pitch %d -> %s" % setup, (_hits.size() == 1) == bool(setup[3]), _hits.size())
+
+	await _sword_range(2.2, [_box(Vector3(0, 0, -1.2), Vector3(4, 3, 0.2))])
+	_steps(20, NONE, ATTACK)
+	_check("no hitting through walls", _hits.is_empty(), _hits.size())
+
+	await _sword_range(2.0)
+	_steps(3, NONE, ATTACK)
+	_step(NONE, SWAP)
+	_steps(30, NONE)
+	_check("swapping away cancels a swing", _hits.is_empty() and _player.weapons.data.swing_tick == 0, _hits.size())
+
+
+func _block() -> void:
+	await _sword_range(20.0)
+	var stamina := _player.stamina
+	_step(NONE, BLOCK)
+	_check("block goes up instantly", _player.weapons.data.blocking, _player.weapons.data.blocking)
+	_steps(59, NONE, BLOCK)
+	_check("holding costs 10 stamina a second", absf(stamina.current - 90.0) < 0.2, stamina.current)
+	var shot := _bullet(0.0)
+	_check("front bullet stopped for 8 stamina", shot.blocked and _player.health.current == 100.0
+			and absf(stamina.current - 82.0) < 0.2, stamina.current)
+	for setup: Array in [[50.0, true], [-50.0, true], [70.0, false], [-70.0, false], [180.0, false]]:
+		await _sword_range(20.0)
+		_step(NONE, BLOCK)
+		shot = _bullet(setup[0])
+		_check("bullet from %d degrees -> %s" % [setup[0], "blocked" if setup[1] else "hurts"],
+				shot.blocked == bool(setup[1]) and (_player.health.current == 100.0) == bool(setup[1]), _player.health.current)
+
+	# Real rifle fire rate against a held block.
+	await _sword_range(20.0)
+	var breaks: Array[int] = []
+	_player.weapons.block_broken.connect(func() -> void: breaks.append(_player.current_tick))
+	var ticks := 0
+	var stopped := 0
+	while _player.health.current == 100.0 and ticks < 300:
+		_step(NONE, BLOCK)
+		if ticks % 6 == 0:
+			stopped += int(_bullet(0.0).blocked)
+		ticks += 1
+	_check("accurate rifle fire breaks block in about 1.1 s", breaks.size() == 1 and ticks > 55 and ticks < 80,
+			"%.2f s, %d bullets stopped" % [ticks / 60.0, stopped])
+	while not _player.weapons.data.blocking and _player.current_tick < breaks[0] + 300:
+		_step(NONE, BLOCK)
+	ticks = _player.current_tick - breaks[0]
+	_check("broken block returns after about 1.8 s", absf(ticks - 108) < 6, "%.2f s" % (ticks / 60.0))
+	_steps(330, NONE)
+	_check("stamina refills", _player.stamina.current == 100.0, _player.stamina.current)
+
+	await _sword_range(20.0)
+	_steps(60, Vector2(0, -1), BLOCK)
+	_check("blocking slows running to 60%", absf(_speed() - 4.8) < 0.01, _speed())
+	_steps(20, Vector2(0, -1))
+	_check("full speed returns after", absf(_speed() - 8.0) < 0.01, _speed())
+	_steps(3, NONE, BLOCK | ATTACK)
+	_check("no attacking while blocking", _player.weapons.data.swing_tick == 0, _player.weapons.data.swing_tick)
+	_step(NONE, SWAP)
+	_steps(40, NONE, BLOCK)
+	_check("rifle kit cannot block", not _player.weapons.data.blocking, _player.weapons.kit_name())
+
+	# Restoring all saved state must replay the same.
+	await _sword_range(2.5)
+	_steps(5, NONE, BLOCK)
+	var move := _player.motor.data.copy()
+	var weapon := _player.weapons.data.copy()
+	var saved := Vector2(_player.stamina.current, _player.stamina.regen_delay_ticks)
+	var ends: Array[Array] = []
+	for run: int in 2:
+		_player.motor.restore(move)
+		_player.weapons.data = weapon.copy()
+		_player.stamina.current = saved.x
+		_player.stamina.regen_delay_ticks = int(saved.y)
+		_dummy().health.reset(100.0)
+		_steps(20, FORWARD, BLOCK)
+		_steps(50, NONE, ATTACK)
+		_steps(40, Vector2(1, 0), BLOCK)
+		ends.append([_player.global_position, _player.stamina.current, _dummy().health.current, _player.weapons.data.swing_tick])
+	_check("replay from saved state matches", ends[0] == ends[1], ends[0])
+
+
+func _shooter() -> void:
+	await _sword_range(15.0)
+	var shooter := await _add_shooter(Vector3(0, 0.01, 12))
+	_dummy().queue_free()
+	var first := -1
+	for i: int in 180:
+		shooter.simulate_tick()
+		_step(NONE)
+		if first < 0 and _player.health.current < 100.0:
+			first = i
+		if not _player.health.is_alive():
+			break
+	_check("shooter waits 0.5 s, then kills an idle player", first >= 30 and not _player.health.is_alive(), "first hit at %.2f s" % (first / 60.0))
+
+	_player.respawn()
+	for i: int in 100:
+		shooter.simulate_tick()
+		_step(NONE, BLOCK, PI)
+	_check("blocking towards it takes no damage", _player.health.current == 100.0 and _player.stamina.current < 90.0,
+			"%.0f stamina left" % _player.stamina.current)
+	shooter.toggle()
+	var stamina := _player.stamina.current
+	for i: int in 200:
+		shooter.simulate_tick()
+		_step(NONE)
+	_check("can be switched off", _player.health.current == 100.0 and _player.stamina.current > stamina, _player.health.current)
+	shooter.toggle()
+
+	# Out of range, and behind a wall.
+	for setup: Array in [["out of range", Vector3(0, 0.01, 30), 0.0], ["behind a wall", Vector3(0, 0.01, 12), 1.0]]:
+		var walls: Array[GrayboxBlock] = []
+		if setup[2] > 0.0:
+			walls.append(_box(Vector3(0, 0, 6), Vector3(8, 4, 1)))
+		await _sword_range(15.0, walls)
+		shooter = await _add_shooter(setup[1])
+		for i: int in 200:
+			shooter.simulate_tick()
+			_step(NONE)
+		_check("does not shoot when %s" % setup[0], _player.health.current == 100.0, _player.health.current)
+
+	await _load_map("res://world/arena.tscn", Vector3(0, 0.02, 29))
+	var placed := _world.get_node(^"ArenaTargets/Shooting") as ShootingDummy
+	_check("arena shooter does not see the spawn", placed._find_target() == null, placed.global_position)
+	_player.motor.teleport(Vector3(19.5, 0.02, -2))
+	await physics_frame
+	await physics_frame
+	_check("arena shooter covers the lane", placed._find_target() == _player, _player.global_position)
+
+
+## Two real players: a perfect-aim gunner who stands still, and a sword player
+## who runs straight at them. Runs in real time because both can move.
+func _balance() -> void:
+	for setup: Array in [
+			["30 m open ground, no block", 30.0, false, false, false],
+			["30 m open ground, block held", 30.0, true, false, false],
+			["12 m, just as the reload starts", 12.0, false, true, true]]:
+		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200))], Vector3(0, 0.02, 0))
+		var gunner := _player
+		var charger := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
+		charger.position = Vector3(0, 0.02, -float(setup[1]))
+		_world.add_child(charger)
+		charger.set_physics_process(false)
+		_drive(charger, NONE, SWAP, PI)
+		for i: int in 25:
+			_drive(charger, NONE, 0, PI)
+			_drive(gunner, NONE, 0, 0.0)
+		if setup[3]:
+			gunner.weapons.data.ammo = 0
+		await physics_frame
+		await physics_frame
+		var ticks := 0
+		while gunner.health.is_alive() and charger.health.is_alive() and ticks < 480:
+			await physics_frame
+			var gap := gunner.global_position.distance_to(charger.global_position)
+			var buttons := 0
+			if gap < 2.6:
+				buttons = ATTACK
+			elif setup[2]:
+				buttons = BLOCK
+			_drive(charger, FORWARD if gap > 1.5 else NONE, buttons, PI)
+			var look := charger.global_position + Vector3.UP - gunner.motor.eye_position()
+			var recoil := gunner.weapons.data.recoil
+			_drive(gunner, NONE, ATTACK, atan2(-look.x, -look.z) - recoil.x,
+					atan2(look.y, Vector2(look.x, look.z).length()) - recoil.y)
+			ticks += 1
+		var sword_won := not gunner.health.is_alive()
+		_check("%s -> %s wins" % [setup[0], "sword" if setup[4] else "gun"], sword_won == bool(setup[4]) and ticks < 480,
+				"%.2f s, %.1f m apart, gunner %d hp, sword %d hp" % [ticks / 60.0,
+				gunner.global_position.distance_to(charger.global_position), gunner.health.current, charger.health.current])
+
+
+# --- Helpers ---
+
+func _sword_range(distance: float, extra: Array[GrayboxBlock] = []) -> void:
+	await _range(distance, extra)
+	_hits = []
+	_player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _hits.append(hit))
+	_step(NONE, SWAP)
+	_steps(20, NONE)
+
+
+func _add_shooter(at: Vector3) -> ShootingDummy:
+	var shooter := (load("res://world/shooting_dummy.tscn") as PackedScene).instantiate() as ShootingDummy
+	shooter.position = at
+	_world.add_child(shooter)
+	shooter.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	return shooter
+
+
+## One 18 damage bullet from 10 m away, at an angle from straight ahead.
+func _bullet(degrees: float) -> ShotResult:
+	var chest := _player.global_position + Vector3.UP * 1.2
+	var from := chest + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(degrees)) * 10.0
+	return Hitscan.fire(_dummy(), from, (chest - from).normalized(), 50.0, func(_distance: float) -> float: return 18.0)
+
+
+func _drive(player: Player, move: Vector2, buttons: int, yaw: float, pitch: float = 0.0) -> void:
+	var command := InputCommand.new()
+	command.tick = player.current_tick
+	command.move = move
+	command.buttons = buttons
+	command.yaw = yaw
+	command.pitch = pitch
+	player.simulate_tick(command)

@@ -1,0 +1,25 @@
+class_name SwordTuning
+extends Resource
+## Sword and block values. Edit sword.tres in the inspector, not this file.
+
+@export_group("Light attack")
+@export var damage: float = 40.0
+## Time from the start of one swing to the start of the next.
+@export var swing_time: float = 0.5
+## Delay before the blade can hit.
+@export var windup_time: float = 0.1
+## How long the blade can hit. Each target is hit once per swing.
+@export var active_time: float = 0.1
+## Size of the hit area in front of your eyes, in meters. Bigger is more forgiving.
+@export var reach: float = 2.5
+@export var hit_width: float = 1.8
+@export var hit_height: float = 1.6
+
+@export_group("Block")
+## Total angle covered in front of you. 120 leaves your sides and back open.
+@export_range(0.0, 360.0) var block_arc_degrees: float = 120.0
+@export var stamina_per_second: float = 10.0
+@export var stamina_per_bullet: float = 8.0
+## Stamina needed to raise the block, so a broken block takes time to return.
+@export var stamina_to_raise: float = 20.0
+@export_range(0.0, 1.0) var block_speed_multiplier: float = 0.6

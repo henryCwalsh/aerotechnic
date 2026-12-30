@@ -39,15 +39,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"switch_map"):
 		var current := MAPS.find(get_tree().current_scene.scene_file_path)
 		get_tree().change_scene_to_file(MAPS[(current + 1) % MAPS.size()])
+	elif event.is_action_pressed(&"toggle_shooter"):
+		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
 
 
 ## Loads the saved .tres files again, so inspector edits apply without a restart.
 func _reload_tuning() -> void:
-	player.set_tuning(_saved("movement"), _saved("player"), _saved("rifle"))
+	player.set_tuning(_saved("movement"), _saved("player"), _saved("rifle"), _saved("sword"))
 	(player.get_node(^"PlayerView") as PlayerView).tuning = _saved("view")
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
+	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))
 	print("Tuning reloaded")
 
 

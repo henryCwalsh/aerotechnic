@@ -16,6 +16,13 @@
 [ext_resource type="AudioStream" path="res://audio/reload_start.wav" id="14"]
 [ext_resource type="AudioStream" path="res://audio/reload_end.wav" id="15"]
 [ext_resource type="AudioStream" path="res://audio/swap.wav" id="16"]
+[ext_resource type="Resource" path="res://tuning/sword.tres" id="17"]
+[ext_resource type="Script" path="res://components/stamina_component.gd" id="18"]
+[ext_resource type="AudioStream" path="res://audio/swing.wav" id="19"]
+[ext_resource type="AudioStream" path="res://audio/sword_hit.wav" id="20"]
+[ext_resource type="AudioStream" path="res://audio/block.wav" id="21"]
+[ext_resource type="AudioStream" path="res://audio/block_break.wav" id="22"]
+[ext_resource type="AudioStream" path="res://audio/hurt.wav" id="23"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -66,9 +73,13 @@ script = ExtResource("3")
 [node name="Health" type="Node" parent="."]
 script = ExtResource("8")
 
+[node name="Stamina" type="Node" parent="."]
+script = ExtResource("18")
+
 [node name="Weapons" type="Node" parent="."]
 script = ExtResource("9")
 rifle_tuning = ExtResource("7")
+sword_tuning = ExtResource("17")
 
 [node name="PlayerView" type="Node3D" parent="."]
 script = ExtResource("4")
@@ -146,3 +157,28 @@ max_polyphony = 1
 stream = ExtResource("16")
 volume_db = -12.0
 max_polyphony = 1
+
+[node name="Swing" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("19")
+volume_db = -10.0
+max_polyphony = 2
+
+[node name="SwordHit" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("20")
+volume_db = -5.0
+max_polyphony = 2
+
+[node name="Block" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("21")
+volume_db = -8.0
+max_polyphony = 4
+
+[node name="BlockBreak" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("22")
+volume_db = -4.0
+max_polyphony = 1
+
+[node name="Hurt" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView"]
+stream = ExtResource("23")
+volume_db = -6.0
+max_polyphony = 3
