@@ -75,7 +75,7 @@ func _draw() -> void:
 	if crosshair <= 0.0:
 		pass
 	elif kit == WeaponHolder.Kit.GUN and player.abilities.mobility.shotgun:
-		_draw_pellet_circle(center)
+		_draw_pellet_circle(center, crosshair)
 	elif kit in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.LAUNCHER, WeaponHolder.Kit.SNIPER]:
 		var gap := LAUNCHER_GAP if kit == WeaponHolder.Kit.LAUNCHER else maxf(3.0, _gap)
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
@@ -89,6 +89,9 @@ func _draw() -> void:
 			_draw_grapple_ring(center)
 		else:
 			_draw_bow_ring(center)
+	if crosshair < 1.0 and kit == WeaponHolder.Kit.GUN and player.abilities.mobility.shotgun:
+		# On the glass, so you see how wide the pellets go.
+		draw_arc(center, _gap, 0.0, TAU, 64, Color(0.02, 0.02, 0.02, 0.85 * (1.0 - crosshair)), 1.6, true)
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * (22.0 if _hit_head else 17.0), _hit_color)
@@ -111,15 +114,17 @@ func _draw_bow_ring(center: Vector2) -> void:
 
 
 ## As wide as the pellets really spread, broken at the top, bottom and sides.
-func _draw_pellet_circle(center: Vector2) -> void:
-	draw_circle(center, 3.0, OUTLINE)
-	draw_circle(center, 1.7, Color.WHITE)
+func _draw_pellet_circle(center: Vector2, share: float) -> void:
+	var dark := Color(OUTLINE, OUTLINE.a * share)
+	var light := Color(1, 1, 1, share)
+	draw_circle(center, 3.0, dark)
+	draw_circle(center, 1.7, light)
 	for i: int in 4:
 		var from := TAU * i / 4.0 + ARC_GAP
 		var to := TAU * (i + 1) / 4.0 - ARC_GAP
 		var step := 1.0 / maxf(_gap, 1.0)
-		draw_arc(center, _gap, from - step, to + step, 24, OUTLINE, 4.5, true)
-		draw_arc(center, _gap, from, to, 24, Color.WHITE, 2.2, true)
+		draw_arc(center, _gap, from - step, to + step, 24, dark, 4.5, true)
+		draw_arc(center, _gap, from, to, 24, light, 2.2, true)
 
 
 ## Close in a little and turn red when an enemy is in reach.

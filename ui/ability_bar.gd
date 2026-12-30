@@ -19,6 +19,9 @@ const ICONS: Dictionary[String, Array] = {
 		Vector2(-0.6, -0.5), Vector2(0, -0.75)]],
 	"Push shot": [[Vector2(-0.7, 0), Vector2(0.15, 0)], [Vector2(-0.35, -0.35), Vector2(-0.7, 0), Vector2(-0.35, 0.35)],
 		[Vector2(0.35, -0.3), Vector2(0.7, -0.55)], [Vector2(0.4, 0), Vector2(0.8, 0)], [Vector2(0.35, 0.3), Vector2(0.7, 0.55)]],
+	"Scope": [[Vector2(-0.6, 0), Vector2(-0.42, -0.42), Vector2(0, -0.6), Vector2(0.42, -0.42), Vector2(0.6, 0), Vector2(0.42, 0.42),
+		Vector2(0, 0.6), Vector2(-0.42, 0.42), Vector2(-0.6, 0)], [Vector2(-0.85, 0), Vector2(-0.25, 0)], [Vector2(0.25, 0), Vector2(0.85, 0)],
+		[Vector2(0, -0.85), Vector2(0, -0.25)], [Vector2(0, 0.25), Vector2(0, 0.85)]],
 	"Satchel": [[Vector2(-0.7, -0.15), Vector2(0.7, -0.15), Vector2(0.7, 0.65), Vector2(-0.7, 0.65), Vector2(-0.7, -0.15)],
 		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
 	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
@@ -85,6 +88,9 @@ func read() -> Array[Status]:
 		var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
 		list.append(Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,
 				loaded and weapon.fire_cooldown_ticks == 0, false))
+		if weapon.push_used:
+			var scope := Status.new("Scope", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
+			list[-1] = scope
 	elif weapon.kit == WeaponHolder.Kit.GUN:
 		list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
 		list.append(Status.new("Hover", &"jump", data.fuel / abilities.gun_tuning.fuel_time,

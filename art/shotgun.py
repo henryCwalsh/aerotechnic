@@ -13,6 +13,7 @@ from gun_parts import *
 BORE_Z = 0.0850
 TUBE_Z = 0.0565
 FRONT = 0.165
+SCOPE_Z = 0.1400
 
 
 def shell(y, x, z, axis="Y", way=1):
@@ -33,6 +34,43 @@ def standing_shell(x, y, z):
         part.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(90), 4, "X"))
         out.append(part)
     return out
+
+
+def scope():
+    """Short and wide, on a rail on the receiver. SCOPE_Z is the middle; the eye
+    goes to its back end."""
+    at = (0, SCOPE_Z)
+    rail = section("Rail", "receiver", [
+        (-0.0085, 0.0990), (0.0085, 0.0990), (0.0085, 0.1030), (0.0108, 0.1052), (0.0092, 0.1078, 0.001),
+        (-0.0092, 0.1078, 0.001), (-0.0108, 0.1052), (-0.0085, 0.1030)], -0.026, 0.150)
+    rail = cut(rail, *[prism("t", "receiver", rect(-0.018 + i * 0.0100, -0.0128 + i * 0.0100, 0.1056, 0.12), -0.02, 0.02) for i in range(17)])
+    parts = [finish(rail, 0.0005, 2)]
+    hull = turned("Tube", "receiver", [
+        (-0.0620, 0.0182), (-0.0602, 0.0198), (-0.0310, 0.0198), (-0.0285, 0.0190), (-0.0120, 0.0180), (0.0040, 0.0140), (0.0460, 0.0140),
+        (0.0490, 0.0162), (0.0790, 0.0162), (0.0820, 0.0140), (0.1180, 0.0140), (0.1360, 0.0205), (0.1400, 0.0214), (0.1720, 0.0214), (0.1738, 0.0203)], at, sides=72)
+    hull = cut(hull, turned("t", "receiver", [(-0.07, 0.0170), (-0.0510, 0.0162)], at, sides=56),
+               turned("t", "receiver", [(0.1560, 0.0184), (0.18, 0.0190)], at, sides=56))
+    parts.append(finish(hull, 0.0007, 2))
+    for i in range(26):
+        a = i / 26 * math.tau
+        rib = prism("Zoom", "rubber", rect(-0.0265, -0.0170, -0.0010, 0.0010, 0.0004), -0.0012, 0.0012)
+        rib.data.transform(Matrix.Translation((0.0190 * math.cos(a), 0, SCOPE_Z + 0.0190 * math.sin(a))) @ Matrix.Rotation(-a, 4, "Y"))
+        parts.append(finish(rib, 0.0003, 1))
+    knob = [(0.0140, 0.0096), (0.0205, 0.0096), (0.0210, 0.0112), (0.0290, 0.0112), (0.0302, 0.0102)]
+    top = turned("Turret", "receiver", [(SCOPE_Z + p, r) for p, r in knob], sides=36)
+    parts.append(finish(stand_up(top, 0.0, 0.0640), 0.0006, 2))
+    parts.append(finish(turned("Turret", "receiver", knob, (0.0640, SCOPE_Z), "X", 36), 0.0006, 2))
+    for y in (0.0140, 0.0900):
+        ring = section("Ring", "receiver", [
+            (-0.0135, 0.1010, 0.002), (0.0135, 0.1010, 0.002), (0.0135, 0.1090, 0.002), (0.0105, 0.1150, 0.003), (0.0180, 0.1300, 0.004),
+            (0.0180, SCOPE_Z + 0.0060, 0.003), (0.0105, SCOPE_Z + 0.0168, 0.005), (-0.0105, SCOPE_Z + 0.0168, 0.005), (-0.0180, SCOPE_Z + 0.0060, 0.003),
+            (-0.0180, 0.1300, 0.004), (-0.0105, 0.1150, 0.003), (-0.0135, 0.1090, 0.002)], y, y + 0.020)
+        parts.append(finish(cut(ring, turned("t", "receiver", [(y - 0.01, 0.0139), (y + 0.04, 0.0139)], at, sides=48)), 0.0008, 2))
+        for side in (1, -1):
+            parts.append(screw(side * 0.0134, y + 0.010, 0.1050, 0.0032, side))
+    parts.append(finish(turned("Eyepiece", "glass", [(-0.0535, 0.0165), (-0.0515, 0.0165)], at, sides=48), 0))
+    parts.append(finish(turned("Front", "glass", [(0.1580, 0.0186), (0.1600, 0.0186)], at, sides=48), 0))
+    return parts
 
 
 def body():
@@ -90,11 +128,10 @@ def body():
     parts.append(finish(clamp, 0.0010))
     for side in (1, -1):
         parts.append(screw(side * 0.0135, 0.510, 0.0700, 0.0030, side))
-    # Sights: a bright bead in front, a low notch behind.
+    # A bright bead in front, and the scope behind.
     parts.append(finish(section("Ramp", "steel", [(-0.0042, 0.096), (0.0042, 0.096), (0.0026, 0.1080), (-0.0026, 0.1080)], 0.574, 0.598), 0.0006, 2))
     parts.append(finish(turned("Bead", "bead", [(0.5760, 0.0010), (0.5765, 0.0024), (0.5930, 0.0024), (0.5940, 0.0010)], (0, 0.1095), sides=24), 0))
-    notch = section("Notch", "steel", [(-0.0110, 0.0995), (0.0110, 0.0995), (0.0100, 0.1110, 0.002), (-0.0100, 0.1110, 0.002)], -0.018, -0.006)
-    parts.append(finish(cut(notch, section("t", "steel", [(-0.0022, 0.1050), (0.0022, 0.1050), (0.0030, 0.12), (-0.0030, 0.12)], -0.03, 0.01)), 0.0006, 2))
+    parts += scope()
 
     # Side saddle with spare shells, on the side you see.
     parts.append(finish(prism("Saddle", "polymer", rect(-0.030, 0.112, 0.0480, 0.0790, 0.004), -0.0262, -0.0215), 0.0010))

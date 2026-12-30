@@ -32,7 +32,7 @@ const ALL: Array[Dictionary] = [
 	{
 		"name": "Junkrat", "loadout": 1, "kit": WeaponHolder.Kit.GUN, "take": 0,
 		"about": "Shotgun, sniper rifle, satchels",
-		"moves": [[&"fire", "Shoot"], [&"block", "Push shot or scope"], [&"swap_kit", "Throw or blow up satchel"],
+		"moves": [[&"fire", "Shoot"], [&"block", "Push shot, then scope"], [&"swap_kit", "Throw or blow up satchel"],
 			[&"swap_kit_satchel", "Swap to the sniper rifle"]],
 		"picture": "res://ui/class_pictures/junkrat.png",
 	},

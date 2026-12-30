@@ -29,6 +29,11 @@ var recoil_kept: Vector2 = Vector2.ZERO
 var shot_spread: float = 0.0
 ## 1 when looking through the sight.
 var aim: float = 0.0
+## The push shot works once per reload of the shotgun. After it, the same
+## button scopes in.
+var push_used: bool = false
+## A Shotgun.Click: what the button that is down right now is for.
+var push_click: int = 0
 ## A click that came just before the rifle was ready.
 var fire_buffer_ticks: int = 0
 
@@ -71,6 +76,8 @@ func copy() -> WeaponData:
 	other.recoil_kept = recoil_kept
 	other.shot_spread = shot_spread
 	other.aim = aim
+	other.push_used = push_used
+	other.push_click = push_click
 	other.fire_buffer_ticks = fire_buffer_ticks
 	other.facing_yaw = facing_yaw
 	other.facing_pitch = facing_pitch

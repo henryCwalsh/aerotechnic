@@ -45,7 +45,7 @@ func _aim_down() -> void:
 	_step(NONE, SWAP)
 	_steps(60, NONE)
 	_steps(30, NONE, AIM | RIGHT)
-	_check("the shotgun does not aim or lean", _data().aim == 0.0 and _move().lean == 0.0, _data().aim)
+	_check("the shotgun does not lean, or aim before its push shot", _data().aim == 0.0 and _move().lean == 0.0, _data().aim)
 
 
 func _lean() -> void:

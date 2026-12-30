@@ -2,7 +2,7 @@ class_name PlayerView
 extends Node3D
 ## First-person camera. Reads the simulation and never changes it.
 
-## How far the sniper rifle is up when the picture through the scope takes over.
+## How far a gun with a scope is up when the picture through the scope takes over.
 const SCOPE_FROM: float = 0.6
 
 @export var tuning: ViewTuning
@@ -78,11 +78,14 @@ func _choose_sight() -> void:
 	if weapons.data.kit == WeaponHolder.Kit.SNIPER:
 		_sight_view = weapons.sniper_tuning.scope_field_of_view
 		_sight_sensitivity = weapons.sniper_tuning.scope_sensitivity
+	elif weapons.rifle is Shotgun:
+		_sight_view = weapons.shotgun_tuning.scope_field_of_view
+		_sight_sensitivity = weapons.shotgun_tuning.scope_sensitivity
 
 
-## True when the eye is right behind the scope, so the rifle itself is not seen.
+## True when the eye is right behind the scope, so the gun itself is not seen.
 func in_scope() -> bool:
-	return not is_remote and aim > SCOPE_FROM and _weapon.sniper.shown
+	return not is_remote and aim > SCOPE_FROM and _weapon.has_scope()
 
 
 ## Moves the eyes up or down with a gentle start and stop, without overshooting.

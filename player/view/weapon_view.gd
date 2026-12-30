@@ -11,6 +11,9 @@ const RELOAD_TURN: Vector3 = Vector3(12.0, 8.0, -20.0)
 ## and how far from the eye it is held.
 const SIGHT: Vector3 = Vector3(0.0, 0.144, -0.052)
 const EYE_RELIEF: float = 0.21
+## The back of the shotgun's scope, see SCOPE_Z in art/shotgun.py.
+const SHOTGUN_SCOPE: Vector3 = Vector3(0.0, 0.140, 0.062)
+const SCOPE_RELIEF: float = 0.055
 ## Where empty cases leave the rifle.
 const PORT: Vector3 = Vector3(0.024, 0.069, -0.087)
 const RIGHT_GRIP: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
@@ -92,10 +95,24 @@ func _process(delta: float) -> void:
 		_pose_bow(data, delta)
 
 
+## In the hands right now, even if the scope hides it.
+func holds_shotgun() -> bool:
+	return (_player.weapons.data.kit == WeaponHolder.Kit.GUN and _player.weapons.rifle is Shotgun
+			and not _sword.visible)
+
+
+func has_scope() -> bool:
+	return sniper.shown or holds_shotgun()
+
+
 ## Brings the sight in front of the eye. Fully up, the rifle points exactly where
 ## bullets go: it still bobs and kicks back, but does not turn.
 func _look_through_sight(share: float) -> void:
-	var at := SniperView.AT_EYE if sniper.shown else Vector3(0.0, 0.0, -EYE_RELIEF) - SIGHT
+	var at := Vector3(0.0, 0.0, -EYE_RELIEF) - SIGHT
+	if sniper.shown:
+		at = SniperView.AT_EYE
+	elif holds_shotgun():
+		at = Vector3(0.0, 0.0, -SCOPE_RELIEF) - SHOTGUN_SCOPE
 	at += motion.offset * Vector3(0.12, 0.12, 0.3) + Vector3(0.0, 0.0015, 0.022) * _kick
 	# A little sideways and tilted on the way up, like a shoulder coming in.
 	var between := sin(share * PI)

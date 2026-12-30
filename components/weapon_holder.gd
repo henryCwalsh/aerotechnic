@@ -261,6 +261,8 @@ func carry_shotgun(wanted: bool) -> void:
 	data.recoil = Vector2.ZERO
 	data.recoil_kept = Vector2.ZERO
 	data.shot_spread = 0.0
+	data.push_used = false
+	data.push_click = Shotgun.Click.NONE
 
 
 ## Only the weapon itself, without touching its state.
