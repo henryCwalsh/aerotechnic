@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/body.glb" id="1"]
+[ext_resource type="Material" path="res://models/materials/body_armor.tres" id="armor"]
+[ext_resource type="Material" path="res://models/materials/body_cloth.tres" id="cloth"]
+[ext_resource type="Material" path="res://models/materials/body_plate.tres" id="plate"]
+[ext_resource type="Material" path="res://models/materials/body_sole.tres" id="sole"]
+[ext_resource type="Material" path="res://models/materials/body_strap.tres" id="strap"]
+[ext_resource type="Material" path="res://models/materials/body_visor.tres" id="visor"]
+
+[node name="BodyModel" instance=ExtResource("1")]
+
+[node name="Foot" parent="." index="0"]
+surface_material_override/0 = ExtResource("strap")
+surface_material_override/1 = ExtResource("sole")
+
+[node name="Head" parent="." index="1"]
+surface_material_override/0 = ExtResource("strap")
+surface_material_override/1 = ExtResource("plate")
+surface_material_override/2 = ExtResource("visor")
+surface_material_override/3 = ExtResource("armor")
+
+[node name="Pelvis" parent="." index="2"]
+surface_material_override/0 = ExtResource("cloth")
+surface_material_override/1 = ExtResource("strap")
+
+[node name="Shin" parent="." index="3"]
+surface_material_override/0 = ExtResource("cloth")
+surface_material_override/1 = ExtResource("plate")
+
+[node name="Thigh" parent="." index="4"]
+surface_material_override/0 = ExtResource("cloth")
+surface_material_override/1 = ExtResource("strap")
+
+[node name="Torso" parent="." index="5"]
+surface_material_override/0 = ExtResource("cloth")
+surface_material_override/1 = ExtResource("armor")
+surface_material_override/2 = ExtResource("plate")
+surface_material_override/3 = ExtResource("strap")
+
+[node name="UpperArm" parent="." index="6"]
+surface_material_override/0 = ExtResource("cloth")
+surface_material_override/1 = ExtResource("plate")

@@ -229,14 +229,16 @@ def save_gun(name, objects):
     write_scene(name, objects)
 
 
-def write_scene(name, objects):
-    """Gives every part its game material from models/materials/gun_<name>.tres."""
+def write_scene(name, objects, prefix="gun_", layer=2):
+    """Gives every part its game material from models/materials. Layer 2 is held
+    in front of your own eyes, layer 1 stands in the world."""
     used = sorted({m.name for o in objects for m in o.data.materials})
     lines = ["[gd_scene format=3]", "", f'[ext_resource type="PackedScene" path="res://models/{name}.glb" id="1"]']
-    lines += [f'[ext_resource type="Material" path="res://models/materials/gun_{m}.tres" id="{m}"]' for m in used]
+    lines += [f'[ext_resource type="Material" path="res://models/materials/{prefix}{m}.tres" id="{m}"]' for m in used]
     lines += ["", f'[node name="{name.capitalize()}Model" instance=ExtResource("1")]']
     for i, obj in enumerate(sorted(objects, key=lambda o: o.name)):
-        lines += ["", f'[node name="{obj.name}" parent="." index="{i}"]', "layers = 2", "cast_shadow = 0"]
+        lines += ["", f'[node name="{obj.name}" parent="." index="{i}"]']
+        lines += ["layers = 2", "cast_shadow = 0"] if layer == 2 else []
         lines += [f'surface_material_override/{k} = ExtResource("{m.name}")' for k, m in enumerate(obj.data.materials)]
     with open(os.path.join(ROOT, "models", name + ".tscn"), "w", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
