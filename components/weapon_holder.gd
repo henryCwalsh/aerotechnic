@@ -279,6 +279,8 @@ func _allow_any(mobility: MobilityClass) -> void:
 		_allowed_kits.append(Kit.SWORD)
 	_second_kit = _allowed_kits[1 % _allowed_kits.size()]
 	_put_away_others()
+	if data.previous_kit == data.kit:
+		data.previous_kit = _allowed_kits[0]  # Or the swap key would do nothing.
 
 
 func allowed_kits() -> Array[int]:

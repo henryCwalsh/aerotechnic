@@ -1,7 +1,7 @@
 class_name Classes
 ## The classes a player can choose, and the choice made on this computer.
 ## To add one: make its MobilityClass in the classes folder, list it in
-## LOADOUTS, add a line to ALL, and make its picture with art/class_pictures.gd.
+## LOADOUTS and LOADOUT_ACTIONS, add a line to ALL, and make its picture with art/class_pictures.gd.
 ## The bow and the launcher still work but are left out of ALL for now.
 
 ## What a class can do, by WeaponData.loadout. The order is sent over the
