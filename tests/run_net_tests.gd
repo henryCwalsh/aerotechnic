@@ -24,7 +24,7 @@ var _logs: Array[String] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netsword": _sword, "netshotgun": _shotgun,
+	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun,
 		"netbad": _bad, "netdrop": _drop, "netmany": _many}
 
 
@@ -319,6 +319,44 @@ func _guns() -> void:
 	there = await _ask(id)
 	_check("client blinks", _bench.seen.get("%d:blinked" % id, 0) == 1 and there.corrections <= 1,
 			"%s, %d corrections" % [_bench.seen, there.corrections])
+	await _finish()
+
+
+## Aiming and leaning, and hitting a head that sticks out from the body.
+func _lean() -> void:
+	const AIM: int = InputCommand.Action.BLOCK
+	const RIGHT: int = InputCommand.Action.LEAN_RIGHT
+	await _start(47920, ["Ann"])
+	var id := _client()
+	_find_lane()
+	var near := _lane
+	var far := _lane + Vector3(10, 0, 0)
+	await _set_up({1: far, id: near}, {1: GUN, id: GUN})
+	_bench.order({"yaw": PI / 2, "hold": RIGHT})
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "hold": AIM | RIGHT})
+	await _wait(0.8)
+	var there := await _ask(id)
+	_check("the host sees a client aim and lean", _who(id).weapons.data.aim == 1.0 and _who(id).motor.data.lean == 1.0, _who(id).motor.data.lean)
+	_check("the client sees the host lean", there.shown[1].lean == 1.0 and there.shown[1].aim == 0.0, there.shown[1].lean)
+	_check("without corrections", there.corrections <= 1, there.corrections)
+
+	# Just outside where an upright player could be hit. Each leans to their own right.
+	var head := func(who: int) -> Vector3:
+		var data := _who(who).motor.data
+		return data.position + Vector3(0, 1.58, 0) + (_who(who).motor.lean_offset() * 1.35)
+	_bench.order.rpc_id(id, {"at": head.call(1), "hold": AIM | RIGHT | FIRE, "steady": true})
+	await _wait(0.4)
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "hold": RIGHT})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("a client hits the host's leaning head", there.heads >= 2 and _who(1).health.current < 60.0,
+			"%d heads, health %.0f" % [there.heads, _who(1).health.current])
+	_bench.order({"at": head.call(id), "hold": AIM | RIGHT | FIRE, "steady": true})
+	await _wait(0.4)
+	_bench.order({})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("the host hits a client's leaning head", there.shown[id].health < 60.0, there.shown[id].health)
 	await _finish()
 
 

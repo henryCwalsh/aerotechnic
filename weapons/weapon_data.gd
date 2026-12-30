@@ -19,12 +19,20 @@ var burst_shots: int = 0
 var total_shots: int = 0
 ## Radians added to the look angles. x = yaw, y = pitch.
 var recoil: Vector2 = Vector2.ZERO
+## The part of recoil the player already pulled back with the mouse. The aim
+## settles to this and not further, or it would sink below the target.
+var recoil_kept: Vector2 = Vector2.ZERO
 ## Extra spread from recent shots, in degrees.
 var shot_spread: float = 0.0
+## 1 when looking through the sight.
+var aim: float = 0.0
+## A click that came just before the rifle was ready.
+var fire_buffer_ticks: int = 0
 
 
 ## Look yaw last tick. Block only covers the front.
 var facing_yaw: float = 0.0
+var facing_pitch: float = 0.0
 var blocking: bool = false
 ## 0 when idle, otherwise counts up from 1 through the swing.
 var swing_tick: int = 0
@@ -55,8 +63,12 @@ func copy() -> WeaponData:
 	other.burst_shots = burst_shots
 	other.total_shots = total_shots
 	other.recoil = recoil
+	other.recoil_kept = recoil_kept
 	other.shot_spread = shot_spread
+	other.aim = aim
+	other.fire_buffer_ticks = fire_buffer_ticks
 	other.facing_yaw = facing_yaw
+	other.facing_pitch = facing_pitch
 	other.blocking = blocking
 	other.swing_tick = swing_tick
 	other.swing_hits = swing_hits.duplicate()

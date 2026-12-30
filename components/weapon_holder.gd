@@ -72,10 +72,11 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
 func simulate(command: InputCommand) -> void:
 	_pressed = command.buttons & ~data.previous_buttons
 	data.previous_buttons = command.buttons
-	data.facing_yaw = command.yaw
+	_keep_countered_recoil(command)
 	rifle.cool_down(data)
 	bow.cool_down(data)
 	launcher.cool_down(data)
+	RifleStance.update(self, command)
 	Projectiles.simulate(self)
 	var wanted := _wanted_kit()
 	if data.swap_ticks > 0:
@@ -95,6 +96,33 @@ func simulate(command: InputCommand) -> void:
 		motor.data.speed_scale = sword.tuning.block_speed_multiplier
 	elif data.draw_ticks > 0:
 		motor.data.speed_scale = bow.tuning.draw_speed_multiplier
+	elif data.kit == Kit.GUN:
+		motor.data.speed_scale = RifleStance.speed_multiplier(self)
+
+
+## True once a burst is over and part of its recoil will stay.
+func has_settled_recoil() -> bool:
+	return data.recoil_kept != Vector2.ZERO \
+			and data.ticks_since_shot > Ticks.from_seconds(rifle.tuning.recoil_recovery_delay)
+
+
+## Recoil that stays moves into the look angles, so it cannot pile up over
+## many bursts. PlayerInput adds it to the angles in the same tick, and the
+## view does not move.
+func settle_recoil(command: InputCommand) -> void:
+	if command.is_held(InputCommand.Action.SETTLE):
+		data.recoil -= data.recoil_kept
+		data.facing_yaw += data.recoil_kept.x
+		data.facing_pitch += data.recoil_kept.y
+		data.recoil_kept = Vector2.ZERO
+
+
+## Mouse movement against the recoil counts as pulling it back.
+func _keep_countered_recoil(command: InputCommand) -> void:
+	var turned := Vector2(angle_difference(data.facing_yaw, command.yaw), command.pitch - data.facing_pitch)
+	data.facing_yaw = command.yaw
+	data.facing_pitch = command.pitch
+	data.recoil_kept = (data.recoil_kept - turned).clamp(data.recoil.min(Vector2.ZERO), data.recoil.max(Vector2.ZERO))
 
 
 func was_pressed(action: InputCommand.Action) -> bool:
@@ -208,6 +236,7 @@ func carry_shotgun(wanted: bool) -> void:
 	data.reload_ticks = 0
 	data.fire_cooldown_ticks = 0
 	data.recoil = Vector2.ZERO
+	data.recoil_kept = Vector2.ZERO
 	data.shot_spread = 0.0
 
 

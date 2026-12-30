@@ -3,7 +3,7 @@ extends Control
 ## Choose a class. Opens after the start screen, then with Tab.
 ## Also shows the scores while in a game with others.
 
-const CARD: Vector2 = Vector2(300, 370)
+const CARD: Vector2 = Vector2(300, 440)
 const DIM: Color = Color(0.03, 0.04, 0.06, 0.82)
 const ACCENT: Color = Color(1.0, 0.92, 0.2)
 
@@ -139,7 +139,10 @@ func _new_card(index: int) -> Button:
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rows.add_child(line)
 		_text(line, move[1], 16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_text(line, AbilityBar.key_name(move[0]), 16).modulate = ACCENT
+		var keys := AbilityBar.key_name(move[0])
+		if move.size() > 2:
+			keys += ", " + AbilityBar.key_name(move[2])
+		_text(line, keys, 16).modulate = ACCENT
 	return card
 
 

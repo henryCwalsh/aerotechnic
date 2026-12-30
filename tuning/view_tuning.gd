@@ -6,6 +6,12 @@ extends Resource
 @export var mouse_degrees_per_count: float = 0.05
 ## Vertical field of view in degrees. 75 is about 107 horizontal at 16:9.
 @export_range(50.0, 110.0) var field_of_view: float = 75.0
+## While looking through the rifle's sight. Lower zooms in more.
+@export_range(20.0, 110.0) var aim_field_of_view: float = 54.0
+## 1 moves things under the crosshair as fast as without the zoom.
+@export_range(0.1, 2.0) var aim_sensitivity: float = 1.0
+## How far the view tips while leaning around a corner. Never moves the aim.
+@export var lean_roll_degrees: float = 11.0
 ## Extra field of view at fast_speed.
 @export var speed_fov_bonus: float = 6.0
 @export var run_speed_reference: float = 8.0

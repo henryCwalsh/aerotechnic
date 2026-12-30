@@ -160,7 +160,8 @@ func _gun_chaos() -> void:
 	for map: Array in [[ARENA, Vector2(26, 32), 9.0], ["res://world/movement_test_room.tscn", Vector2(40, 40), 7.0]]:
 		for test_seed: int in 5:
 			await _load_map(map[0], Vector3(0, 0.02, 29))
-			_chaos_run(map, test_seed, [JUMP, BLINK, FIRE], [CROUCH, JUMP])
+			_chaos_run(map, test_seed, [JUMP, BLINK, FIRE], [CROUCH, JUMP, InputCommand.Action.BLOCK,
+					InputCommand.Action.LEAN_LEFT, InputCommand.Action.LEAN_RIGHT])
 
 
 ## How often the shooting dummy hits a player who moves in different ways.

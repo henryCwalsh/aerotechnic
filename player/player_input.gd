@@ -11,6 +11,8 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"block": InputCommand.Action.BLOCK,
 	&"dash": InputCommand.Action.DASH,
 	&"grapple": InputCommand.Action.GRAPPLE,
+	&"lean_left": InputCommand.Action.LEAN_LEFT,
+	&"lean_right": InputCommand.Action.LEAN_RIGHT,
 }
 ## Classes with satchels: the Q key and the back button on the mouse throw
 ## one and set it off, and F swaps between the shotgun and the sword.
@@ -37,15 +39,24 @@ func _ready() -> void:
 	var back := InputEventMouseButton.new()
 	back.button_index = MOUSE_BUTTON_XBUTTON1
 	_add_action(&"satchel", back)
-	var swap := InputEventKey.new()
-	swap.physical_keycode = KEY_F
-	_add_action(&"swap_kit_satchel", swap)
+	_add_action(&"swap_kit_satchel", _key(KEY_F))
+	# Only the rifle leans, and Q and E do nothing else while holding it.
+	_add_action(&"lean_left", _key(KEY_Q))
+	_add_action(&"lean_right", _key(KEY_E))
 
 
 func use_satchel_keys(on: bool) -> void:
 	bindings = BINDINGS.duplicate()
 	if on:
 		bindings.merge(SATCHEL_BINDINGS, true)
+		bindings.erase(&"lean_left")  # Same key as the satchel, and there is no rifle.
+		bindings.erase(&"lean_right")
+
+
+static func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	return event
 
 
 static func _add_action(action: StringName, event: InputEvent) -> void:
@@ -76,9 +87,21 @@ func capture_mouse() -> void:
 	_ignored = ~0
 
 
+## Adds recoil that stays to the look angles. Returns the button that tells the
+## simulation about it, or 0. See WeaponHolder.settle_recoil().
+func take_over_recoil() -> int:
+	var weapons := (get_parent() as Player).weapons
+	if not weapons.has_settled_recoil():
+		return 0
+	yaw = wrapf(yaw + weapons.data.recoil_kept.x, -PI, PI)
+	pitch = clampf(pitch + weapons.data.recoil_kept.y, -MAX_PITCH, MAX_PITCH)
+	return InputCommand.Action.SETTLE
+
+
 func sample(tick: int) -> InputCommand:
 	var command := InputCommand.new()
 	command.tick = tick
+	var settle := take_over_recoil()
 	command.yaw = yaw
 	command.pitch = pitch
 	var held := 0
@@ -90,6 +113,7 @@ func sample(tick: int) -> InputCommand:
 		command.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 		command.buttons = (held | _tapped) & ~_ignored
 	_tapped = 0
+	command.buttons |= settle
 	# Pressed every other tick until the chosen class's weapon is in hand.
 	if tick % 2 == 0:
 		command.buttons |= Classes.button_for((get_parent() as Player).weapons.data)

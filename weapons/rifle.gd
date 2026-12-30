@@ -16,14 +16,19 @@ func cool_down(data: WeaponData) -> void:
 	if data.ticks_since_shot <= Ticks.from_seconds(tuning.recoil_recovery_delay):
 		return
 	data.burst_shots = 0
-	data.recoil = data.recoil.move_toward(
-			Vector2.ZERO, deg_to_rad(tuning.recoil_recovery_speed) * Ticks.DELTA)
+	# Quick at first, then gentle, so the sight does not stop with a jolt.
+	var left := data.recoil.distance_to(data.recoil_kept)
+	data.recoil = data.recoil.move_toward(data.recoil_kept, left * (1.0 - exp(-tuning.recoil_recovery_rate * Ticks.DELTA))
+			+ deg_to_rad(tuning.recoil_recovery_speed) * Ticks.DELTA)
 	data.shot_spread = move_toward(data.shot_spread, 0.0, tuning.spread_recovery_speed * Ticks.DELTA)
 
 
 ## Runs every tick while the rifle is held and ready.
 func tick(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
+	data.fire_buffer_ticks = maxi(0, data.fire_buffer_ticks - 1)
+	if holder.was_pressed(InputCommand.Action.FIRE):
+		data.fire_buffer_ticks = Ticks.from_seconds(tuning.fire_buffer_time) + 1
 	if data.reload_ticks > 0:
 		data.reload_ticks -= 1
 		if data.reload_ticks == 0:
@@ -36,7 +41,7 @@ func tick(holder: WeaponHolder, command: InputCommand) -> void:
 	if data.ammo == 0:
 		_start_reload(holder)
 		return
-	if command.is_held(InputCommand.Action.FIRE) and data.fire_cooldown_ticks == 0:
+	if (command.is_held(InputCommand.Action.FIRE) or data.fire_buffer_ticks > 0) and data.fire_cooldown_ticks == 0:
 		_fire(holder, command)
 
 
@@ -48,11 +53,12 @@ func spread(data: WeaponData, motor: MovementMotor) -> float:
 	if motor.data.state == MovementMotor.StateId.SLIDE:
 		moving *= motor.abilities.gun_tuning.slide_spread_share
 	total += moving
+	var in_air := 0.0
 	if not motor.data.grounded:
-		total += tuning.spread_air
+		in_air = tuning.spread_air * lerpf(1.0, tuning.aim_air_spread_multiplier, data.aim)
 	elif motor.data.state == MovementMotor.StateId.GROUND and motor.is_crouched():
 		total *= tuning.spread_crouch_multiplier
-	return total + data.shot_spread
+	return (total + data.shot_spread) * lerpf(1.0, tuning.aim_spread_multiplier, data.aim) + in_air
 
 
 func damage_at(distance: float) -> float:
@@ -68,6 +74,7 @@ func _start_reload(holder: WeaponHolder) -> void:
 func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
 	data.ammo -= 1
+	data.fire_buffer_ticks = 0
 	data.total_shots += 1
 	data.fire_cooldown_ticks = maxi(1, roundi(Ticks.RATE / tuning.shots_per_second))
 	data.ticks_since_shot = 0
@@ -77,6 +84,7 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	# The kick comes after the bullet, so the first shot goes exactly where you aim.
 	var kick := Vector2(
 			sin(data.burst_shots * 0.9) * tuning.recoil_side, tuning.recoil_up)
+	kick *= lerpf(1.0, tuning.aim_recoil_multiplier, data.aim)
 	data.recoil += Vector2(deg_to_rad(kick.x), deg_to_rad(kick.y))
 	data.recoil.y = minf(data.recoil.y, deg_to_rad(tuning.recoil_max_up))
 	data.burst_shots += 1

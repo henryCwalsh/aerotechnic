@@ -43,7 +43,8 @@ func _process(delta: float) -> void:
 	var move := _player.motor.data
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
-			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch)
+			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch,
+			MovementMotor.eased_lean(lerpf(_player.previous_lean, move.lean, share)))
 	_body.show_upper_arms(_arms.is_visible_in_tree())
 	_body.reach(_arms.right_elbow, _arms.left_elbow)
 	_label.position = Vector3(0, _body.height + 0.25, 0)

@@ -20,6 +20,17 @@ extends Resource
 @export var magazine_size: int = 24
 ## The window a sword player has to close in.
 @export var reload_time: float = 2.2
+## A click this long before the next bullet is ready still fires it.
+@export var fire_buffer_time: float = 0.1
+
+@export_group("Aiming")
+## Seconds to bring the sight up to the eye, and to take it down.
+@export var aim_time: float = 0.16
+@export_range(0.0, 1.0) var aim_speed_multiplier: float = 0.65
+## Multiplies the spread on the ground, and the extra spread in the air.
+@export_range(0.0, 1.0) var aim_spread_multiplier: float = 0.25
+@export_range(0.0, 1.0) var aim_air_spread_multiplier: float = 0.6
+@export_range(0.0, 1.0) var aim_recoil_multiplier: float = 0.75
 
 @export_group("Recoil")
 ## Upward kick per shot.
@@ -29,8 +40,10 @@ extends Resource
 @export var recoil_max_up: float = 5.0
 ## Pause after the last shot before aim settles back.
 @export var recoil_recovery_delay: float = 0.15
-## Degrees per second.
-@export var recoil_recovery_speed: float = 20.0
+## Share of the rest that settles per second. Higher is snappier.
+@export var recoil_recovery_rate: float = 13.0
+## Added to that, in degrees per second, so it also gets all the way there.
+@export var recoil_recovery_speed: float = 3.0
 
 @export_group("Spread")
 ## Half-angle of the cone shots land in. 1 degree is 35 cm at 20 m.

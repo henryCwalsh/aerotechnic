@@ -5,6 +5,7 @@
 [ext_resource type="Material" path="res://models/materials/gun_bright.tres" id="bright"]
 [ext_resource type="Material" path="res://models/materials/gun_copper.tres" id="copper"]
 [ext_resource type="Material" path="res://models/materials/gun_grip.tres" id="grip"]
+[ext_resource type="Material" path="res://models/materials/gun_lens.tres" id="lens"]
 [ext_resource type="Material" path="res://models/materials/gun_panel.tres" id="panel"]
 [ext_resource type="Material" path="res://models/materials/gun_polymer.tres" id="polymer"]
 [ext_resource type="Material" path="res://models/materials/gun_receiver.tres" id="receiver"]
@@ -29,14 +30,19 @@ cast_shadow = 0
 surface_material_override/0 = ExtResource("bright")
 surface_material_override/1 = ExtResource("steel")
 
-[node name="Magazine" parent="." index="2"]
+[node name="Lens" parent="." index="2"]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("lens")
+
+[node name="Magazine" parent="." index="3"]
 layers = 2
 cast_shadow = 0
 surface_material_override/0 = ExtResource("polymer")
 surface_material_override/1 = ExtResource("brass")
 surface_material_override/2 = ExtResource("copper")
 
-[node name="Trigger" parent="." index="3"]
+[node name="Trigger" parent="." index="4"]
 layers = 2
 cast_shadow = 0
 surface_material_override/0 = ExtResource("bright")

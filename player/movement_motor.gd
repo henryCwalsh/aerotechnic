@@ -16,6 +16,9 @@ var data: MoveData = MoveData.new()
 var abilities: AbilityHolder
 ## Wall hit during the latest move, or zero. Points away from the wall.
 var touched_wall: Vector3 = Vector3.ZERO
+## Where the head is hit while leaning, away from its place when upright. The
+## host moves it back in time together with the body.
+var hit_lean: Vector3 = Vector3.ZERO
 
 var _body: CharacterBody3D
 var _collider: CollisionShape3D
@@ -74,11 +77,13 @@ func restore(saved: MoveData) -> void:
 	data = saved.copy()
 	_body.global_position = data.position
 	set_body_height(data.body_height)
+	hit_lean = lean_offset()
 
 
 ## Moves the body so that others can already hit it there within this tick. The
 ## physics engine would otherwise wait for its next step. Leaves the state alone.
-func place_now(position: Vector3, height: float) -> void:
+func place_now(position: Vector3, height: float, lean: Vector3) -> void:
+	hit_lean = lean
 	var body := _body.get_rid()
 	var space := _body.get_world_3d().space
 	PhysicsServer3D.body_set_space(body, RID())
@@ -147,6 +152,11 @@ func set_body_height(height: float) -> void:
 	_collider.position.y = height * 0.5
 
 
+## The height bullets hit right now, which the host may have moved back in time.
+func body_height() -> float:
+	return _capsule.height
+
+
 func has_room(feet: Vector3, height: float) -> bool:
 	var probe := CapsuleShape3D.new()
 	# Slightly smaller, so touching the floor or a wall does not count as blocked.
@@ -160,7 +170,42 @@ func has_room(feet: Vector3, height: float) -> bool:
 
 
 func eye_position() -> Vector3:
+	return upright_eye_position() + lean_offset()
+
+
+func upright_eye_position() -> Vector3:
 	return _body.global_position + Vector3.UP * (data.body_height - tuning.eye_offset_from_top)
+
+
+func lean_offset() -> Vector3:
+	return lean_offset_at(data.lean, data.look_yaw)
+
+
+func lean_offset_at(lean: float, yaw: float) -> Vector3:
+	var share := eased_lean(lean)
+	return Basis(Vector3.UP, yaw) * Vector3(share * tuning.lean_distance, -share * share * tuning.lean_drop, 0.0)
+
+
+## Starts and stops gently.
+static func eased_lean(lean: float) -> float:
+	return signf(lean) * smoothstep(0.0, 1.0, absf(lean))
+
+
+## The opposite of eased_lean.
+static func lean_for(eased: float) -> float:
+	return signf(eased) * (0.5 - sin(asin(1.0 - 2.0 * minf(1.0, absf(eased))) / 3.0))
+
+
+## How much of the way a ball can go before it touches a wall, from 0 to 1.
+func free_share(from: Vector3, way: Vector3, radius: float) -> float:
+	var ball := SphereShape3D.new()
+	ball.radius = radius
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.transform = Transform3D(Basis.IDENTITY, from)
+	query.motion = way
+	query.collision_mask = WORLD_MASK
+	return _space().cast_motion(query)[0]
 
 
 func can_slide() -> bool:

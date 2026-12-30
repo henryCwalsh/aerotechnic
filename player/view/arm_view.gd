@@ -11,6 +11,9 @@ const LEFT_ELBOW: Vector3 = Vector3(-0.20, -0.55, -0.02)
 const RIGHT_ELBOW_UP: Vector3 = Vector3(0.34, -0.24, -0.02)
 const LEFT_ELBOW_UP: Vector3 = Vector3(-0.14, -0.34, 0.04)
 const FOREARM: float = 0.43
+## Tucked in while looking through the rifle's sight.
+const RIGHT_ELBOW_AIM: Vector3 = Vector3(0.17, -0.50, 0.06)
+const LEFT_ELBOW_AIM: Vector3 = Vector3(-0.14, -0.52, -0.08)
 ## Where the left hand points the harpoon launcher, and its elbow then.
 const AIMING: Transform3D = Transform3D(Basis.IDENTITY, Vector3(-0.17, -0.20, -0.44))
 const AIMING_ELBOW: Vector3 = Vector3(-0.25, -0.33, 0.0)
@@ -36,6 +39,7 @@ var _aiming: float = 0.0
 var _closed: float = 0.0
 
 @onready var _player: Player = owner
+@onready var _view: PlayerView = _player.get_node(^"PlayerView")
 @onready var _reload: ReloadMotion = ($"../WeaponView" as WeaponView).reload
 @onready var _closed_left: ArmPose = ReloadMotion.closed_hand(right_poses[&"rifle"])
 
@@ -80,7 +84,7 @@ func _process(delta: float) -> void:
 	var free := grip == &"katana" and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 	_aiming = lerpf(_aiming, 1.0 if free else 0.0, 1.0 - exp(-(26.0 if free else 11.0) * delta))
 	var aiming := smoothstep(0.0, 1.0, _aiming * (1.0 - _sword.left_arm_busy))
-	var right_bend := place_arm(_right, weapon.global_transform * right_poses[grip].hand, global_transform * RIGHT_ELBOW.lerp(RIGHT_ELBOW_UP, _sword.elbows_up))
+	var right_bend := place_arm(_right, weapon.global_transform * right_poses[grip].hand, global_transform * RIGHT_ELBOW.lerp(RIGHT_ELBOW_UP, _sword.elbows_up).lerp(RIGHT_ELBOW_AIM, _view.aim))
 	right_elbow = forearm_end(_right, right_bend)
 	var left := (left_weapon if left_weapon else weapon).global_transform * left_poses[grip].hand
 	if grip == &"rifle" and (_reload.closed > 0.0 or _closed > 0.0):
@@ -88,7 +92,7 @@ func _process(delta: float) -> void:
 		_closed = _reload.closed
 		_change_fingers(_left, left_poses[grip], _closed_left, _closed)
 	left = left.interpolate_with(global_transform * AIMING, aiming)
-	var left_from := LEFT_ELBOW.lerp(LEFT_ELBOW_UP, _sword.elbows_up).lerp(AIMING_ELBOW, aiming)
+	var left_from := LEFT_ELBOW.lerp(LEFT_ELBOW_UP, _sword.elbows_up).lerp(AIMING_ELBOW, aiming).lerp(LEFT_ELBOW_AIM, _view.aim)
 	var left_bend := place_arm(_left, left, global_transform * left_from)
 	left_elbow = forearm_end(_left, left_bend)
 	var wrist := _left.global_transform

@@ -10,6 +10,10 @@ var _height: float = 1.65
 var _height_speed: float = 0.0
 var _lean: float = 0.0
 var _dash: float = 0.0
+## Field of view without the zoom of the sight.
+var _wide: float = 75.0
+## 0 to 1, how far the eye is at the sight right now. Eased.
+var aim: float = 0.0
 
 @onready var _player: Player = get_parent()
 @onready var _camera: Camera3D = $Camera3D
@@ -20,18 +24,21 @@ var _dash: float = 0.0
 func _ready() -> void:
 	top_level = true
 	_camera.fov = tuning.field_of_view
+	_wide = _camera.fov
 
 
 func _process(delta: float) -> void:
 	var motor := _player.motor
-	_player.input.mouse_degrees_per_count = tuning.mouse_degrees_per_count
 	var blend := 1.0 - exp(-tuning.smoothing * delta)
 
 	var fraction := Engine.get_physics_interpolation_fraction()
+	aim = smoothstep(0.0, 1.0, lerpf(_player.previous_aim, _player.weapons.data.aim, fraction))
+	var lean := lerpf(_player.previous_lean, motor.data.lean, fraction)
 	var feet := _player.previous_position.lerp(_player.global_position, fraction)
 	_follow_height(motor.data.body_height - motor.tuning.eye_offset_from_top, delta)
 	_player.view_error *= exp(-12.0 * delta)
-	global_position = feet + Vector3.UP * (_height + _weapon.motion.dip * 1.2) + _player.view_error
+	global_position = feet + Vector3.UP * (_height + _weapon.motion.dip * 1.2) + _player.view_error \
+			+ motor.lean_offset_at(lean, _player.input.yaw)
 
 	# Look angles come straight from the mouse, so aiming has no added delay.
 	# Recoil is part of the simulation: shots go exactly where the camera points.
@@ -40,14 +47,19 @@ func _process(delta: float) -> void:
 	# Rolling turns the picture around the crosshair, so the aim stays put.
 	_lean = lerpf(_lean, _roll(), blend)
 	var cut := 0.0 if is_remote else deg_to_rad(tuning.slash_tilt_degrees) * _sword.tilt
-	rotation = Vector3(pitch, _player.input.yaw + recoil.x, _lean + cut)
+	var tip := -deg_to_rad(tuning.lean_roll_degrees) * MovementMotor.eased_lean(lean)
+	rotation = Vector3(pitch, _player.input.yaw + recoil.x, _lean + cut + tip)
 
 	var speed := MovementMotor.flatten(motor.data.velocity).length()
 	var fast := clampf(inverse_lerp(tuning.run_speed_reference, tuning.fast_speed_reference, speed), 0.0, 1.0)
 	var dashing := motor.data.state == MovementMotor.StateId.DASH
 	_dash = lerpf(_dash, 1.0 if dashing else 0.0, 1.0 - exp(-(22.0 if dashing else 7.0) * delta))
 	var wanted := tuning.field_of_view + fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus
-	_camera.fov = lerpf(_camera.fov, wanted, blend)
+	_wide = lerpf(_wide if aim > 0.0 else _camera.fov, wanted, blend)
+	_camera.fov = lerpf(_wide, tuning.aim_field_of_view, aim)
+	# The mouse slows down as much as the picture grows.
+	var zoom := tan(deg_to_rad(tuning.aim_field_of_view) * 0.5) / tan(deg_to_rad(tuning.field_of_view) * 0.5)
+	_player.input.mouse_degrees_per_count = tuning.mouse_degrees_per_count * lerpf(1.0, zoom * tuning.aim_sensitivity, aim)
 
 
 ## Moves the eyes up or down with a gentle start and stop, without overshooting.

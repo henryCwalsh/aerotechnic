@@ -12,6 +12,8 @@ from gun_parts import *
 
 
 BARREL_Z = 0.070
+# The same as WeaponView.SIGHT.
+SIGHT_Z = 0.144
 
 
 def body():
@@ -104,19 +106,15 @@ def body():
             (-0.0078, 0.0958), (0.0078, 0.0958), (0.0106, 0.0986), (0.0106, 0.0998), (0.0088, 0.1016),
             (-0.0088, 0.1016), (-0.0106, 0.0998), (-0.0106, 0.0986)], y, y + 0.0052), 0.0004, 2))
 
-    # Sights: rear ring and hooded front post.
-    parts.append(finish(section("RearBase", "steel", [
-        (-0.0125, 0.0985), (0.0125, 0.0985), (0.0125, 0.1035), (0.0080, 0.1060), (-0.0080, 0.1060), (-0.0125, 0.1035)], -0.052, -0.026), 0.0008))
-    ring = section("RearSight", "steel", [
-        (-0.0085, 0.1040), (0.0085, 0.1040), (0.0098, 0.1170, 0.005), (0.0045, 0.1265, 0.004), (-0.0045, 0.1265, 0.004), (-0.0098, 0.1170, 0.005)], -0.0430, -0.0370)
-    parts.append(finish(cut(ring, turned("t", "steel", [(-0.06, 0.0044), (-0.02, 0.0044)], (0, 0.1172), sides=40)), 0.0007))
-    parts.append(finish(section("FrontBase", "steel", [
-        (-0.0125, 0.0985), (0.0125, 0.0985), (0.0125, 0.1035), (0.0080, 0.1060), (-0.0080, 0.1060), (-0.0125, 0.1035)], 0.392, 0.418), 0.0008))
-    hood = section("FrontSight", "steel", [
-        (-0.0110, 0.1040), (0.0110, 0.1040), (0.0125, 0.1200, 0.004), (0.0080, 0.1270, 0.003), (-0.0080, 0.1270, 0.003), (-0.0125, 0.1200, 0.004)], 0.4000, 0.4110)
-    hood = cut(hood, section("t", "steel", [(-0.0085, 0.1075, 0.002), (0.0085, 0.1075, 0.002), (0.0096, 0.1195, 0.003), (0.0050, 0.14), (-0.0050, 0.14), (-0.0096, 0.1195, 0.003)], 0.39, 0.42))
-    parts.append(finish(hood, 0.0007))
-    parts.append(finish(section("Post", "steel", [(-0.0011, 0.1060), (0.0011, 0.1060), (0.0008, 0.1172), (-0.0008, 0.1172)], 0.4040, 0.4070), 0.0002, 2))
+    # Backup rear sight, folded flat so it stays out of the red dot sight.
+    for y0, y1, way in ((-0.052, -0.026, 1),):
+        parts.append(finish(section("IronBase", "steel", [
+            (-0.0125, 0.0985), (0.0125, 0.0985), (0.0125, 0.1035), (0.0080, 0.1060), (-0.0080, 0.1060), (-0.0125, 0.1035)], y0, y1), 0.0008))
+        hinge = y0 + 0.005 if way > 0 else y1 - 0.005
+        parts.append(finish(turned("Hinge", "steel", [(-0.0110, 0.0034), (0.0110, 0.0034)], (hinge, 0.1065), "X", 24), 0.0004, 2))
+        leaf = prism("Leaf", "steel", rect(min(hinge, hinge + way * 0.030), max(hinge, hinge + way * 0.030), 0.1050, 0.1080, 0.0012), -0.0085, 0.0085)
+        parts.append(finish(leaf, 0.0006, 2))
+    parts += red_dot_sight()
 
     # Stock: skeleton frame on a tube, soft shoulder pad.
     parts.append(finish(turned("Tube", "steel", [(-0.200, 0.0125), (-0.090, 0.0125), (-0.088, 0.0155), (-0.074, 0.0155)], (0, 0.064)), 0.0008))
@@ -150,6 +148,41 @@ def body():
             parts.append(screw(side * 0.0245, y, 0.066, 0.0030, side))
         parts.append(screw(side * 0.0170, -0.236, 0.066, 0.0036, side))
     return join("Body", parts)
+
+
+def red_dot_sight():
+    """Open sight on a riser. The middle of its window is SIGHT_Z high; the game
+    puts exactly that point in front of the eye. The dot is drawn by the lens."""
+    low, high = SIGHT_Z - 0.0145, SIGHT_Z + 0.0145
+    parts = []
+    foot = section("SightFoot", "receiver", [
+        (-0.0150, 0.0975, 0.002), (0.0150, 0.0975, 0.002), (0.0150, 0.1040, 0.002), (0.0100, 0.1090, 0.003),
+        (0.0100, low - 0.0060), (-0.0100, low - 0.0060), (-0.0100, 0.1090, 0.003), (-0.0150, 0.1040, 0.002)], 0.014, 0.066)
+    # The riser is hollow, which keeps it light.
+    parts.append(finish(cut(foot, prism("t", "receiver", rect(0.024, 0.056, 0.1055, low - 0.0085, 0.0025), -0.03, 0.03)), 0.0009))
+    parts.append(finish(section("SightDeck", "receiver", [
+        (-0.0165, low - 0.0070, 0.002), (0.0165, low - 0.0070, 0.002), (0.0185, low - 0.0020, 0.002), (0.0150, low, 0.001),
+        (-0.0150, low, 0.001), (-0.0185, low - 0.0020, 0.002)], 0.006, 0.070), 0.0009))
+    frame = section("SightFrame", "receiver", [
+        (-0.0205, low - 0.0045, 0.003), (0.0205, low - 0.0045, 0.003), (0.0225, SIGHT_Z, 0.010), (0.0205, high + 0.0026, 0.006),
+        (-0.0205, high + 0.0026, 0.006), (-0.0225, SIGHT_Z, 0.010)], 0.045, 0.060)
+    window = [(-0.0180, low, 0.004), (0.0180, low, 0.004), (0.0198, SIGHT_Z, 0.010), (0.0182, high, 0.006), (-0.0182, high, 0.006), (-0.0198, SIGHT_Z, 0.010)]
+    parts.append(finish(cut(frame, section("t", "receiver", window, 0.03, 0.08)), 0.0008))
+    # Brightness buttons, clamp screw and battery cap.
+    for y in (0.018, 0.027):
+        parts.append(finish(turned("Button", "rubber", [(-0.0205, 0.0026), (-0.0170, 0.0026)], (y, low - 0.0035), "X", 24), 0.0005, 2))
+    parts.append(finish(turned("Cap", "steel", [(0.0160, 0.0044), (0.0200, 0.0044)], (0.024, low - 0.0036), "X", 32), 0.0006, 2))
+    for y in (0.026, 0.054):
+        parts.append(screw(0.0150, y, 0.1010, 0.0032, 1))
+    return parts
+
+
+def lens():
+    low, high = SIGHT_Z - 0.0145, SIGHT_Z + 0.0145
+    glass = section("Glass", "lens", [
+        (-0.0182, low - 0.0002, 0.004), (0.0182, low - 0.0002, 0.004), (0.0200, SIGHT_Z, 0.010), (0.0184, high + 0.0002, 0.006),
+        (-0.0184, high + 0.0002, 0.006), (-0.0200, SIGHT_Z, 0.010)], 0.0520, 0.0532)
+    return join("Lens", [finish(glass, 0)])
 
 
 def magazine():
@@ -205,4 +238,4 @@ def bolt():
 
 
 reset()
-save_gun("rifle", [body(), magazine(), bolt(), trigger()])
+save_gun("rifle", [body(), magazine(), bolt(), trigger(), lens()])

@@ -1,7 +1,8 @@
 class_name Hud
 extends Control
 ## Crosshair, hit marker, stamina or fuel bar, and a red edge flash when hurt.
-## The crosshair gap shows the rifle's real spread. With the sword, a ring
+## The crosshair gap shows the rifle's real spread. The dot in the rifle's
+## sight replaces it while aiming. With the sword, a ring
 ## close to the dot means the grapple is ready and something is in range, yellow for an enemy.
 
 const HIT_MARKER_TIME: float = 0.18
@@ -54,11 +55,14 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var center := (size * 0.5).round()
 	var kit := player.weapons.data.kit
-	if kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.LAUNCHER:
+	var crosshair := 1.0 - smoothstep(0.35, 0.75, player.weapons.data.aim)
+	if crosshair <= 0.0:
+		pass
+	elif kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.LAUNCHER:
 		var gap := maxf(3.0, _gap) if kit == WeaponHolder.Kit.GUN else LAUNCHER_GAP
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			var start := center + direction * gap
-			_line(start, start + direction * LINE_LENGTH, Color.WHITE)
+			_line(start, start + direction * LINE_LENGTH, Color(1, 1, 1, crosshair))
 	else:
 		draw_circle(center, 3.5, OUTLINE)
 		draw_circle(center, 2.0, Color.WHITE)
@@ -170,7 +174,7 @@ func _draw_satchels(center: Vector2) -> void:
 
 func _line(from: Vector2, to: Vector2, color: Color) -> void:
 	var step := (to - from).normalized()
-	draw_line(from - step, to + step, OUTLINE, 4.0)
+	draw_line(from - step, to + step, Color(OUTLINE, OUTLINE.a * color.a), 4.0)
 	draw_line(from, to, color, 2.0)
 
 

@@ -7,6 +7,10 @@ const REST: Vector3 = Vector3(0.24, -0.22, -0.45)
 ## Where the weapon goes during a reload, and how it turns, in degrees.
 const RELOAD_PLACE: Vector3 = Vector3(-0.05, 0.035, 0.02)
 const RELOAD_TURN: Vector3 = Vector3(12.0, 8.0, -20.0)
+## The middle of the rifle's sight in its own space, see SIGHT_Z in art/rifle.py,
+## and how far from the eye it is held.
+const SIGHT: Vector3 = Vector3(0.0, 0.144, -0.052)
+const EYE_RELIEF: float = 0.21
 ## Where empty cases leave the rifle.
 const PORT: Vector3 = Vector3(0.024, 0.069, -0.087)
 const RIGHT_GRIP: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
@@ -80,8 +84,21 @@ func _process(delta: float) -> void:
 	var share := 1.0 - _sword.left_arm_busy
 	position += motion.offset * share
 	rotation += motion.turn * share
+	if _view.aim > 0.0:
+		_look_through_sight(_view.aim)
 	if _bow.visible:
 		_pose_bow(data, delta)
+
+
+## Brings the sight in front of the eye. Fully up, the rifle points exactly where
+## bullets go: it still bobs and kicks back, but does not turn.
+func _look_through_sight(share: float) -> void:
+	var at := Vector3(0.0, 0.0, -EYE_RELIEF) - SIGHT
+	at += motion.offset * Vector3(0.12, 0.12, 0.3) + Vector3(0.0, 0.0015, 0.022) * _kick
+	# A little sideways and tilted on the way up, like a shoulder coming in.
+	var between := sin(share * PI)
+	position = position.lerp(at, share) + Vector3(0.0, -0.012, 0.0) * between
+	rotation = rotation * (1.0 - share) + Vector3(0.0, 0.0, deg_to_rad(4.0)) * between
 
 
 ## Magazine, bolt and trigger. The shotgun's parts are in demolition_view.gd.
@@ -145,7 +162,7 @@ func _on_fired(shot: ShotResult) -> void:
 	if shot.damage > 0.0:
 		play_hit(shot.killed, shot.headshot)
 	BulletEffects.show(self, _muzzle.global_position, shot)
-	effects.flash(_muzzle, 1.0)
+	effects.flash(_muzzle, lerpf(1.0, 0.33, _view.aim))  # Not in front of the target.
 	effects.eject(_gun.global_transform.translated_local(PORT), _player.motor.data.velocity)
 
 

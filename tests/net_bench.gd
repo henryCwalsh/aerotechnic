@@ -97,7 +97,8 @@ func describe() -> Dictionary:
 				"shotgun": player.weapons.rifle is Shotgun, "ammo": player.weapons.data.ammo,
 				"satchel": player.abilities.data.satchel_stage, "health": player.health.current,
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
-				"reloading": player.weapons.data.reload_ticks > 0}
+				"reloading": player.weapons.data.reload_ticks > 0,
+				"aim": player.weapons.data.aim, "lean": player.motor.data.lean}
 	return {"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),

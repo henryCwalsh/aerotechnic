@@ -42,3 +42,5 @@ func _init() -> void:
 	recoil_max_up = 9.0
 	recoil_recovery_delay = 0.12
 	recoil_recovery_speed = 16.0
+	recoil_recovery_rate = 0.0  # Settles at an even speed.
+	fire_buffer_time = 0.0

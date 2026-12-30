@@ -11,12 +11,14 @@ const LOADOUTS: Array[MobilityClass] = [
 ## The button that changes to each loadout.
 const LOADOUT_ACTIONS: Array[int] = [InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT]
 
+## A move is its key, what it does and perhaps a second key.
 ## "take" is the button for the class's only weapon, or 0 if it may swap.
 const ALL: Array[Dictionary] = [
 	{
 		"name": "Rifle", "loadout": 0, "kit": WeaponHolder.Kit.GUN, "take": InputCommand.Action.TAKE_GUN,
 		"about": "Best at medium range",
-		"moves": [[&"fire", "Shoot"], [&"reload", "Reload"], [&"dash", "Blink"], [&"jump", "Hover in the air"]],
+		"moves": [[&"fire", "Shoot"], [&"block", "Aim"], [&"lean_left", "Lean left, right", &"lean_right"],
+			[&"reload", "Reload"], [&"dash", "Blink"], [&"jump", "Hover in the air"]],
 		"picture": "res://ui/class_pictures/rifle.png",
 	},
 	{
