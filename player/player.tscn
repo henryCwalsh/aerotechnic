@@ -52,6 +52,7 @@
 [ext_resource type="Resource" path="res://models/arm_poses/rifle_right.tres" id="rifle_right"]
 [ext_resource type="Resource" path="res://models/arm_poses/katana_left.tres" id="katana_left"]
 [ext_resource type="Resource" path="res://models/arm_poses/rifle_left.tres" id="rifle_left"]
+[ext_resource type="PackedScene" path="res://models/shotgun.tscn" id="shotgun"]
 [ext_resource type="Resource" path="res://classes/original.tres" id="60"]
 [ext_resource type="Resource" path="res://tuning/blast_movement.tres" id="61"]
 [ext_resource type="Resource" path="res://tuning/shotgun.tres" id="62"]
@@ -178,30 +179,6 @@ roughness = 0.8
 shading_mode = 0
 albedo_color = Color(1, 0.2, 0.12, 1)
 
-[sub_resource type="BoxMesh" id="shotgun_body"]
-material = SubResource("dark")
-size = Vector3(0.075, 0.11, 0.26)
-
-[sub_resource type="CylinderMesh" id="shotgun_barrel"]
-material = SubResource("light")
-top_radius = 0.026
-bottom_radius = 0.026
-height = 0.5
-
-[sub_resource type="CylinderMesh" id="shotgun_tube"]
-material = SubResource("dark")
-top_radius = 0.02
-bottom_radius = 0.02
-height = 0.42
-
-[sub_resource type="BoxMesh" id="shotgun_pump"]
-material = SubResource("wood")
-size = Vector3(0.07, 0.065, 0.17)
-
-[sub_resource type="BoxMesh" id="shotgun_stock"]
-material = SubResource("wood")
-size = Vector3(0.055, 0.1, 0.24)
-
 [sub_resource type="BoxMesh" id="satchel_bag"]
 material = SubResource("wood")
 size = Vector3(0.34, 0.14, 0.24)
@@ -295,36 +272,10 @@ material_override = SubResource("trail")
 [node name="Shotgun" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false
 
-[node name="Body" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
-position = Vector3(0, 0, 0)
-cast_shadow = 0
-mesh = SubResource("shotgun_body")
-
-[node name="Barrel" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
-position = Vector3(0, 0.03, -0.37)
-rotation_degrees = Vector3(90, 0, 0)
-cast_shadow = 0
-mesh = SubResource("shotgun_barrel")
-
-[node name="Tube" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
-position = Vector3(0, -0.022, -0.33)
-rotation_degrees = Vector3(90, 0, 0)
-cast_shadow = 0
-mesh = SubResource("shotgun_tube")
-
-[node name="Pump" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
-position = Vector3(0, -0.025, -0.3)
-cast_shadow = 0
-mesh = SubResource("shotgun_pump")
-
-[node name="Stock" type="MeshInstance3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
-position = Vector3(0, -0.045, 0.22)
-rotation_degrees = Vector3(-10, 0, 0)
-cast_shadow = 0
-mesh = SubResource("shotgun_stock")
+[node name="Model" parent="PlayerView/Camera3D/WeaponView/Shotgun" instance=ExtResource("shotgun")]
 
 [node name="Muzzle" type="Marker3D" parent="PlayerView/Camera3D/WeaponView/Shotgun"]
-position = Vector3(0, 0.03, -0.63)
+position = Vector3(0, 0.085, -0.62)
 
 [node name="Sword" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false

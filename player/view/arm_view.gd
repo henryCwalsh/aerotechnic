@@ -25,6 +25,8 @@ var _grip: StringName = &""
 @onready var _katana_model: Node3D = $"../WeaponView/Sword/Model"
 @onready var _gun: Node3D = $"../WeaponView/Gun"
 @onready var _rifle_model: Node3D = $"../WeaponView/Gun/Model"
+@onready var _shotgun: Node3D = $"../WeaponView/Shotgun"
+@onready var _pump: Node3D = $"../WeaponView/Shotgun/Model/Pump"
 
 
 func _ready() -> void:
@@ -35,12 +37,18 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var grip := &""
 	var weapon: Node3D = null
+	var left_weapon: Node3D = null
 	if _sword.visible:
 		grip = &"katana"
 		weapon = _katana_model
 	elif _gun.visible:
 		grip = &"rifle"
 		weapon = _rifle_model
+	elif _shotgun.visible:
+		# Same grip and the same shape under the left hand, which works the pump.
+		grip = &"rifle"
+		weapon = _pump.get_parent()
+		left_weapon = _pump
 	visible = weapon != null
 	if not visible:
 		return
@@ -49,7 +57,7 @@ func _process(_delta: float) -> void:
 		_close_hand(_right, right_poses[grip])
 		_close_hand(_left, left_poses[grip])
 	_place(_right, weapon, right_poses[grip], RIGHT_ELBOW.lerp(RIGHT_ELBOW_UP, _sword.elbows_up))
-	_place(_left, weapon, left_poses[grip], LEFT_ELBOW.lerp(LEFT_ELBOW_UP, _sword.elbows_up))
+	_place(_left, left_weapon if left_weapon else weapon, left_poses[grip], LEFT_ELBOW.lerp(LEFT_ELBOW_UP, _sword.elbows_up))
 
 
 func _close_hand(arm: Skeleton3D, pose: ArmPose) -> void:

@@ -1,12 +1,15 @@
 class_name DemolitionView
 extends Node3D
-## Placeholder shotgun, satchel, wall kick and explosion effects.
+## Shotgun, satchel, wall kick and explosion effects.
 ## Only reads the simulation and never changes it.
 
 ## Seconds after a shot before the pump is worked, and how long that takes.
 const PUMP_DELAY: float = 0.32
 const PUMP_TIME: float = 0.26
-const PUMP_TRAVEL: float = 0.11
+const PUMP_TRAVEL: float = 0.09
+## The pump model sits where the hand was fitted; it rests further forward.
+const PUMP_REST: float = -0.045
+const SHELL_TIME: float = 0.7
 const KICK_TIME: float = 0.28
 const BLAST_TIME: float = 0.35
 
@@ -14,6 +17,7 @@ var _recoil: float = 0.0
 var _wind: float = 0.0
 var _since_shot: float = 10.0
 var _pumped: bool = true
+var _shell_time: float = SHELL_TIME
 var _kick_time_left: float = 0.0
 var _kick_normal: Vector3 = Vector3.BACK
 
@@ -22,7 +26,9 @@ var _kick_normal: Vector3 = Vector3.BACK
 @onready var _camera: Camera3D = get_parent()
 @onready var _shotgun: Node3D = $"../WeaponView/Shotgun"
 @onready var _sword: SwordView = $"../WeaponView/Sword"
-@onready var _pump: Node3D = $"../WeaponView/Shotgun/Pump"
+@onready var _pump: Node3D = $"../WeaponView/Shotgun/Model/Pump"
+@onready var _shell: Node3D = $"../WeaponView/Shotgun/Model/Shell"
+@onready var _trigger: Node3D = $"../WeaponView/Shotgun/Model/Trigger"
 @onready var _muzzle: Marker3D = $"../WeaponView/Shotgun/Muzzle"
 @onready var _satchel: Node3D = $Satchel
 @onready var _light: MeshInstance3D = $Satchel/Light
@@ -76,9 +82,24 @@ func _pose_shotgun(delta: float) -> void:
 	if pumping > 0.0 and not _pumped:
 		_pumped = true
 		$Pump.play()
-	_pump.position.z = -0.3 + PUMP_TRAVEL * pull
+	_pump.position.z = PUMP_REST + PUMP_TRAVEL * pull
+	_trigger.position.z = 0.004 * clampf(1.0 - _since_shot * 6.0, 0.0, 1.0)
+	_throw_shell(pumping, delta)
 	_shotgun.position = Vector3(0.0, 0.03 * _recoil - 0.02 * pull, 0.2 * _recoil)
 	_shotgun.rotation = Vector3(deg_to_rad(16.0 * _recoil), 0.0, deg_to_rad(-9.0 * pull))
+
+
+## The empty shell leaves the port when the pump is all the way back.
+func _throw_shell(pumping: float, delta: float) -> void:
+	if pumping >= 0.5 and _shell_time < 0.0:
+		_shell_time = 0.0
+	if _shell_time >= 0.0:
+		_shell_time += delta
+	_shell.visible = _shell_time >= 0.0 and _shell_time < SHELL_TIME
+	if _shell.visible:
+		var t := _shell_time
+		_shell.position = Vector3(0.03 + 1.5 * t, 0.077 + 1.1 * t - 4.9 * t * t, -0.09 + 0.5 * t)
+		_shell.rotation = Vector3(9.0 * t, -14.0 * t, 3.0 * t)
 
 
 ## A boot swings out at the wall and back.
@@ -113,6 +134,7 @@ func _on_volley_fired(shots: Array[ShotResult]) -> void:
 	_recoil = 1.0
 	_since_shot = 0.0
 	_pumped = false
+	_shell_time = -1.0
 	$Shotgun.pitch_scale = randf_range(0.95, 1.03)
 	$Shotgun.play()
 	_shake(1.2, 3.0)
