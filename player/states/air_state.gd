@@ -17,6 +17,8 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 	var wish := command.wish_direction()
 	if MantleState.try_start(motor, command, wish):
 		return MovementMotor.StateId.MANTLE
+	if WallRunState.try_start(motor, wish):
+		return MovementMotor.StateId.WALL_RUN
 
 	var flat := MovementMotor.flatten(data.velocity)
 	var speed_limit := maxf(tuning.run_speed * data.speed_scale, flat.length())

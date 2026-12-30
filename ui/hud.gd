@@ -1,7 +1,8 @@
 class_name Hud
 extends Control
 ## Crosshair, hit marker, stamina bar and a red edge flash when hurt.
-## The crosshair gap shows the rifle's real spread.
+## The crosshair gap shows the rifle's real spread. With the sword, a ring
+## means the grapple is ready and something is in range, yellow for an enemy.
 
 const HIT_MARKER_TIME: float = 0.18
 const LINE_LENGTH: float = 7.0
@@ -41,6 +42,7 @@ func _draw() -> void:
 	else:
 		draw_circle(center, 3.5, OUTLINE)
 		draw_circle(center, 2.0, Color.WHITE)
+		_draw_grapple_ring(center)
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
@@ -48,6 +50,17 @@ func _draw() -> void:
 	if _hurt_time_left > 0.0:
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
+
+
+func _draw_grapple_ring(center: Vector2) -> void:
+	var abilities := player.abilities
+	if not abilities.has_sword_moves() or abilities.data.grapple_cooldown_ticks > 0:
+		return
+	var target := abilities.find_grapple_target(player.input.yaw, player.input.pitch)
+	if target.is_empty():
+		return
+	draw_arc(center, 8.0, 0.0, TAU, 32, OUTLINE, 3.5, true)
+	draw_arc(center, 8.0, 0.0, TAU, 32, Color(1.0, 0.92, 0.2) if target.enemy else Color.WHITE, 2.0, true)
 
 
 ## Only shown when it matters: sword in hand and stamina not full.

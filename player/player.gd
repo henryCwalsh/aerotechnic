@@ -16,6 +16,7 @@ var _spawn: Vector3
 @onready var health: HealthComponent = $Health
 @onready var stamina: StaminaComponent = $Stamina
 @onready var weapons: WeaponHolder = $Weapons
+@onready var abilities: AbilityHolder = $Abilities
 @onready var _collider: CollisionShape3D = $CollisionShape3D
 
 
@@ -27,6 +28,7 @@ func _ready() -> void:
 	motor = MovementMotor.new(self, _collider, movement_tuning)
 	stamina.setup(player_tuning)
 	weapons.setup(self, motor, stamina, player_tuning)
+	abilities.setup(self, motor, weapons)
 	health.reset(player_tuning.max_health)
 	health.guard = weapons
 	add_to_group(&"players")
@@ -39,6 +41,7 @@ func _physics_process(_delta: float) -> void:
 func simulate_tick(command: InputCommand) -> void:
 	previous_position = global_position
 	previous_recoil = weapons.data.recoil
+	abilities.simulate(command)
 	motor.simulate(command)
 	stamina.simulate()
 	weapons.simulate(command)
@@ -47,6 +50,7 @@ func simulate_tick(command: InputCommand) -> void:
 
 func respawn() -> void:
 	motor.teleport(_spawn)
+	abilities.reset()
 	stamina.reset()
 	weapons.reset()
 	health.reset(player_tuning.max_health)
@@ -55,9 +59,10 @@ func respawn() -> void:
 
 
 func set_tuning(movement: MovementTuning, player: PlayerTuning,
-		rifle: RifleTuning, sword: SwordTuning) -> void:
+		rifle: RifleTuning, sword: SwordTuning, sword_movement: SwordMovementTuning) -> void:
 	player_tuning = player
 	motor.set_tuning(movement)
 	stamina.setup(player)
 	weapons.set_tuning(rifle, sword, player)
+	abilities.sword_tuning = sword_movement
 	health.reset(player.max_health)

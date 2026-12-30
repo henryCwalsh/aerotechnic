@@ -23,6 +23,12 @@
 [ext_resource type="AudioStream" path="res://audio/block.wav" id="21"]
 [ext_resource type="AudioStream" path="res://audio/block_break.wav" id="22"]
 [ext_resource type="AudioStream" path="res://audio/hurt.wav" id="23"]
+[ext_resource type="Resource" path="res://tuning/sword_movement.tres" id="24"]
+[ext_resource type="Script" path="res://components/ability_holder.gd" id="25"]
+[ext_resource type="Script" path="res://player/view/ability_view.gd" id="26"]
+[ext_resource type="AudioStream" path="res://audio/dash.wav" id="27"]
+[ext_resource type="AudioStream" path="res://audio/grapple.wav" id="28"]
+[ext_resource type="AudioStream" path="res://audio/grapple_miss.wav" id="29"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -35,6 +41,10 @@ roughness = 0.7
 [sub_resource type="StandardMaterial3D" id="light"]
 albedo_color = Color(0.66, 0.68, 0.7, 1)
 roughness = 0.6
+
+[sub_resource type="BoxMesh" id="rope"]
+material = SubResource("dark")
+size = Vector3(0.02, 0.02, 1)
 
 [sub_resource type="BoxMesh" id="gun_body"]
 material = SubResource("dark")
@@ -80,6 +90,10 @@ script = ExtResource("18")
 script = ExtResource("9")
 rifle_tuning = ExtResource("7")
 sword_tuning = ExtResource("17")
+
+[node name="Abilities" type="Node" parent="."]
+script = ExtResource("25")
+sword_tuning = ExtResource("24")
 
 [node name="PlayerView" type="Node3D" parent="."]
 script = ExtResource("4")
@@ -182,3 +196,24 @@ max_polyphony = 1
 stream = ExtResource("23")
 volume_db = -6.0
 max_polyphony = 3
+
+[node name="AbilityView" type="Node3D" parent="PlayerView/Camera3D"]
+script = ExtResource("26")
+
+[node name="Rope" type="MeshInstance3D" parent="PlayerView/Camera3D/AbilityView"]
+visible = false
+top_level = true
+cast_shadow = 0
+mesh = SubResource("rope")
+
+[node name="Dash" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("27")
+volume_db = -10.0
+
+[node name="Grapple" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("28")
+volume_db = -9.0
+
+[node name="GrappleMiss" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("29")
+volume_db = -12.0

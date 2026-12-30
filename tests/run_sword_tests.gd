@@ -230,13 +230,3 @@ func _bullet(degrees: float) -> ShotResult:
 	var chest := _player.global_position + Vector3.UP * 1.2
 	var from := chest + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(degrees)) * 10.0
 	return Hitscan.fire(_dummy(), from, (chest - from).normalized(), 50.0, func(_distance: float) -> float: return 18.0)
-
-
-func _drive(player: Player, move: Vector2, buttons: int, yaw: float, pitch: float = 0.0) -> void:
-	var command := InputCommand.new()
-	command.tick = player.current_tick
-	command.move = move
-	command.buttons = buttons
-	command.yaw = yaw
-	command.pitch = pitch
-	player.simulate_tick(command)

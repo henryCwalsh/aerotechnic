@@ -53,8 +53,9 @@ func _update_block(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
 	# A swing must finish its strike first. After that, block can cut it short.
 	var striking := data.swing_tick > 0 and data.swing_tick <= _last_active_tick()
+	var busy := holder.motor.data.state in [MovementMotor.StateId.DASH, MovementMotor.StateId.GRAPPLE]
 	var needed := 0.0 if data.blocking else tuning.stamina_to_raise
-	data.blocking = (command.is_held(InputCommand.Action.BLOCK) and not striking
+	data.blocking = (command.is_held(InputCommand.Action.BLOCK) and not striking and not busy
 			and holder.stamina.current > 0.0 and holder.stamina.current >= needed)
 	if data.blocking:
 		_spend(holder, tuning.stamina_per_second * Ticks.DELTA)

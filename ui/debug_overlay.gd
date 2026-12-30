@@ -44,8 +44,8 @@ func _refresh() -> void:
 	_show("Spread", "%.2f°" % player.weapons.rifle.spread(player.weapons.data, motor))
 	_show("Fuel", "")  # Empty rows fill in as their systems are built.
 	_show("Slide boost", _cooldown(data.slide_boost_cooldown_ticks))
-	_show("Dash", "")
-	_show("Grapple", "")
+	_show("Dash", _cooldown(player.abilities.data.dash_cooldown_ticks))
+	_show("Grapple", _cooldown(player.abilities.data.grapple_cooldown_ticks))
 	_show("Blink", "")
 	_show("FPS", "%d" % Engine.get_frames_per_second())
 

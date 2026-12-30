@@ -1,0 +1,38 @@
+class_name AbilityData
+extends RefCounted
+## The complete state of one player's movement abilities. Like MoveData, it can
+## be saved and restored for network prediction.
+
+var dash_cooldown_ticks: int = 0
+var dash_ticks: int = 0
+var dash_direction: Vector3 = Vector3.FORWARD
+var dash_exit_speed: float = 0.0
+
+var wall_ticks: int = 0
+## Points away from the wall.
+var wall_normal: Vector3 = Vector3.ZERO
+var wall_start_height: float = 0.0
+
+var grapple_cooldown_ticks: int = 0
+var grapple_ticks: int = 0
+var grapple_stuck_ticks: int = 0
+var grapple_point: Vector3 = Vector3.ZERO
+## Instance id of the grappled enemy, or 0 for a surface.
+var grapple_enemy: int = 0
+
+
+func copy() -> AbilityData:
+	var other := AbilityData.new()
+	other.dash_cooldown_ticks = dash_cooldown_ticks
+	other.dash_ticks = dash_ticks
+	other.dash_direction = dash_direction
+	other.dash_exit_speed = dash_exit_speed
+	other.wall_ticks = wall_ticks
+	other.wall_normal = wall_normal
+	other.wall_start_height = wall_start_height
+	other.grapple_cooldown_ticks = grapple_cooldown_ticks
+	other.grapple_ticks = grapple_ticks
+	other.grapple_stuck_ticks = grapple_stuck_ticks
+	other.grapple_point = grapple_point
+	other.grapple_enemy = grapple_enemy
+	return other

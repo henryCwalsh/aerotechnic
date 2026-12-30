@@ -142,3 +142,14 @@ func _range(distance: float, extra: Array[GrayboxBlock] = []) -> void:
 
 func _dummy() -> TargetDummy:
 	return _world.get_node(^"Dummy")
+
+
+## Steps any player, for tests with more than one.
+func _drive(player: Player, move: Vector2, buttons: int, yaw: float, pitch: float = 0.0) -> void:
+	var command := InputCommand.new()
+	command.tick = player.current_tick
+	command.move = move
+	command.buttons = buttons
+	command.yaw = yaw
+	command.pitch = pitch
+	player.simulate_tick(command)

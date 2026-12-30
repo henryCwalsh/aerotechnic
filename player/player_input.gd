@@ -9,6 +9,8 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"reload": InputCommand.Action.RELOAD,
 	&"swap_kit": InputCommand.Action.SWAP_KIT,
 	&"block": InputCommand.Action.BLOCK,
+	&"dash": InputCommand.Action.DASH,
+	&"grapple": InputCommand.Action.GRAPPLE,
 }
 const MAX_PITCH: float = deg_to_rad(89.0)
 

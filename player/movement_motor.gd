@@ -4,7 +4,7 @@ extends RefCounted
 ## the shared tools states use: jumping, crouching, colliding, finding ground.
 ## Knows nothing about cameras, input devices or UI.
 
-enum StateId { GROUND, AIR, SLIDE, MANTLE }
+enum StateId { GROUND, AIR, SLIDE, MANTLE, DASH, WALL_RUN, GRAPPLE }
 
 const WORLD_MASK: int = 1
 const COLLISION_MARGIN: float = 0.001
@@ -13,6 +13,7 @@ const LANDING_PROBE: float = 0.05
 
 var tuning: MovementTuning
 var data: MoveData = MoveData.new()
+var abilities: AbilityHolder
 
 var _body: CharacterBody3D
 var _collider: CollisionShape3D
@@ -23,6 +24,9 @@ var _states: Dictionary[int, MovementState] = {
 	StateId.AIR: AirState.new(),
 	StateId.SLIDE: SlideState.new(),
 	StateId.MANTLE: MantleState.new(),
+	StateId.DASH: DashState.new(),
+	StateId.WALL_RUN: WallRunState.new(),
+	StateId.GRAPPLE: GrappleState.new(),
 }
 
 
@@ -46,11 +50,15 @@ func simulate(command: InputCommand) -> void:
 
 	var next := _states[data.state].tick(self, command)
 	if next != data.state:
-		data.state = next
-		_states[next].enter(self, command)
+		change_state(next, command)
 
 	data.previous_buttons = command.buttons
 	data.position = _body.global_position
+
+
+func change_state(next: int, command: InputCommand) -> void:
+	data.state = next
+	_states[next].enter(self, command)
 
 
 ## Puts the player back into a saved state.
@@ -225,6 +233,25 @@ func update_ground() -> bool:
 		data.ground_normal = surface
 		return true
 	return false
+
+
+## The normal of a flat, upright wall in this direction, or zero if there is none.
+func find_wall(reach: Vector3) -> Vector3:
+	var hit := _body.move_and_collide(reach, true, COLLISION_MARGIN)
+	if hit == null or HealthComponent.of(hit.get_collider()):
+		return Vector3.ZERO
+	# The wall must be right beside the legs. Touching only the
+	# corner at its end would give a slanted normal and fling you sideways.
+	var legs := _body.global_position + Vector3.UP * 0.5
+	var side := reach.normalized() * (tuning.body_radius + reach.length()) * 1.5
+	var face := _ray(legs, legs + side)
+	if face.is_empty() or absf((face.normal as Vector3).y) > 0.2:
+		return Vector3.ZERO
+	return flatten(face.normal as Vector3).normalized()
+
+
+func is_floor_within(distance: float) -> bool:
+	return _body.test_move(_body.global_transform, Vector3.DOWN * distance)
 
 
 ## Finds a ledge to climb in the given flat direction.

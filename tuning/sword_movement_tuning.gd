@@ -1,0 +1,45 @@
+class_name SwordMovementTuning
+extends Resource
+## Dash, wall run and grapple. Edit sword_movement.tres in the inspector.
+## Speeds are m/s, times are seconds, distances are meters.
+
+@export_group("Dash")
+@export var dash_speed: float = 22.0
+## With dash_speed, sets the distance: 22 m/s for 0.18 s is about 4 m.
+@export var dash_time: float = 0.18
+@export var dash_cooldown: float = 4.0
+## Speed kept afterwards. If you were already faster, you keep that instead.
+@export var dash_exit_speed: float = 11.0
+
+@export_group("Wall run")
+@export var wall_run_time: float = 1.5
+@export var wall_run_speed: float = 10.0
+@export var wall_run_acceleration: float = 20.0
+## You must be moving at least this fast to start.
+@export var wall_run_min_speed: float = 5.0
+## Share of normal gravity while on the wall.
+@export_range(0.0, 1.0) var wall_run_gravity: float = 0.12
+## Upward speed when you touch the wall is kept between these two.
+@export var wall_run_lift_min: float = 1.5
+@export var wall_run_lift_max: float = 2.5
+## How close a wall must be to grab it.
+@export var wall_run_reach: float = 0.35
+## Push away from the wall when you jump off. Jump height is the normal one.
+@export var wall_jump_push: float = 6.0
+
+@export_group("Grapple")
+@export var grapple_range: float = 22.0
+@export var grapple_speed: float = 20.0
+@export var grapple_acceleration: float = 90.0
+## Counted from firing. A miss costs nothing.
+@export var grapple_cooldown: float = 6.0
+@export var grapple_max_time: float = 1.6
+## Aim help against enemies, as a radius around the crosshair.
+@export var grapple_enemy_assist: float = 0.6
+## Pull ends this far from a surface, or from an enemy.
+@export var grapple_stop_distance: float = 1.3
+@export var grapple_enemy_stop_distance: float = 2.0
+## Speed kept after the pull.
+@export var grapple_exit_speed: float = 14.0
+## Keep this above run_speed, or a fleeing enemy slips away as you arrive.
+@export var grapple_enemy_exit_speed: float = 10.0

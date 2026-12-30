@@ -11,5 +11,7 @@ extends Resource
 @export var run_speed_reference: float = 8.0
 @export var fast_speed_reference: float = 16.0
 @export var slide_roll_degrees: float = 3.0
+## Camera leans away from the wall during a wall run.
+@export var wall_run_roll_degrees: float = 9.0
 ## How quickly height, roll and field of view catch up. Higher is snappier.
 @export var smoothing: float = 14.0
