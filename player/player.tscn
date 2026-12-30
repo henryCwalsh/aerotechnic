@@ -168,7 +168,7 @@ height = 0.023
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
-collision_mask = 3
+collision_mask = 7
 script = ExtResource("1")
 movement_tuning = ExtResource("2")
 player_tuning = ExtResource("6")

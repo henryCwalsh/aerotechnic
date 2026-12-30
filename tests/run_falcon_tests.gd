@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks the updraft and the grapple that builds speed.
-## Groups: updraft pull chain aim ways reach blocks loadout chaos
+## Groups: updraft pull chain aim ways reach blocks sky loadout chaos
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ const CLASS: String = "res://classes/falcon.tres"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"updraft": _updraft, "pull": _pull, "chain": _chain, "aim": _aim, "ways": _ways, "reach": _reach, "blocks": _blocks, "loadout": _loadout, "chaos": _chaos}
+	return {"updraft": _updraft, "pull": _pull, "chain": _chain, "aim": _aim, "ways": _ways, "reach": _reach, "blocks": _blocks, "sky": _sky, "loadout": _loadout, "chaos": _chaos}
 
 
 func _become() -> void:
@@ -208,34 +208,66 @@ func _reach() -> void:
 		_check("one hop after a grapple, if jump is held", hops[0] == (1 if held else 0), hops[0])
 
 
-## Every floating block hangs free and can be hooked from somewhere on the floor.
+## The floating blocks hang high and far apart, but each can be hooked from the
+## floor and from another one, and there is one in reach nearly everywhere.
 func _blocks() -> void:
-	for path: String in ["res://world/arena.tscn", "res://world/movement_test_room.tscn"]:
-		await _load_map(path, Vector3(0, 0.02, 29))
+	for map: Array in [["res://world/arena.tscn", Vector2i(24, 30)], ["res://world/movement_test_room.tscn", Vector2i(38, 38)]]:
+		await _load_map(map[0], Vector3(0, 0.02, 29))
 		_become()
-		var space := _player.get_world_3d().direct_space_state
-		var blocks := _world.find_children("Float*", "StaticBody3D", true, false)
-		var bad: Array = []
-		for block: GrayboxBlock in blocks:
-			var middle := block.global_position + Vector3.UP * 0.5
-			var shape := BoxShape3D.new()
-			shape.size = Vector3(3.5, 3.0, 3.5)
-			var query := PhysicsShapeQueryParameters3D.new()
-			query.shape = shape
-			query.transform.origin = middle
-			query.collision_mask = MovementMotor.WORLD_MASK
-			query.exclude = [block.get_rid()]
-			var seen := false
-			for x: int in range(-24, 25, 4):
-				for z: int in range(-30, 31, 4):
-					var from := Vector3(x, 1.6, z)
-					if from.distance_to(middle) > 30.0:
-						continue
-					var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, middle, MovementMotor.WORLD_MASK))
-					seen = seen or (not hit.is_empty() and hit.collider == block)
-			if not seen or not space.intersect_shape(query, 1).is_empty():
-				bad.append(block.name)
-		_check("%s: %d floating blocks hang free and in reach" % [path.get_file(), blocks.size()], blocks.size() >= 8 and bad.is_empty(), bad)
+		var reach := _player.abilities.grapple_range() - 1.0
+		var blocks := _world.find_children("Float*", "GrayboxBlock", true, false).filter(func(block: Node) -> bool: return block.name != &"Floor")
+		var middles: Array[Vector3] = []
+		for block: Node3D in blocks:
+			middles.append(block.global_position + Vector3.UP * 0.5)
+		var from_floor := {}
+		var spots := 0
+		var covered := 0
+		for x: int in range(-map[1].x, map[1].x + 1, 4):
+			for z: int in range(-map[1].y, map[1].y + 1, 4):
+				var from := Vector3(x, 1.6, z)
+				var any := false
+				for i: int in blocks.size():
+					if from.distance_to(middles[i]) < reach and _sees(from, middles[i], blocks[i]):
+						from_floor[i] = true
+						any = true
+				spots += 1
+				covered += 1 if any else 0
+		var closest := INF
+		var farthest_neighbour := 0.0
+		for a: Vector3 in middles:
+			var next := INF
+			for b: Vector3 in middles:
+				if a != b:
+					next = minf(next, a.distance_to(b))
+			closest = minf(closest, next)
+			farthest_neighbour = maxf(farthest_neighbour, next)
+		var label := (map[0] as String).get_file()
+		_check("%s: every floating block can be hooked from the floor" % label, blocks.size() >= 8 and from_floor.size() == blocks.size(), "%d of %d" % [from_floor.size(), blocks.size()])
+		_check("%s: far apart, but in reach of each other" % label, closest > 16.0 and farthest_neighbour < reach, "%.1f to %.1f m" % [closest, farthest_neighbour])
+		_check("%s: one is in reach nearly everywhere" % label, covered >= spots * 0.85, "%d of %d spots" % [covered, spots])
+
+
+func _sees(from: Vector3, to: Vector3, block: Node) -> bool:
+	var hit := _player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, MovementMotor.WORLD_MASK))
+	return not hit.is_empty() and hit.collider == block
+
+
+## Flying over the outer wall at full speed.
+func _sky() -> void:
+	for map: Array in [["res://world/arena.tscn", Vector2(27, 33)], ["res://world/movement_test_room.tscn", Vector2(41, 41)]]:
+		await _load_map(map[0], Vector3(0, 0.02, 29))
+		_become()
+		var out: Array = []
+		for way: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			_player.motor.teleport(Vector3(0, 32, 0))
+			_player.motor.data.velocity = way * 40.0
+			_steps(100, NONE)
+			var at := _player.global_position
+			if absf(at.x) > map[1].x or absf(at.z) > map[1].y or at.y < -0.05:
+				out.append(at)
+		var from := Vector3(0, 32, 0)
+		var hit := _player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * 60.0, Hitscan.HIT_MASK))
+		_check("%s: nobody flies out, but shots do" % (map[0] as String).get_file(), out.is_empty() and hit.is_empty(), out)
 
 
 func _loadout() -> void:

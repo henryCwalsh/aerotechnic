@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://world/test_rig.tscn" id="1"]
 [ext_resource type="Script" path="res://world/graybox_block.gd" id="2"]
+[ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
 
 [node name="MovementTestRoom" type="Node3D"]
 
@@ -235,7 +236,7 @@ size = Vector3(5, 2, 8)
 color = Color(0.62, 0.63, 0.65, 1)
 
 [node name="Float1" type="StaticBody3D" parent="Blocks"]
-position = Vector3(0, 9, 10)
+position = Vector3(0, 20, 12)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -243,7 +244,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Float2" type="StaticBody3D" parent="Blocks"]
-position = Vector3(0, 10, -20)
+position = Vector3(0, 27, -14)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -251,7 +252,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Float3" type="StaticBody3D" parent="Blocks"]
-position = Vector3(-25, 10, 24)
+position = Vector3(-27, 24, 20)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -259,7 +260,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Float4" type="StaticBody3D" parent="Blocks"]
-position = Vector3(-32, 10.5, -28)
+position = Vector3(-27, 21, -26)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -267,7 +268,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Float5" type="StaticBody3D" parent="Blocks"]
-position = Vector3(18, 11, 20)
+position = Vector3(27, 26, 18)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -275,7 +276,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Float6" type="StaticBody3D" parent="Blocks"]
-position = Vector3(27, 10, -22)
+position = Vector3(27, 21, -26)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -283,7 +284,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Float7" type="StaticBody3D" parent="Blocks"]
-position = Vector3(3, 9, 30)
+position = Vector3(0, 25, 36)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -291,9 +292,13 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Float8" type="StaticBody3D" parent="Blocks"]
-position = Vector3(-10, 11, -32)
+position = Vector3(0, 20, -37)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
+
+[node name="SkyWalls" type="StaticBody3D" parent="."]
+script = ExtResource("sky")
+half_size = Vector2(41, 41)

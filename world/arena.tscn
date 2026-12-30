@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://world/test_rig.tscn" id="1"]
 [ext_resource type="Script" path="res://world/graybox_block.gd" id="2"]
+[ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
 
 [node name="Arena" type="Node3D"]
 
@@ -413,7 +414,7 @@ size = Vector3(3, 6.5, 3)
 color = Color(0.62, 0.63, 0.65, 1)
 
 [node name="FloatYardS" type="StaticBody3D" parent="Grapple"]
-position = Vector3(0, 8, 17.5)
+position = Vector3(0, 27, 12)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -421,7 +422,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatYardN" type="StaticBody3D" parent="Grapple"]
-position = Vector3(0, 8, -17.5)
+position = Vector3(0, 27, -12)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -429,7 +430,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatSpawnS" type="StaticBody3D" parent="Grapple"]
-position = Vector3(5, 9.5, 28)
+position = Vector3(0, 19, 30)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -437,7 +438,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatSpawnN" type="StaticBody3D" parent="Grapple"]
-position = Vector3(5, 9.5, -28)
+position = Vector3(0, 19, -30)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -445,7 +446,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatPerchS" type="StaticBody3D" parent="Grapple"]
-position = Vector3(-15.5, 9.5, 27)
+position = Vector3(-18, 21, 26)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -453,39 +454,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatPerchN" type="StaticBody3D" parent="Grapple"]
-position = Vector3(-15.5, 9.5, -27)
-rotation_degrees = Vector3(0, 0, 0)
-script = ExtResource("2")
-kind = 0
-size = Vector3(1.5, 1, 1.5)
-color = Color(0.78, 0.7, 0.42, 1)
-
-[node name="FloatHouseS" type="StaticBody3D" parent="Grapple"]
-position = Vector3(-12.5, 9, 6)
-rotation_degrees = Vector3(0, 0, 0)
-script = ExtResource("2")
-kind = 0
-size = Vector3(1.5, 1, 1.5)
-color = Color(0.78, 0.7, 0.42, 1)
-
-[node name="FloatHouseN" type="StaticBody3D" parent="Grapple"]
-position = Vector3(-12.5, 9, -6)
-rotation_degrees = Vector3(0, 0, 0)
-script = ExtResource("2")
-kind = 0
-size = Vector3(1.5, 1, 1.5)
-color = Color(0.78, 0.7, 0.42, 1)
-
-[node name="FloatBlockBS" type="StaticBody3D" parent="Grapple"]
-position = Vector3(7, 10.5, 7)
-rotation_degrees = Vector3(0, 0, 0)
-script = ExtResource("2")
-kind = 0
-size = Vector3(1.5, 1, 1.5)
-color = Color(0.78, 0.7, 0.42, 1)
-
-[node name="FloatBlockBN" type="StaticBody3D" parent="Grapple"]
-position = Vector3(7, 10.5, -7)
+position = Vector3(-18, 21, -26)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -493,7 +462,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatLaneEndS" type="StaticBody3D" parent="Grapple"]
-position = Vector3(19.5, 9.5, 25)
+position = Vector3(18, 25, 26)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -501,7 +470,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatLaneEndN" type="StaticBody3D" parent="Grapple"]
-position = Vector3(19.5, 9.5, -25)
+position = Vector3(18, 25, -26)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -509,7 +478,7 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatLane" type="StaticBody3D" parent="Grapple"]
-position = Vector3(19.5, 9.5, 0)
+position = Vector3(20, 20, 0)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -517,9 +486,13 @@ size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="FloatAlley" type="StaticBody3D" parent="Grapple"]
-position = Vector3(-22, 10, 0)
+position = Vector3(-21, 25, 0)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
+
+[node name="SkyWalls" type="StaticBody3D" parent="."]
+script = ExtResource("sky")
+half_size = Vector2(27, 33)
