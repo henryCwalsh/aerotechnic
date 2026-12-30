@@ -147,7 +147,7 @@ func _mantle() -> void:
 		var slowest := 99.0
 		_step(FORWARD, JUMP)
 		for i: int in 45:
-			_step(FORWARD)
+			_step(FORWARD, _climb())
 			mantled = mantled or _state("Mantle")
 			if _player.global_position.y > height - 0.05:
 				slowest = minf(slowest, _speed())
@@ -159,8 +159,26 @@ func _mantle() -> void:
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -8), Vector3(8, 2.5, 8))], Vector3(0, 0.02, 0))
 	_steps(60, FORWARD)
 	_step(FORWARD, JUMP)
-	_steps(60, FORWARD)
+	for i: int in 60:
+		_step(FORWARD, _climb())
 	_check("mantle from a standstill at the wall", _player.global_position.y > 2.45, _player.global_position)
+
+	# Holding forward is not enough, and looking at the ledge without it is.
+	for run: int in 2:
+		await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -8), Vector3(8, 2.2, 8))], Vector3(0, 0.02, 0))
+		_steps(60, FORWARD)
+		_step(NONE, JUMP)
+		for i: int in 60:
+			_step(FORWARD if run == 0 else NONE, 0 if run == 0 else _climb())
+		_check("forward alone does not climb" if run == 0 else "jump at a ledge climbs without forward",
+				(_player.global_position.y > 2.1) == (run == 1), _player.global_position)
+	# From the ground: one press for a ledge that a jump would not reach.
+	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -8), Vector3(8, 1.5, 8))], Vector3(0, 0.02, 0))
+	_steps(60, FORWARD)
+	_step(NONE, JUMP)
+	_check("one press climbs a chest-high ledge", _state("Mantle"), _player.motor.state_name())
+	_steps(40, NONE)
+	_check("and ends on top", absf(_player.global_position.y - 1.5) < 0.05, _player.global_position)
 
 	# A ceiling right above the ledge leaves no room.
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, -8), Vector3(8, 2, 8)),
@@ -169,7 +187,7 @@ func _mantle() -> void:
 	_step(FORWARD, JUMP)
 	var tried := false
 	for i: int in 60:
-		_step(FORWARD)
+		_step(FORWARD, JUMP if i % 4 == 0 else 0)
 		tried = tried or _state("Mantle")
 	_check("no mantle into a tight gap", not tried, _player.global_position)
 
@@ -233,7 +251,7 @@ func _route(title: String, map: String, start: Vector3, yaw_degrees: float, edge
 	_step(FORWARD, JUMP, yaw)
 	var reached := false
 	for i: int in 90:
-		_step(FORWARD, 0, yaw)
+		_step(FORWARD, _climb(yaw), yaw)
 		var at := _player.global_position
 		if _player.motor.data.grounded and absf(at.y - goal.y) < 0.1 and at.distance_to(goal) < 4.5:
 			reached = true

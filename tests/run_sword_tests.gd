@@ -28,7 +28,7 @@ func _sword() -> void:
 	_check("3 hits kill", _hits.size() == 3 and _hits[2].killed and ticks == 67, "%d hits, %.2f s" % [_hits.size(), ticks / 60.0])
 
 	# How forgiving the hitbox is: [distance, look yaw, look pitch, should hit].
-	for setup: Array in [[2.8, 0.0, 0.0, true], [3.1, 0.0, 0.0, false], [2.0, 30.0, 0.0, true], [2.0, -30.0, 0.0, true],
+	for setup: Array in [[3.1, 0.0, 0.0, true], [3.4, 0.0, 0.0, false], [2.0, 30.0, 0.0, true], [2.0, -30.0, 0.0, true],
 			[1.5, 0.0, -50.0, true], [1.5, 0.0, 35.0, true], [2.0, 90.0, 0.0, false], [2.0, 180.0, 0.0, false]]:
 		await _sword_range(setup[0])
 		for i: int in 20:
@@ -259,9 +259,11 @@ func _shooter() -> void:
 ## who runs straight at them. Runs in real time because both can move.
 func _balance() -> void:
 	for setup: Array in [
-			["30 m open ground, no block", 30.0, false, false, false],
-			["30 m open ground, block held", 30.0, true, false, false],
-			["12 m, just as the reload starts", 12.0, false, true, true]]:
+			["30 m open ground, no block", 30.0, false, false, false, 1.0],
+			["30 m open ground, block held", 30.0, true, false, false, 1.0],
+			["12 m, just as the reload starts", 12.0, false, true, true, 1.0],
+			["the same against a head hunter", 12.0, false, true, true, 1.62],
+			["6 m against a head hunter, block held", 6.0, true, false, true, 1.62]]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200))], Vector3(0, 0.02, 0))
 		var gunner := _player
 		var charger := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
@@ -286,7 +288,7 @@ func _balance() -> void:
 			elif setup[2]:
 				buttons = BLOCK
 			_drive(charger, FORWARD if gap > 1.5 else NONE, buttons, PI)
-			var look := charger.global_position + Vector3.UP - gunner.motor.eye_position()
+			var look := charger.global_position + Vector3.UP * float(setup[5]) - gunner.motor.eye_position()
 			var recoil := gunner.weapons.data.recoil
 			_drive(gunner, NONE, ATTACK, atan2(-look.x, -look.z) - recoil.x,
 					atan2(look.y, Vector2(look.x, look.z).length()) - recoil.y)

@@ -20,6 +20,7 @@ const LAUNCHER_GAP: float = 10.0
 
 var _hit_time_left: float = 0.0
 var _hit_color: Color = Color.WHITE
+var _hit_head: bool = false
 var _gap: float = 4.0
 var _hurt_time_left: float = 0.0
 var _ready_time_left: float = 0.0
@@ -68,7 +69,7 @@ func _draw() -> void:
 			_draw_bow_ring(center)
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
-			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
+			_line(center + direction * 9.0, center + direction * (22.0 if _hit_head else 17.0), _hit_color)
 	_draw_bar(center)
 	if player.abilities.mobility.satchels:
 		_draw_speed_lines(center)
@@ -181,14 +182,17 @@ func _spread_pixels() -> float:
 
 func _on_fired(shot: ShotResult) -> void:
 	if shot.damage > 0.0:
-		_mark_hit(shot.killed)
+		_mark_hit(shot.killed, shot.headshot)
 
 
 func _on_volley_fired(shots: Array[ShotResult]) -> void:
 	if shots.any(func(shot: ShotResult) -> bool: return shot.damage > 0.0):
-		_mark_hit(shots.any(func(shot: ShotResult) -> bool: return shot.killed))
+		_mark_hit(shots.any(func(shot: ShotResult) -> bool: return shot.killed),
+				shots.any(func(shot: ShotResult) -> bool: return shot.headshot))
 
 
-func _mark_hit(killed: bool) -> void:
+## Red for a kill, gold and longer for the head.
+func _mark_hit(killed: bool, headshot: bool = false) -> void:
 	_hit_time_left = HIT_MARKER_TIME * (1.8 if killed else 1.0)
-	_hit_color = Color(1.0, 0.3, 0.25) if killed else Color.WHITE
+	_hit_head = headshot
+	_hit_color = Color(1.0, 0.3, 0.25) if killed else Color(1.0, 0.82, 0.25) if headshot else Color.WHITE

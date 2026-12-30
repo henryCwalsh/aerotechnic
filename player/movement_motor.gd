@@ -47,9 +47,11 @@ func simulate(command: InputCommand) -> void:
 	_pressed = command.buttons & ~data.previous_buttons
 	data.coyote_ticks = maxi(0, data.coyote_ticks - 1)
 	data.jump_buffer_ticks = maxi(0, data.jump_buffer_ticks - 1)
+	data.climb_buffer_ticks = maxi(0, data.climb_buffer_ticks - 1)
 	data.slide_boost_cooldown_ticks = maxi(0, data.slide_boost_cooldown_ticks - 1)
 	if was_pressed(InputCommand.Action.JUMP):
 		data.jump_buffer_ticks = Ticks.from_seconds(tuning.jump_buffer_time) + 1
+		data.climb_buffer_ticks = Ticks.from_seconds(tuning.mantle_buffer_time) + 1
 
 	touched_wall = Vector3.ZERO
 	var before := data.velocity
@@ -121,6 +123,7 @@ func try_jump() -> bool:
 		return false
 	data.velocity.y = maxf(data.velocity.y, 0.0) * tuning.ramp_jump_carry + tuning.jump_speed()
 	data.jump_buffer_ticks = 0
+	data.climb_buffer_ticks = 0
 	data.coyote_ticks = 0
 	data.grounded = false
 	return true
@@ -310,14 +313,6 @@ func find_ledge(direction: Vector3) -> Vector3:
 		return Vector3.INF
 
 	var ledge_y := (top.position as Vector3).y
-	# Skip the climb if this jump will clear the ledge anyway.
-	var approach_speed := flatten(data.velocity).dot(direction)
-	if approach_speed > 1.0:
-		var time := hit.get_travel().length() / approach_speed
-		var height_on_arrival := feet.y + data.velocity.y * time - 0.5 * tuning.gravity * time * time
-		if height_on_arrival > ledge_y + 0.05:
-			return Vector3.INF
-
 	var target := hit.get_position() + into_wall * (tuning.body_radius + 0.05)
 	target.y = ledge_y + 0.02
 	if not has_room(target, tuning.crouch_height):

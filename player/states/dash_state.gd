@@ -1,6 +1,7 @@
 class_name DashState
 extends MovementState
-## A short burst in a straight line. Ignores gravity in the air.
+## A short burst in a straight line that eases out into running. Ignores
+## gravity in the air.
 
 
 func enter(motor: MovementMotor, command: InputCommand) -> void:
@@ -21,7 +22,7 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 		motor.try_jump()
 		return AirState.fly(motor, command)
 
-	data.velocity = ability.dash_direction * motor.abilities.sword_tuning.dash_speed
+	data.velocity = ability.dash_direction * _speed(ability, motor.abilities.sword_tuning)
 	if data.grounded:
 		data.velocity = MovementMotor.follow_floor(data.velocity, data.ground_normal)
 	motor.move_and_slide_along()
@@ -36,6 +37,14 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 	if command.is_held(InputCommand.Action.CROUCH) and motor.can_slide():
 		return MovementMotor.StateId.SLIDE
 	return MovementMotor.StateId.GROUND
+
+
+## Full speed at once, so it answers right away, then a smooth slowdown.
+static func _speed(ability: AbilityData, tuning: SwordMovementTuning) -> float:
+	var total := maxi(1, Ticks.from_seconds(tuning.dash_time))
+	var passed := 1.0 - (ability.dash_ticks - 0.5) / total
+	var slowing := smoothstep(tuning.dash_ease_start, 1.0, passed)
+	return lerpf(maxf(tuning.dash_speed, ability.dash_exit_speed), ability.dash_exit_speed, slowing)
 
 
 ## Slows to the exit speed, or less if a wall stopped the dash.

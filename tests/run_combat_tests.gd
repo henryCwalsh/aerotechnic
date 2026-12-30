@@ -8,7 +8,23 @@ const SWAP: int = InputCommand.Action.SWAP_KIT
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"rifle": _rifle, "dummies": _dummies}
+	return {"rifle": _rifle, "dummies": _dummies, "heads": _heads}
+
+
+## The dummy's head is 1.62 m up and the eyes are at 1.65 m.
+func _heads() -> void:
+	for setup: Array in [["the head", 1.62, 0.0, true], ["the chest", 1.1, 0.0, false], ["the neck", 1.40, 0.0, false],
+			["beside the head", 1.62, 0.3, false]]:
+		await _range(10.0)
+		_step(NONE, FIRE, -atan(setup[2] / 10.0), atan((setup[1] - 1.65) / 10.0))
+		_check("a shot at %s" % setup[0], _shots[0].headshot == setup[3]
+				and absf(_shots[0].damage - (22.5 if setup[3] else 18.0)) < 0.1, "%.1f damage" % _shots[0].damage)
+	await _range(10.0)
+	var ticks := 0
+	while _dummy().health.is_alive() and ticks < 200:
+		_step(NONE, FIRE, -_player.weapons.data.recoil.x, -0.003 - _player.weapons.data.recoil.y)
+		ticks += 1
+	_check("5 hits to the head kill, 6 to the body", _shots.size() == 5, "%d shots, %.2f s" % [_shots.size(), ticks / 60.0])
 
 
 func _rifle() -> void:
@@ -36,7 +52,7 @@ func _rifle() -> void:
 	# Damage, kills and distance. Aim pulls against recoil like a good player would.
 	for setup: Array in [[10.0, 18.0], [24.0, 18.0], [38.5, 13.5], [60.0, 9.0]]:
 		await _range(setup[0])
-		_step(NONE, FIRE)
+		_step(NONE, FIRE, 0.0, atan(-0.5 / float(setup[0])))
 		_check("damage at %.0f m" % setup[0], absf(_shots[0].damage - float(setup[1])) < 0.4, _shots[0].damage)
 	await _range(10.0)
 	ticks = 0
@@ -194,7 +210,7 @@ func _dummies() -> void:
 	_player.weapons.fired.connect(func(shot: ShotResult) -> void: _shots.append(shot))
 	_shots.clear()
 	_step(NONE, FIRE)
-	_check("stationary dummy can be shot from the lane entrance", _shots[0].damage == 18.0, _shots[0].damage)
+	_check("stationary dummy can be shot from the lane entrance", _shots[0].damage >= 18.0, _shots[0].damage)
 
 
 # --- Helpers ---
@@ -205,4 +221,4 @@ func _spread() -> float:
 
 ## Pitch that cancels the current recoil.
 func _steady_pitch() -> float:
-	return -_player.weapons.data.recoil.y
+	return -_player.weapons.data.recoil.y - 0.05  # The chest, 10 m away.

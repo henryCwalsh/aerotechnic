@@ -21,7 +21,7 @@ signal projectile_launched(kind: ProjectileData.Kind)
 signal projectile_hit(hit: ProjectileHit)
 signal grenade_bounced(at: Vector3)
 ## Only in a joined game: the host says your shot or projectile hurt someone.
-signal hit_confirmed(killed: bool)
+signal hit_confirmed(killed: bool, headshot: bool)
 
 enum Kit { GUN, SWORD, BOW, LAUNCHER }
 

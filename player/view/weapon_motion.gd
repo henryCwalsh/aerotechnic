@@ -1,0 +1,78 @@
+class_name WeaponMotion
+extends RefCounted
+## How a held weapon moves along with the body: walking, turning, crouching,
+## landing, climbing and dashing. Only for the eyes, never for the aim.
+
+## Add these to the weapon's place and angles, in camera space.
+var offset: Vector3 = Vector3.ZERO
+var turn: Vector3 = Vector3.ZERO
+## 0 to 1, eased.
+var crouch: float = 0.0
+var slide: float = 0.0
+var climb: float = 0.0
+var dash: float = 0.0
+## Goes below zero after a landing and springs back.
+var dip: float = 0.0
+
+var _dip_speed: float = 0.0
+var _stride: float = 0.0
+var _walking: float = 0.0
+var _sway: Vector2 = Vector2.ZERO
+var _last_look: Vector2 = Vector2.INF
+var _last_fall: float = 0.0
+var _was_grounded: bool = true
+## Which way the dash goes, seen from the camera.
+var _dash_way: Vector3 = Vector3.ZERO
+var _time: float = 0.0
+
+
+func update(player: Player, tuning: ViewTuning, delta: float) -> void:
+	var move := player.motor.data
+	var state := move.state
+	_time += delta
+	var speed := MovementMotor.flatten(move.velocity).length()
+	var low := inverse_lerp(player.motor.tuning.stand_height, player.motor.tuning.crouch_height, move.body_height)
+	crouch = _ease(crouch, clampf(low, 0.0, 1.0), 13.0, delta)
+	slide = _ease(slide, 1.0 if state == MovementMotor.StateId.SLIDE else 0.0, 11.0, delta)
+	climb = _ease(climb, 1.0 if state == MovementMotor.StateId.MANTLE else 0.0, 16.0, delta)
+	var dashing := state == MovementMotor.StateId.DASH
+	if dashing:
+		_dash_way = Basis(Vector3.UP, -player.input.yaw) * player.abilities.data.dash_direction
+	dash = _ease(dash, 1.0 if dashing else 0.0, 24.0 if dashing else 8.0, delta)
+
+	# Steps, longer the faster you run.
+	var on_foot := state == MovementMotor.StateId.GROUND or state == MovementMotor.StateId.WALL_RUN
+	_walking = _ease(_walking, clampf(speed / player.motor.tuning.run_speed, 0.0, 1.2) if on_foot else 0.0, 9.0, delta)
+	_stride += delta * lerpf(7.0, 11.0, clampf(speed / player.motor.tuning.run_speed, 0.0, 1.0))
+	var bob := _walking * tuning.weapon_bob * (1.0 - 0.4 * crouch)
+
+	# The weapon trails a little behind a turn.
+	var look := Vector2(player.input.yaw, player.input.pitch)
+	if _last_look.is_finite() and delta > 0.0:
+		var rate := Vector2(angle_difference(_last_look.x, look.x), look.y - _last_look.y) / delta
+		_sway = _sway.lerp((rate * 0.012).limit_length(0.07) * tuning.weapon_sway, 1.0 - exp(-12.0 * delta))
+	_last_look = look
+
+	if move.grounded and not _was_grounded:
+		_dip_speed -= clampf(-_last_fall * 0.055, 0.0, 0.8)
+	_was_grounded = move.grounded
+	if not move.grounded:
+		_last_fall = move.velocity.y
+	var step := minf(delta, 1.0 / 60.0)
+	_dip_speed += (-220.0 * dip - 20.0 * _dip_speed) * step
+	dip += _dip_speed * step
+
+	var breath := sin(_time * 1.6) * 0.0018
+	offset = Vector3(
+			cos(_stride) * 0.008 * bob - 0.025 * crouch - 0.03 * slide - 0.055 * _dash_way.x * dash,
+			-absf(sin(_stride)) * 0.010 * bob + breath + dip - 0.012 * crouch - 0.15 * climb - 0.025 * dash,
+			0.02 * crouch + 0.05 * climb - 0.06 * _dash_way.z * dash)
+	turn = Vector3(
+			-_sway.y - deg_to_rad(22.0) * climb + dip * 0.9,
+			-_sway.x + deg_to_rad(4.0) * _dash_way.x * dash,
+			cos(_stride) * 0.010 * bob + deg_to_rad(6.0) * crouch + deg_to_rad(7.0) * slide
+					- _sway.x * 0.8 - deg_to_rad(9.0) * _dash_way.x * dash)
+
+
+static func _ease(from: float, to: float, speed: float, delta: float) -> float:
+	return lerpf(from, to, 1.0 - exp(-speed * delta))

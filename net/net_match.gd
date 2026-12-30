@@ -413,7 +413,7 @@ func _on_event(owner_id: int, event: int, arguments: Array) -> void:
 	if _acting == owner_id:
 		var harm := _harm_of(arguments)
 		if harm > 0:
-			_outbox.append([owner_id, HIT_CONFIRMED, [harm == 2], false])
+			_outbox.append([owner_id, HIT_CONFIRMED, [harm == 2, _hit_a_head(arguments[0])], false])
 
 
 ## 0 for none, 1 if it hurt someone, 2 if it killed.
@@ -427,6 +427,12 @@ static func _harm_of(arguments: Array) -> int:
 	if arguments.size() == 3:  # A satchel: where, hurt, killed.
 		return 0 if not arguments[1] else 2 if arguments[2] else 1
 	return 0
+
+
+static func _hit_a_head(argument: Variant) -> bool:
+	if argument is Array:
+		return (argument as Array).any(_hit_a_head)
+	return argument is ShotResult and argument.headshot
 
 
 func _send_snapshots() -> void:

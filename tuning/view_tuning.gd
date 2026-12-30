@@ -12,6 +12,15 @@ extends Resource
 @export var fast_speed_reference: float = 16.0
 ## Sword kit only. Sliding with the gun keeps the view level.
 @export var slide_roll_degrees: float = 3.0
+## Crouching and standing up take about twice this long. The eyes start and
+## stop moving gently.
+@export var crouch_smooth_time: float = 0.075
+## Extra field of view and sideways lean during a dash. 0 is off.
+@export var dash_fov_bonus: float = 7.0
+@export var dash_roll_degrees: float = 2.5
+## How much the weapon moves while walking and turning. 0 is off.
+@export_range(0.0, 2.0) var weapon_bob: float = 1.0
+@export_range(0.0, 2.0) var weapon_sway: float = 1.0
 ## Camera leans away from the wall during a wall run.
 @export var wall_run_roll_degrees: float = 9.0
 ## Camera lean in the direction of a katana cut. Never moves the aim. 0 is off.

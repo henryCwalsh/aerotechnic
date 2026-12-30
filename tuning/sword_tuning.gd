@@ -11,7 +11,7 @@ extends Resource
 ## How long the blade can hit. Each target is hit once per swing.
 @export var active_time: float = 0.1
 ## Size of the hit area in front of your eyes, in meters. Bigger is more forgiving.
-@export var reach: float = 2.5
+@export var reach: float = 2.8
 @export var hit_width: float = 1.8
 @export var hit_height: float = 1.6
 

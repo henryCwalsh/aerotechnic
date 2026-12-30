@@ -4,6 +4,8 @@ extends MovementState
 
 
 func tick(motor: MovementMotor, command: InputCommand) -> int:
+	if MantleState.try_from_ground(motor, command):
+		return MovementMotor.StateId.MANTLE
 	if motor.try_jump():
 		return AirState.fly(motor, command)
 	var data := motor.data

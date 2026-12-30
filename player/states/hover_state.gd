@@ -15,7 +15,8 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 	motor.update_crouch(command.is_held(InputCommand.Action.CROUCH))
 
 	var wish := command.wish_direction()
-	if MantleState.try_start(motor, command, wish):
+	# Jump is already held, so flying at a ledge is enough.
+	if wish.dot(command.facing()) > 0.5 and MantleState.try_start(motor, command):
 		return MovementMotor.StateId.MANTLE
 	AirState.steer(motor, wish)
 	data.velocity.y = move_toward(

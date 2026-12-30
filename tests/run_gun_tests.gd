@@ -29,7 +29,7 @@ func _hover() -> void:
 	while _state("Hover") and ticks < 300:
 		_step(FORWARD, JUMP)
 		ticks += 1
-	_check("tank lasts 1.5 s", absf(ticks - 90) <= 2 and _player.abilities.data.fuel == 0.0,
+	_check("tank lasts 1.6 s", absf(ticks - 96) <= 2 and _player.abilities.data.fuel == 0.0,
 			"%.2f s, climbed %.1f m, %.1f m/s forward" % [ticks / 60.0, _player.global_position.y - start, _speed()])
 	_steps(5, NONE)
 	_step(NONE, JUMP)
@@ -93,7 +93,7 @@ func _blink() -> void:
 	var start := _player.global_position
 	_step(FORWARD, BLINK)
 	var moved := _player.global_position.z - start.z
-	_check("blinks about 6 m back, even running forward", moved > 5.8 and moved < 6.3, "%.2f m" % moved)
+	_check("blinks about 7 m back, even running forward", moved > 6.8 and moved < 7.3, "%.2f m" % moved)
 	_check("leaves it moving backwards", _player.motor.data.velocity.z > 5.0, _player.motor.data.velocity)
 	var ticks := 1
 	while ticks < 500:
@@ -102,7 +102,7 @@ func _blink() -> void:
 		ticks += 1
 		if _player.global_position.distance_to(before) > 3.0:
 			break
-	_check("6 s cooldown", absf(ticks - 361) <= 3, "%.2f s" % (ticks / 60.0))
+	_check("5 s cooldown", absf(ticks - 301) <= 3, "%.2f s" % (ticks / 60.0))
 
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(0, 0, 3), Vector3(20, 4, 0.1))], Vector3(0, 0.02, 0))
 	_step(NONE, BLINK)

@@ -7,6 +7,7 @@ signal answered(id: int, answer: Dictionary)
 var hits: int = 0
 var kills: int = 0
 var hurt: int = 0
+var heads: int = 0
 ## Signals seen, as "peer:signal" to count.
 var seen: Dictionary[String, int] = {}
 var worst_step: float = 0.0
@@ -25,8 +26,9 @@ func _process(_delta: float) -> void:
 		_watched[id] = player
 		if id == game.local_id:
 			player.input.set_script(BotInput)
-			player.weapons.hit_confirmed.connect(func(killed: bool) -> void:
+			player.weapons.hit_confirmed.connect(func(killed: bool, headshot: bool) -> void:
 				hits += 1
+				heads += 1 if headshot else 0
 				kills += 1 if killed else 0)
 			player.weapons.bullet_returned.connect(func(shot: ShotResult) -> void:
 				hits += 1 if shot.damage > 0.0 else 0
@@ -62,6 +64,7 @@ func clear_counts() -> void:
 	hits = 0
 	kills = 0
 	hurt = 0
+	heads = 0
 	seen.clear()
 	worst_step = 0.0
 	net.match_.corrections = 0
@@ -95,7 +98,7 @@ func describe() -> Dictionary:
 				"satchel": player.abilities.data.satchel_stage, "health": player.health.current,
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0}
-	return {"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "seen": seen,
+	return {"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),
 			"tick": game.local.current_tick, "view_delay": game.tick - game._view_tick}

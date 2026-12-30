@@ -16,6 +16,8 @@ var speed_scale: float = 1.0
 
 var coyote_ticks: int = 0
 var jump_buffer_ticks: int = 0
+## A jump press that may still climb a ledge.
+var climb_buffer_ticks: int = 0
 var slide_boost_cooldown_ticks: int = 0
 
 var mantle_from: Vector3 = Vector3.ZERO
@@ -36,6 +38,7 @@ func copy() -> MoveData:
 	other.speed_scale = speed_scale
 	other.coyote_ticks = coyote_ticks
 	other.jump_buffer_ticks = jump_buffer_ticks
+	other.climb_buffer_ticks = climb_buffer_ticks
 	other.slide_boost_cooldown_ticks = slide_boost_cooldown_ticks
 	other.mantle_from = mantle_from
 	other.mantle_to = mantle_to

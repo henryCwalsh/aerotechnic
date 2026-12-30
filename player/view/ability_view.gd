@@ -19,6 +19,7 @@ var _to: Vector3 = Vector3.ZERO
 @onready var _rope: MeshInstance3D = $Rope
 @onready var _launcher: Node3D = $Launcher
 @onready var _launcher_rest: Vector3 = _launcher.position
+@onready var _weapon: WeaponView = $"../WeaponView"
 @onready var _sword: SwordView = $"../WeaponView/Sword"
 @onready var _muzzle: Marker3D = $Launcher/Muzzle
 @onready var _mouth: Marker3D = $Launcher/Mouth
@@ -69,7 +70,7 @@ func _process(_delta: float) -> void:
 		$Hover.playing = hovering
 	var data := _player.abilities.data
 	_launcher.visible = _player.weapons.data.kit == WeaponHolder.Kit.SWORD and _player.abilities.mobility.grapple
-	_launcher.position = _launcher_rest + DIP * _sword.left_arm_busy
+	_launcher.position = _launcher_rest + DIP * _sword.left_arm_busy + _weapon.motion.offset
 	_rope.visible = data.harpoon != AbilityData.Harpoon.STOWED
 	_harpoon.visible = _launcher.visible or _rope.visible
 	if not _rope.visible:

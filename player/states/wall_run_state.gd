@@ -55,6 +55,7 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 	ability.wall_normal = normal
 	if data.jump_buffer_ticks > 0:
 		data.jump_buffer_ticks = 0
+		data.climb_buffer_ticks = 0
 		data.velocity = MovementMotor.flatten(data.velocity) + normal * tuning.wall_jump_push
 		data.velocity.y = motor.tuning.jump_speed()
 		return AirState.fly(motor, command)

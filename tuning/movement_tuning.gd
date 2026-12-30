@@ -48,7 +48,9 @@ extends Resource
 @export var mantle_min_height: float = 0.3
 @export var mantle_max_height: float = 1.6
 ## How far ahead of your body a ledge is noticed.
-@export var mantle_reach: float = 0.5
+@export var mantle_reach: float = 0.6
+## Jump pressed this long before a ledge comes within reach still climbs it.
+@export var mantle_buffer_time: float = 0.2
 @export var mantle_speed: float = 7.0
 @export var mantle_min_exit_speed: float = 5.0
 

@@ -72,7 +72,7 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 		var direction := aim * Vector3(offset.x, offset.y, -1.0).normalized()
 		volley.append(Hitscan.fire(
 				holder.body, holder.motor.eye_position(), direction, tuning.max_range, damage_at,
-				0, _pellet_tuning().pellet_block_cost))
+				0, _pellet_tuning().pellet_block_cost, tuning.headshot_multiplier))
 
 	data.recoil += Vector2(
 			deg_to_rad(tuning.recoil_side) * random.randf_range(-1.0, 1.0), deg_to_rad(tuning.recoil_up))

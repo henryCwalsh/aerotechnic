@@ -15,7 +15,7 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 	motor.update_crouch(command.is_held(InputCommand.Action.CROUCH))
 
 	var wish := command.wish_direction()
-	if MantleState.try_start(motor, command, wish):
+	if MantleState.try_press(motor, command):
 		return MovementMotor.StateId.MANTLE
 	if WallRunState.try_start(motor, wish):
 		return MovementMotor.StateId.WALL_RUN

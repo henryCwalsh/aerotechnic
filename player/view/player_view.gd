@@ -7,10 +7,13 @@ extends Node3D
 ## True for other players, whose view nobody looks through.
 var is_remote: bool = false
 var _height: float = 1.65
+var _height_speed: float = 0.0
 var _lean: float = 0.0
+var _dash: float = 0.0
 
 @onready var _player: Player = get_parent()
 @onready var _camera: Camera3D = $Camera3D
+@onready var _weapon: WeaponView = $Camera3D/WeaponView
 @onready var _sword: SwordView = $Camera3D/WeaponView/Sword
 
 
@@ -26,9 +29,9 @@ func _process(delta: float) -> void:
 
 	var fraction := Engine.get_physics_interpolation_fraction()
 	var feet := _player.previous_position.lerp(_player.global_position, fraction)
-	_height = lerpf(_height, motor.data.body_height - motor.tuning.eye_offset_from_top, blend)
+	_follow_height(motor.data.body_height - motor.tuning.eye_offset_from_top, delta)
 	_player.view_error *= exp(-12.0 * delta)
-	global_position = feet + Vector3.UP * _height + _player.view_error
+	global_position = feet + Vector3.UP * (_height + _weapon.motion.dip * 1.2) + _player.view_error
 
 	# Look angles come straight from the mouse, so aiming has no added delay.
 	# Recoil is part of the simulation: shots go exactly where the camera points.
@@ -41,7 +44,22 @@ func _process(delta: float) -> void:
 
 	var speed := MovementMotor.flatten(motor.data.velocity).length()
 	var fast := clampf(inverse_lerp(tuning.run_speed_reference, tuning.fast_speed_reference, speed), 0.0, 1.0)
-	_camera.fov = lerpf(_camera.fov, tuning.field_of_view + fast * tuning.speed_fov_bonus, blend)
+	var dashing := motor.data.state == MovementMotor.StateId.DASH
+	_dash = lerpf(_dash, 1.0 if dashing else 0.0, 1.0 - exp(-(22.0 if dashing else 7.0) * delta))
+	var wanted := tuning.field_of_view + fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus
+	_camera.fov = lerpf(_camera.fov, wanted, blend)
+
+
+## Moves the eyes up or down with a gentle start and stop, without overshooting.
+func _follow_height(goal: float, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var pull := 2.0 / maxf(tuning.crouch_smooth_time, 0.01)
+	var fade := exp(-pull * delta)
+	var away := _height - goal
+	var push := (_height_speed + pull * away) * delta
+	_height_speed = (_height_speed - pull * push) * fade
+	_height = goal + (away + push) * fade
 
 
 ## Knocks the view to one side for a moment. It settles by itself and never
@@ -58,4 +76,7 @@ func _roll() -> float:
 	if state == MovementMotor.StateId.WALL_RUN:
 		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
 		return -deg_to_rad(tuning.wall_run_roll_degrees) * right.dot(_player.abilities.data.wall_normal)
+	if state == MovementMotor.StateId.DASH:
+		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
+		return -deg_to_rad(tuning.dash_roll_degrees) * right.dot(_player.abilities.data.dash_direction)
 	return 0.0

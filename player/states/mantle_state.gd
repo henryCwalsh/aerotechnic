@@ -3,14 +3,37 @@ extends MovementState
 ## Climbs onto a ledge along a checked path, then hands momentum back.
 
 
-## Starts a mantle if the player is pushing towards a ledge within reach.
-static func try_start(motor: MovementMotor, command: InputCommand, wish: Vector3) -> bool:
-	if wish.length() < 0.5:
+## The ledge a press of jump would climb now, or Vector3.INF. You only need to
+## look at it. Pushing sideways picks one that is a bit to that side.
+static func find(motor: MovementMotor, facing: Vector3, wish: Vector3) -> Vector3:
+	var along := wish.dot(facing)
+	if wish.length() >= 0.5 and along < -0.3 * wish.length():
+		return Vector3.INF  # Backing away.
+	if wish.length() >= 0.5 and along >= 0.5 * wish.length():
+		return motor.find_ledge(wish.normalized())
+	return motor.find_ledge(facing)
+
+
+## In the air: climbs if jump was just pressed.
+static func try_press(motor: MovementMotor, command: InputCommand) -> bool:
+	return motor.data.climb_buffer_ticks > 0 and try_start(motor, command)
+
+
+## On the ground a jump comes first, unless it would not get you up there or
+## you are standing still in front of the ledge.
+static func try_from_ground(motor: MovementMotor, command: InputCommand) -> bool:
+	if motor.data.jump_buffer_ticks == 0:
 		return false
-	var direction := wish.normalized()
-	if direction.dot(command.facing()) < 0.5:
+	var target := find(motor, command.facing(), command.wish_direction())
+	if target == Vector3.INF:
 		return false
-	var target := motor.find_ledge(direction)
+	var too_high := target.y - motor.body_position().y > motor.tuning.jump_height
+	return (too_high or motor.data.velocity.length() < 3.0) and try_start(motor, command)
+
+
+## Starts a climb if a ledge is within reach.
+static func try_start(motor: MovementMotor, command: InputCommand) -> bool:
+	var target := find(motor, command.facing(), command.wish_direction())
 	if target == Vector3.INF:
 		return false
 
@@ -19,7 +42,11 @@ static func try_start(motor: MovementMotor, command: InputCommand, wish: Vector3
 	data.mantle_from = motor.body_position()
 	data.mantle_to = target
 	data.mantle_tick = 0
+	data.jump_buffer_ticks = 0
+	data.climb_buffer_ticks = 0
+	data.grounded = false
 	var path := target - data.mantle_from
+	var direction := MovementMotor.flatten(path).normalized()
 	var distance := absf(path.y) + MovementMotor.flatten(path).length()
 	data.mantle_total_ticks = maxi(6, Ticks.from_seconds(distance / tuning.mantle_speed))
 	var speed := MovementMotor.flatten(data.velocity).dot(direction)

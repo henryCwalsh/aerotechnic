@@ -118,10 +118,9 @@ func _on_volley_fired(shots: Array[ShotResult]) -> void:
 	_shake(1.2, 3.0)
 	for shot: ShotResult in shots:
 		BulletEffects.show(self, _muzzle.global_position, shot)
-	if shots.any(func(shot: ShotResult) -> bool: return shot.killed):
-		$"../WeaponView/Kill".play()
-	elif shots.any(func(shot: ShotResult) -> bool: return shot.damage > 0.0):
-		$"../WeaponView/Hit".play()
+	if shots.any(func(shot: ShotResult) -> bool: return shot.damage > 0.0):
+		($"../WeaponView" as WeaponView).play_hit(shots.any(func(shot: ShotResult) -> bool: return shot.killed),
+				shots.any(func(shot: ShotResult) -> bool: return shot.headshot))
 
 
 func _on_hopped() -> void:

@@ -9,6 +9,8 @@ const LIMB_TIP: Vector3 = Vector3(0, 0.48, 0.1)
 const STRING_REST: Vector3 = Vector3(0, 0, 0.1)
 const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
 
+## How the body carries the weapon.
+var motion: WeaponMotion = WeaponMotion.new()
 var _kick: float = 0.0
 var _lowered: float = 0.0
 ## 1 while the sword is being put away, so the next weapon rises from below.
@@ -16,6 +18,7 @@ var _hidden: float = 0.0
 var _draw_shown: float = 0.0
 
 @onready var _player: Player = owner
+@onready var _view: PlayerView = _player.get_node(^"PlayerView")
 @onready var _gun: Node3D = $Gun
 @onready var _sword: SwordView = $Sword
 @onready var _bow: Node3D = $Bow
@@ -39,7 +42,7 @@ func _ready() -> void:
 	weapons.projectile_launched.connect(_on_projectile_launched)
 	weapons.projectile_hit.connect(_on_projectile_hit)
 	weapons.bullet_returned.connect(_on_bullet_returned)
-	weapons.hit_confirmed.connect(func(killed: bool) -> void: ($Kill if killed else $Hit).play())
+	weapons.hit_confirmed.connect(play_hit)
 	_player.health.damaged.connect(func(_amount: float) -> void: $Hurt.play())
 
 
@@ -57,7 +60,12 @@ func _process(delta: float) -> void:
 	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD
 	_hidden = 1.0 if leaving else lerpf(_hidden, 0.0, 1.0 - exp(-16.0 * delta))
 	position = REST + Vector3(0.0, -0.14 * _lowered - (0.0 if leaving else 0.4 * _hidden), 0.07 * _kick)
-	rotation.x = deg_to_rad(3.0 * _kick - 28.0 * _lowered)
+	rotation = Vector3(deg_to_rad(3.0 * _kick - 28.0 * _lowered), 0.0, 0.0)
+	motion.update(_player, _view.tuning, delta)
+	# A cut keeps its exact path.
+	var share := 1.0 - _sword.left_arm_busy
+	position += motion.offset * share
+	rotation += motion.turn * share
 	if _bow.visible:
 		_pose_bow(data, delta)
 
@@ -93,8 +101,17 @@ func _on_fired(shot: ShotResult) -> void:
 	$Shot.pitch_scale = randf_range(0.96, 1.04)
 	$Shot.play()
 	if shot.damage > 0.0:
-		($Kill if shot.killed else $Hit).play()
+		play_hit(shot.killed, shot.headshot)
 	BulletEffects.show(self, _muzzle.global_position, shot)
+
+
+## A hit to the head sounds higher.
+func play_hit(killed: bool, headshot: bool) -> void:
+	$Hit.pitch_scale = 1.5 if headshot else 1.0
+	if not killed or headshot:
+		$Hit.play()
+	if killed:
+		$Kill.play()
 
 
 func _on_bullet_returned(shot: ShotResult) -> void:

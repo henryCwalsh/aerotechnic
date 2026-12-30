@@ -210,7 +210,7 @@ func _speed_cap() -> void:
 
 
 func _shotgun() -> void:
-	for case: Array in [[3.0, 70.0, 84.0], [12.0, 10.0, 60.0], [25.0, 0.0, 10.0]]:
+	for case: Array in [[3.0, 70.0, 92.4], [12.0, 10.0, 60.0], [25.0, 0.0, 10.0]]:
 		await _range(case[0])
 		_player.set_class(load(CLASS))
 		var volleys: Array = []

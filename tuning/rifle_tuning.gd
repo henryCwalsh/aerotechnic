@@ -10,6 +10,9 @@ extends Resource
 @export var falloff_end: float = 50.0
 @export var damage_at_falloff_end: float = 9.0
 @export var max_range: float = 120.0
+## Kept low on purpose, so aiming well helps without beating the sword. A kill
+## takes 6 hits, or 5 if at least 3 of them are to the head.
+@export_range(1.0, 3.0) var headshot_multiplier: float = 1.25
 
 @export_group("Fire and reload")
 ## Rounds to whole ticks: 60 divided by this. 10, 12 and 15 are exact.

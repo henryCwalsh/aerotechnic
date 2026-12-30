@@ -160,16 +160,18 @@ func _find_hook(from: Vector3, direction: Vector3, distance: float) -> Dictionar
 func _simulate_gun(command: InputCommand, pressed: int) -> void:
 	if pressed & InputCommand.Action.DASH and mobility.blink and data.blink_cooldown_ticks == 0:
 		_blink(command)
-	elif pressed & InputCommand.Action.JUMP and _can_hover():
+	elif pressed & InputCommand.Action.JUMP and _can_hover(command):
 		_motor.change_state(MovementMotor.StateId.HOVER, command)
 
 
-func _can_hover() -> bool:
+func _can_hover(command: InputCommand) -> bool:
 	var move := _motor.data
 	if not mobility.hover:
 		return false
 	if move.state != MovementMotor.StateId.AIR or move.coyote_ticks > 1 or data.fuel < MIN_HOVER_FUEL:
 		return false
+	if MantleState.find(_motor, command.facing(), command.wish_direction()) != Vector3.INF:
+		return false  # This press climbs.
 	# About to land: let the press count as an early jump instead.
 	var fall := maxf(0.0, -move.velocity.y) * _motor.tuning.jump_buffer_time
 	return fall == 0.0 or not _motor.is_floor_within(fall)
@@ -261,6 +263,7 @@ func _hop(before: Vector3) -> void:
 	move.velocity = flat.normalized() * speed + Vector3.UP * _motor.tuning.jump_speed()
 	move.grounded = false
 	move.jump_buffer_ticks = 0
+	move.climb_buffer_ticks = 0
 	hopped.emit()
 
 

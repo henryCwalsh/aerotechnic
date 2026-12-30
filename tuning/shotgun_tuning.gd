@@ -33,6 +33,7 @@ func _init() -> void:
 	falloff_end = 22.0
 	damage_at_falloff_end = 1.5
 	max_range = 60.0
+	headshot_multiplier = 1.1  # More would kill with one blast up close.
 	shots_per_second = 1.25
 	magazine_size = 6
 	reload_time = 2.0

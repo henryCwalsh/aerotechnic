@@ -195,7 +195,7 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 				_player.motor.teleport(Vector3(0, 0.02, 29))
 		elif not at.is_finite() or at.y < -0.05:
 			problem = "fell through at %s" % at
-		elif at.distance_to(before) > (0.75 if not blinked else 7.0):
+		elif at.distance_to(before) > (0.75 if not blinked else 8.0):
 			problem = "teleported %s -> %s" % [before, at]
 		elif _is_stuck(at) and not _state("Mantle"):
 			problem = "stuck inside a block at %s" % at
@@ -204,6 +204,13 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 			break
 	_check("chaos in %s, seed %d" % [(map[0] as String).get_file(), test_seed], problem.is_empty(),
 			problem if problem else "fastest %.1f, over the top %d, %s" % [fastest, over, seen])
+
+
+## Presses jump once a ledge ahead is within reach, like a player would.
+func _climb(yaw: float = 0.0) -> int:
+	var facing := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var in_air := not _player.motor.data.grounded and not _state("Mantle")
+	return JUMP if in_air and MantleState.find(_player.motor, facing, facing) != Vector3.INF else 0
 
 
 ## Really inside something, not just touching a floor or a ceiling.

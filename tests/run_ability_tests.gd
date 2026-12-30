@@ -23,14 +23,14 @@ func _dash() -> void:
 	while _state("Dash"):
 		_step(NONE)
 		ticks += 1
-	_check("covers about 4 m, then keeps 11 m/s", absf(start.distance_to(_player.global_position) - 4.0) < 0.3
+	_check("covers about 4.7 m, then keeps 11 m/s", absf(start.distance_to(_player.global_position) - 4.7) < 0.3
 			and absf(_speed() - 11.0) < 0.6, "%.2f m in %d ticks, %.1f m/s" % [start.distance_to(_player.global_position), ticks, _speed()])
 	_check("goes where you look with no keys held", _player.global_position.z < -3.0, _player.global_position)
-	ticks = 11
+	ticks = 15
 	while not _state("Dash") and ticks < 400:
 		_step(NONE, DASH if ticks % 2 == 0 else 0)
 		ticks += 1
-	_check("4 s cooldown", absf(ticks - 240) <= 3, "%.2f s" % (ticks / 60.0))
+	_check("3.2 s cooldown", absf(ticks - 192) <= 3, "%.2f s" % (ticks / 60.0))
 
 	await _sword_flat()
 	_step(Vector2(1, 0), DASH)
@@ -50,7 +50,7 @@ func _dash() -> void:
 
 	await _sword_flat()
 	_step(FORWARD, DASH)
-	_steps(12, FORWARD, CROUCH)
+	_steps(16, FORWARD, CROUCH)
 	_check("dash into slide", _state("Slide") and _speed() > 10.0, "%s %.1f" % [_player.motor.state_name(), _speed()])
 	await _sword_flat()
 	_step(FORWARD, DASH)
@@ -225,7 +225,7 @@ func _harpoon() -> void:
 		_step(NONE)
 		ticks += 1
 	_steps(30, NONE)
-	_check("6 s cooldown from firing, one ready signal", absi(ticks - 360) <= 2 and ready_count[0] == 1, "%.2f s, %d signals" % [ticks / 60.0, ready_count[0]])
+	_check("4.5 s cooldown from firing, one ready signal", absi(ticks - 270) <= 2 and ready_count[0] == 1, "%.2f s, %d signals" % [ticks / 60.0, ready_count[0]])
 
 	# Missing: out, back, and straight away usable again.
 	await _sword_flat()
@@ -275,7 +275,7 @@ func _harpoon() -> void:
 		var pulled := false
 		for i: int in 100:
 			var fire := GRAPPLE if run == 1 and i == climb_start - 6 else 0
-			_step(FORWARD, (JUMP if i == 5 else 0) | fire, 0.0, 0.3)
+			_step(FORWARD, (JUMP if i == 5 else _climb()) | fire, 0.0, 0.3)
 			if run == 0 and _state("Mantle"):
 				climb_start = i
 				break
@@ -419,8 +419,8 @@ func _ability_bar() -> void:
 	_step(NONE, DASH)
 	_steps(180, NONE)
 	var blink := bar.read()[0]
-	_check("blink is half back after 3 of 6 s", absf(blink.share - 0.5) < 0.01 and not blink.ready
-			and absf(blink.seconds_left - 3.0) < 0.05, "%.2f, %.2f s left" % [blink.share, blink.seconds_left])
+	_check("blink is over half back after 3 of 5 s", absf(blink.share - 0.6) < 0.01 and not blink.ready
+			and absf(blink.seconds_left - 2.0) < 0.05, "%.2f, %.2f s left" % [blink.share, blink.seconds_left])
 	_step(NONE, SWAP)
 	_steps(25, NONE)
 	_check("katana shows dash, grapple and block", _bar_text(bar)

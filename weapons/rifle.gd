@@ -73,7 +73,7 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	data.ticks_since_shot = 0
 
 	var shot := Hitscan.fire(holder.body, holder.motor.eye_position(),
-			_aim(holder, command), tuning.max_range, damage_at)
+			_aim(holder, command), tuning.max_range, damage_at, 0, 1.0, tuning.headshot_multiplier)
 	# The kick comes after the bullet, so the first shot goes exactly where you aim.
 	var kick := Vector2(
 			sin(data.burst_shots * 0.9) * tuning.recoil_side, tuning.recoil_up)
