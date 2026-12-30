@@ -601,6 +601,23 @@ func _drop() -> void:
 	after = await _ask(ann)
 	_check("and back afterwards", _who(ann).health.current == 100.0 and after.shown[ann].health == 100.0, _who(ann).health.current)
 
+	# Out for so long that the host gives up on them.
+	_bench.bad_connection.rpc_id(ann, Vector2.ZERO, 1.0)
+	var waited := 0
+	while _net.roster.has(ann) and waited < 1400:
+		await physics_frame
+		waited += 1
+	_check("a player who stays silent is dropped after 20 seconds", waited > 1100 and waited < 1260, waited)
+	for i: int in 600:
+		await physics_frame
+		if _net.match_.players.size() == 3:
+			break
+	back = _net.roster.values().filter(func(one: Dictionary) -> bool: return one.name == "Ann")
+	_check("and gets back in with their score", back.size() == 1 and back[0].kills == 7, back)
+	ann = _net.roster.find_key(back[0]) if back else 0
+	_bench.bad_connection.rpc_id(ann, Vector2.ZERO, 0.0)
+	await _wait(1.5)
+
 	# The host freezes. Nobody may be left with a delay.
 	for i: int in 3:
 		OS.delay_msec(700)

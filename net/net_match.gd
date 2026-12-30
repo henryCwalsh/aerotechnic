@@ -311,6 +311,8 @@ func _host_tick() -> void:
 
 ## Nobody should be an easy target because their Wi-Fi went away.
 func _check_away(id: int, client: ClientInput) -> void:
+	if tick - client.heard == Ticks.from_seconds(Net.SILENCE_AT_MOST / 1000.0):
+		Net.drop_silent.call_deferred(id)
 	var silent := tick - client.heard > Ticks.from_seconds(AWAY_AFTER)
 	if silent == client.away:
 		return

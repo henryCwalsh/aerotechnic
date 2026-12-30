@@ -257,6 +257,14 @@ func _on_peer_left(id: int) -> void:
 		_share_roster()
 
 
+## ENet only looks for a lost connection when it sends something again, and it
+## waits longer every time. The host does not wait for that.
+func drop_silent(id: int) -> void:
+	if mode == Mode.HOST and roster.has(id):
+		(multiplayer as SceneMultiplayer).disconnect_peer(id)
+		_on_peer_left(id)
+
+
 func _remove(id: int) -> void:
 	roster.erase(id)
 	_keys.erase(id)
