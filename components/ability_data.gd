@@ -25,6 +25,19 @@ var fuel: float = 0.0
 var fuel_delay_ticks: int = 0
 var blink_cooldown_ticks: int = 0
 
+var satchel_charges: int = 0
+var satchel_recharge_ticks: int = 0
+## A Satchel.Stage. The rest only matters while one is out.
+var satchel_stage: int = Satchel.Stage.NONE
+var satchel_ticks: int = 0
+var satchel_triggered: bool = false
+var satchel_position: Vector3 = Vector3.ZERO
+var satchel_velocity: Vector3 = Vector3.ZERO
+var satchel_normal: Vector3 = Vector3.UP
+## Launched by your own satchel, so the next landing hops.
+var hop_ready: bool = false
+var wall_kick_cooldown_ticks: int = 0
+
 
 func copy() -> AbilityData:
 	var other := AbilityData.new()
@@ -43,4 +56,14 @@ func copy() -> AbilityData:
 	other.fuel = fuel
 	other.fuel_delay_ticks = fuel_delay_ticks
 	other.blink_cooldown_ticks = blink_cooldown_ticks
+	other.satchel_charges = satchel_charges
+	other.satchel_recharge_ticks = satchel_recharge_ticks
+	other.satchel_stage = satchel_stage
+	other.satchel_ticks = satchel_ticks
+	other.satchel_triggered = satchel_triggered
+	other.satchel_position = satchel_position
+	other.satchel_velocity = satchel_velocity
+	other.satchel_normal = satchel_normal
+	other.hop_ready = hop_ready
+	other.wall_kick_cooldown_ticks = wall_kick_cooldown_ticks
 	return other

@@ -4,6 +4,8 @@ extends Node
 ## The signals are for effects, sound and UI only.
 
 signal fired(shot: ShotResult)
+## All pellets of one shotgun blast.
+signal volley_fired(shots: Array[ShotResult])
 signal reload_started
 signal reload_finished
 signal kit_swapped(kit: Kit)
@@ -16,8 +18,10 @@ enum Kit { GUN, SWORD }
 
 @export var rifle_tuning: RifleTuning
 @export var sword_tuning: SwordTuning
+@export var shotgun_tuning: ShotgunTuning
 
 var data: WeaponData
+## The gun kit's weapon. Some classes carry a Shotgun here.
 var rifle: Rifle
 var sword: Sword
 var stamina: StaminaComponent
@@ -73,10 +77,26 @@ func reset() -> void:
 
 
 func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_player: PlayerTuning) -> void:
-	rifle.tuning = new_rifle
+	rifle_tuning = new_rifle
+	if rifle is not Shotgun:
+		rifle.tuning = new_rifle
 	sword.tuning = new_sword
 	_player_tuning = new_player
-	data.ammo = mini(data.ammo, new_rifle.magazine_size)
+	data.ammo = mini(data.ammo, rifle.tuning.magazine_size)
+
+
+## Puts a loaded shotgun or rifle in the gun kit. Does nothing if it is there.
+func carry_shotgun(wanted: bool) -> void:
+	if wanted == (rifle is Shotgun):
+		if wanted:
+			rifle.tuning = shotgun_tuning
+		return
+	rifle = Shotgun.new(shotgun_tuning) if wanted else Rifle.new(rifle_tuning)
+	data.ammo = rifle.tuning.magazine_size
+	data.reload_ticks = 0
+	data.fire_cooldown_ticks = 0
+	data.recoil = Vector2.ZERO
+	data.shot_spread = 0.0
 
 
 func kit_name() -> String:

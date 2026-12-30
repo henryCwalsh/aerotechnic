@@ -4,7 +4,10 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "New class"
+display_name = "Junkrat"
 wall_run = false
 grapple = false
 blink = false
+shotgun = true
+satchels = true
+wall_kick = true

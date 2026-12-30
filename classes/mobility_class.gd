@@ -1,8 +1,8 @@
 class_name MobilityClass
 extends Resource
-## Which movement abilities a player class has. Each class is one .tres file in
-## this folder. Turning a move off only stops it from starting; its code and
-## tuning stay in place for the classes that use it.
+## What a player class can do. Each class is one .tres file in this folder.
+## Turning something off only stops it from starting; its code and tuning stay
+## in place for the classes that use it. The defaults are the original class.
 
 @export var display_name: String = ""
 
@@ -12,3 +12,11 @@ extends Resource
 
 @export_group("Gun moves")
 @export var blink: bool = true
+
+@export_group("Demolition")
+## Carries a shotgun in place of the rifle.
+@export var shotgun: bool = false
+## Satchels take over the swap key, and swapping moves to F.
+@export var satchels: bool = false
+## Kicks off any wall hit in the air.
+@export var wall_kick: bool = false

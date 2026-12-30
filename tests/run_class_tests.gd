@@ -90,7 +90,7 @@ func _maps() -> void:
 
 
 func _use(path: String) -> void:
-	_player.abilities.mobility = load(path)
+	_player.set_class(load(path))
 
 
 func _draw_sword() -> void:

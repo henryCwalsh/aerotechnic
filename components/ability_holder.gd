@@ -9,6 +9,11 @@ signal grapple_fired
 signal grapple_missed
 signal blinked
 signal blink_failed
+signal satchel_thrown
+signal satchel_stuck
+signal satchel_exploded(center: Vector3, hurt: bool, killed: bool)
+signal hopped
+signal wall_kicked(normal: Vector3)
 
 const SWORD_STATES: Array[int] = [
 	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN, MovementMotor.StateId.GRAPPLE]
@@ -20,6 +25,7 @@ const MIN_BLINK_DISTANCE: float = 0.5
 
 @export var sword_tuning: SwordMovementTuning
 @export var gun_tuning: GunMovementTuning
+@export var blast_tuning: BlastMovementTuning
 ## Which of the moves below this player has.
 @export var mobility: MobilityClass
 
@@ -30,17 +36,18 @@ var _motor: MovementMotor
 var _weapons: WeaponHolder
 
 
-func setup(body: CharacterBody3D, motor: MovementMotor, weapons: WeaponHolder) -> void:
-	_body = body
-	_motor = motor
+func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor, weapons: WeaponHolder) -> void:
+	_body = owner_body
+	_motor = owner_motor
 	_weapons = weapons
-	motor.abilities = self
+	owner_motor.abilities = self
 	reset()
 
 
 func reset() -> void:
 	data = AbilityData.new()
 	data.fuel = gun_tuning.fuel_time
+	data.satchel_charges = blast_tuning.satchel_charges
 
 
 func set_tuning(sword: SwordMovementTuning, gun: GunMovementTuning) -> void:
@@ -54,14 +61,17 @@ func simulate(command: InputCommand) -> void:
 	data.dash_cooldown_ticks = maxi(0, data.dash_cooldown_ticks - 1)
 	data.grapple_cooldown_ticks = maxi(0, data.grapple_cooldown_ticks - 1)
 	data.blink_cooldown_ticks = maxi(0, data.blink_cooldown_ticks - 1)
+	data.wall_kick_cooldown_ticks = maxi(0, data.wall_kick_cooldown_ticks - 1)
 	if _motor.data.grounded:
 		data.wall_normal = Vector3.ZERO  # Touching the ground makes every wall fresh.
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
 	_stop_moves_of_other_class(command)
+	var pressed := command.buttons & ~_motor.data.previous_buttons
+	if mobility.satchels:
+		Satchel.simulate(self, command, (pressed & InputCommand.Action.SATCHEL) != 0)
 	if _motor.data.state == MovementMotor.StateId.MANTLE:
 		return
-	var pressed := command.buttons & ~_motor.data.previous_buttons
 	if has_sword_moves():
 		_simulate_sword(command, pressed)
 	elif has_gun_moves():
@@ -177,6 +187,77 @@ func _stop_moves_of_other_kit(command: InputCommand) -> void:
 	if ((state in SWORD_STATES and not has_sword_moves())
 			or (state == MovementMotor.StateId.HOVER and not has_gun_moves())):
 		_motor.change_state(MovementMotor.StateId.AIR, command)
+
+
+func body() -> CharacterBody3D:
+	return _body
+
+
+func motor() -> MovementMotor:
+	return _motor
+
+
+## Throws the player up and away from a blast. steer picks the way when the
+## blast is right underneath; without it that goes straight up.
+func launch(center: Vector3, tuning: BlastMovementTuning, steer: Vector3) -> void:
+	var move := _motor.data
+	if move.state == MovementMotor.StateId.MANTLE:
+		return  # Halfway up a ledge there may be no room to be thrown.
+	var away := MovementMotor.flatten(_motor.body_position() - center)
+	if away.length() < 0.1:
+		away = steer
+	var flat := MovementMotor.flatten(move.velocity)
+	var limit := maxf(tuning.blast_speed_cap, flat.length())
+	flat = (flat + away.normalized() * tuning.launch_away).limit_length(limit)
+	# Falling never weakens a launch.
+	var rise := maxf(move.velocity.y, 0.0) * tuning.launch_rise_carry + tuning.launch_up
+	move.velocity = Vector3(flat.x, rise, flat.z)
+	move.grounded = false
+	move.coyote_ticks = 0
+	move.state = MovementMotor.StateId.AIR
+
+
+## Runs right after movement each tick, with the state it wants next and the
+## velocity from before it. Returns the state to really use.
+func react(next: int, before: Vector3) -> int:
+	if _motor.data.state == MovementMotor.StateId.MANTLE:
+		data.hop_ready = false  # Climbing up is not a landing.
+	elif data.hop_ready and next in [MovementMotor.StateId.GROUND, MovementMotor.StateId.SLIDE]:
+		_hop(before)
+		return MovementMotor.StateId.AIR
+	elif mobility.wall_kick and next in [MovementMotor.StateId.AIR, MovementMotor.StateId.HOVER]:
+		_try_wall_kick(before)
+	return next
+
+
+func _hop(before: Vector3) -> void:
+	data.hop_ready = false
+	var move := _motor.data
+	var flat := MovementMotor.flatten(move.velocity)
+	var arriving := MovementMotor.flatten(before)
+	var speed := maxf(flat.length(), arriving.length())
+	if flat.length() < 0.5:
+		flat = arriving
+	speed = maxf(speed, minf(speed * blast_tuning.hop_speed_multiplier, blast_tuning.blast_speed_cap))
+	move.velocity = flat.normalized() * speed + Vector3.UP * _motor.tuning.jump_speed()
+	move.grounded = false
+	move.jump_buffer_ticks = 0
+	hopped.emit()
+
+
+func _try_wall_kick(before: Vector3) -> void:
+	if _motor.touched_wall == Vector3.ZERO or data.wall_kick_cooldown_ticks > 0:
+		return
+	var normal := _motor.find_wall(-_motor.touched_wall * 0.2)
+	var impact := -before.dot(normal)
+	if normal == Vector3.ZERO or impact < blast_tuning.kick_min_impact:
+		return
+	var along := MovementMotor.flatten(before).slide(normal)
+	var out := maxf(impact * blast_tuning.kick_return, blast_tuning.kick_min_speed)
+	var move := _motor.data
+	move.velocity = along + normal * out + Vector3.UP * maxf(move.velocity.y, blast_tuning.kick_up)
+	data.wall_kick_cooldown_ticks = Ticks.from_seconds(blast_tuning.kick_cooldown)
+	wall_kicked.emit(normal)
 
 
 ## Only matters when the class changes in the middle of a move.

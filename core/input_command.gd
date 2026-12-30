@@ -12,6 +12,7 @@ enum Action {
 	BLOCK = 1 << 5,
 	DASH = 1 << 6,
 	GRAPPLE = 1 << 7,
+	SATCHEL = 1 << 8,
 }
 
 var tick: int = 0

@@ -58,7 +58,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func use_class(path: String) -> void:
 	_class_path = path
-	player.abilities.mobility = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	player.abilities.blast_tuning = _saved("blast_movement")
+	player.weapons.shotgun_tuning = _saved("shotgun")
+	player.set_class(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE))
 
 
 ## Loads the saved .tres files again, so inspector edits apply without a restart.

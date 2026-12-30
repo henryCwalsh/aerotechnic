@@ -22,6 +22,9 @@ func _ready() -> void:
 	if not player.is_node_ready():
 		await player.ready
 	player.weapons.fired.connect(_on_fired)
+	player.weapons.volley_fired.connect(_on_volley_fired)
+	player.abilities.satchel_exploded.connect(
+			func(_center: Vector3, hurt: bool, killed: bool) -> void: if hurt: _mark_hit(killed))
 	player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _mark_hit(hit.killed))
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
 
@@ -47,6 +50,8 @@ func _draw() -> void:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * 17.0, _hit_color)
 	_draw_bar(center)
+	if player.abilities.mobility.satchels:
+		_draw_satchels(center)
 	if _hurt_time_left > 0.0:
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
@@ -79,6 +84,27 @@ func _draw_bar(center: Vector2) -> void:
 	draw_rect(bar, Color(0.95, 0.4, 0.3) if low else Color.WHITE)
 
 
+## One box per satchel. The next one fills as it recharges, and a red dot
+## means one is out and waiting to be set off.
+func _draw_satchels(center: Vector2) -> void:
+	var data := player.abilities.data
+	var tuning := player.abilities.blast_tuning
+	var step := 18.0
+	var left := center + Vector2(-step * tuning.satchel_charges * 0.5, 104.0)
+	for i: int in tuning.satchel_charges:
+		var box := Rect2(left + Vector2(step * i + 2.0, 0.0), Vector2(14, 8))
+		draw_rect(box.grow(2.0), OUTLINE)
+		var filled := 1.0 if i < data.satchel_charges else 0.0
+		if i == data.satchel_charges:
+			filled = 1.0 - float(data.satchel_recharge_ticks) / maxi(1, Ticks.from_seconds(tuning.satchel_recharge))
+		box.size.x *= clampf(filled, 0.0, 1.0)
+		draw_rect(box, Color.WHITE if filled >= 1.0 else Color(1, 1, 1, 0.45))
+	if data.satchel_stage != Satchel.Stage.NONE:
+		var dot := center + Vector2(0.0, 124.0)
+		draw_circle(dot, 6.5, OUTLINE)
+		draw_circle(dot, 4.5, Color(1.0, 0.3, 0.2))
+
+
 func _line(from: Vector2, to: Vector2, color: Color) -> void:
 	var step := (to - from).normalized()
 	draw_line(from - step, to + step, OUTLINE, 4.0)
@@ -94,6 +120,11 @@ func _spread_pixels() -> float:
 func _on_fired(shot: ShotResult) -> void:
 	if shot.damage > 0.0:
 		_mark_hit(shot.killed)
+
+
+func _on_volley_fired(shots: Array[ShotResult]) -> void:
+	if shots.any(func(shot: ShotResult) -> bool: return shot.damage > 0.0):
+		_mark_hit(shots.any(func(shot: ShotResult) -> bool: return shot.killed))
 
 
 func _mark_hit(killed: bool) -> void:

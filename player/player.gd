@@ -31,6 +31,7 @@ func _ready() -> void:
 	abilities.setup(self, motor, weapons)
 	health.reset(player_tuning.max_health)
 	health.guard = weapons
+	set_class(abilities.mobility)
 	add_to_group(&"players")
 
 
@@ -56,6 +57,16 @@ func respawn() -> void:
 	health.reset(player_tuning.max_health)
 	previous_position = _spawn
 	previous_recoil = Vector2.ZERO
+
+
+## Changes what the player can do, what they carry and which keys do it.
+func set_class(mobility: MobilityClass) -> void:
+	abilities.mobility = mobility
+	if not mobility.satchels:
+		abilities.data.satchel_stage = Satchel.Stage.NONE
+		abilities.data.hop_ready = false
+	weapons.carry_shotgun(mobility.shotgun)
+	input.use_satchel_keys(mobility.satchels)
 
 
 func set_tuning(movement: MovementTuning, player: PlayerTuning,

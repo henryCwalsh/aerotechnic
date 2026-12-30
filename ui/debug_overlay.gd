@@ -48,6 +48,7 @@ func _refresh() -> void:
 	_show("Dash", _cooldown(player.abilities.data.dash_cooldown_ticks))
 	_show("Grapple", _cooldown(player.abilities.data.grapple_cooldown_ticks) if player.abilities.mobility.grapple else "")
 	_show("Blink", _cooldown(player.abilities.data.blink_cooldown_ticks) if player.abilities.mobility.blink else "")
+	_show("Satchels", _satchels())
 	_show("FPS", "%d" % Engine.get_frames_per_second())
 
 
@@ -64,6 +65,15 @@ func _block() -> String:
 	if player.weapons.data.blocking:
 		return "up"
 	return "ready" if player.stamina.current >= player.weapons.sword.tuning.stamina_to_raise else "too tired"
+
+
+func _satchels() -> String:
+	var data := player.abilities.data
+	if not player.abilities.mobility.satchels:
+		return ""
+	if data.satchel_stage != Satchel.Stage.NONE:
+		return "%d + 1 out" % data.satchel_charges
+	return "%d / %d" % [data.satchel_charges, player.abilities.blast_tuning.satchel_charges]
 
 
 func _cooldown(ticks: int) -> String:
