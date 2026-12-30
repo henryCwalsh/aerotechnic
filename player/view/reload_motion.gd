@@ -15,6 +15,10 @@ const GRIP_MIDDLE: Vector3 = Vector3(0.0, -0.05, 0.028)
 const GRIP_LEAN: float = deg_to_rad(21.0)
 const BOLT_TRAVEL: float = 0.055
 const SHELLS: int = 4
+const FIRST_SHELL: float = 0.08
+const SHELL_SHARE: float = 0.70 / SHELLS
+## When something clicks: magazine out, magazine in, bolt.
+const MAGAZINE_CLICKS: Array[float] = [0.175, 0.545, 0.825]
 ## Where the held shell is, seen from the left hand.
 const SHELL_IN_HAND: Vector3 = Vector3(0.012, -0.048, -0.105)
 
@@ -34,6 +38,9 @@ var shell: Transform3D = Transform3D.IDENTITY
 var shell_shown: bool = false
 ## A short jolt when something locks into place.
 var jolt: float = 0.0
+
+## How many clicks there have been so far in this reload.
+var clicks: int = 0
 
 var _on_magazine: Transform3D
 var _on_bolt: Transform3D
@@ -63,12 +70,17 @@ func update(share: float, is_shotgun: bool) -> void:
 	pump = 0.0
 	jolt = 0.0
 	shell_shown = false
+	clicks = 0
 	if not active:
 		return
 	if is_shotgun:
 		_load_shells(share)
+		for i: int in SHELLS:
+			clicks += int(share >= FIRST_SHELL + SHELL_SHARE * (i + 0.66))
 	else:
 		_change_magazine(share)
+		for time: float in MAGAZINE_CLICKS:
+			clicks += int(share >= time)
 
 
 func _change_magazine(t: float) -> void:
@@ -95,14 +107,14 @@ func _change_magazine(t: float) -> void:
 
 func _load_shells(t: float) -> void:
 	tilt = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.80, 0.92, t))
-	var start := 0.08
-	var each := 0.70 / SHELLS
+	var start := FIRST_SHELL
+	var each := SHELL_SHARE
 	pump = sin(clampf(inverse_lerp(0.86, 0.98, t), 0.0, 1.0) * PI)
 	if t < start + each * SHELLS:
 		var u := fposmod(maxf(0.0, t - start), each) / each
 		var first := t < start + each
 		var near := smoothstep(0.05, 0.45, u) * (1.0 - smoothstep(0.78, 1.0, u))
-		var pushed := smoothstep(0.48, 0.70, u)
+		var pushed := smoothstep(0.48, 0.70, u) * (1.0 - smoothstep(0.78, 1.0, u))
 		grab = smoothstep(0.0, start + each * 0.3, t) if first else 1.0
 		hand = _on_port.translated(Vector3(-0.10, -0.24, 0.08) * (1.0 - near) + Vector3(0.0, 0.012, -0.035) * pushed)
 		shell_shown = t >= start and u < 0.70

@@ -16,6 +16,7 @@ const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
 ## How the body carries the weapon.
 var motion: WeaponMotion = WeaponMotion.new()
 var reload: ReloadMotion = ReloadMotion.new(RIGHT_GRIP.hand)
+var _clicks: int = 0
 var _kick: float = 0.0
 var _lowered: float = 0.0
 ## 1 while the sword is being put away, so the next weapon rises from below.
@@ -39,8 +40,6 @@ func _ready() -> void:
 	await _player.ready
 	var weapons := _player.weapons
 	weapons.fired.connect(_on_fired)
-	weapons.reload_started.connect($ReloadStart.play)
-	weapons.reload_finished.connect($ReloadEnd.play)
 	weapons.kit_swapped.connect(func(_kit: int) -> void: $Swap.play())
 	weapons.swung.connect($Swing.play)
 	weapons.melee_hit.connect(_on_melee_hit)
@@ -87,10 +86,25 @@ func _move_parts(data: WeaponData) -> void:
 		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.rifle.tuning.reload_time))
 		share = clampf(1.0 - (data.reload_ticks - Engine.get_physics_interpolation_fraction()) / total, 0.0, 1.0)
 	reload.update(share, _player.weapons.rifle is Shotgun)
+	if reload.clicks > _clicks:
+		_play_click(reload.clicks)
+	_clicks = reload.clicks
 	_magazine.position = reload.magazine
 	# The bolt also jumps back with every shot.
 	_bolt.position.z = maxf(reload.bolt, ReloadMotion.BOLT_TRAVEL * clampf(_kick * 1.6 - 0.6, 0.0, 1.0))
 	_trigger.position.z = 0.004 * _kick
+
+
+## The bolt sounds heavier than the magazine, and shells click higher.
+func _play_click(number: int) -> void:
+	if _player.weapons.rifle is Shotgun:
+		$ReloadStart.pitch_scale = randf_range(1.35, 1.45)
+		$ReloadStart.play()
+	elif number == ReloadMotion.MAGAZINE_CLICKS.size():
+		$ReloadEnd.play()
+	else:
+		$ReloadStart.pitch_scale = 0.95 if number == 1 else 1.1
+		$ReloadStart.play()
 
 
 ## The string follows the draw, and the arrow sits on it.
