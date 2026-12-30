@@ -12,6 +12,7 @@ extends Resource
 
 @export_group("Gun moves")
 @export var blink: bool = true
+@export var hover: bool = true
 
 @export_group("Demolition")
 ## Carries a shotgun in place of the rifle.

@@ -76,6 +76,8 @@ func _draw_bar(center: Vector2) -> void:
 		share = player.stamina.current / player.stamina.maximum()
 		low = (not player.weapons.data.blocking
 				and player.stamina.current < player.weapons.sword.tuning.stamina_to_raise)
+	elif not player.abilities.mobility.hover:
+		return
 	if share >= 1.0:
 		return
 	var bar := Rect2(center + Vector2(-BAR_SIZE.x * 0.5, 34.0), BAR_SIZE)

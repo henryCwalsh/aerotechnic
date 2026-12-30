@@ -154,6 +154,8 @@ func _simulate_gun(command: InputCommand, pressed: int) -> void:
 
 func _can_hover() -> bool:
 	var move := _motor.data
+	if not mobility.hover:
+		return false
 	if move.state != MovementMotor.StateId.AIR or move.coyote_ticks > 1 or data.fuel < MIN_HOVER_FUEL:
 		return false
 	# About to land: let the press count as an early jump instead.
@@ -219,19 +221,21 @@ func launch(center: Vector3, tuning: BlastMovementTuning, steer: Vector3) -> voi
 
 ## Runs right after movement each tick, with the state it wants next and the
 ## velocity from before it. Returns the state to really use.
-func react(next: int, before: Vector3) -> int:
+func react(next: int, before: Vector3, command: InputCommand) -> int:
 	if _motor.data.state == MovementMotor.StateId.MANTLE:
-		data.hop_ready = false  # Climbing up is not a landing.
-	elif data.hop_ready and next in [MovementMotor.StateId.GROUND, MovementMotor.StateId.SLIDE]:
-		_hop(before)
-		return MovementMotor.StateId.AIR
+		data.hops_left = 0  # Climbing up is not a landing.
+	elif data.hops_left > 0 and next in [MovementMotor.StateId.GROUND, MovementMotor.StateId.SLIDE]:
+		if command.is_held(InputCommand.Action.JUMP):
+			_hop(before)
+			return MovementMotor.StateId.AIR
+		data.hops_left = 0
 	elif mobility.wall_kick and next in [MovementMotor.StateId.AIR, MovementMotor.StateId.HOVER]:
 		_try_wall_kick(before)
 	return next
 
 
 func _hop(before: Vector3) -> void:
-	data.hop_ready = false
+	data.hops_left -= 1
 	var move := _motor.data
 	var flat := MovementMotor.flatten(move.velocity)
 	var arriving := MovementMotor.flatten(before)
@@ -247,6 +251,8 @@ func _hop(before: Vector3) -> void:
 
 func _try_wall_kick(before: Vector3) -> void:
 	if _motor.touched_wall == Vector3.ZERO or data.wall_kick_cooldown_ticks > 0:
+		return
+	if MovementMotor.flatten(before).length() < blast_tuning.kick_min_travel_speed:
 		return
 	var normal := _motor.find_wall(-_motor.touched_wall * 0.2)
 	var impact := -before.dot(normal)
@@ -264,7 +270,8 @@ func _try_wall_kick(before: Vector3) -> void:
 func _stop_moves_of_other_class(command: InputCommand) -> void:
 	var state := _motor.data.state
 	if ((state == MovementMotor.StateId.WALL_RUN and not mobility.wall_run)
-			or (state == MovementMotor.StateId.GRAPPLE and not mobility.grapple)):
+			or (state == MovementMotor.StateId.GRAPPLE and not mobility.grapple)
+			or (state == MovementMotor.StateId.HOVER and not mobility.hover)):
 		_motor.change_state(MovementMotor.StateId.AIR, command)
 
 

@@ -34,8 +34,8 @@ var satchel_triggered: bool = false
 var satchel_position: Vector3 = Vector3.ZERO
 var satchel_velocity: Vector3 = Vector3.ZERO
 var satchel_normal: Vector3 = Vector3.UP
-## Launched by your own satchel, so the next landing hops.
-var hop_ready: bool = false
+## Bunny hops left from the latest satchel launch.
+var hops_left: int = 0
 var wall_kick_cooldown_ticks: int = 0
 
 
@@ -64,6 +64,6 @@ func copy() -> AbilityData:
 	other.satchel_position = satchel_position
 	other.satchel_velocity = satchel_velocity
 	other.satchel_normal = satchel_normal
-	other.hop_ready = hop_ready
+	other.hops_left = hops_left
 	other.wall_kick_cooldown_ticks = wall_kick_cooldown_ticks
 	return other

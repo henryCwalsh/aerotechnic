@@ -8,6 +8,7 @@ display_name = "Junkrat"
 wall_run = false
 grapple = false
 blink = false
+hover = false
 shotgun = true
 satchels = true
 wall_kick = true

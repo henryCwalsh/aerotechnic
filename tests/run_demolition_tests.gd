@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks satchels, the bunny hop, the wall kick, the shotgun and their keys.
-## Groups: satchel hop wallkick shotgun keys chaos
+## Groups: satchel reach hop wallkick shotgun keys chaos
 
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const FIRE: int = InputCommand.Action.FIRE
@@ -9,7 +9,7 @@ const DOWN: float = -1.5
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"satchel": _satchel, "hop": _hop, "wallkick": _wall_kick, "shotgun": _shotgun, "keys": _keys, "chaos": _chaos}
+	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "shotgun": _shotgun, "keys": _keys, "chaos": _chaos}
 
 
 func _data() -> AbilityData:
@@ -23,6 +23,12 @@ func _flat() -> void:
 
 func _satchel() -> void:
 	await _flat()
+	_step(NONE, SATCHEL)
+	_steps(3, NONE)
+	_check("unlimited for now", _data().satchel_charges == 2, _data().satchel_charges)
+
+	await _flat()
+	_player.abilities.blast_tuning = BlastMovementTuning.new()  # With the normal recharge.
 	var eye := _player.motor.eye_position()
 	_step(NONE, SATCHEL)
 	_check("throws one of two", _data().satchel_stage == Satchel.Stage.FLYING and _data().satchel_charges == 1, _data().satchel_charges)
@@ -35,7 +41,7 @@ func _satchel() -> void:
 	_check("sticks to the floor", _data().satchel_stage == Satchel.Stage.STUCK and absf(_data().satchel_position.y) < 0.12, _data().satchel_position)
 	var before := _player.global_position
 	_step(NONE, SATCHEL)
-	_check("the same button sets it off, too far away to launch", _data().satchel_stage == Satchel.Stage.NONE and _player.global_position.distance_to(before) < 0.01 and not _data().hop_ready, _player.global_position)
+	_check("the same button sets it off, too far away to launch", _data().satchel_stage == Satchel.Stage.NONE and _player.global_position.distance_to(before) < 0.01 and _data().hops_left == 0, _player.global_position)
 	var ticks := 0
 	while _data().satchel_charges < 2 and ticks < 1000:
 		_step(NONE)
@@ -49,19 +55,19 @@ func _satchel() -> void:
 	_step(FORWARD, SATCHEL)
 	_check("a quick second press waits for it to arm", _data().satchel_stage != Satchel.Stage.NONE, _data().satchel_ticks)
 	_steps(4, FORWARD)
-	_check("then launches forward and up", _state("Air") and _speed() > 20.0 and _player.motor.data.velocity.y > 13.0, _player.motor.data.velocity)
+	_check("then launches forward and up", _state("Air") and absf(_speed() - 16.0) < 0.5 and _player.motor.data.velocity.y > 12.0, _player.motor.data.velocity)
 	_check("does not hurt the thrower", _player.health.current == _player.health.maximum, _player.health.current)
 	var top := 0.0
 	while _player.motor.data.velocity.y > 0.0:
 		_step(NONE)
 		top = maxf(top, _player.global_position.y)
-	_check("rises 5 to 7 m", top > 5.0 and top < 7.0, "%.2f m" % top)
+	_check("rises 3.5 to 4 m", top > 3.5 and top < 4.0, "%.2f m" % top)
 
 	await _flat()
 	_step(NONE, SATCHEL, 0.0, deg_to_rad(-89.0))
 	_steps(8, NONE)
 	_step(NONE, SATCHEL)
-	_check("straight up from right on top of it", _speed() < 0.5 and _player.motor.data.velocity.y > 14.0, _player.motor.data.velocity)
+	_check("straight up from right on top of it", _speed() < 0.5 and _player.motor.data.velocity.y > 12.0, _player.motor.data.velocity)
 
 	await _flat()
 	_step(NONE, SATCHEL, 0.0, deg_to_rad(-60.0))
@@ -69,8 +75,8 @@ func _satchel() -> void:
 	_player.motor.data.velocity = Vector3(0, -20, 0)
 	_player.motor.data.grounded = false
 	_step(NONE, SATCHEL)
-	_check("falling does not weaken the launch", _player.motor.data.velocity.y > 14.0, _player.motor.data.velocity)
-	_check("away from the blast", _player.motor.data.velocity.z > 14.0, _player.motor.data.velocity)
+	_check("falling does not weaken the launch", _player.motor.data.velocity.y > 12.0, _player.motor.data.velocity)
+	_check("away from the blast", _player.motor.data.velocity.z > 7.5, _player.motor.data.velocity)
 
 	for wall: bool in [false, true]:
 		var extra: Array[GrayboxBlock] = []
@@ -90,29 +96,49 @@ func _satchel() -> void:
 		_check("blast behind a wall does nothing" if wall else "a satchel on an enemy hurts it", (health < 100.0) != wall, health)
 
 
+func _reach() -> void:
+	for case: Array in [[4.5, true], [6.5, false]]:
+		await _flat()
+		_data().satchel_stage = Satchel.Stage.STUCK
+		_data().satchel_ticks = 20
+		_data().satchel_position = _player.global_position + Vector3(0, 0.08, -case[0])
+		_step(NONE, SATCHEL)
+		_check("launches from %.1f m away: %s" % case, _state("Air") == case[1], _player.motor.data.velocity)
+
+
 func _hop() -> void:
-	await _flat()
-	_steps(30, FORWARD)
-	_step(FORWARD, SATCHEL, 0.0, DOWN)
-	_steps(6, FORWARD)
-	_step(FORWARD, SATCHEL)
-	var arriving := 0.0
-	var hopped := [false]
-	_player.abilities.hopped.connect(func() -> void: hopped[0] = true)
-	while not hopped[0] and _player.current_tick < 400:
-		arriving = _speed()
+	await _launch()
+	var count := [0]
+	_player.abilities.hopped.connect(func() -> void: count[0] += 1)
+	var speeds: Array[float] = [_speed()]
+	for i: int in 400:
+		var before: int = count[0]
+		_step(FORWARD, JUMP)
+		if count[0] > before:
+			speeds.append(_speed())
+	_check("holding jump hops three times", count[0] == 3 and _data().hops_left == 0, count[0])
+	var grows := true
+	for i: int in range(1, speeds.size()):
+		grows = grows and absf(speeds[i] / speeds[i - 1] - 1.2) < 0.01
+	_check("each hop adds 20% speed", grows, speeds)
+
+	await _launch()
+	while not _state("Ground") and _player.current_tick < 400:
 		_step(FORWARD)
-	_check("hops off the first landing", hopped[0] and _state("Air") and _player.motor.data.velocity.y > 6.5, _player.motor.data.velocity)
-	_check("with 20% more speed", absf(_speed() / arriving - 1.2) < 0.01, "%.2f -> %.2f m/s" % [arriving, _speed()])
-	var speed := _speed()
-	while not _state("Ground") and _player.current_tick < 600:
-		_step(FORWARD)
-	_check("only once per satchel, keeping its speed until then", _state("Ground") and _speed() > speed - 0.3, "%.2f m/s" % _speed())
+	_check("no hop without jump held", _state("Ground") and _data().hops_left == 0, _player.motor.state_name())
 	await _flat()
 	_steps(20, FORWARD)
 	_steps(1, FORWARD, JUMP)
 	_steps(60, FORWARD)
 	_check("ordinary landings do not hop", _state("Ground"), _player.motor.state_name())
+
+
+func _launch() -> void:
+	await _flat()
+	_steps(30, FORWARD)
+	_step(FORWARD, SATCHEL, 0.0, DOWN)
+	_steps(6, FORWARD)
+	_step(FORWARD, SATCHEL)
 
 
 func _wall_kick() -> void:
@@ -123,17 +149,18 @@ func _wall_kick() -> void:
 		_player.abilities.wall_kicked.connect(func(_normal: Vector3) -> void: kicks[0] += 1)
 		for i: int in (40 if case[2] == 0.0 else 55):
 			_step(case[1], 0, case[2])
-		var along := absf(_player.motor.data.velocity.x)
 		_step(case[1], JUMP, case[2])
+		_player.motor.data.velocity *= Vector3(1.5, 1.0, 1.5)  # Faster than running.
+		var along := absf(_player.motor.data.velocity.x)
 		var ticks := 0
 		while kicks[0] == 0 and ticks < 60:
 			_step(case[1], 0, case[2])
 			ticks += 1
 		var velocity := _player.motor.data.velocity
-		_check("kicks off %s" % case[0], kicks[0] == 1 and velocity.z >= 9.4 and velocity.y > 6.0, velocity)
+		_check("kicks off %s" % case[0], kicks[0] == 1 and velocity.z >= 9.4 and velocity.z < 15.0 and velocity.y > 6.0, velocity)
 		_check("keeps speed along the wall", absf(absf(velocity.x) - along) < 0.6, "%.1f -> %.1f" % [along, absf(velocity.x)])
 
-	# Holding into one wall must not climb it.
+	# Jumping at one wall must not climb it.
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -4), Vector3(100, 60, 1))], Vector3(0, 0.02, 0))
 	_player.set_class(load(CLASS))
 	var kicks := [0]
@@ -143,7 +170,14 @@ func _wall_kick() -> void:
 	for i: int in 900:
 		_step(FORWARD, JUMP if i % 2 == 0 and _player.motor.data.grounded else 0)
 		top = maxf(top, _player.global_position.y)
-	_check("one wall cannot be climbed", kicks[0] > 3 and top < 4.0, "%.2f m, %d kicks" % [top, kicks[0]])
+	_check("jumping into a wall at a run does not kick", kicks[0] == 0 and top < 4.0, "%.2f m, %d kicks" % [top, kicks[0]])
+	_steps(60, NONE)
+	_step(FORWARD, JUMP)
+	_player.motor.data.velocity.z = -14.0
+	kicks[0] = 0
+	for i: int in 300:
+		_step(FORWARD, JUMP if i % 2 == 0 and _player.motor.data.grounded else 0)
+	_check("one fast hit is one kick, so a wall cannot be climbed", kicks[0] == 1, kicks[0])
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -4), Vector3(100, 60, 1))], Vector3(0, 0.02, 0))
 	_player.set_class(load(CLASS))
 	_steps(60, FORWARD)

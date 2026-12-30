@@ -64,7 +64,7 @@ func set_class(mobility: MobilityClass) -> void:
 	abilities.mobility = mobility
 	if not mobility.satchels:
 		abilities.data.satchel_stage = Satchel.Stage.NONE
-		abilities.data.hop_ready = false
+		abilities.data.hops_left = 0
 	weapons.carry_shotgun(mobility.shotgun)
 	input.use_satchel_keys(mobility.satchels)
 

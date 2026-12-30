@@ -40,7 +40,7 @@ func _moves() -> void:
 		_steps(1, NONE, JUMP)
 		_steps(15, NONE)
 		_steps(5, NONE, JUMP)
-		_check("%s: still hovers" % title, _state("Hover"), _player.motor.state_name())
+		_check("%s: hover is %s" % [title, has], _state("Hover") == has, _player.motor.state_name())
 
 		await _flat_world()
 		_use(path)

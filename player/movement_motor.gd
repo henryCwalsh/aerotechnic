@@ -54,7 +54,7 @@ func simulate(command: InputCommand) -> void:
 	touched_wall = Vector3.ZERO
 	var before := data.velocity
 	var next := _states[data.state].tick(self, command)
-	next = abilities.react(next, before)
+	next = abilities.react(next, before, command)
 	if next != data.state:
 		change_state(next, command)
 

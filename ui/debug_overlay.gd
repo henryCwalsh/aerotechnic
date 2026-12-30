@@ -43,12 +43,14 @@ func _refresh() -> void:
 	_show("Block", _block())
 	_show("Ammo", _ammo())
 	_show("Spread", "%.2f°" % player.weapons.rifle.spread(player.weapons.data, motor))
-	_show("Fuel", "%.1f / %.1f s" % [player.abilities.data.fuel, player.abilities.gun_tuning.fuel_time])
+	_show("Fuel", "%.1f / %.1f s" % [player.abilities.data.fuel, player.abilities.gun_tuning.fuel_time]
+			if player.abilities.mobility.hover else "")
 	_show("Slide boost", _cooldown(data.slide_boost_cooldown_ticks))
 	_show("Dash", _cooldown(player.abilities.data.dash_cooldown_ticks))
 	_show("Grapple", _cooldown(player.abilities.data.grapple_cooldown_ticks) if player.abilities.mobility.grapple else "")
 	_show("Blink", _cooldown(player.abilities.data.blink_cooldown_ticks) if player.abilities.mobility.blink else "")
 	_show("Satchels", _satchels())
+	_show("Hops left", str(player.abilities.data.hops_left) if player.abilities.mobility.satchels else "")
 	_show("FPS", "%d" % Engine.get_frames_per_second())
 
 

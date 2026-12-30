@@ -97,7 +97,7 @@ static func _explode(holder: AbilityHolder, command: InputCommand) -> void:
 	# The thrower is checked directly: only the launch applies, never damage.
 	if _distance_to(center, holder.body()) <= tuning.blast_radius and _reaches(space, center, holder.body()):
 		holder.launch(center, tuning, command.wish_direction())
-		data.hop_ready = true
+		data.hops_left = tuning.hop_count
 
 	var hurt := false
 	var killed := false
