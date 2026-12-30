@@ -33,6 +33,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if Net.rejoining or Net.match_.silence() > 1.0:
+		_write(Vector2(0, size.y * 0.3), Net.last_notice if Net.rejoining else "Connection problem…",
+				24, 1.0, size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if not Net.is_online():
 		return
 	var y := 34.0

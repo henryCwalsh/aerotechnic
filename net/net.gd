@@ -10,11 +10,18 @@ signal kill(killer: String, victim: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 4
+const PROTOCOL: int = 5
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
 const MAP: String = "res://world/arena.tscn"
+## Wi-Fi often goes quiet for a few seconds, and so does a computer that is
+## loading. Only this many milliseconds of silence count as gone.
+const SILENCE_ALLOWED: int = 15000
+const SILENCE_AT_MOST: int = 20000
+## Seconds to keep trying to get back in after losing the host.
+const REJOIN_TIME: float = 40.0
+const REJOIN_EVERY: float = 4.0
 const SETTINGS: String = "user://multiplayer.cfg"
 
 var mode: Mode = Mode.OFFLINE
@@ -28,8 +35,19 @@ var started: bool = false
 ## Whether hosting also answers players who are looking for games.
 var announce: bool = true
 
+## Lost the host in the middle of a game, and trying to get back in.
+var rejoining: bool = false
+
 var match_: NetMatch
 var finder: NetFinder
+
+var _address: String = ""
+var _give_up_at: int = 0
+## Proves to the host that a returning player is the same one.
+var _key: String = Crypto.new().generate_random_bytes(12).hex_encode()
+# Host only: who has which key, and the scores of those who dropped out.
+var _keys: Dictionary[int, String] = {}
+var _gone: Dictionary[String, Dictionary] = {}
 
 
 func _ready() -> void:
@@ -47,25 +65,29 @@ func _ready() -> void:
 	player_name = clean_name(saved.get_value("player", "name", "Player %d" % randi_range(10, 99)))
 	# Clients only ever talk to the host.
 	(multiplayer as SceneMultiplayer).server_relay = false
-	multiplayer.peer_connected.connect(_notice_silence)
+	multiplayer.peer_connected.connect(_set_up_link)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
-	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, player_name, PROTOCOL))
+	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, player_name, PROTOCOL, _key))
 	multiplayer.connection_failed.connect(func() -> void:
-		leave("Could not reach that game. Check that both computers are on the same Wi-Fi."))
-	multiplayer.server_disconnected.connect(func() -> void: leave("The host closed the game."))
+		if not rejoining:
+			leave("Could not reach that game. Check that both computers are on the same Wi-Fi."))
+	multiplayer.server_disconnected.connect(_on_host_lost)
 
 
 ## Closing the window says goodbye, so the others do not have to wait.
 func _exit_tree() -> void:
+	_say_goodbye()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 
 
-## Drops someone who crashed or lost Wi-Fi after 5 to 10 seconds, not 30.
-func _notice_silence(id: int) -> void:
+func _set_up_link(id: int) -> void:
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if peer and (id == 1 or multiplayer.is_server()):
-		peer.get_peer(id).set_timeout(32, 5000, 10000)
+		var link := peer.get_peer(id)
+		link.set_timeout(32, SILENCE_ALLOWED, SILENCE_AT_MOST)
+		# By default ENet throws packets away on purpose when Wi-Fi gets uneven.
+		link.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
 
 
 func is_online() -> bool:
@@ -119,6 +141,8 @@ func join(address: String, at_port: int = PORT) -> bool:
 		_tell("That address does not look right.")
 		return false
 	multiplayer.multiplayer_peer = peer
+	_address = address
+	port = at_port
 	mode = Mode.JOINING
 	_tell("Joining…")
 	# Give up sooner than the default, which feels like a hang.
@@ -130,13 +154,51 @@ func join(address: String, at_port: int = PORT) -> bool:
 
 ## Back to playing alone.
 func leave(reason: String = "") -> void:
-	var was_playing := is_online()
+	var was_playing := is_online() or rejoining
+	_say_goodbye()
 	_close()
 	if was_playing:
 		started = false
 	_tell(reason)
 	if was_playing:
 		_open_map()
+
+
+## Tells the others that this was on purpose, so they do not try to get back in.
+func _say_goodbye() -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if mode == Mode.HOST and peer and not multiplayer.get_peers().is_empty():
+		_goodbye.rpc()
+		peer.host.flush()
+		OS.delay_msec(100)  # Closing at once would overtake the message.
+
+
+func _on_host_lost() -> void:
+	if mode == Mode.CLIENT:
+		rejoining = true
+		_give_up_at = Time.get_ticks_msec() + int(REJOIN_TIME * 1000.0)
+		match_.end()
+		_tell("Connection lost. Getting you back in…")
+		_try_to_rejoin.call_deferred()
+	elif not rejoining:
+		leave("The host closed the game.")
+
+
+func _try_to_rejoin() -> void:
+	if not rejoining:
+		return
+	if Time.get_ticks_msec() > _give_up_at:
+		leave("Lost the connection to the host.")
+		return
+	if multiplayer.multiplayer_peer:
+		multiplayer.multiplayer_peer.close()
+	mode = Mode.JOINING
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(_address, port) == OK:
+		multiplayer.multiplayer_peer = peer
+	get_tree().create_timer(REJOIN_EVERY).timeout.connect(func() -> void:
+		if mode == Mode.JOINING and multiplayer.multiplayer_peer == peer:
+			_try_to_rejoin())
 
 
 func name_of(id: int) -> String:
@@ -160,6 +222,9 @@ func _close() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 	mode = Mode.OFFLINE
+	rejoining = false
+	_keys.clear()
+	_gone.clear()
 	roster = {}
 	roster_changed.emit()
 
@@ -186,9 +251,16 @@ func _new_entry(wanted: String) -> Dictionary:
 
 
 func _on_peer_left(id: int) -> void:
-	if mode == Mode.HOST and roster.erase(id):
-		match_.remove_player(id)
+	if mode == Mode.HOST and roster.has(id):
+		_gone[_keys.get(id, "")] = roster[id]
+		_remove(id)
 		_share_roster()
+
+
+func _remove(id: int) -> void:
+	roster.erase(id)
+	_keys.erase(id)
+	match_.remove_player(id)
 
 
 func _share_roster() -> void:
@@ -197,15 +269,26 @@ func _share_roster() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(wanted_name: String, protocol: int) -> void:
+func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or roster.has(id):
 		return
+	# Someone can be back before the host noticed that they were gone.
+	var before: Variant = _keys.find_key(key) if key else null
+	if before != null:
+		_gone[key] = roster[before]
+		_remove(before)
+		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(before, true)
 	if protocol != PROTOCOL or roster.size() >= MAX_PLAYERS:
 		_refuse.rpc_id(id, "That game is full." if protocol == PROTOCOL
 				else "You have different versions of the game. Update both copies.")
 		return
 	roster[id] = _new_entry(clean_name(wanted_name))
+	_keys[id] = key
+	if key and _gone.has(key):
+		roster[id].kills = _gone[key].kills
+		roster[id].deaths = _gone[key].deaths
+		_gone.erase(key)
 	_welcome.rpc_id(id)
 	_share_roster()
 
@@ -216,8 +299,14 @@ func _refuse(reason: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
+func _goodbye() -> void:
+	leave.call_deferred("The host closed the game.")
+
+
+@rpc("authority", "call_remote", "reliable")
 func _welcome() -> void:
 	mode = Mode.CLIENT
+	rejoining = false
 	started = true
 	_tell("")
 	_open_map()

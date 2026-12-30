@@ -14,12 +14,22 @@ const FALL_LIMIT: float = -20.0
 ## Each packet repeats the last commands, so a lost one does no harm.
 const COMMANDS_PER_PACKET: int = 10
 ## Commands a client may be behind before the host catches up.
-const QUEUE_START: int = 2
-const QUEUE_LONG: int = 5
+const QUEUE_START: float = 2.0
+## On uneven Wi-Fi more commands are kept waiting, up to this many.
+const QUEUE_MOST: float = 8.0
+## This many too many means someone froze. The oldest are given up.
+const QUEUE_TOO_LONG: int = 60
+## After this many seconds without a word, a player is taken off the field until
+## they are heard again.
+const AWAY_AFTER: float = 3.0
+## Commands a client may catch up at once, after either side froze.
+const MOST_CREDIT: float = 60.0
 ## How far back in time a shot may count, in ticks.
 const MOST_REWIND: int = 30
 ## Older commands are given up when the connection stalls.
 const MOST_UNANSWERED: int = 90
+## Seconds you can keep moving without hearing from the host.
+const PLAY_ON_FOR: float = 1.5
 const MOST_BYTES: int = 1 << 18
 const LEAST_DELAY: float = 2.0
 const MOST_DELAY: float = 14.0
@@ -82,6 +92,9 @@ var _snapshots: Array[Dictionary] = []
 var _newest_own: Array = []
 var _answered: int = -1  ## The last command the host has answered.
 var _offsets: Array[int] = []
+## Snapshots in a row that came much later than usual.
+var _late: int = 0
+var _heard_msec: int = 0
 var _clock: int = 0
 var _view_tick: float = -1.0
 var _waiting_events: Array = []
@@ -93,8 +106,14 @@ class ClientInput:
 	var queue: Dictionary[int, Array] = {}
 	var last_tick: int = -1
 	var flowing: bool = false
+	## Host tick of the latest packet.
+	var heard: int = 0
+	var away: bool = false
+	## How many commands should be waiting. Grows when they run out.
+	var target: float = QUEUE_START
 	## Stops a cheater from sending more ticks than time allows.
 	var credit: float = 0.0
+	var credit_usec: int = Time.get_ticks_usec()
 
 
 func _ready() -> void:
@@ -129,7 +148,14 @@ func end() -> void:
 	_clock = 0
 	_view_tick = -1.0
 	_answered = -1
+	_late = 0
+	_heard_msec = Time.get_ticks_msec()
 	corrections = 0
+
+
+## Seconds since the host was last heard. 0 for the host.
+func silence() -> float:
+	return 0.0 if not running or Net.is_host() else (Time.get_ticks_msec() - _heard_msec) / 1000.0
 
 
 func remove_player(id: int) -> void:
@@ -239,6 +265,7 @@ func _ready_to_play() -> void:
 	if running and Net.is_host() and Net.roster.has(id) and not players.has(id):
 		_add_player(id)
 		_clients[id] = ClientInput.new()
+		_clients[id].heard = tick
 		_place_at_spawn(id)
 
 
@@ -247,6 +274,7 @@ func _receive_commands(bytes: PackedByteArray) -> void:
 	var client: ClientInput = _clients.get(multiplayer.get_remote_sender_id())
 	if client == null or bytes.size() % NetState.COMMAND_SIZE != 0 or bytes.size() > NetState.COMMAND_SIZE * 32:
 		return
+	client.heard = tick
 	var buffer := StreamPeerBuffer.new()
 	buffer.data_array = bytes
 	for i: int in bytes.size() / NetState.COMMAND_SIZE:
@@ -254,14 +282,18 @@ func _receive_commands(bytes: PackedByteArray) -> void:
 		if sent.is_empty():
 			continue
 		var number := (sent[0] as InputCommand).tick
-		if number > client.last_tick and client.queue.size() < 64:
+		if number > client.last_tick:
 			client.queue[number] = sent
+	while client.queue.size() > QUEUE_TOO_LONG:
+		client.last_tick = client.queue.keys().min()
+		client.queue.erase(client.last_tick)
 
 
 func _host_tick() -> void:
 	tick += 1
 	var started := Time.get_ticks_usec()
 	for id: int in _clients:
+		_check_away(id, _clients[id])
 		_run_client(id, _clients[id])
 	_acting = local_id
 	local.simulate_tick(local.input.sample(local.current_tick))
@@ -277,25 +309,43 @@ func _host_tick() -> void:
 	tick_usec = Time.get_ticks_usec() - started
 
 
+## Nobody should be an easy target because their Wi-Fi went away.
+func _check_away(id: int, client: ClientInput) -> void:
+	var silent := tick - client.heard > Ticks.from_seconds(AWAY_AFTER)
+	if silent == client.away:
+		return
+	client.away = silent
+	if silent:
+		players[id].health.current = 0.0
+		players[id].collision_layer = 0
+	else:
+		_place_at_spawn(id)
+
+
 func _run_client(id: int, client: ClientInput) -> void:
 	var player := players[id]
 	var before := player.global_position
 	var recoil := player.weapons.data.recoil
-	client.credit = minf(client.credit + 1.0, 12.0)
-	if client.queue.size() >= QUEUE_START:
+	# By the clock, not per tick: after this computer froze, everybody's commands
+	# from that time are still waiting. A little extra lets a backlog drain.
+	var now := Time.get_ticks_usec()
+	client.credit = minf(client.credit + (now - client.credit_usec) * Ticks.RATE * 1.05 / 1000000.0, MOST_CREDIT)
+	client.credit_usec = now
+	client.target = maxf(QUEUE_START, client.target - 0.002)
+	var extra := client.queue.size() - client.target
+	if extra >= 0.0:
 		client.flowing = true
-	var runs := 1
-	if client.queue.size() > QUEUE_LONG:
-		runs = 2 if client.queue.size() < QUEUE_LONG * 2 else 4
+	var runs := 1 if extra <= 3.0 else 2 if extra <= 8.0 else 4
 	var look: Array = _looks[id]
 	look[0] = look[1]
 	for i: int in runs:
 		if client.queue.is_empty():
+			if client.flowing:
+				client.target = minf(client.target + 1.0, QUEUE_MOST)
 			client.flowing = false
 		if not client.flowing or client.credit < 1.0:
 			break
-		var numbers := client.queue.keys()
-		var number: int = numbers.min()
+		var number: int = client.queue.keys().min()
 		var sent: Array = client.queue[number]
 		client.queue.erase(number)
 		client.last_tick = number
@@ -421,6 +471,12 @@ func _receive_snapshot(bytes: PackedByteArray) -> void:
 		return
 	var sent := _unsqueeze(bytes)
 	var number: int = sent[0]
+	_heard_msec = Time.get_ticks_msec()
+	# If all of them are late, the host froze and its clock is behind now.
+	_late = _late + 1 if not _offsets.is_empty() and number - _clock < _offsets.max() - 12 else 0
+	if _late >= 5:
+		_offsets.clear()
+		_late = 0
 	_offsets.append(number - _clock)
 	if _offsets.size() > 90:
 		_offsets.pop_front()
@@ -478,6 +534,10 @@ func _client_tick() -> void:
 	_show_others()
 	while not _waiting_events.is_empty() and _waiting_events[0][0] <= _view_tick + 1.0:
 		_replay_event(_waiting_events.pop_front()[1])
+	# Whatever you did while the connection is out would be taken back later.
+	if silence() > PLAY_ON_FOR:
+		local.previous_position = local.global_position
+		return
 	var command := NetState.as_sent(local.input.sample(local.current_tick))
 	_commands.append([command, _view_tick])
 	if _commands.size() > MOST_UNANSWERED:

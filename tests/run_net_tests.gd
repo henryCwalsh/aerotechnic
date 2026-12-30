@@ -25,7 +25,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netsword": _sword, "netshotgun": _shotgun,
-		"netbad": _bad, "netmany": _many}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many}
 
 
 func _run() -> void:
@@ -63,7 +63,7 @@ func _be_client(port: int, player_name: String, by_finding: bool) -> void:
 	while true:
 		await process_frame
 		joined = joined or _net.is_online()
-		if joined and not _net.is_online():
+		if joined and not _net.is_online() and not _net.rejoining:
 			break
 	quit()
 
@@ -188,13 +188,17 @@ func _join() -> void:
 	var bad: Array = (_net.match_.SPAWNS as Array).filter(func(spot: Vector3) -> bool:
 		return not _who(1).motor.has_room(spot + Vector3.UP * 0.05, 1.8))
 	_check("every spawn point is free", bad.is_empty(), bad)
+	var before: Array = _net.match_.players.keys()
 	OS.kill(_children[0])
-	for i: int in 900:
+	await _wait(4.0)
+	var hidden := before.filter(func(one: int) -> bool: return one != 1 and not _who(one).health.is_alive())
+	_check("a silent player is off the field in seconds", hidden.size() == 1 and _who(hidden[0]).collision_layer == 0, hidden)
+	for i: int in 1300:
 		await physics_frame
 		if _net.match_.players.size() == 2:
 			break
 	await _wait(0.5)
-	var rest := await _ask(_client())
+	var rest := await _ask(_client(0))
 	_check("a player who drops out disappears for everyone",
 			_net.roster.size() == 2 and rest.places.size() == 2 and rest.roster.size() == 2,
 			"%d here, %d there (%d)" % [_net.roster.size(), rest.places.size(), id])
@@ -561,6 +565,54 @@ func _bad() -> void:
 
 
 ## Eight players fighting at random.
+## Losing the connection, and computers that freeze.
+func _drop() -> void:
+	await _start(47890, ["Ann", "Bob"])
+	var ann: int = _net.roster.find_key(_net.roster.values().filter(func(one: Dictionary) -> bool: return one.name == "Ann")[0])
+	_net.roster[ann].kills = 7
+	_bench.order.rpc_id(ann, {"tap": JUNKRAT})
+	await _wait(0.5)
+	# To Ann this looks just like Wi-Fi that went away.
+	(_net.multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(ann)
+	for i: int in 600:
+		await physics_frame
+		if not _net.match_.players.has(ann) and _net.match_.players.size() == 3:
+			break
+	var back: Array = _net.roster.values().filter(func(one: Dictionary) -> bool: return one.name == "Ann")
+	_check("a lost player comes back by themselves", _net.match_.players.size() == 3 and back.size() == 1, _net.roster)
+	_check("with their score", back.size() == 1 and back[0].kills == 7, back)
+	ann = _net.roster.find_key(back[0]) if back else 0
+	await _wait(1.0)
+	var there := await _ask(ann)
+	_bench.order.rpc_id(ann, {"yaw": 0.5, "move": FORWARD})
+	await _wait(0.6)
+	_bench.order.rpc_id(ann, {})
+	await _wait(0.6)
+	var after := await _ask(ann)
+	_check("and can play on", (there.places[ann] as Vector3).distance_to(after.places[ann]) > 1.0
+			and (after.places[ann] as Vector3).distance_to(_who(ann).motor.data.position) < 0.05, after.places)
+
+	# Wi-Fi that is out for four seconds: gone from the field, then back.
+	_bench.bad_connection.rpc_id(ann, Vector2.ZERO, 1.0)
+	await _wait(4.0)
+	_check("off the field while the Wi-Fi is out", not _who(ann).health.is_alive() and _net.match_.players.size() == 3, _who(ann).health.current)
+	_bench.bad_connection.rpc_id(ann, Vector2.ZERO, 0.0)
+	await _wait(1.5)
+	after = await _ask(ann)
+	_check("and back afterwards", _who(ann).health.current == 100.0 and after.shown[ann].health == 100.0, _who(ann).health.current)
+
+	# The host freezes. Nobody may be left with a delay.
+	for i: int in 3:
+		OS.delay_msec(700)
+		await _wait(1.5)
+	var waiting: Array = _net.match_._clients.values().map(func(one: RefCounted) -> int: return one.queue.size())
+	_check("no lasting delay after the host froze", waiting.max() <= 10, waiting)
+	OS.delay_msec(6500)
+	await _wait(1.5)
+	_check("nobody is dropped when the host freezes for long", _net.match_.players.size() == 3, _net.roster.size())
+	await _finish()
+
+
 func _many() -> void:
 	await _start(47870, ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus"])
 	var ids: Array = _net.match_.players.keys()

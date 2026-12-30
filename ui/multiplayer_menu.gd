@@ -30,7 +30,7 @@ func _ready() -> void:
 	_build()
 	Net.notice.connect(func(text: String) -> void:
 		# Joining can fail after the panel closed. Then try again from here.
-		if text and not Net.is_online() and not is_open():
+		if text and not Net.is_online() and not Net.rejoining and not is_open():
 			open()
 		_refresh())
 	Net.roster_changed.connect(_refresh)
@@ -152,8 +152,8 @@ func _build() -> void:
 
 
 func _refresh() -> void:
-	_alone.visible = not Net.is_online()
-	_together.visible = Net.is_online()
+	_alone.visible = not Net.is_online() and not Net.rejoining
+	_together.visible = not _alone.visible
 	_hint.visible = Net.started and not Net.is_online() and not _panel.visible
 	_title.text = "Multiplayer" if Net.started else "AEROTECHNIC"
 	_title.add_theme_font_size_override(&"font_size", 26 if Net.started else 44)
@@ -170,6 +170,8 @@ func _refresh() -> void:
 				Net.roster.size(), Net.MAX_PLAYERS, typed]
 	elif Net.is_online():
 		_info.text = "In a game with %d players." % Net.roster.size()
+	else:
+		_info.text = ""
 	_list_games()
 
 
