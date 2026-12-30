@@ -40,6 +40,7 @@ func _ready() -> void:
 	await _player.ready
 	var weapons := _player.weapons
 	weapons.fired.connect(_on_fired)
+	_player.abilities.blinked.connect(func() -> void: motion.blink = 1.0)
 	weapons.kit_swapped.connect(func(_kit: int) -> void: $Swap.play())
 	weapons.swung.connect($Swing.play)
 	weapons.melee_hit.connect(_on_melee_hit)
