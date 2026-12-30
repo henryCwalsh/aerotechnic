@@ -13,6 +13,9 @@ var _height: float = 1.65
 var _height_speed: float = 0.0
 var _lean: float = 0.0
 var _dash: float = 0.0
+## How fast the view turns, in radians per second. Smoothed; only for gliding.
+var _turning: float = 0.0
+var _last_yaw: float = 0.0
 ## Field of view without the zoom of the sight.
 var _wide: float = 75.0
 ## Field of view and mouse speed through the sight of the gun that aimed last.
@@ -51,6 +54,7 @@ func _process(delta: float) -> void:
 	var recoil := _player.previous_recoil.lerp(_player.weapons.data.recoil, fraction)
 	var pitch := clampf(_player.input.pitch + recoil.y, -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
 	# Rolling turns the picture around the crosshair, so the aim stays put.
+	_follow_turn(delta)
 	_lean = lerpf(_lean, _roll(), blend)
 	var cut := 0.0 if is_remote else deg_to_rad(tuning.slash_tilt_degrees) * _sword.tilt
 	var tip := -deg_to_rad(tuning.lean_roll_degrees) * MovementMotor.eased_lean(lean)
@@ -60,7 +64,8 @@ func _process(delta: float) -> void:
 	var fast := clampf(inverse_lerp(tuning.run_speed_reference, tuning.fast_speed_reference, speed), 0.0, 1.0)
 	var dashing := motor.data.state == MovementMotor.StateId.DASH
 	_dash = lerpf(_dash, 1.0 if dashing else 0.0, 1.0 - exp(-(22.0 if dashing else 7.0) * delta))
-	var wanted := tuning.field_of_view + fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus
+	var wanted := tuning.field_of_view + fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus \
+			+ _weapon.motion.sprint * tuning.sprint_fov_bonus + _weapon.motion.pound * tuning.pound_fov_bonus
 	_wide = lerpf(_wide if aim > 0.0 else _camera.fov, wanted, blend)
 	_choose_sight()
 	_camera.fov = lerpf(_wide, _sight_view, aim)
@@ -78,7 +83,7 @@ func _choose_sight() -> void:
 	if weapons.data.kit == WeaponHolder.Kit.SNIPER:
 		_sight_view = weapons.sniper_tuning.scope_field_of_view
 		_sight_sensitivity = weapons.sniper_tuning.scope_sensitivity
-	elif weapons.rifle is Shotgun:
+	elif weapons.holds_shotgun():
 		_sight_view = weapons.shotgun_tuning.scope_field_of_view
 		_sight_sensitivity = weapons.shotgun_tuning.scope_sensitivity
 
@@ -106,6 +111,13 @@ func knock(roll: float) -> void:
 	_lean += roll
 
 
+func _follow_turn(delta: float) -> void:
+	if delta > 0.0:
+		var rate := angle_difference(_last_yaw, _player.input.yaw) / delta
+		_turning = lerpf(_turning, rate * 3.0, 1.0 - exp(-7.0 * delta))
+	_last_yaw = _player.input.yaw
+
+
 func _roll() -> float:
 	var state := _player.motor.data.state
 	# With the gun, sliding keeps the view level so aiming stays steady.
@@ -114,6 +126,10 @@ func _roll() -> float:
 	if state == MovementMotor.StateId.WALL_RUN:
 		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
 		return -deg_to_rad(tuning.wall_run_roll_degrees) * right.dot(_player.abilities.data.wall_normal)
+	if state == MovementMotor.StateId.GLIDE:
+		return clampf(_turning * 0.12, -1.0, 1.0) * deg_to_rad(tuning.glide_roll_degrees)
+	if state == MovementMotor.StateId.WALL_CLIMB:
+		return sin(_weapon.motion.stride) * deg_to_rad(tuning.wall_climb_roll_degrees)
 	if state == MovementMotor.StateId.MANTLE:
 		return deg_to_rad(tuning.climb_roll_degrees)
 	if state == MovementMotor.StateId.DASH:

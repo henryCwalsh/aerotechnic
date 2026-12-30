@@ -30,6 +30,8 @@ const LEFT_ELBOW_CLIMB: Vector3 = Vector3(-0.30, -0.90, -0.42)
 ## From here the arm reaches this far to the wrist.
 const LEFT_SHOULDER: Vector3 = Vector3(-0.20, -0.22, 0.08)
 const REACH: float = 0.95
+## Where the rope starts while no arms are shown, in camera space.
+const LAUNCHER_ALONE: Vector3 = Vector3(-0.26, -0.30, -0.35)
 ## The launcher sits on the back of the left forearm.
 const LAUNCHER_ON_ARM: Vector3 = Vector3(0.0, 0.075, 0.175)
 ## A wrist does not bend further than this.
@@ -106,6 +108,7 @@ func _process(delta: float) -> void:
 	visible = weapon != null
 	_injector.visible = visible and _inject.shown
 	if not visible:
+		launcher_place = global_transform.translated_local(LAUNCHER_ALONE)
 		return
 	var right_grip := &"rifle" if grip == &"sniper" else grip
 	if grip != _grip:
@@ -115,9 +118,11 @@ func _process(delta: float) -> void:
 		_on_bolt = 0.0
 		close_hand(_right, right_poses[right_grip], right_grip)
 		close_hand(_left, left_poses[grip], grip)
-	var free := grip in [&"katana", &"sniper"] and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+	var free := (grip in [&"katana", &"sniper"] or _player.abilities.mobility.free_moves) and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 	_aiming = lerpf(_aiming, 1.0 if free else 0.0, 1.0 - exp(-(26.0 if free else 11.0) * delta))
 	var aiming := smoothstep(0.0, 1.0, _aiming * (1.0 - _sword.left_arm_busy))
+	if _player.abilities.mobility.free_moves:
+		aiming *= 1.0 - _reload.grab  # The hand finishes the reload first.
 	var right := weapon.global_transform * right_poses[right_grip].hand
 	var right_from := (_sword.elbows[0] if grip == &"katana" else RIGHT_ELBOW).lerp(RIGHT_ELBOW_AIM, _view.aim)
 	right_from = right_from.lerp(RIGHT_ELBOW_INJECT, _inject.offered)
@@ -135,7 +140,7 @@ func _process(delta: float) -> void:
 	if grip in [&"rifle", &"sniper"]:
 		left = left.interpolate_with(weapon.global_transform * _reload.hand, _reload.grab)
 		# The launcher is aimed with a fist.
-		fist = maxf(_reload.closed, aiming if grip == &"sniper" else 0.0)
+		fist = maxf(_reload.closed, aiming)
 	left = left.interpolate_with(global_transform * AIMING, aiming)
 	var left_from := (_sword.elbows[1] if grip == &"katana" else LEFT_ELBOW).lerp(AIMING_ELBOW, aiming).lerp(LEFT_ELBOW_AIM, _view.aim)
 	if _inject.active:

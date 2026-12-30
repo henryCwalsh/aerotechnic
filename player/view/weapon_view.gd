@@ -4,6 +4,9 @@ extends Node3D
 ## Only reacts to signals and never changes the simulation.
 
 const REST: Vector3 = Vector3(0.24, -0.22, -0.45)
+## A gun comes up during an injection, so the forearm is in sight. In degrees.
+const INJECT_PLACE: Vector3 = Vector3(-0.09, 0.13, -0.12)
+const INJECT_TURN: Vector3 = Vector3(24.0, 10.0, 14.0)
 ## Where the weapon goes during a reload, and how it turns, in degrees.
 const RELOAD_PLACE: Vector3 = Vector3(-0.05, 0.035, 0.02)
 const RELOAD_TURN: Vector3 = Vector3(12.0, 8.0, -20.0)
@@ -74,8 +77,7 @@ func _process(delta: float) -> void:
 	if _player.weapons.data == null:
 		return
 	var data := _player.weapons.data
-	_gun.visible = not _sword.visible and data.kit == WeaponHolder.Kit.GUN \
-			and _player.weapons.rifle is not Shotgun
+	_gun.visible = not _sword.visible and _player.weapons.holds_rifle()
 	_bow.visible = not _sword.visible and data.kit == WeaponHolder.Kit.BOW
 	_launcher.visible = not _sword.visible and data.kit == WeaponHolder.Kit.LAUNCHER
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-18.0 * delta))
@@ -90,6 +92,9 @@ func _process(delta: float) -> void:
 	rotation += (RELOAD_TURN * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
 	climb.update(_player, delta)
 	inject.update(_player, delta)
+	if not _sword.visible:
+		position += INJECT_PLACE * inject.offered
+		rotation += INJECT_TURN * (PI / 180.0) * inject.offered
 	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
 	# A cut keeps its exact path.
@@ -104,8 +109,7 @@ func _process(delta: float) -> void:
 
 ## In the hands right now, even if the scope hides it.
 func holds_shotgun() -> bool:
-	return (_player.weapons.data.kit == WeaponHolder.Kit.GUN and _player.weapons.rifle is Shotgun
-			and not _sword.visible)
+	return _player.weapons.holds_shotgun() and not _sword.visible
 
 
 func has_scope() -> bool:
@@ -131,13 +135,13 @@ func _look_through_sight(share: float) -> void:
 func _move_parts(data: WeaponData) -> void:
 	var share := -1.0
 	var is_sniper := data.kit == WeaponHolder.Kit.SNIPER
-	if data.reload_ticks > 0 and (is_sniper or data.kit == WeaponHolder.Kit.GUN):
+	if data.reload_ticks > 0 and _player.weapons.holds_gun():
 		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.gun().tuning.reload_time))
 		share = clampf(1.0 - (data.reload_ticks - Engine.get_physics_interpolation_fraction()) / total, 0.0, 1.0)
 	var way := ReloadMotion.Way.MAGAZINE
 	if is_sniper:
 		way = ReloadMotion.Way.BOLT_ACTION
-	elif _player.weapons.rifle is Shotgun:
+	elif _player.weapons.holds_shotgun():
 		way = ReloadMotion.Way.SHELLS
 	reload.update(share, way)
 	if reload.clicks > _clicks:
@@ -155,7 +159,7 @@ func _play_click(number: int) -> void:
 		$ReloadStart.pitch_scale = 0.8 if number == 1 else 0.9  # A bigger magazine.
 		$ReloadStart.play()
 		return
-	if _player.weapons.rifle is Shotgun:
+	if _player.weapons.holds_shotgun():
 		$ReloadStart.pitch_scale = randf_range(1.35, 1.45)
 		$ReloadStart.play()
 	elif number == ReloadMotion.MAGAZINE_CLICKS.size():

@@ -41,6 +41,11 @@ func _process(delta: float) -> void:
 	global_position = _player.previous_position.lerp(_player.global_position, share)
 	rotation.y = _player.input.yaw
 	var move := _player.motor.data
+	var state := move.state
+	_body.gliding = state == MovementMotor.StateId.GLIDE
+	_body.pounding = state == MovementMotor.StateId.POUND
+	_body.climbing = state == MovementMotor.StateId.WALL_CLIMB
+	_body.sprinting = WeaponMotion.is_sprinting(_player, MovementMotor.flatten(move.velocity).length())
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
 			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch,
