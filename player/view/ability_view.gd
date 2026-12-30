@@ -38,7 +38,6 @@ func _ready() -> void:
 	_player.abilities.bunny_hopped.connect(_on_bunny_hopped)
 	_player.abilities.blink_failed.connect($GrappleMiss.play)
 	_player.abilities.updrafted.connect(_on_updrafted)
-	_player.abilities.grapple_thrown.connect(_on_grapple_thrown)
 	# The jet sound is made to repeat without a gap.
 	var jet := $Hover.stream as AudioStreamWAV
 	jet.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -54,15 +53,7 @@ func _on_bunny_hopped() -> void:
 
 
 func _on_updrafted() -> void:
-	$Updraft.pitch_scale = randf_range(0.97, 1.03)
-	$Updraft.play()
 	BulletEffects.updraft(self, _player.global_position)
-
-
-## The same gust, quicker and higher.
-func _on_grapple_thrown() -> void:
-	$Updraft.pitch_scale = randf_range(1.3, 1.4)
-	$Updraft.play()
 
 
 func _on_grapple_ready() -> void:

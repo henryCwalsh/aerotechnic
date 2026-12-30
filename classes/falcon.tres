@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "Falcon"
-summary = "Sniper rifle. Updraft, and a grapple that throws you above its target."
+summary = "Sniper rifle. Updraft, and a grapple to swing from."
 bunny_hop = false
 wall_run = false
 blink = false
@@ -14,5 +14,5 @@ bow = false
 launcher = false
 gun = false
 sniper = true
-grapple_throw = true
+swing = true
 updraft = true

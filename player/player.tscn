@@ -70,7 +70,6 @@
 [ext_resource type="AudioStream" path="res://audio/wind.wav" id="71"]
 [ext_resource type="Resource" path="res://tuning/sniper.tres" id="80"]
 [ext_resource type="Resource" path="res://tuning/updraft.tres" id="85"]
-[ext_resource type="AudioStream" path="res://audio/updraft.wav" id="86"]
 [ext_resource type="PackedScene" path="res://models/sniper.tscn" id="sniper"]
 [ext_resource type="Script" path="res://player/view/sniper_view.gd" id="81"]
 [ext_resource type="AudioStream" path="res://audio/sniper_shot.wav" id="82"]
@@ -511,11 +510,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.285)
 stream = ExtResource("69")
 volume_db = -14.0
 max_polyphony = 1
-
-[node name="Updraft" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
-stream = ExtResource("86")
-volume_db = -7.0
-max_polyphony = 2
 
 [node name="ProjectileView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("39")

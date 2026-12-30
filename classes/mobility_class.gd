@@ -40,5 +40,6 @@ extends Resource
 @export_group("Height")
 ## Launches straight up from the ground.
 @export var updraft: bool = false
-## The grapple ends by throwing you above what it hooked. See updraft.tres.
-@export var grapple_throw: bool = false
+## A longer, quicker grapple that swings you around what it hooked, with a
+## bunny hop after. See updraft.tres.
+@export var swing: bool = false

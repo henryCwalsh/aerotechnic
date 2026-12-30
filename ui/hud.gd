@@ -81,8 +81,6 @@ func _draw() -> void:
 		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			var start := center + direction * gap
 			_line(start, start + direction * LINE_LENGTH, Color(1, 1, 1, crosshair))
-		if kit == WeaponHolder.Kit.SNIPER:
-			_draw_grapple_ring(center)
 	else:
 		draw_circle(center, 3.5, OUTLINE)
 		draw_circle(center, 2.0, Color.WHITE)

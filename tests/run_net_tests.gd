@@ -497,6 +497,30 @@ func _falcon() -> void:
 	there = await _ask(id)
 	_check("the updraft lifts a client without corrections", absf(peak - floor_height - 8.0) < 0.6 and there.corrections == 0, "%.1f m, %d corrections" % [peak - floor_height, there.corrections])
 
+	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: FALCON})
+	var hook := _block_in_sight(near + Vector3.UP * 1.6)
+	_bench.order.rpc_id(id, {"at": hook, "move": Vector2(0, 1), "hold": GRAPPLE})
+	var swung := 0
+	var quickest := 0.0
+	for i: int in 50:
+		await _wait(0.05)
+		swung += 1 if _who(id).motor.data.state == MovementMotor.StateId.GRAPPLE else 0
+		quickest = maxf(quickest, _who(id).motor.data.velocity.length())
+	there = await _ask(id)
+	_check("a client swings without corrections", swung >= 5 and quickest > 14.0 and there.corrections == 0, "%d looks, %.1f m/s, %d corrections" % [swung, quickest, there.corrections])
+
+
+## The nearest floating block that can be hooked from a point.
+func _block_in_sight(from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	for block: Node3D in _who(1).get_tree().root.find_children("Float*", "StaticBody3D", true, false):
+		var middle := block.global_position + Vector3.UP * 0.5
+		var hit := block.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, middle, 1))
+		if not hit.is_empty() and hit.collider == block and middle.distance_to(from) < minf(30.0, best.distance_to(from)):
+			best = middle
+	_check("found a block to hook", best.is_finite(), best)
+	return best
+
 
 func _shotgun() -> void:
 	await _start(47880, ["Ann"])
