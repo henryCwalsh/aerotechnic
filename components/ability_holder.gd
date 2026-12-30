@@ -89,11 +89,15 @@ func simulate(command: InputCommand) -> void:
 	data.blink_cooldown_ticks = maxi(0, data.blink_cooldown_ticks - 1)
 	data.wall_kick_cooldown_ticks = maxi(0, data.wall_kick_cooldown_ticks - 1)
 	data.updraft_cooldown_ticks = maxi(0, data.updraft_cooldown_ticks - 1)
+	data.pound_cooldown_ticks = maxi(0, data.pound_cooldown_ticks - 1)
+	data.pound_window_ticks = maxi(0, data.pound_window_ticks - 1)
 	if _motor.data.grounded:
 		data.wall_normal = Vector3.ZERO  # Touching the ground makes every wall fresh.
 		data.boost_chain = 0
 		data.wall_kicks_used = 0
 		data.push_lift_used = false
+		data.air_jumps_used = 0
+		data.climb_used = false
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
 	_stop_moves_of_other_class(command)
@@ -324,12 +328,17 @@ func _can_hover(command: InputCommand) -> bool:
 		return false
 	if MantleState.find(_motor, command.facing(), command.wish_direction()) != Vector3.INF:
 		return false  # This press climbs.
-	# About to land: let the press count as an early jump instead.
+	return not is_about_to_land()
+
+
+## So close to the floor that a press of jump counts as an early jump.
+func is_about_to_land() -> bool:
+	var move := _motor.data
 	if move.velocity.y >= 0.0:
-		return true
+		return false
 	var early := maxf(_motor.tuning.jump_buffer_time, _motor.tuning.bunny_hop_early_time)
 	var time := (Ticks.from_seconds(early) + 1) * Ticks.DELTA
-	return not _motor.is_floor_within(-move.velocity.y * time + 0.5 * _motor.tuning.gravity * time * time)
+	return _motor.is_floor_within(-move.velocity.y * time + 0.5 * _motor.tuning.gravity * time * time)
 
 
 func _refill_fuel() -> void:
@@ -401,6 +410,8 @@ func launch(center: Vector3, tuning: BlastMovementTuning, steer: Vector3) -> voi
 ## Runs right after movement each tick, with the state it wants next and the
 ## velocity from before it. Returns the state to really use.
 func react(next: int, before: Vector3, command: InputCommand) -> int:
+	if _motor.data.state == MovementMotor.StateId.POUND:
+		return next  # It lands in its own way.
 	if _motor.data.state == MovementMotor.StateId.MANTLE:
 		data.hops_left = 0  # Climbing up is not a landing.
 	elif data.hops_left > 0 and next in [MovementMotor.StateId.GROUND, MovementMotor.StateId.SLIDE]:
@@ -408,8 +419,9 @@ func react(next: int, before: Vector3, command: InputCommand) -> int:
 			_hop(before)
 			return MovementMotor.StateId.AIR
 		data.hops_left = 0
-	elif mobility.wall_kick and next == MovementMotor.StateId.AIR:
-		_try_wall_kick(before)
+	elif mobility.wall_kick and next in [MovementMotor.StateId.AIR, MovementMotor.StateId.GLIDE]:
+		if not WallClimbState.is_wanted(_motor, command, _motor.touched_wall) and _try_wall_kick(before):
+			next = MovementMotor.StateId.AIR
 		_fade_burst()
 	return next
 
@@ -426,6 +438,8 @@ func _hop(before: Vector3) -> void:
 	data.boost_chain += 1
 	data.wall_kicks_used = 0
 	data.push_lift_used = false
+	data.air_jumps_used = 0
+	data.climb_used = false
 	move.velocity = flat.normalized() * speed + Vector3.UP * _motor.tuning.jump_speed()
 	move.grounded = false
 	move.jump_buffer_ticks = 0
@@ -433,17 +447,17 @@ func _hop(before: Vector3) -> void:
 	hopped.emit()
 
 
-func _try_wall_kick(before: Vector3) -> void:
+func _try_wall_kick(before: Vector3) -> bool:
 	if _motor.touched_wall == Vector3.ZERO or data.wall_kick_cooldown_ticks > 0:
-		return
+		return false
 	if data.wall_kicks_used >= blast_tuning.kick_count:
-		return
+		return false
 	if MovementMotor.flatten(before).length() < blast_tuning.kick_min_travel_speed:
-		return
+		return false
 	var normal := _motor.find_wall(-_motor.touched_wall * 0.2)
 	var impact := -before.dot(normal)
 	if normal == Vector3.ZERO or impact < blast_tuning.kick_min_impact:
-		return
+		return false
 	var along := MovementMotor.flatten(before).slide(normal)
 	var arriving := MovementMotor.flatten(before).length()
 	var leaving := along + normal * maxf(impact, blast_tuning.kick_min_speed)
@@ -454,9 +468,11 @@ func _try_wall_kick(before: Vector3) -> void:
 	var move := _motor.data
 	move.velocity = leaving.normalized() * speed + Vector3.UP * maxf(move.velocity.y, blast_tuning.kick_up)
 	data.wall_kicks_used += 1
+	data.air_jumps_used = 0
 	data.hops_left = blast_tuning.hop_count
 	data.wall_kick_cooldown_ticks = Ticks.from_seconds(blast_tuning.kick_cooldown)
 	wall_kicked.emit(normal)
+	return true
 
 
 ## Burst speed is a spike: it drains back to a comfortable speed in the air.
