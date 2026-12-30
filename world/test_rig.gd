@@ -1,5 +1,8 @@
 extends Node3D
-## Test-only controls: mouse capture, respawn, fullscreen, tuning reload.
+## Everything a test map needs: player, light, overlay and test-only controls.
+## Move the TestRig node in a map to change where the player spawns.
+
+const MAPS: Array[String] = ["res://world/arena.tscn", "res://world/movement_test_room.tscn"]
 
 const FALL_LIMIT: float = -20.0
 
@@ -30,6 +33,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"toggle_fullscreen"):
 		var fullscreen := get_window().mode == Window.MODE_FULLSCREEN
 		get_window().mode = Window.MODE_WINDOWED if fullscreen else Window.MODE_FULLSCREEN
+	elif event.is_action_pressed(&"switch_map"):
+		var current := MAPS.find(get_tree().current_scene.scene_file_path)
+		get_tree().change_scene_to_file(MAPS[(current + 1) % MAPS.size()])
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
 

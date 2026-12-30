@@ -1,13 +1,67 @@
 class_name DebugOverlay
 extends CanvasLayer
-## Minimal speed and state readout. Step 2 grows this into the full overlay.
+## Live player values for testing. Only reads the simulation.
+## To add a row, call _show() with a new name in _refresh().
+
+const EMPTY_COLOR: Color = Color(1, 1, 1, 0.35)
 
 @export var player: Player
 
-@onready var _label: Label = $Label
+var _values: Dictionary[String, Label] = {}
+var _top_speed: float = 0.0
+
+@onready var _rows: GridContainer = %Rows
 
 
 func _process(_delta: float) -> void:
+	if visible:
+		_refresh()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"toggle_debug"):
+		visible = not visible
+	elif event.is_action_pressed(&"respawn"):
+		_top_speed = 0.0
+
+
+func _refresh() -> void:
 	var motor := player.motor
-	_label.text = "%5.1f m/s   %s" % [
-		MovementMotor.flatten(motor.data.velocity).length(), motor.state_name()]
+	var data := motor.data
+	var speed := MovementMotor.flatten(data.velocity).length()
+	_top_speed = maxf(_top_speed, speed)
+
+	_show("Speed", "%.1f m/s" % speed)
+	_show("Top speed", "%.1f m/s" % _top_speed)
+	_show("Vertical", "%.1f m/s" % data.velocity.y)
+	_show("State", motor.state_name())
+	_show("Height", "%.1f m" % data.position.y)
+	# These rows fill in as their systems are built.
+	_show("Health", "")
+	_show("Stamina", "")
+	_show("Ammo", "")
+	_show("Fuel", "")
+	_show("Slide boost", _cooldown(data.slide_boost_cooldown_ticks))
+	_show("Dash", "")
+	_show("Grapple", "")
+	_show("Blink", "")
+	_show("FPS", "%d" % Engine.get_frames_per_second())
+
+
+func _cooldown(ticks: int) -> String:
+	return "ready" if ticks == 0 else "%.1f s" % (ticks * Ticks.DELTA)
+
+
+## An empty value shows a dim dash.
+func _show(title: String, value: String) -> void:
+	if not _values.has(title):
+		var name_label := Label.new()
+		name_label.text = title
+		_rows.add_child(name_label)
+		var value_label := Label.new()
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value_label.custom_minimum_size.x = 90.0
+		_rows.add_child(value_label)
+		_values[title] = value_label
+	_values[title].text = value if value else "–"
+	_values[title].modulate = Color.WHITE if value else EMPTY_COLOR

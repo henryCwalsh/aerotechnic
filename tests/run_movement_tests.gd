@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays scripted input through the real player and checks the results.
 ## Run one group or all of them, from the project folder:
-##   godot --headless --path . -s tests/run_movement_tests.gd -- basics slide mantle room
+##   godot --headless --path . -s tests/run_movement_tests.gd -- basics slide mantle routes room arena
 
 const JUMP: int = InputCommand.Action.JUMP
 const CROUCH: int = InputCommand.Action.CROUCH
@@ -19,7 +19,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var groups: Dictionary[String, Callable] = {
-		"basics": _basics, "slide": _slide, "mantle": _mantle, "room": _room}
+		"basics": _basics, "slide": _slide, "mantle": _mantle, "routes": _routes,
+		"room": _random_play.bind("res://world/movement_test_room.tscn", Vector2(40, 40)),
+		"arena": _random_play.bind("res://world/arena.tscn", Vector2(26, 32))}
 	var wanted := OS.get_cmdline_user_args()
 	for group: String in groups:
 		if wanted.is_empty() or wanted.has(group):
@@ -208,19 +210,85 @@ func _mantle() -> void:
 	_check("replay from saved state matches", ends[0].distance_to(ends[1]) < 0.0001, ends[0].distance_to(ends[1]))
 
 
-## Random play in the real test room: nothing may break or leave the map.
-func _room() -> void:
+## Checks that intended routes through the real maps work.
+func _routes() -> void:
+	var room := "res://world/movement_test_room.tscn"
+	# Start on a gap platform, run (and maybe slide), then jump at its edge.
+	await _route("4 m gap, running jump", room, Vector3(35, 2, 18), 0.0, 12.4, false, Vector3(35, 2, 4), true)
+	await _route("6 m gap, running jump", room, Vector3(35, 2, 7), 0.0, 0.4, false, Vector3(35, 2, -10), true)
+	await _route("8 m gap, running jump", room, Vector3(35, 2, -7), 0.0, -13.6, false, Vector3(35, 2, -26), false)
+	await _route("8 m gap, slide jump", room, Vector3(35, 2, -7), 0.0, -13.6, true, Vector3(35, 2, -26), true)
+
+	var arena := "res://world/arena.tscn"
+	await _route("block A to house roof", arena, Vector3(-4, 2.4, 16.5), 0.0, 11.2, false, Vector3(-4, 3.6, 3), true)
+	await _route("block B to house roof", arena, Vector3(4, 4.2, 13.5), 0.0, 10.2, false, Vector3(4, 3.6, 3), true)
+	await _route("crate to block B", arena, Vector3(1.2, 1.6, 11.5), -90.0, 2.2, false, Vector3(6, 4.2, 11.5), true)
+	await _route("ground to block A", arena, Vector3(-5, 0, 21), 0.0, 18.0, false, Vector3(-5, 2.4, 14), true)
+	await _route("ground to alley middle", arena, Vector3(-22, 0, 8), 0.0, 4.5, false, Vector3(-22, 2.4, 0), true)
+	await _route("wall-run gap, no wall run yet", arena, Vector3(-22, 2.4, 24), 0.0, 20.3, true, Vector3(-22, 2.4, 0), false)
+
+	await _load_map(arena, Vector3(-9.5 - 5.0, 0.02, 0))
+	_steps_facing(75, -90.0)
+	_check("ramp to house roof", _player.global_position.y > 3.55, _player.global_position)
+
+	await _load_map(arena, Vector3(19.5, 0.02, 31))
+	var ticks := 0
+	while _player.global_position.z > -31.0 and ticks < 900:
+		_step(FORWARD)
+		ticks += 1
+	_check("open lane is clear end to end", ticks < 500, "%.1f s to run it" % (ticks / 60.0))
+
+
+## Runs from start, jumps at the given edge, and checks where the player lands.
+func _route(title: String, map: String, start: Vector3, yaw_degrees: float, edge: float,
+		slide: bool, goal: Vector3, expected: bool) -> void:
+	await _load_map(map, start + Vector3.UP * 0.02)
+	var axis := Vector3.AXIS_Z if is_zero_approx(yaw_degrees) else Vector3.AXIS_X
+	var yaw := deg_to_rad(yaw_degrees)
+	var distance := absf(start[axis] - edge)
+	for i: int in 180:
+		var travelled := absf(_player.global_position[axis] - start[axis])
+		if travelled >= distance:
+			break
+		# Slide only for the last stretch before the edge.
+		_step(FORWARD, CROUCH if slide and distance - travelled < 1.5 else 0, yaw)
+	_step(FORWARD, JUMP, yaw)
+	var reached := false
+	for i: int in 90:
+		_step(FORWARD, 0, yaw)
+		var at := _player.global_position
+		if _player.motor.data.grounded and absf(at.y - goal.y) < 0.1 and at.distance_to(goal) < 4.5:
+			reached = true
+			break
+	_check("%s -> %s" % [title, "reachable" if expected else "not reachable"], reached == expected, _player.global_position)
+
+
+func _steps_facing(count: int, yaw_degrees: float) -> void:
+	for i: int in count:
+		_step(FORWARD, 0, deg_to_rad(yaw_degrees))
+
+
+func _load_map(path: String, at: Vector3) -> void:
+	_clear()
+	_world = (load(path) as PackedScene).instantiate()
+	root.add_child(_world)
+	_player = _world.get_node(^"TestRig/Player")
+	_player.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	_player.motor.teleport(at)
+	_steps(3, NONE)
+
+
+## Random input on a real map: nothing may break or leave the map.
+func _random_play(map: String, half_size: Vector2) -> void:
 	for test_seed: int in 6:
-		_clear()
-		_world = (load("res://world/movement_test_room.tscn") as PackedScene).instantiate()
-		root.add_child(_world)
-		_player = _world.get_node(^"Player")
-		_player.set_physics_process(false)
-		await physics_frame
-		await physics_frame
+		await _load_map(map, Vector3(0, 12, 0))
 		var random := RandomNumberGenerator.new()
 		random.seed = test_seed
-		_player.motor.teleport(Vector3(random.randf_range(-34, 34), 12, random.randf_range(-34, 34)))
+		_player.motor.teleport(Vector3(
+				random.randf_range(2 - half_size.x, half_size.x - 2), 11,
+				random.randf_range(2 - half_size.y, half_size.y - 2)))
 		var yaw := 0.0
 		var move := FORWARD
 		var buttons := 0
@@ -237,7 +305,7 @@ func _room() -> void:
 			var at := _player.global_position
 			seen[_player.motor.state_name()] = seen.get(_player.motor.state_name(), 0) + 1
 			fastest = maxf(fastest, _speed())
-			if not at.is_finite() or at.y < -0.05 or absf(at.x) > 40.0 or absf(at.z) > 40.0:
+			if not at.is_finite() or at.y < -0.05 or absf(at.x) > half_size.x or absf(at.z) > half_size.y:
 				problem = "left the map at %s" % at
 			elif at.distance_to(before) > 0.75:
 				problem = "teleported %s -> %s" % [before, at]
