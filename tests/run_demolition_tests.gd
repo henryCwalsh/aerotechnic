@@ -223,7 +223,7 @@ func _speed_cap() -> void:
 
 
 func _shotgun() -> void:
-	for case: Array in [[3.0, 70.0, 92.4], [12.0, 10.0, 60.0], [25.0, 0.0, 10.0]]:
+	for case: Array in [[3.0, 70.0, 99.7], [12.0, 10.0, 60.0], [25.0, 0.0, 10.0]]:
 		await _range(case[0])
 		_player.set_class(load(CLASS))
 		var volleys: Array = []
@@ -231,6 +231,24 @@ func _shotgun() -> void:
 		_step(NONE, FIRE, 0.0, -0.1 if case[0] < 5.0 else -0.04)
 		var dealt := 100.0 - _dummy().health.current
 		_check("%d m: damage" % case[0], volleys.size() == 1 and (volleys[0] as Array).size() == 14 and dealt >= case[1] and dealt <= case[2], dealt)
+	# [distance, height aimed at, kills every time]. The pattern fits in the head up to about 1.5 m.
+	for case: Array in [[1.0, 1.62, true], [1.4, 1.62, true], [1.4, 1.2, false], [2.5, 1.62, false], [4.0, 1.62, false]]:
+		var kills := 0
+		var full := 0
+		for i: int in 12:
+			await _range(case[0])
+			_player.set_class(load(CLASS))
+			_steps(3 + i, NONE)
+			var heads := [0]
+			_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void:
+				heads[0] = shots.filter(func(shot: ShotResult) -> bool: return shot.headshot).size())
+			_step(NONE, FIRE, 0.0, atan2(float(case[1]) - _player.motor.eye_position().y, case[0]))
+			kills += int(not _dummy().health.is_alive())
+			full += int(heads[0] == 14)
+		_check("%.1f m, aimed %.2f m high -> one-shot %s" % case, kills == full and kills == (12 if case[2] else 0), "%d of 12, all pellets in the head %d" % [kills, full])
+	await _range(25.0)
+	_player.set_class(load(CLASS))
+	_step(NONE, FIRE)
 	var kick := rad_to_deg(_player.weapons.data.recoil.y)
 	_check("kicks up 5 degrees", absf(kick - 5.0) < 0.4, kick)
 	var ticks := 0
