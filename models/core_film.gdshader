@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_premul_alpha, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 // The energy in the opening of a goal, and the glow around its ring. Thin
 // enough to see players through it.
 #include "core_noise.gdshaderinc"

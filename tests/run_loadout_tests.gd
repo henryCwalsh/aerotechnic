@@ -1,7 +1,7 @@
 extends GameTest
-## Checks both shotguns, picking weapons, the damage numbers, the health bar,
+## Checks the shotgun, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera pen holes blood
+## Groups: iron classes picks screen numbers health settings siphon tally visuals feed camera pen holes blood
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
+	return {"iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -34,25 +34,6 @@ func _data() -> WeaponData:
 
 func _height(aim: float, distance: float) -> float:
 	return atan2(aim - _player.motor.eye_position().y, distance)
-
-
-func _slug() -> void:
-	for case: Array in [[5.0, 1.0, 2.5], [40.0, 1.0, 2.5], [90.0, 1.0, 2.5], [5.0, 1.62, 5.0], [40.0, 1.62, 5.0]]:
-		await _range(case[0])
-		_play(JUNKRAT, [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SNIPER])
-		var volleys: Array = []
-		_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void: volleys.append(shots))
-		_data().push_used = true
-		_steps(12, NONE, AIM)
-		_step(NONE, AIM | FIRE, 0.0, _height(case[1], case[0]))
-		_check("scoped at %d m, aimed %.2f m high -> %.1f ticks" % case, volleys.size() == 1 and volleys[0].size() == 1
-				and absf(5.0 - _dummy().health.current - float(case[2])) < 0.001 and _data().ammo == 5, 5.0 - _dummy().health.current)
-	_check("a head shot kills", not _dummy().health.is_alive(), _dummy().health.current)
-	_steps(60, NONE)
-	var pellets := [0]
-	_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void: pellets[0] = shots.size())
-	_step(NONE, FIRE)
-	_check("from the hip it is a shotgun", pellets[0] == 14, pellets[0])
 
 
 func _iron() -> void:
@@ -87,7 +68,7 @@ func _iron() -> void:
 
 ## The moves of a class do not depend on the weapon that was picked.
 func _classes() -> void:
-	for pair: Array in [[0, 5], [6, 1], [4, 5]]:
+	for pair: Array in [[0, 5], [5, 1], [4, 5]]:
 		var kits: Array[int] = []
 		kits.assign(pair)
 		await _flat_world()
@@ -123,9 +104,13 @@ func _classes() -> void:
 
 func _picks() -> void:
 	var build := AvatarBuild.new()
-	for case: Array in [[[5, 6], [5, 6]], [[], []], [[5, 5], []], [[2, 0], []], [[0, 99], []], [[0], []]]:
+	for case: Array in [[[5, 4], [5, 4]], [[5, 6], []], [[], []], [[5, 5], []], [[2, 0], []], [[0, 99], []], [[0], []]]:
 		build.kits.assign(case[0])
 		_check("sending %s gives %s" % case, AvatarBuild.from_wire(build.to_wire()).kits == case[1], AvatarBuild.from_wire(build.to_wire()).kits)
+	for case: Array in [[[6, 1], [5, 1]], [[0, 6], [0, 5]], [[6, 5], [0, 5]], [[4, 1], [4, 1]]]:
+		AvatarBuild._test_settings.set_value(Loadouts.SECTION, Loadouts.KEY, case[0])
+		_check("saved %s is now %s" % case, Loadouts.saved() == case[1], Loadouts.saved())
+	AvatarBuild._test_settings.clear()
 	_check("the start weapons can be picked", Loadouts.is_valid(Loadouts.DEFAULT), Loadouts.DEFAULT)
 	await _flat_world()
 	_play(JUNKRAT)
@@ -137,7 +122,7 @@ func _picks() -> void:
 	var old := ConfigFile.new()
 	old.set_value("build", "second_shotgun", false)
 	var loaded := AvatarBuild.load_from(old, "build")
-	_check("builds from before keep their choice", not loaded.switches[&"shotgun"] and not loaded.switches[&"sniper_shotgun"], "")
+	_check("builds from before keep their choice", not loaded.switches[&"shotgun"], "")
 
 
 func _press(code: Key) -> void:
@@ -164,10 +149,10 @@ func _screen() -> void:
 	_check("one model at a time", screen._models.values().filter(func(one: Node3D) -> bool: return one.visible).size() == 1, "")
 	var seen: Array[int] = []
 	await _press(KEY_2)
-	for i: int in 4:
+	for i: int in 3:
 		seen.append(screen.picks[1])
 		await _press(KEY_RIGHT)
-	_check("scrolling shows all but the other pick", seen.size() == 4 and not seen.has(WeaponHolder.Kit.GUN) and screen.picks[1] == seen[0], seen)
+	_check("scrolling shows all but the other pick", seen.size() == 3 and not seen.has(WeaponHolder.Kit.GUN) and screen.picks[1] == seen[0], seen)
 	screen._look = Vector2.ONE
 	await process_frame
 	_check("the model only tilts a little", absf(screen._pivot.rotation_degrees.y) <= 20.0 and absf(screen._pivot.rotation_degrees.x) <= 12.0, screen._pivot.rotation_degrees)
@@ -175,35 +160,35 @@ func _screen() -> void:
 	await _press(KEY_ESCAPE)
 	_check("Esc changes nothing", not screen.visible and begun[0] == 0 and Loadouts.saved() == Loadouts.DEFAULT and not Classes.picked, Loadouts.saved())
 	screen.open()
-	screen._pick(WeaponHolder.Kit.SNIPER_SHOTGUN, 1)
+	screen._pick(WeaponHolder.Kit.SNIPER, 1)
 	screen.choose_slot(1)
 	screen._pick(WeaponHolder.Kit.SWORD, 1)
 	await _press(KEY_ENTER)
 	for i: int in 50:
 		await physics_frame
 	_check("then the game has the picked weapons, the pen and nothing else", not screen.visible and begun[0] == 1
-			and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
-			and _data().kit == WeaponHolder.Kit.SNIPER_SHOTGUN and _data().previous_kit == WeaponHolder.Kit.SWORD and _player.is_avatar(), _player.weapons.allowed_kits())
+			and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
+			and _data().kit == WeaponHolder.Kit.SNIPER and _data().previous_kit == WeaponHolder.Kit.SWORD and _player.is_avatar(), _player.weapons.allowed_kits())
 	_check("the abilities open once", abilities.visible, "")
-	_check("remembered for next time", Loadouts.saved() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD], Loadouts.saved())
+	_check("remembered for next time", Loadouts.saved() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD], Loadouts.saved())
 
 	# From one screen to the other, with the keys.
 	abilities._use(AvatarPresets.make("Falcon"), "")
-	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
+	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _player.abilities.mobility.updraft and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
 	_check("Tab goes to the weapons", screen.visible and not abilities.visible, "")
-	screen._pick(WeaponHolder.Kit.SNIPER, 1)
+	screen._pick(WeaponHolder.Kit.GUN, 1)
 	await _press(KEY_TAB)
-	_check("and Tab again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
-			and _data().kit == WeaponHolder.Kit.SNIPER and _data().ammo == _player.weapons.gun().tuning.magazine_size and _player.abilities.mobility.updraft, _player.weapons.allowed_kits())
+	_check("and Tab again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
+			and _data().kit == WeaponHolder.Kit.GUN and _data().ammo == _player.weapons.gun().tuning.magazine_size and _player.abilities.mobility.updraft, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
 	await _press(KEY_B)
 	_check("B goes to the abilities", abilities.visible and not screen.visible, "")
 	abilities.close()
 	var keys: Dictionary = _player.input.bindings
 	_check("3 takes the pen", keys[&"avatar_weapon_3"] == InputCommand.Action.TAKE_PEN, "")
-	_check("1 and 2 take the picked weapons", keys[&"avatar_weapon_1"] == InputCommand.Action.TAKE_SNIPER and keys[&"avatar_weapon_2"] == InputCommand.Action.TAKE_SWORD, "")
+	_check("1 and 2 take the picked weapons", keys[&"avatar_weapon_1"] == InputCommand.Action.TAKE_GUN and keys[&"avatar_weapon_2"] == InputCommand.Action.TAKE_SWORD, "")
 	abilities.open()
 	abilities._use(AvatarPresets.make("Rifle"), "")
 	abilities.close()
@@ -587,29 +572,30 @@ func _recoil() -> void:
 	await process_frame
 	menu.open()
 	menu.show_settings(true)
-	var sliders: Array[Node] = menu._general.find_children("*", "HSlider", true, false)
+	# The volume sliders stand above them.
+	var sliders: Array[Node] = menu._general.find_children("*", "HSlider", true, false).slice(-WeaponHolder.GUNS.size())
 	_check("a slider for each gun, at 100", sliders.size() == WeaponHolder.GUNS.size() and sliders.all(func(one: HSlider) -> bool: return one.value == 100.0), sliders.size())
 	var plain := _kicks()
 	_check("every gun kicks", plain.min() > 0.0, plain)
 	for i: int in sliders.size():
-		(sliders[i] as HSlider).value = [0.0, 50.0, 200.0, 300.0][i]
+		(sliders[i] as HSlider).value = [0.0, 50.0, 300.0][i]
 	for i: int in 3:
 		await physics_frame
-	var shares: PackedFloat32Array = [0.0, 0.5, 2.0, 3.0]
+	var shares: PackedFloat32Array = [0.0, 0.5, 3.0]
 	_check("the player follows the sliders", _player.build.recoil == shares, _player.build.recoil)
 	_check("the host hears the same", AvatarBuild.from_wire(_player.build.to_wire()).recoil == shares, "")
 	var kicks := _kicks()
 	for i: int in kicks.size():
 		_check("gun %d kicks %d%%" % [i, shares[i] * 100], absf(kicks[i] - plain[i] * shares[i]) < 0.01, "%.2f -> %.2f degrees" % [plain[i], kicks[i]])
 	var wire := _player.build.to_wire()
-	for i: int in 4:
-		wire[-1 - i] = [NAN, -5.0, 1e30, INF][i]
-	for pair: Array in [[215.0, 100.0], [0.0, 0.0], [300.0, 140.0]]:
+	for i: int in 3:
+		wire[-1 - i] = [NAN, -5.0, 1e30][i]
+	for case: Array in [[0, 215.0, 100.0], [1, 250.0, 100.0], [2, 200.0, 100.0], [2, 0.0, 0.0], [1, 100.0, 40.0]]:
 		GameSettings._config = ConfigFile.new()
-		GameSettings._config.set_value(GameSettings.SECTION, GameSettings.OLD_RIFLE_RECOIL, pair[0])
-		GameSettings._keep_rifle_recoil()
-		_check("the rifle's old %d%% is now %d%%" % pair, GameSettings.value(GameSettings.RECOIL[0]) == pair[1], GameSettings.value(GameSettings.RECOIL[0]))
-	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([1.0, 3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
+		GameSettings._config.set_value(GameSettings.SECTION, GameSettings.OLD_RECOIL.keys()[case[0]], case[1])
+		GameSettings._keep_recoil()
+		_check("gun %d's old %d%% is now %d%%" % case, GameSettings.value(GameSettings.RECOIL[case[0]]) == case[2], GameSettings.value(GameSettings.RECOIL[case[0]]))
+	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
 	GameSettings._config = null
 
 
@@ -628,7 +614,7 @@ func _kicks() -> Array[float]:
 
 ## Every gun leaves holes, also with the nose at the wall.
 func _holes() -> void:
-	for kit: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SNIPER]:
+	for kit: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SNIPER]:
 		for gap: float in [0.0, 0.5, 6.0]:
 			await _new_world([_box(Vector3(0, -1, 0), Vector3(100, 1, 100)), _box(Vector3(0, 0, -1.5 - gap), Vector3(40, 20, 1))], Vector3(0, 0.02, 0))
 			_play(RIFLE, [kit, WeaponHolder.Kit.GUN if kit != WeaponHolder.Kit.GUN else WeaponHolder.Kit.SNIPER])

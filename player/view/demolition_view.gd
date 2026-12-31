@@ -24,7 +24,6 @@ var _kick_normal: Vector3 = Vector3.BACK
 
 @onready var _player: Player = owner
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
-@onready var _camera: Camera3D = get_parent()
 @onready var _shotgun: Node3D = $"../WeaponView/Shotgun"
 @onready var _sword: SwordView = $"../WeaponView/Sword"
 @onready var _reload: ReloadMotion = ($"../WeaponView" as WeaponView).reload
@@ -45,7 +44,6 @@ func _ready() -> void:
 	wind.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wind.loop_end = roundi(wind.get_length() * wind.mix_rate)
 	_player.weapons.volley_fired.connect(_on_volley_fired)
-	_player.weapons.push_fired.connect(_shake.bind(1.5, 5.0))
 	var abilities := _player.abilities
 	abilities.satchel_thrown.connect($Throw.play)
 	abilities.satchel_stuck.connect($Stick.play)
@@ -83,8 +81,6 @@ func _blow_wind(delta: float) -> void:
 
 func _pose_shotgun(delta: float) -> void:
 	_shotgun.visible = ($"../WeaponView" as WeaponView).holds_shotgun() and not _view.in_scope()
-	if _shotgun.visible:
-		Loadouts.fit(_pump.get_parent(), _player.weapons.data.kit)
 	_since_shot += delta
 	# Comes back slower than the rifle does, which is most of what makes it heavy.
 	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-7.0 * delta))
@@ -168,7 +164,6 @@ func _on_volley_fired(shots: Array[ShotResult]) -> void:
 	_shell_time = -1.0
 	$Shotgun.pitch_scale = randf_range(0.95, 1.03)
 	$Shotgun.play()
-	_shake(1.2, 3.0)
 	if not _view.in_scope():
 		($"../WeaponView" as WeaponView).effects.flash(_muzzle, 1.7)
 	for shot: ShotResult in shots:
@@ -180,7 +175,7 @@ func _on_volley_fired(shots: Array[ShotResult]) -> void:
 
 func _on_hopped() -> void:
 	$Hop.play()
-	_shake(0.0, 6.0)
+	_view.open(6.0)
 
 
 func _on_wall_kicked(normal: Vector3) -> void:
@@ -189,8 +184,8 @@ func _on_wall_kicked(normal: Vector3) -> void:
 	$Kick.pitch_scale = randf_range(0.94, 1.06)
 	$Kick.play()
 	# The view tips away from the wall, then settles.
-	_view.knock(-deg_to_rad(7.0) * _view.global_basis.x.dot(normal))
-	_widen(5.0)
+	_view.knock(-deg_to_rad(4.0) * _view.global_basis.x.dot(normal))
+	_view.open(5.0)
 
 
 func _on_satchel_exploded(center: Vector3, hurt: bool, killed: bool) -> void:
@@ -200,21 +195,7 @@ func _on_satchel_exploded(center: Vector3, hurt: bool, killed: bool) -> void:
 		$"../WeaponView/Kill".play()
 	elif hurt:
 		$"../WeaponView/Hit".play()
-	var near := 1.0 - clampf(center.distance_to(_view.global_position) / 15.0, 0.0, 1.0)
-	_shake(5.0 * near, 9.0 * near)
 	_show_blast(center)
-
-
-## Rolls and widens the view for a moment; the player view settles it again.
-## It never moves where you aim.
-func _shake(roll_degrees: float, widen: float) -> void:
-	_view.knock(deg_to_rad(roll_degrees) * (1.0 if randf() < 0.5 else -1.0))
-	_widen(widen)
-
-
-func _widen(degrees: float) -> void:
-	if GameSettings.is_on(GameSettings.SPEED_VIEW):
-		_camera.fov = minf(_camera.fov + degrees, _view.base_view() + _view.tuning.speed_fov_bonus + 12.0)
 
 
 func _show_blast(center: Vector3) -> void:

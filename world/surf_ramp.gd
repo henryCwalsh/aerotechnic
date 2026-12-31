@@ -4,7 +4,6 @@ extends StaticBody3D
 ## A ridge with two sides that are too steep to stand on, following a line of
 ## points. Steer into a side to surf along it. Only plain shapes: final art later.
 
-const GRID: Shader = preload("res://world/graybox_grid.gdshader")
 
 ## Off where a map has a look of its own, and this is only what you bump into.
 @export var shown: bool = true:
@@ -36,6 +35,7 @@ var _collider: CollisionShape3D
 
 func _ready() -> void:
 	_mesh = MeshInstance3D.new()
+	_mesh.layers = GrayboxBlock.LAYER
 	_collider = CollisionShape3D.new()
 	add_child(_mesh)
 	add_child(_collider)
@@ -66,12 +66,8 @@ func _rebuild() -> void:
 	shape.set_faces(mesh.get_faces())
 	_collider.shape = shape
 	_mesh.visible = shown
-	if not shown:
-		return
-	var material := ShaderMaterial.new()
-	material.shader = GRID
-	material.set_shader_parameter(&"base_color", color)
-	_mesh.material_override = material
+	if shown:
+		_mesh.material_override = Surfaces.material(color)
 
 
 ## The top, right and left corner of the ridge at one point of the line.

@@ -35,7 +35,6 @@ enum Action {
 	LAST_KIT = 1 << 28,
 	CLASS_RIFLE = 1 << 29,
 	CLASS_KATANA = 1 << 30,
-	TAKE_SNIPER_SHOTGUN = 1 << 31,
 	TAKE_PEN = 1 << 32,
 	STAB = 1 << 33,
 }

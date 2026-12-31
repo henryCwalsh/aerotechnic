@@ -32,6 +32,8 @@ var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	_shot_sound.stream = Sounds.of(&"rifle")
+	_shot_sound.bus = Sounds.ENEMIES
 	super()
 	add_child(_effects)
 	add_to_group(&"shooters")

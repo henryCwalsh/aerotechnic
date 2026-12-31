@@ -6,7 +6,7 @@ extends SettingsPage
 
 const PREVIEW_HEIGHT: float = 216.0
 const NAMES: Dictionary[int, String] = {
-	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SHOTGUN: "Shotgun", WeaponHolder.Kit.SNIPER_SHOTGUN: "Sniper shotgun",
+	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SHOTGUN: "Shotgun",
 	WeaponHolder.Kit.SNIPER: "Sniper rifle", WeaponHolder.Kit.SWORD: "Katana", WeaponHolder.Kit.BOW: "Bow",
 	WeaponHolder.Kit.LAUNCHER: "Grenade launcher", WeaponHolder.Kit.PEN: "Pen",
 }
@@ -27,6 +27,8 @@ func _fill() -> void:
 	_title(left, "Hit markers")
 	_choice(left, GameSettings.HIT_STYLE)
 	_slider(left, GameSettings.HIT_SIZE, func() -> bool: return GameSettings.choice(GameSettings.HIT_STYLE) != HitMarker.Style.NONE)
+	_title(left, "Graphics")
+	_choice(left, GameSettings.QUALITY)
 	var right := _column()
 	_title(right, "Crosshair")
 	var kits := NAMES.keys()
@@ -42,6 +44,8 @@ func _fill() -> void:
 	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BLOOD, GameSettings.BULLET_TRAILS,
 			GameSettings.SPEED_LINES, GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH]:
 		_switch(right, setting)
+	_switch(right, GameSettings.HEAD_BOB)
+	_slider(right, GameSettings.CAMERA_SHAKE)
 	_slider(right, GameSettings.FIELD_OF_VIEW)
 	var reset := MenuStyle.button(right, "Reset", func() -> void:
 		GameSettings.reset_visuals()

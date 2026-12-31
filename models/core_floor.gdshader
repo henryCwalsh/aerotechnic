@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_premul_alpha, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 // Marks the place of the core on the floor: a small aim with one ring that
 // closes in on it or runs away from it. Lies on a square that reaches SIZE metres.
 

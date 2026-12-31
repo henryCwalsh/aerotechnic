@@ -373,6 +373,7 @@ class Ash extends Node3D:
 			sound.volume_db = -12.0
 			sound.pitch_scale = randf_range(0.85, 1.2)
 			sound.max_distance = 15.0
+			sound.bus = Sounds.EFFECTS
 			add_child(sound)
 			sound.global_position = _floors[i]
 			sound.play()

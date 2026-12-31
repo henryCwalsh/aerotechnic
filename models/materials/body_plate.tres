@@ -19,3 +19,5 @@ shader_parameter/detail_scale = 8.0
 shader_parameter/z_clip = 1.0
 shader_parameter/surface = ExtResource("2")
 shader_parameter/surface_normal = ExtResource("3")
+shader_parameter/rim_strength = 0.5
+shader_parameter/least_light = 0.28

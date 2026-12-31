@@ -30,10 +30,16 @@ const HURT_FLASH: StringName = &"hurt_flash"
 const KILL_FEED: StringName = &"kill_feed"
 const BULLET_CAMERA: StringName = &"bullet_camera"
 const PEN_STYLE: StringName = &"pen_style"
+const QUALITY: StringName = &"quality"
+const CAMERA_SHAKE: StringName = &"camera_shake"
+const HEAD_BOB: StringName = &"head_bob"
+const VOLUME: StringName = &"volume"
+const EFFECTS_VOLUME: StringName = &"effects_volume"
+const AMBIENCE_VOLUME: StringName = &"ambience_volume"
 ## In the order of WeaponHolder.GUNS.
-const RECOIL: Array[StringName] = [&"rifle_recoil", &"recoil_sniper", &"recoil_shotgun", &"recoil_sniper_shotgun"]
-## The rifle's slider from when its recoil was 2.15 times weaker. See _loaded().
-const OLD_RIFLE_RECOIL: StringName = &"recoil_rifle"
+const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil"]
+## The sliders from when 100% was this many times weaker. See _loaded().
+const OLD_RECOIL: Dictionary[StringName, float] = {&"recoil_rifle": 2.15, &"recoil_sniper": 2.5, &"recoil_shotgun": 2.0}
 const MOST_RECOIL: float = 300.0
 
 ## Title, what it does and whether it starts turned on.
@@ -48,6 +54,7 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	BULLET_TRAILS: ["Bullet trails", "A faint line behind each bullet.", true],
 	SPEED_LINES: ["Speed lines", "Streaks at the edge when you are fast.", true],
 	SPEED_VIEW: ["Wider view at speed", "The view opens up as you go faster.", true],
+	HEAD_BOB: ["Head bob", "The view moves a little with every step.", true],
 	HURT_FLASH: ["Red edge when hurt", "The edge of the screen flashes.", true],
 }
 ## Title and what can be picked. The first is what it starts with.
@@ -57,6 +64,7 @@ const CHOICES: Dictionary[StringName, Array] = {
 	CROSSHAIR_COLOR: ["Color", Crosshair.COLOR_NAMES],
 	BULLET_CAMERA: ["Bullet camera", ["Final kill", "Every kill", "Every shot", "Off"]],
 	PEN_STYLE: ["Third weapon", ["Pen", "Butterfly knife"]],
+	QUALITY: ["Quality", ["High", "Medium", "Low"]],
 }
 ## Title, least, most, step, what it starts with and how it is written.
 const SLIDERS: Dictionary[StringName, Array] = {
@@ -65,20 +73,25 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	HIT_SIZE: ["Size", 0.5, 2.0, 0.1, 1.0, "%.1fx"],
 	CROSSHAIR_SIZE: ["Size", 0.5, 2.0, 0.1, 1.0, "%.1fx"],
 	FIELD_OF_VIEW: ["Field of view", 60.0, 110.0, 1.0, 75.0, "%.0f°"],
+	CAMERA_SHAKE: ["Camera shake", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
+	VOLUME: ["Master", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
+	EFFECTS_VOLUME: ["Effects", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
+	AMBIENCE_VOLUME: ["Ambience", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
 	RECOIL[0]: ["Rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[1]: ["Sniper rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[2]: ["Shotgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
-	RECOIL[3]: ["Sniper shotgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
 	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BLOOD, BULLET_TRAILS, SPEED_LINES,
-	SPEED_VIEW, HURT_FLASH]
+	SPEED_VIEW, HURT_FLASH, QUALITY, CAMERA_SHAKE, HEAD_BOB]
 
 ## The places in BULLET_CAMERA's list.
 enum BulletCamera { FINAL_KILL, EVERY_KILL, EVERY_SHOT, OFF }
 ## The same for PEN_STYLE.
 enum PenStyle { PEN, BUTTERFLY }
+## The same for QUALITY.
+enum Quality { HIGH, MEDIUM, LOW }
 
 static var _config: ConfigFile
 
@@ -162,14 +175,16 @@ static func _save() -> void:
 		_config.save(FILE)
 
 
-## What was picked on the old slider still feels the same.
-static func _keep_rifle_recoil() -> void:
-	if not _config.has_section_key(SECTION, OLD_RIFLE_RECOIL):
-		return
-	var old: Variant = _config.get_value(SECTION, OLD_RIFLE_RECOIL)
-	if (old is float or old is int) and not _config.has_section_key(SECTION, RECOIL[0]):
-		_config.set_value(SECTION, RECOIL[0], snappedf(old / 2.15, SLIDERS[RECOIL[0]][3]))
-	_config.erase_section_key(SECTION, OLD_RIFLE_RECOIL)
+## What was picked on the old sliders still feels the same.
+static func _keep_recoil() -> void:
+	for i: int in RECOIL.size():
+		var key: StringName = OLD_RECOIL.keys()[i]
+		if not _config.has_section_key(SECTION, key):
+			continue
+		var old: Variant = _config.get_value(SECTION, key)
+		if (old is float or old is int) and not _config.has_section_key(SECTION, RECOIL[i]):
+			_config.set_value(SECTION, RECOIL[i], snappedf(old / OLD_RECOIL[key], SLIDERS[RECOIL[i]][3]))
+		_config.erase_section_key(SECTION, key)
 
 
 static func _loaded() -> ConfigFile:
@@ -181,5 +196,5 @@ static func _loaded() -> ConfigFile:
 			_config.set_value(SECTION, DAMAGE_STYLE, DamageStyle.Style.NONE)
 		if _config.has_section_key(SECTION, OLD_DAMAGE_NUMBERS):
 			_config.erase_section_key(SECTION, OLD_DAMAGE_NUMBERS)
-		_keep_rifle_recoil()
+		_keep_recoil()
 	return _config

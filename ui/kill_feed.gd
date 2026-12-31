@@ -18,7 +18,6 @@ const ICON: Vector2 = Vector2(62, 19)
 const ICONS: Dictionary[String, Texture2D] = {
 	"gun": preload("res://ui/weapon_icons/gun.png"), "sword": preload("res://ui/weapon_icons/sword.png"),
 	"sniper": preload("res://ui/weapon_icons/sniper.png"), "shotgun": preload("res://ui/weapon_icons/shotgun.png"),
-	"sniper_shotgun": preload("res://ui/weapon_icons/sniper_shotgun.png"),
 }
 ## In a square from -1 to 1. Down is positive.
 const LINES: Dictionary[String, Array] = {

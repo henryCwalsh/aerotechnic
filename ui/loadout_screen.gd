@@ -354,7 +354,6 @@ func _new_model(weapon: Dictionary) -> Node3D:
 	for empty: NodePath in [^"Shell", ^"Case"]:  # The empty one that flies out.
 		if model.has_node(empty):
 			model.get_node(empty).free()
-	Loadouts.fit(model, weapon.kit)
 	var holder := Node3D.new()
 	_pivot.add_child(holder)
 	holder.add_child(model)

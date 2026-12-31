@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, world_vertex_coords;
+render_mode unshaded, blend_premul_alpha, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled, world_vertex_coords;
 // Soft light around the core, on a square that faces the camera. It covers a
 // little and adds a little, so it shows in front of a bright sky too.
 #include "core_noise.gdshaderinc"

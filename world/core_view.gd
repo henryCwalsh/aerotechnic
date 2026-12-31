@@ -421,11 +421,13 @@ func _add_sounds() -> void:
 	_bounce = AudioStreamPlayer3D.new()
 	_bounce.stream = _sound(&"bounce")
 	_bounce.unit_size = 8.0
+	_bounce.bus = Sounds.EFFECTS
 	_bounce.max_distance = 60.0
 	add_child(_bounce)
 	for title: StringName in [&"goal", &"countdown", &"go"]:
 		var player := AudioStreamPlayer.new()
 		player.stream = _sound(title)
+		player.bus = Sounds.INTERFACE
 		player.volume_db = -4.0 if title == &"goal" else -10.0
 		add_child(player)
 		_sounds[title] = player
