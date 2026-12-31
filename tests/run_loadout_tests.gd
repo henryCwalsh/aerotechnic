@@ -607,6 +607,11 @@ func _recoil() -> void:
 	var wire := _player.build.to_wire()
 	for i: int in 4:
 		wire[-1 - i] = [NAN, -5.0, 1e30, INF][i]
+	for pair: Array in [[215.0, 100.0], [0.0, 0.0], [300.0, 140.0]]:
+		GameSettings._config = ConfigFile.new()
+		GameSettings._config.set_value(GameSettings.SECTION, GameSettings.OLD_RIFLE_RECOIL, pair[0])
+		GameSettings._keep_rifle_recoil()
+		_check("the rifle's old %d%% is now %d%%" % pair, GameSettings.value(GameSettings.RECOIL[0]) == pair[1], GameSettings.value(GameSettings.RECOIL[0]))
 	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([1.0, 3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
 	GameSettings._config = null
 

@@ -31,7 +31,9 @@ const KILL_FEED: StringName = &"kill_feed"
 const BULLET_CAMERA: StringName = &"bullet_camera"
 const PEN_STYLE: StringName = &"pen_style"
 ## In the order of WeaponHolder.GUNS.
-const RECOIL: Array[StringName] = [&"recoil_rifle", &"recoil_sniper", &"recoil_shotgun", &"recoil_sniper_shotgun"]
+const RECOIL: Array[StringName] = [&"rifle_recoil", &"recoil_sniper", &"recoil_shotgun", &"recoil_sniper_shotgun"]
+## The rifle's slider from when its recoil was 2.15 times weaker. See _loaded().
+const OLD_RIFLE_RECOIL: StringName = &"recoil_rifle"
 const MOST_RECOIL: float = 300.0
 
 ## Title, what it does and whether it starts turned on.
@@ -160,6 +162,16 @@ static func _save() -> void:
 		_config.save(FILE)
 
 
+## What was picked on the old slider still feels the same.
+static func _keep_rifle_recoil() -> void:
+	if not _config.has_section_key(SECTION, OLD_RIFLE_RECOIL):
+		return
+	var old: Variant = _config.get_value(SECTION, OLD_RIFLE_RECOIL)
+	if (old is float or old is int) and not _config.has_section_key(SECTION, RECOIL[0]):
+		_config.set_value(SECTION, RECOIL[0], snappedf(old / 2.15, SLIDERS[RECOIL[0]][3]))
+	_config.erase_section_key(SECTION, OLD_RIFLE_RECOIL)
+
+
 static func _loaded() -> ConfigFile:
 	if _config == null:
 		_config = ConfigFile.new()
@@ -169,4 +181,5 @@ static func _loaded() -> ConfigFile:
 			_config.set_value(SECTION, DAMAGE_STYLE, DamageStyle.Style.NONE)
 		if _config.has_section_key(SECTION, OLD_DAMAGE_NUMBERS):
 			_config.erase_section_key(SECTION, OLD_DAMAGE_NUMBERS)
+		_keep_rifle_recoil()
 	return _config
