@@ -1,11 +1,11 @@
 class_name DamageStyle
 extends RefCounted
 ## The looks of the damage numbers to pick from. To add one, add it to Style,
-## STYLES and SIZES, and to the lists in draw().
+## STYLES and SIZES, and to the lists in draw(). NONE stays last and is never drawn.
 
-enum Style { CLASSIC, CLEAN, ARCADE, PLATE, FIXED }
+enum Style { CLASSIC, CLEAN, ARCADE, PLATE, FIXED, NONE }
 
-const STYLES: Array[String] = ["Classic", "Clean", "Arcade", "Plate", "By the crosshair"]
+const STYLES: Array[String] = ["Classic", "Clean", "Arcade", "Plate", "By the crosshair", "None"]
 const BODY: Color = Color(1, 1, 1)
 const HEAD: Color = Color(1.0, 0.80, 0.30)
 const POP_TIME: float = 0.14

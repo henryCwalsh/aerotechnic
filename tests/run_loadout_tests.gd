@@ -398,14 +398,14 @@ func _visuals() -> void:
 	var view := _player.get_node(^"PlayerView") as PlayerView
 	_check("the field of view follows", view.base_view() == 110.0, view.base_view())
 	GameSettings.turn(GameSettings.IMPACTS, false)
-	GameSettings.turn(GameSettings.DAMAGE_NUMBERS, false)
+	GameSettings.choose(GameSettings.DAMAGE_STYLE, DamageStyle.Style.NONE)
 	preview._hit([0.0, 1.0, false])
 	await process_frame
 	GameSettings._config.set_value("show", "hit_style", 99)
 	_check("a strange saved value is ignored", GameSettings.choice(GameSettings.HIT_STYLE) == 0, GameSettings.choice(GameSettings.HIT_STYLE))
 	GameSettings.reset_visuals()
 	_check("all back to normal", GameSettings.crosshair(WeaponHolder.Kit.GUN) == 0 and GameSettings.is_on(GameSettings.IMPACTS)
-			and GameSettings.is_on(GameSettings.DAMAGE_NUMBERS)
+			and GameSettings.choice(GameSettings.DAMAGE_STYLE) == DamageStyle.Style.CLASSIC
 			and is_equal_approx(GameSettings.value(GameSettings.DAMAGE_WINDOW), 0.5) and view.base_view() == view.tuning.field_of_view, view.base_view())
 	# How long hits add up, and not at all.
 	var numbers: Variant = load("res://ui/damage_numbers.gd").new()

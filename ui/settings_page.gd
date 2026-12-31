@@ -44,7 +44,7 @@ func _stepper(parent: Node, title: String, shown: Callable, go: Callable) -> Con
 	return row
 
 
-func _switch(parent: Node, setting: StringName) -> MenuStyle.Toggle:
+func _switch(parent: Node, setting: StringName, usable: Callable = Callable()) -> MenuStyle.Toggle:
 	var line: Array = GameSettings.SWITCHES[setting]
 	var row := _row(parent, line[0])
 	row.tooltip_text = line[1]
@@ -54,7 +54,10 @@ func _switch(parent: Node, setting: StringName) -> MenuStyle.Toggle:
 		GameSettings.turn(setting, not GameSettings.is_on(setting))
 		refresh())
 	row.add_child(toggle)
-	_refreshers.append(func() -> void: toggle.on = GameSettings.is_on(setting))
+	_refreshers.append(func() -> void:
+		toggle.on = GameSettings.is_on(setting)
+		toggle.disabled = usable.is_valid() and not usable.call()
+		row.modulate.a = 0.35 if toggle.disabled else 1.0)
 	return toggle
 
 
@@ -91,8 +94,9 @@ func _column() -> VBoxContainer:
 
 
 func _title(parent: Node, text: String) -> void:
-	var label := MenuStyle.text(parent, text, 14, MenuStyle.QUIET)
-	label.custom_minimum_size.y = 32.0
+	var label := MenuStyle.text(parent, text, 22)
+	label.add_theme_font_override(&"font", MenuStyle.BOLD)
+	label.custom_minimum_size.y = 42.0
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
 

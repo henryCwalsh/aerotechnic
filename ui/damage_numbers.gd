@@ -89,7 +89,7 @@ func _time() -> float:
 
 
 func _draw() -> void:
-	if not GameSettings.is_on(GameSettings.DAMAGE_NUMBERS):
+	if GameSettings.choice(GameSettings.DAMAGE_STYLE) == DamageStyle.Style.NONE:
 		return
 	var camera := get_viewport().get_camera_3d() if player else null
 	if player and camera == null:
