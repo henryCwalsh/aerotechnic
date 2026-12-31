@@ -42,6 +42,7 @@ func _ready() -> void:
 	ArmView.close_hand(_left_arm, LEFT_HAND, &"rifle")
 	_aim = -global_basis.z
 	_wander_time = _random.randf() * 100.0
+	_body.stance = 1.0
 	set_shooter_tuning(shooter_tuning, rifle_tuning)
 
 
@@ -90,10 +91,10 @@ func _pitch() -> float:
 
 ## Both hands on the rifle.
 func _pose_arms() -> void:
+	_gun.global_position += _body.pocket() - _rifle_model.to_global(RemoteBody.STOCKS[WeaponHolder.Kit.GUN])
 	var place := _rifle_model.global_transform
-	var right := ArmView.place_arm(_right_arm, place * RIGHT_HAND.hand, _gun.global_transform * Vector3(0.32, -0.32, 0.02))
-	var left := ArmView.place_arm(_left_arm, place * LEFT_HAND.hand, _gun.global_transform * Vector3(-0.18, -0.34, -0.02))
-	_hold(ArmView.forearm_end(_right_arm, right), ArmView.forearm_end(_left_arm, left))
+	_body.hold(_right_arm, 1, place * RIGHT_HAND.hand, _body.elbow_way(1))
+	_body.hold(_left_arm, -1, place * LEFT_HAND.hand, _body.elbow_way(-1, 0.1))
 
 
 func _weapon() -> Node3D:

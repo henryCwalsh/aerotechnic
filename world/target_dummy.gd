@@ -15,7 +15,6 @@ var _heal_ticks: int = 0
 var _respawn_ticks: int = 0
 var _flash: float = 0.0
 var _fallen: FallenBody
-var _elbows: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 @onready var health: HealthComponent = $Health
 @onready var _body: BodyModel = BodyModel.new()
@@ -92,18 +91,8 @@ func _pitch() -> float:
 
 ## Arms hang beside the body.
 func _pose_arms() -> void:
-	var elbows: Array[Vector3] = []
-	for side: int in [1, -1]:
-		var arm := _right_arm if side > 0 else _left_arm
-		var hand := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-78.0), 0.0, 0.0)), Vector3(0.27 * side, 0.86, -0.12))
-		var elbow := _body.global_transform * Vector3(0.25 * side, 1.25, 0.0)
-		elbows.append(ArmView.forearm_end(arm, ArmView.place_arm(arm, _body.global_transform * hand, elbow)))
-	_hold(elbows[0], elbows[1])
-
-
-func _hold(right: Vector3, left: Vector3) -> void:
-	_elbows = [right, left]
-	_body.reach(right, left)
+	_body.hold(_right_arm, 1, _body.idle_hand(1), _body.elbow_way(1))
+	_body.hold(_left_arm, -1, _body.idle_hand(-1), _body.elbow_way(-1))
 
 
 ## What falls with the body.
@@ -152,7 +141,7 @@ func hold(_at: Vector3) -> void:
 
 
 func release(way: Vector3) -> void:
-	_fallen = FallenBody.drop(_body, _elbows[0], _elbows[1], way, COLOR, _weapon())
+	_fallen = FallenBody.drop(_body, way, COLOR, _weapon())
 	hide()
 
 

@@ -48,7 +48,7 @@ var _weapon_way: Vector3
 
 ## body is the one to take over from. weapon may be null; a copy of it falls too.
 ## along is the way it points, seen from itself.
-static func drop(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> FallenBody:
+static func drop(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> FallenBody:
 	var map := body.get_tree().get_first_node_in_group(&"match_points")
 	var home: Node = map if map else body.get_tree().root
 	var others := body.get_tree().get_nodes_in_group(&"fallen")
@@ -56,7 +56,7 @@ static func drop(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, vel
 		others[0].free()
 	var fallen := FallenBody.new()
 	home.add_child(fallen)
-	fallen._take_over(body, right_elbow, left_elbow, velocity, color, weapon, along)
+	fallen._take_over(body, velocity, color, weapon, along)
 	return fallen
 
 
@@ -70,14 +70,10 @@ func _ready() -> void:
 	_body.wear(_arms)
 
 
-func _take_over(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> void:
+func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> void:
 	_at = body.joints()
 	var facing := -body.global_basis.z
-	_at.append_array([right_elbow, left_elbow])
-	for i: int in 2:
-		var elbow := _at[ELBOW_R + i]
-		var to := weapon.global_position - elbow if weapon else facing + Vector3.UP * 0.2
-		_at.append(elbow + to.normalized() * ArmView.FOREARM)
+	_at.append_array(body.arms())
 	_at.append_array(body.legs())
 	var length := 0.6
 	if weapon:
@@ -204,14 +200,12 @@ func _draw_now(share: float) -> void:
 		points.append(_shown[i].lerp(_at[i], share) + sunk)
 	_body.lie(points[NECK], points[HEAD], points.slice(SHOULDER_R, HIP_R), points.slice(HIP_R, ELBOW_R),
 			points.slice(KNEE_R, FOOT_R), points.slice(FOOT_R, GRIP))
-	var ends: Array[Vector3] = []
 	for side: int in 2:
 		var arm := _arms.get_node(^"RightRig/Skeleton3D" if side == 0 else ^"LeftRig/Skeleton3D") as Skeleton3D
 		var elbow := points[ELBOW_R + side]
 		var way := (points[HAND_R + side] - elbow).normalized()
 		var up := Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT
-		ends.append(ArmView.forearm_end(arm, ArmView.place_arm(arm, Transform3D(Basis.looking_at(way, up), points[HAND_R + side]), elbow)))
-	_body.reach(ends[0], ends[1])
+		_body.lay_arm(arm, 1 if side == 0 else -1, points[SHOULDER_R + side], elbow, Transform3D(Basis.looking_at(way, up), points[HAND_R + side]))
 	if _weapon:
 		var way := (points[TIP] - points[GRIP]).normalized()
 		# Rolls onto its side while it falls.

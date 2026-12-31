@@ -4,6 +4,12 @@ extends Node3D
 ## Only reads the simulation and never changes it.
 
 const FLASH_TIME: float = 0.15
+## The end of each stock on its model. Guns are held out ahead of your own eyes;
+## others hold theirs at the shoulder.
+const STOCKS: Dictionary[int, Vector3] = {
+	WeaponHolder.Kit.GUN: Vector3(0.0, 0.030, 0.270),
+	WeaponHolder.Kit.SHOTGUN: Vector3(0.0, 0.020, 0.2825),
+	WeaponHolder.Kit.SNIPER: Vector3(0.0, 0.030, 0.304)}
 
 var color: Color = Color.WHITE
 var id: int = 0
@@ -14,15 +20,23 @@ var _fallen: FallenBody
 ## Held up for the final kill, and how far from where they were last drawn.
 var _held: bool = false
 var _shift: Vector3 = Vector3.ZERO
+## 0 to 1: the left hand is on the weapon.
+var _left_on: float = 1.0
 var _body: BodyModel = BodyModel.new()
 
 @onready var _player: Player = get_parent()
+@onready var _view: PlayerView = _player.get_node(^"PlayerView")
 @onready var _arms: ArmView = _player.get_node(^"PlayerView/Camera3D/Arms")
+@onready var _weapon: WeaponView = _player.get_node(^"PlayerView/Camera3D/WeaponView")
+@onready var _right: Skeleton3D = _arms.get_node(^"Model/RightRig/Skeleton3D")
+@onready var _left: Skeleton3D = _arms.get_node(^"Model/LeftRig/Skeleton3D")
 
 
 func _ready() -> void:
 	top_level = true
-	process_priority = 20  # After the arms are in place.
+	# The same as the arms, and later in the tree: right after they are in place,
+	# and before the launcher and the core follow them.
+	process_priority = 10
 	add_child(_body)
 	_body.wear(_arms)
 	_label = Label3D.new()
@@ -54,7 +68,7 @@ func _drop(velocity: Vector3) -> void:
 		var one := _player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(place) as Node3D
 		if one.is_visible_in_tree():
 			weapon = one
-	_fallen = FallenBody.drop(_body, _arms.right_elbow + _shift, _arms.left_elbow + _shift, velocity, Net.color_of(id), weapon,
+	_fallen = FallenBody.drop(_body, velocity, Net.color_of(id), weapon,
 			Vector3.UP if _player.weapons.data.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] else Vector3.FORWARD)
 
 
@@ -107,16 +121,74 @@ func _process(delta: float) -> void:
 	_body.gliding = state == MovementMotor.StateId.GLIDE
 	_body.pounding = state == MovementMotor.StateId.POUND
 	_body.climbing = state == MovementMotor.StateId.WALL_CLIMB
+	_body.stance = 1.0 if _has_gun() else 0.0
+	_body.aiming = _view.aim if _has_gun() else 0.0
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
 			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch)
 	_body.show_upper_arms(_arms.is_visible_in_tree())
 	var joints := _body.joints()
 	_arms.shoulders = [joints[2] - _arms.global_position, joints[3] - _arms.global_position]
-	_body.reach(_arms.right_elbow, _arms.left_elbow)
+	if _arms.is_visible_in_tree():
+		_hold_weapon(delta)
 	_label.position = Vector3(0, _body.height + 0.25, 0)
 	_label.text = Net.name_of(id)
 	_flash = maxf(0.0, _flash - delta)
 	color = Net.color_of(id)
 	_label.modulate = color.lightened(0.55) if Net.team_of(id) else Color.WHITE
 	_body.paint(color, _flash / FLASH_TIME)
+
+
+## In the hands right now, and nothing else is.
+func _has_gun() -> bool:
+	return _player.weapons.data.kit in STOCKS and not _weapon.core.weapon_hidden
+
+
+## The arms were posed for the eyes of whoever plays. Brings the weapon and the
+## hands on it to where this body can hold them, then bends the arms to fit.
+func _hold_weapon(delta: float) -> void:
+	var right := _right.global_transform
+	var left := _left.global_transform
+	var own_left := maxf(_weapon.climb.hand, _weapon.smoke.hand)
+	if _weapon.core.active:
+		own_left = maxf(own_left, _weapon.core.hand)
+	var pen := _player.weapons.data.kit == WeaponHolder.Kit.PEN
+	var aims_launcher := _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+	_left_on = lerpf(_left_on, 0.0 if aims_launcher or pen else 1.0, 1.0 - exp(-20.0 * delta))
+	var left_on := _left_on * (1.0 - own_left)
+	var right_on := 1.0 - (_weapon.core.hand if _weapon.core.active else 0.0)
+	var move := _to_shoulder() if _has_gun() else Vector3.ZERO
+	for i: int in 3:
+		move += _body.too_far(1, right.origin + move * right_on) * right_on
+		move += _body.too_far(-1, left.origin + move * left_on) * left_on
+	_weapon.global_position += move
+	right.origin += move * right_on
+	left.origin += move * left_on
+	var idle := 1.0 if pen else _weapon.core.hand if _weapon.core.active else 0.0
+	if idle > 0.0 and not aims_launcher:
+		idle *= 1.0 - maxf(_weapon.climb.hand, _weapon.smoke.hand)
+		left = left.interpolate_with(_body.idle_hand(-1), idle)
+	_body.hold(_right, 1, right, _body.elbow_way(1))
+	_body.hold(_left, -1, left, _body.elbow_way(-1, 0.45 - 0.35 * left_on * _body.stance))
+	var points := _body.arms()
+	_arms.right_elbow = points[0]
+	_arms.left_elbow = points[1]
+	# The launcher sits on the back of the forearm, which is shorter now.
+	var wrist := _left.global_transform
+	var bend := Quaternion(Vector3.BACK, (wrist.affine_inverse() * points[1]).normalized())
+	_arms.launcher_place = Transform3D(wrist.basis * Basis(bend),
+			wrist * (bend * (ArmView.LAUNCHER_ON_ARM * Vector3(1.0, 1.0, BodyModel.SQUEEZE))))
+
+
+## How far the gun is from the place of its stock on the chest. Leaves out how
+## it bobs and kicks, so that can still be seen.
+func _to_shoulder() -> Vector3:
+	var at := WeaponView.REST
+	var aimed := Vector3(0.0, 0.0, -WeaponView.EYE_RELIEF) - WeaponView.SIGHT
+	match _player.weapons.data.kit:
+		WeaponHolder.Kit.SNIPER:
+			aimed = SniperView.AT_EYE
+		WeaponHolder.Kit.SHOTGUN:
+			aimed = Vector3(0.0, 0.0, -WeaponView.SHOTGUN_RELIEF) - WeaponView.SHOTGUN_SIGHT
+	var stock: Vector3 = STOCKS[_player.weapons.data.kit]
+	return _body.pocket() - _arms.global_transform * (at.lerp(aimed, _view.aim) + stock)
