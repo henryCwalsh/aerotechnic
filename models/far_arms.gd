@@ -12,8 +12,8 @@ const SLEEVE: String = "arm_sleeve"
 const WELD: float = 0.0004
 ## As in models/materials. Written here because those may not be imported yet.
 const COLORS: Dictionary[String, Color] = {
-	"arm_glove": Color(0.14, 0.135, 0.13), "arm_guard": Color(0.075, 0.077, 0.08),
-	"arm_skin": Color(0.66, 0.49, 0.40), "arm_strap": Color(0.11, 0.112, 0.118),
+	"arm_glove": Color(0.18, 0.175, 0.17), "arm_guard": Color(0.075, 0.077, 0.08),
+	"arm_strap": Color(0.11, 0.112, 0.118),
 }
 
 
