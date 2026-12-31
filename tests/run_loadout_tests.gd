@@ -211,6 +211,7 @@ func _screen() -> void:
 	_check("free keys do what they did in the classes", keys[&"avatar_sprint"] == InputCommand.Action.BLINK and keys[&"avatar_updraft"] == InputCommand.Action.SWAP_KIT
 			and keys[&"avatar_dash"] == InputCommand.Action.LEAN_LEFT, "")
 	var bar: Node = _world.get_node(^"TestRig/HudLayer/AbilityBar")
+	_check("the pen has no place on the abilities bar", bar.read().size() > 0 and bar.read().all(func(status: AbilityBar.Status) -> bool: return status.name not in ["Pen", "Butterfly"]), bar.read().size())
 	_check("the bar shows the other weapon", bar.read()[-1].name == "Katana", bar.read()[-1].name)
 	Classes.picked = false
 	AvatarBuild._test_settings.clear()
