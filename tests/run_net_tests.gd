@@ -839,6 +839,19 @@ func _pen() -> void:
 	_check("which is only for show", _who(id).health.current == 1.5 and there.shown[id].health == 1.5, [_who(id).health.current, there.shown[id].health])
 	_check("and nothing had to be corrected", there.corrections <= 1, there.corrections)
 
+	# Twice the recoil, worked out the same on both computers.
+	_bench.change_build.rpc_id(id, {&"recoil": 200.0})
+	_bench.order.rpc_id(id, {"tap": InputCommand.Action.TAKE_GUN})
+	await _wait(0.8)
+	_bench.order.rpc_id(id, {"hold": FIRE})
+	await _wait(0.5)
+	var climb := rad_to_deg(_who(id).weapons.data.recoil.y)
+	_bench.order.rpc_id(id, {})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("the host uses the joined player's recoil", _who(id).build.recoil[0] == 2.0 and climb > 6.0, "%.1f degrees" % climb)
+	_check("without corrections", there.corrections <= 2, there.corrections)
+
 	# The other way around: the joined player watches the host.
 	_bench.order({"tap": InputCommand.Action.TAKE_PEN})
 	await _wait(0.6)

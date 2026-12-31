@@ -131,6 +131,7 @@ func follow_loadout() -> void:
 ## with their state, so nothing else changes.
 func show_build(new_build: AvatarBuild) -> void:
 	build = new_build
+	weapons.set_recoil(build.recoil)
 	if _loadout != 0:
 		_follow_class()
 
@@ -169,6 +170,7 @@ func _class_of(loadout: int) -> MobilityClass:
 func use_build(new_build: AvatarBuild) -> void:
 	var other_weapons := new_build.kits != build.kits
 	build = new_build
+	weapons.set_recoil(build.recoil)
 	if _loadout != 0 and (other_weapons or _loadout == Classes.AVATAR):
 		set_class(_class_of(_loadout))
 	if _loadout != 0 and other_weapons:

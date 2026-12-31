@@ -3,6 +3,8 @@ extends RefCounted
 ## Mid-range hitscan rifle. Keeps no state of its own; see WeaponData.
 
 var tuning: RifleTuning
+## Multiplies the kick. What the player picked, see AvatarBuild.recoil.
+var recoil_share: float = 1.0
 
 
 func _init(rifle_tuning: RifleTuning) -> void:
@@ -85,11 +87,16 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	var kick := Vector2(
 			sin(data.burst_shots * 0.9) * tuning.recoil_side, tuning.recoil_up)
 	kick *= lerpf(1.0, tuning.aim_recoil_multiplier, data.aim)
-	data.recoil += Vector2(deg_to_rad(kick.x), deg_to_rad(kick.y))
-	data.recoil.y = minf(data.recoil.y, deg_to_rad(tuning.recoil_max_up))
+	_kick(data, kick)
 	data.burst_shots += 1
 	data.shot_spread = minf(data.shot_spread + tuning.spread_per_shot, tuning.spread_per_shot_max)
 	holder.fired.emit(shot)
+
+
+## Moves the aim by this many degrees, sideways and up.
+func _kick(data: WeaponData, degrees: Vector2) -> void:
+	data.recoil += Vector2(deg_to_rad(degrees.x), deg_to_rad(degrees.y)) * recoil_share
+	data.recoil.y = minf(data.recoil.y, deg_to_rad(tuning.recoil_max_up) * recoil_share)
 
 
 func _aim(holder: WeaponHolder, command: InputCommand) -> Vector3:

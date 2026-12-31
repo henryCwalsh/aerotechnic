@@ -8,3 +8,6 @@ func _fill() -> void:
 	_switch(column, GameSettings.ABILITY_KEYS)
 	_choice(column, GameSettings.PEN_STYLE, "Everyone carries it. You run faster with it out.")
 	_switch(column, GameSettings.DEBUG_MENU)
+	_title(column, "Recoil")
+	for setting: StringName in GameSettings.RECOIL:
+		_slider(column, setting)

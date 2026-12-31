@@ -230,6 +230,12 @@ func gun_of(kit: int) -> Rifle:
 	return rifle
 
 
+## How hard each gun in GUNS kicks.
+func set_recoil(shares: PackedFloat32Array) -> void:
+	for i: int in GUNS.size():
+		gun_of(GUNS[i]).recoil_share = shares[i]
+
+
 func holds_gun() -> bool:
 	return data.kit in GUNS
 

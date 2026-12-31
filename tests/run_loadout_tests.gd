@@ -16,7 +16,7 @@ const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -574,6 +574,56 @@ func _pen() -> void:
 		await process_frame
 	_check("then it is out of sight", not view.visible, "")
 	GameSettings.choose(GameSettings.PEN_STYLE, GameSettings.PenStyle.PEN)
+
+
+## The sliders reach the guns, alone and as the host hears about them.
+func _recoil() -> void:
+	_clear()
+	GameSettings._config = null
+	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
+	root.add_child(_world)
+	_player = _world.get_node(^"TestRig/Player")
+	var menu: Variant = _world.get_node(^"TestRig/HudLayer/MultiplayerMenu")
+	await process_frame
+	menu.open()
+	menu.show_settings(true)
+	var sliders: Array[Node] = menu._general.find_children("*", "HSlider", true, false)
+	_check("a slider for each gun, at 100", sliders.size() == WeaponHolder.GUNS.size() and sliders.all(func(one: HSlider) -> bool: return one.value == 100.0), sliders.size())
+	var plain := _kicks()
+	_check("every gun kicks", plain.min() > 0.0, plain)
+	for i: int in sliders.size():
+		(sliders[i] as HSlider).value = [0.0, 50.0, 200.0, 300.0][i]
+	for i: int in 3:
+		await physics_frame
+	var shares: PackedFloat32Array = [0.0, 0.5, 2.0, 3.0]
+	_check("the player follows the sliders", _player.build.recoil == shares, _player.build.recoil)
+	_check("the host hears the same", AvatarBuild.from_wire(_player.build.to_wire()).recoil == shares, "")
+	var kicks := _kicks()
+	for i: int in kicks.size():
+		_check("gun %d kicks %d%%" % [i, shares[i] * 100], absf(kicks[i] - plain[i] * shares[i]) < 0.01, "%.2f -> %.2f degrees" % [plain[i], kicks[i]])
+	var wire := _player.build.to_wire()
+	for i: int in 4:
+		wire[-1 - i] = [NAN, -5.0, 1e30, INF][i]
+	for pair: Array in [[215.0, 100.0], [0.0, 0.0], [300.0, 140.0]]:
+		GameSettings._config = ConfigFile.new()
+		GameSettings._config.set_value(GameSettings.SECTION, GameSettings.OLD_RIFLE_RECOIL, pair[0])
+		GameSettings._keep_rifle_recoil()
+		_check("the rifle's old %d%% is now %d%%" % pair, GameSettings.value(GameSettings.RECOIL[0]) == pair[1], GameSettings.value(GameSettings.RECOIL[0]))
+	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([1.0, 3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
+	GameSettings._config = null
+
+
+## Degrees up after one shot from the hip, for each gun.
+func _kicks() -> Array[float]:
+	var up: Array[float] = []
+	for kit: int in WeaponHolder.GUNS:
+		_player.weapons.fill_guns()
+		_player.weapons.data.kit = kit
+		_player.weapons.data.aim = 0.0
+		_player.weapons.gun()._fire(_player.weapons, InputCommand.new())
+		up.append(rad_to_deg(_player.weapons.data.recoil.y))
+	_player.weapons.fill_guns()
+	return up
 
 
 ## Every gun leaves holes, also with the nose at the wall.
