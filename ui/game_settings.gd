@@ -28,6 +28,7 @@ const IMPACTS: StringName = &"impacts"
 const BLOOD: StringName = &"blood"
 const BULLET_TRAILS: StringName = &"bullet_trails"
 const HURT_FLASH: StringName = &"hurt_flash"
+const LOW_HEALTH: StringName = &"low_health"
 const KILL_FEED: StringName = &"kill_feed"
 const BULLET_CAMERA: StringName = &"bullet_camera"
 const PEN_STYLE: StringName = &"pen_style"
@@ -68,6 +69,7 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	PASS_LOCK: ["Pass lock-on", "Look near a teammate to lock on. The throw curves a little to them.", true],
 	GRAPPLE_SNITCH: ["Grapple the snitch", "Your grapple pulls a loose snitch to you.", true],
 	HURT_FLASH: ["Red edge when hurt", "The edge of the screen flashes.", true],
+	LOW_HEALTH: ["Red edge at low health", "Glows until you heal.", true],
 }
 ## Title and what can be picked. The first is what it starts with.
 const CHOICES: Dictionary[StringName, Array] = {
@@ -99,7 +101,7 @@ const SLIDERS: Dictionary[StringName, Array] = {
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
 	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BLOOD, BULLET_TRAILS, SPEED_LINES,
-	SPEED_VIEW, HURT_FLASH, QUALITY, CAMERA_SHAKE, HEAD_BOB]
+	SPEED_VIEW, HURT_FLASH, LOW_HEALTH, QUALITY, CAMERA_SHAKE, HEAD_BOB]
 
 ## The places in BULLET_CAMERA's list.
 enum BulletCamera { FINAL_KILL, EVERY_KILL, EVERY_SHOT, OFF }

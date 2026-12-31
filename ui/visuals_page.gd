@@ -42,7 +42,7 @@ func _fill() -> void:
 	_title(right, "Effects")
 	_choice(right, GameSettings.BULLET_CAMERA)
 	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BLOOD, GameSettings.BULLET_TRAILS,
-			GameSettings.SPEED_LINES, GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH]:
+			GameSettings.SPEED_LINES, GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH, GameSettings.LOW_HEALTH]:
 		_switch(right, setting)
 	_switch(right, GameSettings.HEAD_BOB)
 	_slider(right, GameSettings.CAMERA_SHAKE)
