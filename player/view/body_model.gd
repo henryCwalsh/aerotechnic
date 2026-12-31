@@ -35,6 +35,13 @@ const STANCE: float = deg_to_rad(34.0)
 const POCKET: Vector3 = Vector3(0.150, 0.385, -0.150)
 const POCKET_AIM: Vector3 = Vector3(0.135, 0.445, -0.135)
 
+## From here on the arms are the cheap ones of models/far_arms.gd, in metres at
+## an ordinary view. Looking through a scope moves it away as much as it brings
+## things near.
+const ARMS_FAR: float = 7.0
+const ARMS_FAR_EDGE: float = 0.4
+const ORDINARY_VIEW: float = 75.0
+
 var height: float = STAND_HEIGHT
 
 # What the body is doing, set before animate(). All seen from the body.
@@ -80,6 +87,9 @@ var _model: Node3D
 var _parts: Dictionary[String, Node3D] = {}
 ## Where hold() put the elbows and hands, seen from here. The right one is first.
 var _elbows: PackedVector3Array = [Vector3(0.25, 1.1, 0.0), Vector3(-0.25, 1.1, 0.0)]
+var _near_arms: Array[MeshInstance3D] = []
+var _far_arms: Array[MeshInstance3D] = []
+var _arms_far: float = 0.0
 var _hands: PackedVector3Array = [Vector3(0.27, 0.8, -0.05), Vector3(-0.27, 0.8, -0.05)]
 
 
@@ -100,10 +110,39 @@ func _init() -> void:
 
 ## The arms that go with this body get sleeves in its colour.
 func wear(arms: Node) -> void:
+	for skeleton: Skeleton3D in arms.find_children("*", "Skeleton3D", true, false):
+		var near := skeleton.get_child(0) as MeshInstance3D
+		var far := skeleton.get_node_or_null(NodePath(near.name + "Far")) as MeshInstance3D
+		if not far:
+			continue
+		for i: int in near.mesh.get_surface_count():
+			var material := near.get_active_material(i)
+			if material and material.resource_name == "arm_sleeve":
+				far.set_surface_override_material(0, material)
+		far.layers = near.layers
+		far.cast_shadow = near.cast_shadow
+		far.extra_cull_margin = near.extra_cull_margin
+		near.visibility_range_end_margin = ARMS_FAR_EDGE
+		far.visibility_range_begin_margin = ARMS_FAR_EDGE
+		far.visible = true
+		_near_arms.append(near)
+		_far_arms.append(far)
+	_arms_far = 0.0
+	_change_arms_at(ARMS_FAR)
 	_sleeve = _own_material(arms, &"arm_sleeve")
 	if _sleeve:
 		_sleeve.set_shader_parameter(&"rim_strength", _cloth.get_shader_parameter(&"rim_strength"))
 		_sleeve.set_shader_parameter(&"least_light", _cloth.get_shader_parameter(&"least_light"))
+
+
+func _change_arms_at(distance: float) -> void:
+	if absf(distance - _arms_far) < 0.05 * distance:
+		return
+	_arms_far = distance
+	for near: MeshInstance3D in _near_arms:
+		near.visibility_range_end = distance
+	for far: MeshInstance3D in _far_arms:
+		far.visibility_range_begin = distance
 
 
 ## flash goes from 0 to 1 and turns everything white.
@@ -121,6 +160,9 @@ func paint(color: Color, flash: float) -> void:
 ## the body, so forward is -Z.
 func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, sliding: bool, pitch: float) -> void:
 	_time += delta
+	var camera := get_viewport().get_camera_3d()
+	if camera and _far_arms:
+		_change_arms_at(ARMS_FAR * tan(deg_to_rad(ORDINARY_VIEW) * 0.5) / tan(deg_to_rad(camera.fov) * 0.5))
 	if on_foot and _rise < -2.0 and rise > _rise + 2.0:
 		_dip_speed -= clampf(-_rise * 0.16, 0.0, 1.7)
 	_rise = rise if on_foot else lerpf(_rise, rise, 1.0 - exp(-14.0 * delta))
