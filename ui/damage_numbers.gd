@@ -1,6 +1,6 @@
 class_name DamageNumbers
 extends Control
-## The damage you do, popping up where it landed: white for the body, gold for
+## The damage you do out of 100, popping up where it landed: white for the body, gold for
 ## the head. Quick hits on the same enemy add up in one number, in the color of
 ## the latest hit. How they look and how long they add up is picked in the
 ## settings. In a game with others the host says how much it was. Only reads the
@@ -89,6 +89,8 @@ func _time() -> float:
 
 
 func _draw() -> void:
+	if not GameSettings.is_on(GameSettings.DAMAGE_NUMBERS):
+		return
 	var camera := get_viewport().get_camera_3d() if player else null
 	if player and camera == null:
 		return

@@ -9,6 +9,7 @@ const FILE: String = "user://settings.cfg"
 const SECTION: String = "show"
 const DEBUG_MENU: StringName = &"debug_menu"
 const ABILITY_KEYS: StringName = &"ability_keys"
+const DAMAGE_NUMBERS: StringName = &"damage_numbers"
 const DAMAGE_STYLE: StringName = &"damage_style"
 const DAMAGE_SIZE: StringName = &"damage_size"
 const DAMAGE_ADDS: StringName = &"damage_adds"
@@ -32,6 +33,7 @@ const PEN_STYLE: StringName = &"pen_style"
 const SWITCHES: Dictionary[StringName, Array] = {
 	DEBUG_MENU: ["Debug menu", "Live numbers in the corner, for testing.", false],
 	ABILITY_KEYS: ["Ability keys", "Shows the button above each ability.", true],
+	DAMAGE_NUMBERS: ["Show numbers", "How much each hit did, out of 100.", true],
 	DAMAGE_ADDS: ["Add up hits", "Quick hits on one enemy share a number.", true],
 	CROSSHAIR_SPREADS: ["Moves with spread", "Opens up as far as your bullets can stray.", true],
 	KILL_FEED: ["Kill feed", "Who killed whom, and with what.", true],
@@ -58,7 +60,7 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	FIELD_OF_VIEW: ["Field of view", 60.0, 110.0, 1.0, 75.0, "%.0f°"],
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
-const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
+const VISUALS: Array[StringName] = [DAMAGE_NUMBERS, DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
 	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BULLET_TRAILS, SPEED_LINES,
 	SPEED_VIEW, HURT_FLASH]
 

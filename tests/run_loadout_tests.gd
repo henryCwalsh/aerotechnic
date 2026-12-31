@@ -258,7 +258,7 @@ func _health() -> void:
 	_check("and then kill once", body.current == 0.0 and pellets[-1].killed and not pellets[0].killed, body.current)
 	HealthComponent.take_deaths()
 	HealthComponent.take_hits()
-	_check("shown as people write it", [0.5, 1.0, 2.5, 0.0].map(DamageStyle.in_words) == ["½", "1", "2½", "0"], "")
+	_check("shown out of 100", [0.5, 1.0, 2.5, 5.0].map(DamageStyle.out_of_100) == [10, 20, 50, 100], "")
 	var old := ConfigFile.new()
 	old.set_value("build", "avatar/pound_damage", 40.0)
 	_check("builds from before keep their ground pound", AvatarBuild.load_from(old, "build").numbers[&"avatar/pound_damage"] == 2.0, "")
@@ -388,7 +388,7 @@ func _visuals() -> void:
 	for setting: StringName in GameSettings.CHOICES:
 		for pick: int in (GameSettings.CHOICES[setting][1] as Array).size():
 			GameSettings.choose(setting, pick)
-			preview._hit([0.0, 18, pick % 2 == 0])
+			preview._hit([0.0, 1.0, pick % 2 == 0])
 			await process_frame
 	for setting: StringName in GameSettings.SLIDERS:
 		GameSettings.slide(setting, 1000.0)
@@ -396,10 +396,14 @@ func _visuals() -> void:
 	var view := _player.get_node(^"PlayerView") as PlayerView
 	_check("the field of view follows", view.base_view() == 110.0, view.base_view())
 	GameSettings.turn(GameSettings.IMPACTS, false)
+	GameSettings.turn(GameSettings.DAMAGE_NUMBERS, false)
+	preview._hit([0.0, 1.0, false])
+	await process_frame
 	GameSettings._config.set_value("show", "hit_style", 99)
 	_check("a strange saved value is ignored", GameSettings.choice(GameSettings.HIT_STYLE) == 0, GameSettings.choice(GameSettings.HIT_STYLE))
 	GameSettings.reset_visuals()
 	_check("all back to normal", GameSettings.crosshair(WeaponHolder.Kit.GUN) == 0 and GameSettings.is_on(GameSettings.IMPACTS)
+			and GameSettings.is_on(GameSettings.DAMAGE_NUMBERS)
 			and is_equal_approx(GameSettings.value(GameSettings.DAMAGE_WINDOW), 0.5) and view.base_view() == view.tuning.field_of_view, view.base_view())
 	# How long hits add up, and not at all.
 	var numbers: Variant = load("res://ui/damage_numbers.gd").new()

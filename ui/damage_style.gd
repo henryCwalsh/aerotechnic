@@ -18,18 +18,15 @@ static var clean: SystemFont = _new_font(["Segoe UI", "Helvetica Neue", "Arial",
 static var heavy: SystemFont = _new_font(["Arial Black", "Impact", "Arial", "Liberation Sans", "sans-serif"], 900)
 
 
-## Ticks of health as people write them: ½, 1, 1½.
-static func in_words(ticks: float) -> String:
-	var halves := ceili(ticks * 2.0 - 0.001)
-	@warning_ignore("integer_division")
-	var whole := halves / 2
-	return ("" if whole == 0 and halves > 0 else str(whole)) + ("½" if halves % 2 else "")
+## Damage as the player reads it: out of 100, though health is counted in 5 ticks.
+static func out_of_100(ticks: float) -> int:
+	return roundi(ticks * 20.0)
 
 
 ## zoom is 1 for a screen 900 pixels high.
 static func draw(on: CanvasItem, style: Style, amount: float, headshot: bool, side: float, since_hit: float,
 		at: Vector2, zoom: float, alpha: float) -> void:
-	var text := in_words(amount)
+	var text := str(out_of_100(amount))
 	var color := Color(HEAD if headshot else BODY, alpha)
 	var letters := SIZES[style].y if headshot else SIZES[style].x
 	var font: Font = serif if style == Style.CLASSIC else heavy if style == Style.ARCADE else clean

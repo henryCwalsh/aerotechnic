@@ -23,6 +23,7 @@ func _ready() -> void:
 	preview.custom_minimum_size = Vector2(COLUMN, PREVIEW_HEIGHT)
 	left.add_child(preview)
 	_title(left, "Damage numbers")
+	_switch(left, GameSettings.DAMAGE_NUMBERS)
 	_choice(left, GameSettings.DAMAGE_STYLE)
 	_slider(left, GameSettings.DAMAGE_SIZE)
 	_switch(left, GameSettings.DAMAGE_ADDS)

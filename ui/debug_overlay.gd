@@ -47,7 +47,7 @@ func _refresh() -> void:
 	_show("Height", "%.1f m" % data.position.y)
 	_show("Class", player.abilities.mobility.display_name)
 	_show("Kit", player.weapons.kit_name())
-	_show("Health", "%s / %s ticks" % [DamageStyle.in_words(player.health.current), DamageStyle.in_words(player.health.maximum)])
+	_show("Health", "%.1f / %d ticks" % [player.health.current, roundi(player.health.maximum)])
 	_show("Stamina", "%d / %d" % [ceili(player.stamina.current), roundi(player.stamina.maximum())])
 	_show("Block", _block())
 	_show("Ammo", _ammo())
