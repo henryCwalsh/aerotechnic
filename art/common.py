@@ -124,11 +124,12 @@ def step(low, high, x):
 
 
 def write_png(name, rgb):
-    """rgb rows run from the bottom of the image upwards, like UV space."""
+    """rgb rows run from the bottom of the image upwards, like UV space. A fourth
+    channel becomes the alpha."""
     height, width = rgb.shape[:2]
     pixels = np.ones((height, width, 4), dtype=np.float32)
-    pixels[..., :3] = np.clip(rgb, 0, 1)
-    image = bpy.data.images.new(name, width, height)
+    pixels[..., :rgb.shape[2]] = np.clip(rgb, 0, 1)
+    image = bpy.data.images.new(name, width, height, alpha=rgb.shape[2] == 4)
     image.pixels.foreach_set(pixels.ravel())
     image.filepath_raw = os.path.join(TEXTURES, name + ".png")
     image.file_format = "PNG"
