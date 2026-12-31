@@ -62,6 +62,8 @@ var motor: MovementMotor
 ## True while a blocked bullet flies back, so its harm counts for this player.
 var returning_bullet: bool = false
 ## Weapons the class may take out.
+## Avatars scroll through weapons, so theirs need not come up first.
+var can_swap_again: bool = false
 var _allowed_kits: Array[int] = [Kit.GUN, Kit.SWORD, Kit.BOW, Kit.LAUNCHER]
 ## What a class starts with on the swap key.
 var _second_kit: int = Kit.SWORD
@@ -98,6 +100,8 @@ func simulate(command: InputCommand) -> void:
 	var wanted := _wanted_kit()
 	if data.swap_ticks > 0:
 		data.swap_ticks -= 1
+		if wanted != data.kit and can_swap_again:
+			_change_past(wanted)
 	elif wanted != data.kit:
 		_change_kit(wanted)
 	elif holds_gun():
@@ -254,6 +258,7 @@ func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_bow: BowTuni
 
 
 func allow_kits(mobility: MobilityClass) -> void:
+	can_swap_again = mobility.free_moves
 	if mobility.free_moves:
 		_allow_any(mobility)
 		return
@@ -337,6 +342,15 @@ func _wanted_kit() -> int:
 	if was_pressed(InputCommand.Action.LAST_KIT):
 		return _allowed_kits[posmod(here - 1, _allowed_kits.size())]
 	return data.previous_kit if was_pressed(InputCommand.Action.SWAP_KIT) else data.kit
+
+
+## Changes again before the weapon is up. What was only passed on the way does
+## not count as the last weapon used.
+func _change_past(kit: int) -> void:
+	var used := data.previous_kit
+	_change_kit(kit)
+	if used != kit:
+		data.previous_kit = used
 
 
 func _change_kit(kit: int) -> void:

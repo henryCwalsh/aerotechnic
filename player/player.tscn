@@ -97,23 +97,35 @@ height = 1.8
 [sub_resource type="StandardMaterial3D" id="dark"]
 albedo_color = Color(0.2, 0.21, 0.23, 1)
 roughness = 0.7
+use_z_clip_scale = true
+z_clip_scale = 0.3
 
 [sub_resource type="StandardMaterial3D" id="light"]
 albedo_color = Color(0.66, 0.68, 0.7, 1)
 roughness = 0.6
+use_z_clip_scale = true
+z_clip_scale = 0.3
+
+[sub_resource type="StandardMaterial3D" id="rope_dark"]
+albedo_color = Color(0.2, 0.21, 0.23, 1)
+roughness = 0.7
 
 [sub_resource type="BoxMesh" id="rope"]
-material = SubResource("dark")
+material = SubResource("rope_dark")
 size = Vector3(0.005, 0.005, 1)
 
 [sub_resource type="StandardMaterial3D" id="steel"]
 albedo_color = Color(0.72, 0.73, 0.75, 1)
 metallic = 0.85
 roughness = 0.3
+use_z_clip_scale = true
+z_clip_scale = 0.3
 
 [sub_resource type="StandardMaterial3D" id="plain_wood"]
 albedo_color = Color(0.36, 0.23, 0.14, 1)
 roughness = 0.7
+use_z_clip_scale = true
+z_clip_scale = 0.3
 
 [sub_resource type="BoxMesh" id="bow_grip"]
 material = SubResource("dark")

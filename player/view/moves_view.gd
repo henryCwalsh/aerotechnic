@@ -6,8 +6,11 @@ extends Node3D
 ## People this far from a ground pound do not feel it any more, in meters.
 const SHAKE_REACH: float = 16.0
 const STEP_SOUND_TIME: float = 0.17
+## Degrees per second.
+const WIDEN_SPEED: float = 90.0
 
 var _step: float = 0.0
+var _widening: float = 0.0
 ## Charged all the way, and said so.
 var _full: bool = false
 
@@ -31,6 +34,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _player.motor == null:
 		return
+	_keep_widening(delta)
 	var move := _player.motor.data
 	if move.state == MovementMotor.StateId.WALL_CLIMB:
 		_step -= delta
@@ -111,5 +115,13 @@ func _shake_everyone(center: Vector3) -> void:
 	(view.get_node(^"Camera3D/WeaponView") as WeaponView).motion.bump(0.9 * near)
 
 
+## Opens the view over a few frames, because all at once looks like a cut.
 func _widen(degrees: float) -> void:
-	_camera.fov = minf(_camera.fov + degrees, _view.tuning.field_of_view + _view.tuning.speed_fov_bonus + 12.0)
+	_widening = maxf(_widening, degrees)
+
+
+func _keep_widening(delta: float) -> void:
+	var step := minf(_widening, WIDEN_SPEED * delta)
+	_widening -= step
+	if step > 0.0:
+		_camera.fov = minf(_camera.fov + step, _view.tuning.field_of_view + _view.tuning.speed_fov_bonus + 12.0)
