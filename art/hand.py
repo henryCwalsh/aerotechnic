@@ -1,4 +1,4 @@
-"""Shape and joints of the gloved right hand. The left hand is its mirror image.
+"""Shape and joints of the right hand in its glove. The left hand is its mirror image.
 
 Hand space, in millimetres: wrist at the origin, fingers along +Y, palm facing
 -Z, thumb on the -X side. Every joint bends around its own X axis.
@@ -10,14 +10,14 @@ import numpy as np
 FINGERS = ("index", "middle", "ring", "little")
 # Knuckle position, bone lengths, radii at the knuckle and after each bone.
 SHAPE = {
-    "index": ((-27, 91, 3), (45, 27, 23), (11.2, 10.4, 9.8, 8.6)),
-    "middle": ((-6.5, 95, 5), (49, 31, 24), (11.4, 10.6, 10.0, 8.7)),
-    "ring": ((13.5, 90, 3), (45, 29, 24), (11.0, 10.1, 9.5, 8.4)),
-    "little": ((31.5, 80, -1), (36, 22, 21), (10.0, 9.1, 8.6, 7.7)),
+    "index": ((-27, 91, 3), (45, 27, 23), (11.0, 10.0, 9.2, 7.9)),
+    "middle": ((-6.5, 95, 5), (49, 31, 24), (11.2, 10.2, 9.4, 8.0)),
+    "ring": ((13.5, 90, 3), (45, 29, 24), (10.8, 9.7, 8.9, 7.7)),
+    "little": ((31.5, 80, -1), (36, 22, 21), (9.8, 8.7, 8.0, 7.0)),
 }
 THUMB_BASE = np.array([-19.0, 20.0, -9.0])
 THUMB_LENGTHS = (46, 35, 28)
-THUMB_RADII = (14.5, 12.4, 10.9, 9.0)
+THUMB_RADII = (14.2, 12.0, 10.9, 8.7)
 REST_SPLAY = {"index": 14, "middle": 4, "ring": -7, "little": -19}
 REST_BEND = (22, 30, 18)
 REST_THUMB = (0.0, 0.0, 0.0, 14, 18)
@@ -136,42 +136,120 @@ def forearm(p):
 
 def palm(p):
     d = None
-    starts = ((-15, 8, 0), (-5, 8, 1.5), (5, 8, 1), (15, 8, -1.5))
+    starts = ((-14, 10, 1.0), (-5, 8, 2.5), (5, 8, 2.0), (14, 9, -0.5))
     for start, f in zip(starts, FINGERS):
-        end = np.array(SHAPE[f][0], float) - (0, 5, 0)
-        c = cone(p, start, end, 14.0, 11.6 if f != "little" else 10.4)
-        d = c if d is None else smin(d, c, 9)
-    d = smin(d, cone(p, (17, 16, -7), (29, 62, -7), 13, 11), 9)  # Heel, little finger side.
+        end = np.array(SHAPE[f][0], float) - (0, 4, 0.8)
+        c = cone(p, start, end, 13.2, 11.0 if f != "little" else 9.8)
+        d = c if d is None else smin(d, c, 8)
+    # Heads of the hand bones: the arc of knuckles, with valleys between them.
+    for f in FINGERS:
+        base, r = np.array(SHAPE[f][0], float), SHAPE[f][2][0]
+        d = smin(d, ellipsoid(p, base + (0, -2, 2.6), (r * 0.86, r * 1.15, r * 0.98)), 4)
+    d = smin(d, cone(p, (18, 15, -6.5), (30, 58, -6), 13, 11), 9)  # Heel, little finger side.
+    d = smin(d, ellipsoid(p, (-15, 34, -7.5), (13, 27, 12.5)), 10)  # Ball of the thumb.
     d = smin(d, cone(p, (-25, 82, -5), (28, 73, -6), 9.5, 9.5), 7)  # Pad below the fingers.
     d = smin(d, np.maximum(forearm(p), p[:, 1] - 4), 14)
     return d
 
 
-def finger(p, name, b, bump=True):
+# How far the outline is out, along each bone, as shares of the radius there:
+# to the sides, to the back and to the palm. Joints are wide and bony, between
+# them the back is flat and the palm side carries a pad.
+AT = (0.0, 0.18, 0.5, 0.82, 1.0)
+OUTLINE = (
+    ((0.98, 0.97, 0.94, 0.98, 1.04), (0.96, 0.90, 0.84, 0.92, 1.03), (0.90, 0.97, 1.02, 0.95, 0.88)),
+    ((1.04, 0.98, 0.93, 0.98, 1.02), (1.03, 0.90, 0.82, 0.90, 0.98), (0.88, 0.97, 1.03, 0.95, 0.86)),
+    ((1.02, 1.00, 1.03, 1.04, 0.98), (0.98, 0.88, 0.84, 0.86, 0.86), (0.86, 0.96, 1.05, 1.06, 1.00)))
+THUMB_OUTLINE = (
+    ((1.00, 0.98, 0.93, 0.97, 1.04), (0.95, 0.90, 0.86, 0.94, 1.03), (0.95, 1.00, 1.02, 0.95, 0.90)),
+    ((1.04, 0.98, 0.94, 0.99, 1.04), (1.03, 0.90, 0.83, 0.90, 0.98), (0.90, 0.98, 1.02, 0.95, 0.88)),
+    ((1.04, 1.06, 1.14, 1.14, 1.06), (0.98, 0.86, 0.80, 0.80, 0.80), (0.88, 0.98, 1.06, 1.06, 0.98)))
+
+
+def _smooth_table(values):
+    """Many samples of the outline, with the corners rounded off."""
+    t = np.linspace(0, 1, 65)
+    v = np.interp(t, AT, values)
+    for _ in range(14):
+        v[1:-1] = v[1:-1] * 0.5 + (v[:-2] + v[2:]) * 0.25
+    return t, v
+
+
+TABLES = {id(part): [[_smooth_table(v) for v in row] for row in part] for part in (OUTLINE, THUMB_OUTLINE)}
+
+
+def phalanx(q, length, ra, rb, table):
+    """One bone with its flesh. q is in the space of the bone."""
+    t = np.clip(q[:, 1], 0, length)
+    r = ra + (rb - ra) * t / length
+    side, back, front = (np.interp(t / length, *row) * r for row in table)
+    deep = np.where(q[:, 2] > 0, back, front)
+    v = np.column_stack([q[:, 0], q[:, 1] - t, q[:, 2]])
+    s = np.sqrt((v[:, 0] / side) ** 2 + (v[:, 1] / (side * 0.5 + deep * 0.5)) ** 2 + (v[:, 2] / deep) ** 2)
+    far = np.linalg.norm(v, axis=1)
+    return np.where(s > 1e-3, (s - 1) * far / np.maximum(s, 1e-3), -r)
+
+
+def finger(p, name, b, bump=True, count=3):
+    """The first count bones of a finger. Without bump it is plain cones."""
     lengths, r = (THUMB_LENGTHS, THUMB_RADII) if name == "thumb" else SHAPE[name][1:]
+    tables = TABLES[id(THUMB_OUTLINE if name == "thumb" else OUTLINE)]
     d = None
-    for i in range(3):
+    for i in range(count):
         m = b[f"{name}_{i + 1}"]
         q = (p - m[:3, 3]) @ m[:3, :3]
-        q = q * np.array([1, 1, 1.05])
         length = lengths[i] - (r[3] * 0.55 if i == 2 else 0)
-        c = cone(q, (0, 0, 0), (0, length, 0), r[i], r[i + 1])
-        if bump and i < 2:  # Flesh between the joints, on the palm side.
-            c = smin(c, ellipsoid(q, (0, length * 0.5, -r[i] * 0.22), (r[i] * 0.90, length * 0.46, r[i] * 0.86)), 6)
-        if bump and i == 2:
-            c = smin(c, ellipsoid(q, (0, length * 0.58, -r[3] * 0.20), (r[3] * 0.96, length * 0.52, r[3] * 0.90)), 5)
-        if bump and i > 0:  # Knuckle on the back.
-            c = smin(c, ellipsoid(q, (0, 0, r[i] * 0.22), (r[i] * 0.90, r[i] * 1.2, r[i] * 0.88)), 5)
-        d = c if d is None else smin(d, c, 4)
+        c = phalanx(q, length, r[i], r[i + 1], tables[i]) if bump else cone(q, (0, 0, 0), (0, length, 0), r[i], r[i + 1])
+        d = c if d is None else smin(d, c, 2.5)
     return d
 
 
+# How far along the first bones the skin between two fingers reaches.
+WEBS = (("index", "middle", 17, 16), ("middle", "ring", 16, 17), ("ring", "little", 17, 15))
+
+
+def webs(p, b, of=None):
+    """The folds of skin between the fingers, or only those of one finger."""
+    d = np.full(len(p), 60.0)
+    for f, g, along, other in WEBS:
+        if of in (None, f, g):
+            m, n = b[f + "_1"], b[g + "_1"]
+            start = (m @ np.array([SHAPE[f][2][0] * 0.62, along, -2.5, 1]))[:3]
+            end = (n @ np.array([-SHAPE[g][2][0] * 0.62, other, -2.5, 1]))[:3]
+            d = np.minimum(d, cone(p, start, end, 5.0, 5.0))
+    return d
+
+
+def crotch(p, b):
+    """The fold of skin between the thumb and the index finger."""
+    start = (b["thumb_1"] @ np.array([4.0, 33, 1.0, 1]))[:3]
+    end = np.array(SHAPE["index"][0], float) + (-3, -13, -5)
+    middle = (start + end) / 2 + (2.0, -5.0, 0.0)
+    return smin(cone(p, start, middle, 8.0, 6.5), cone(p, middle, end, 6.5, 7.5), 4)
+
+
 def hand(p, b, bump=True):
-    core = palm(p)
-    thumb = finger(p, "thumb", b, bump)
-    d = smin(core, thumb, 15)
+    d = smin(palm(p), finger(p, "thumb", b, bump), 13)
+    d = smin(d, crotch(p, b), 10)
     fingers = np.min([finger(p, f, b, bump) for f in FINGERS], axis=0)
-    return smin(d, fingers, 6)
+    return smin(d, smin(fingers, webs(p, b), 6), 6)
+
+
+def bent(p, part, bone, b):
+    """What a point of this part should lie on once the fingers are bent. Fingers
+    next to each other press flat, and nothing grows together where it only touches."""
+    if part == "hand":
+        d = smin(palm(p), finger(p, "thumb", b, count=1), 13)
+        d = smin(d, crotch(p, b), 10)
+        first = np.min([finger(p, f, b, count=1) for f in FINGERS], axis=0)
+        return smin(d, smin(first, webs(p, b), 6), 6)
+    own = finger(p, part, b)
+    if part == "thumb":
+        return smin(smin(palm(p), own, 13), crotch(p, b), 10) if bone < 2 else own
+    at = FINGERS.index(part)
+    for other in FINGERS[max(0, at - 1):at] + FINGERS[at + 1:at + 2]:
+        own = np.maximum(own, (own - finger(p, other, b)) * 0.5 + 0.2)
+    return smin(palm(p), smin(own, webs(p, b, part), 6), 6) if bone < 2 else own
 
 
 # --- Surface from a distance field ---
@@ -253,7 +331,9 @@ def weights(p, b):
     w = np.zeros((len(p), len(BONES)))
     at = {name: i for i, name in enumerate(BONES)}
     near = np.stack([finger(p, f, b, False) for f in FINGERS], 1)
-    closest = near.argmin(1)
+    # The skin between two fingers goes half with each.
+    belongs = np.exp(-(near - near.min(1, keepdims=True)) / 1.3)
+    belongs /= belongs.sum(1, keepdims=True)
     left = np.ones(len(p))
     # The thumb takes over gradually across the ball of the thumb.
     thumb_near = finger(p, "thumb", b, False)
@@ -265,11 +345,10 @@ def weights(p, b):
         w[:, at[f"thumb_{i + 1}"]] = share * (parts[i] if i else parts[0])
     left -= share
     for k, f in enumerate(FINGERS):
-        mine = closest == k
         s1 = ramp(-9, 10, _along(p, b[f"{f}_1"], REST_BEND[0]))
         parts = _chain(p, f, b, (0, 5.5, 5.0))
         for i in range(3):
-            w[:, at[f"{f}_{i + 1}"]] += np.where(mine, left * s1 * parts[i], 0)
+            w[:, at[f"{f}_{i + 1}"]] += belongs[:, k] * left * s1 * parts[i]
     rest = 1 - w.sum(1)
     to_hand = ramp(-30, 16, p[:, 1])
     w[:, at["hand"]] = rest * to_hand

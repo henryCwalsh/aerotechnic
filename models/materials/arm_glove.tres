@@ -1,16 +1,21 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://models/arm_glove.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://models/textures/arm_knit.png" id="2"]
-[ext_resource type="Texture2D" path="res://models/textures/arm_leather.png" id="3"]
+[ext_resource type="Texture2D" path="res://models/textures/arm_glove_shape.png" id="2"]
+[ext_resource type="Texture2D" path="res://models/textures/arm_glove_color.png" id="3"]
+[ext_resource type="Texture2D" path="res://models/textures/arm_glove_marks.png" id="4"]
+[ext_resource type="Texture2D" path="res://models/textures/arm_knit.png" id="5"]
+[ext_resource type="Texture2D" path="res://models/textures/arm_leather.png" id="6"]
 
 [resource]
 resource_name = "arm_glove"
 shader = ExtResource("1")
-shader_parameter/knit_color = Color(0.2, 0.205, 0.215, 1)
-shader_parameter/leather_color = Color(0.13, 0.12, 0.11, 1)
-shader_parameter/thread_color = Color(0.4, 0.4, 0.38, 1)
-shader_parameter/seam = -1.5
 shader_parameter/z_clip = 0.3
-shader_parameter/knit = ExtResource("2")
-shader_parameter/leather = ExtResource("3")
+shader_parameter/shape = ExtResource("2")
+shader_parameter/paint = ExtResource("3")
+shader_parameter/marks = ExtResource("4")
+shader_parameter/knit = ExtResource("5")
+shader_parameter/leather = ExtResource("6")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/picture_size = Vector2(580, 290)
+shader_parameter/fine_repeats = 2.0

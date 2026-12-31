@@ -1,15 +1,16 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://models/arm_cloth.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://models/textures/arm_twill.png" id="2"]
+[ext_resource type="Texture2D" path="res://models/textures/arm_sleeve_shape.png" id="2"]
+[ext_resource type="Texture2D" path="res://models/textures/arm_twill.png" id="3"]
 
 [resource]
 resource_name = "arm_sleeve"
 shader = ExtResource("1")
-shader_parameter/color = Color(0.27, 0.29, 0.25, 1)
-shader_parameter/repeats = 2.8
-shader_parameter/bump_mm = 0.14
-shader_parameter/roughness = 0.93
-shader_parameter/contrast = 0.6
 shader_parameter/z_clip = 0.3
-shader_parameter/detail = ExtResource("2")
+shader_parameter/color = Color(0.27, 0.29, 0.25, 1)
+shader_parameter/shape = ExtResource("2")
+shader_parameter/detail = ExtResource("3")
+shader_parameter/picture_size = Vector2(285, 444)
+shader_parameter/repeats = 2.5
+shader_parameter/roughness = 0.9
