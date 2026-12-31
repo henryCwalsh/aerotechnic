@@ -13,7 +13,7 @@ const IN_REACH: Color = Color(1.0, 0.36, 0.28)
 const HEAL_TIME: float = 0.5
 const HEALED: Color = Color(0.45, 1.0, 0.55)
 ## The core in hand.
-const RUSH: Color = Color(1.0, 0.55, 0.12)
+const RUSH: Color = Color(1.0, 0.86, 0.5)
 const BAR_SIZE: Vector2 = Vector2(90, 5)
 const OUTLINE: Color = Color(0, 0, 0, 0.6)
 
@@ -129,7 +129,7 @@ func _draw_core_aim(center: Vector2) -> void:
 	draw_circle(center, 3.0, OUTLINE)
 	draw_circle(center, 1.7, Color.WHITE)
 	if player.weapons.has_core():
-		draw_arc(center, 13.0, 0.0, TAU, 48, OUTLINE, 4.0, true)
+		draw_arc(center, 13.0, 0.0, TAU, 48, OUTLINE, 3.5, true)
 		draw_arc(center, 13.0, 0.0, TAU, 48, RUSH, 2.0, true)
 
 
@@ -160,7 +160,7 @@ func _draw_core_in_reach(center: Vector2) -> void:
 	if (abilities.core_at.is_finite() and abilities.can_grapple() and abilities.data.grapple_cooldown_ticks == 0
 			and abilities.data.harpoon == AbilityData.Harpoon.STOWED
 			and abilities.find_grapple_target(player.input.yaw, player.input.pitch).has("core")):
-		draw_arc(center, 13.0, 0.0, TAU, 48, OUTLINE, 4.0, true)
+		draw_arc(center, 13.0, 0.0, TAU, 48, OUTLINE, 3.5, true)
 		draw_arc(center, 13.0, 0.0, TAU, 48, RUSH, 2.0, true)
 
 
@@ -179,9 +179,14 @@ func _draw_bar(center: Vector2) -> void:
 	if share >= 1.0:
 		return
 	var bar := Rect2(center + Vector2(-BAR_SIZE.x * 0.5, 34.0), BAR_SIZE)
-	draw_rect(bar.grow(2.0), OUTLINE)
-	bar.size.x *= share
-	draw_rect(bar, Color(0.95, 0.4, 0.3) if low else Color.WHITE)
+	_draw_share(bar, share, HealthBar.LOW if low else Color.WHITE)
+
+
+## A slanted bar like the health bar.
+func _draw_share(bar: Rect2, share: float, color: Color) -> void:
+	draw_colored_polygon(AbilityBar.slanted(bar, 0.0, 1.0, 2.0), HealthBar.BACK)
+	if share > 0.01:
+		draw_colored_polygon(AbilityBar.slanted(bar, 0.0, share), color)
 
 
 func _follow_best_speed(delta: float) -> void:
@@ -206,9 +211,7 @@ func _draw_avatar(center: Vector2) -> void:
 	if abilities.data.charge_ticks > 0:
 		var share := clampf(float(abilities.data.charge_ticks) / maxi(1, Ticks.from_seconds(abilities.avatar_tuning.charge_jump_time)), 0.0, 1.0)
 		var bar := Rect2(center + Vector2(-BAR_SIZE.x * 0.5, 46.0), BAR_SIZE)
-		draw_rect(bar.grow(2.0), OUTLINE)
-		bar.size.x *= share
-		draw_rect(bar, HOPPING if share >= 1.0 else Color.WHITE)
+		_draw_share(bar, share, HOPPING if share >= 1.0 else Color.WHITE)
 	if not speedometer:
 		return
 	var at := center + Vector2(0.0, 150.0 * zoom)
@@ -221,10 +224,10 @@ func _draw_avatar(center: Vector2) -> void:
 
 ## Centered on at.x, with at.y on the baseline.
 func _number(text: String, at: Vector2, font_size: float, color: Color) -> void:
-	var font := get_theme_default_font()
+	var font := MenuStyle.BOLD
 	var points := maxi(8, roundi(font_size))
 	var start := at - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x * 0.5, 0.0)
-	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, 5, Color(OUTLINE, OUTLINE.a * color.a))
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, 3, Color(0, 0, 0, 0.4 * color.a))
 	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, color)
 
 

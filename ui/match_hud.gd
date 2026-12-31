@@ -1,18 +1,30 @@
 class_name MatchHud
 extends Control
-## The match on screen: score, clock, markers for the hill, the flags and the
-## core, who got you, and the result. KillFeed shows everyone else, and
+## The match on screen, in the look of the health bar: score and clock on slanted
+## pieces, markers for the hill, the flags and the core, who got you, and the
+## result. Your own side is black on white. KillFeed shows everyone else, and
 ## LoadoutScreen has the full table.
-## Draws nothing when playing alone.
+## Draws nothing when playing alone. Everything is measured on a screen 900 high
+## and grows with it.
+
+enum Glyph { RING, BALL, FLAG, HILL, PLAYER }
 
 const BEATEN_TIME: float = 2.0
 const NEWS_TIME: float = 3.0
-const SHADOW: Color = Color(0, 0, 0, 0.7)
-const PANEL: Color = Color(0.07, 0.08, 0.1, 0.62)
-const TOP: float = 40.0
-const CORE_COLOR: Color = Color(1.0, 0.86, 0.5)
-## Markers stay this far from the edge of the screen.
-const EDGE: float = 60.0
+## How long the goal of the match, and what to do with what you carry, stay.
+const INTRO_TIME: float = 8.0
+const HINT_TIME: float = 4.0
+const FADE: float = 0.4
+## Seconds for a piece to open.
+const OPEN: float = 0.18
+const TOP: float = 22.0
+const CLOCK: Vector2 = Vector2(96, 32)
+const SCORE: Vector2 = Vector2(66, 32)
+const GAP: float = 5.0
+const WHITE: Color = Color(0.96, 0.96, 0.97)
+const CORE_COLOR: Color = Hud.RUSH
+## Markers stay this far from the edges, and clear of the score and the health.
+const EDGE: Vector2 = Vector2(60, 110)
 
 ## Respawning is immediate, so this says what happened.
 var _beaten_by: String = ""
@@ -20,6 +32,13 @@ var _beaten_left: float = 0.0
 var _news: String = ""
 var _news_left: float = 0.0
 var _seconds_before: int = 0
+## How long each of these has been on the screen.
+var _in_match: float = 0.0
+var _round: int = -1
+var _carrying: float = 0.0
+var _banner: float = 0.0
+## Pixels for each unit.
+var _zoom: float = 1.0
 
 
 func _ready() -> void:
@@ -36,8 +55,32 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_beaten_left -= delta
 	_news_left -= delta
+	_count_times(delta)
 	_ring_last_minute()
 	queue_redraw()
+
+
+func _count_times(delta: float) -> void:
+	var rules := Net.match_.rules
+	if not Net.is_online() or not Net.match_.running or Net.round_number != _round:
+		_round = Net.round_number
+		_in_match = 0.0
+		_carrying = 0.0
+		_banner = 0.0
+		return
+	_in_match += delta
+	_carrying = _carrying + delta if _carries(rules) else 0.0
+	var goal := rules.mode == MatchRules.Mode.CORE and rules.core.stage == CoreRun.Stage.SCORED
+	_banner = _banner + delta if rules.over or goal else 0.0
+
+
+## Whether you have the core or their flag.
+func _carries(rules: MatchRules) -> bool:
+	var you := Net.match_.local_id
+	if rules.mode == MatchRules.Mode.CORE:
+		return rules.core.stage == CoreRun.Stage.CARRIED and rules.core.holder == you
+	return rules.mode == MatchRules.Mode.FLAGS and rules.flags.any(func(flag: Array) -> bool:
+		return not flag.is_empty() and flag[0] == MatchRules.FlagState.CARRIED and flag[1] == you)
 
 
 func _ring_last_minute() -> void:
@@ -48,120 +91,162 @@ func _ring_last_minute() -> void:
 
 
 func _draw() -> void:
+	_zoom = size.y / 900.0
+	if _zoom <= 0.0:
+		return
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _zoom)
+	var middle := size.x * 0.5 / _zoom
 	if Net.rejoining or Net.match_.silence() > 1.0:
-		_write(Vector2(0, size.y * 0.3), Net.last_notice if Net.rejoining else "Connection problem…",
-				24, 1.0, size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_chip(Vector2(middle, 270.0), Net.last_notice if Net.rejoining else "Connection problem", 1.0)
 	if not Net.is_online() or not Net.match_.running:
 		return
 	var rules := Net.match_.rules
-	_draw_markers(rules)
-	_draw_score(rules)
-	if rules.mode == MatchRules.Mode.CORE and not rules.over:
-		_draw_core(rules.core)
+	if not rules.over:
+		_draw_markers(rules)
+	_draw_score(rules, middle)
 	if rules.over:
-		_draw_result(rules)
+		_draw_result(rules, middle)
 		return
+	if rules.mode == MatchRules.Mode.CORE:
+		_draw_core(rules.core, middle)
+	if _carrying > 0.0:
+		var hint := "Bring it home" if rules.mode == MatchRules.Mode.FLAGS else "Run it in  +2     Throw it in  +1"
+		_chip(Vector2(middle, 650.0), hint, _fade(HINT_TIME - _carrying), _carrying)
 	if _beaten_left > 0.0:
-		_write(Vector2(0, size.y * 0.36), _beaten_by, 28, minf(1.0, _beaten_left), size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	if _news_left > 0.0:
-		_write(Vector2(0, TOP + 92.0), _news, 22, minf(1.0, _news_left), size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_chip(Vector2(middle, 330.0), _beaten_by, _fade(_beaten_left), BEATEN_TIME - _beaten_left)
+	if _news_left > 0.0 and _banner == 0.0:
+		_chip(Vector2(middle, TOP + 88.0), _news, _fade(_news_left), NEWS_TIME - _news_left)
 
 
 # --- Score and clock ---
 
-func _draw_score(rules: MatchRules) -> void:
-	var middle := size.x * 0.5
-	var clock := "%d:%02d" % [rules.seconds_left / 60, rules.seconds_left % 60]
-	if Net.roster.size() < 2 and not rules.over:
-		clock = "waiting"
-	draw_rect(Rect2(middle - 46.0, TOP, 92.0, 34.0), PANEL)
-	_center(Vector2(middle, TOP + 24.0), clock, 20, Color.WHITE)
-	var left: Array
-	var right: Array
+func _draw_score(rules: MatchRules, middle: float) -> void:
+	var waiting := Net.roster.size() < 2 and not rules.over
+	var clock := Rect2(middle - CLOCK.x * 0.5, TOP, CLOCK.x, CLOCK.y)
+	_plate(clock, HealthBar.BACK)
+	var last := not waiting and not rules.over and rules.seconds_left <= 60
+	_write(clock.get_center() + Vector2(0.0, 6.0 if waiting else 7.5), "Waiting" if waiting else "%d:%02d" % [rules.seconds_left / 60, rules.seconds_left % 60],
+			16 if waiting else 21, HealthBar.LOW if last else Color.WHITE, MenuStyle.BOLD)
+	var you := Net.match_.local_id
+	var own := Net.team_of(you)
+	var sides: Array[Array] = []
 	if rules.has_teams():
-		left = [rules.team_scores[1], MatchRules.TEAM_COLORS[1]]
-		right = [rules.team_scores[2], MatchRules.TEAM_COLORS[2]]
+		for team: int in [1, 2]:
+			sides.append([rules.team_scores[team], MatchRules.TEAM_COLORS[team], team == own])
 	else:
 		# You against the best of the others.
 		var best := 0
 		var best_id := 0
 		for id: int in Net.roster:
-			if id != Net.match_.local_id and (best_id == 0 or Net.roster[id].score > best):
+			if id != you and (best_id == 0 or Net.roster[id].score > best):
 				best = Net.roster[id].score
 				best_id = id
-		left = [Net.roster[Net.match_.local_id].score if Net.roster.has(Net.match_.local_id) else 0, Net.color_of(Net.match_.local_id)]
-		right = [best, Net.color_of(best_id)]
-	for side: Array in [[left, -1.0], [right, 1.0]]:
-		var box := Rect2(middle + side[1] * 80.0 - 32.0, TOP, 64.0, 34.0)
-		draw_rect(box, PANEL)
-		draw_rect(Rect2(box.position + Vector2(0, 31.0), Vector2(64.0, 3.0)), side[0][1])
-		_center(box.position + Vector2(32.0, 25.0), str(side[0][0]), 24, Color.WHITE)
-	var own := Net.team_of(Net.match_.local_id)
-	if own:
-		# Which side is yours.
-		var x := middle + (-134.0 if own == 1 else 134.0)
-		_center(Vector2(x, TOP + 23.0), "you", 15, MatchRules.TEAM_COLORS[own].lightened(0.35))
-	_center(Vector2(middle, TOP + 54.0), "%s, first to %d" % [MatchRules.MODES[rules.mode].name, rules.goal()], 15, Color(1, 1, 1, 0.7))
+		sides = [[Net.roster[you].score if Net.roster.has(you) else 0, Net.color_of(you), true], [best, Net.color_of(best_id), false]]
+	for i: int in 2:
+		var way := i * 2 - 1
+		var points: int = sides[i][0]
+		var box := Rect2(middle + way * (CLOCK.x * 0.5 + GAP + SCORE.x * 0.5) - SCORE.x * 0.5, TOP, SCORE.x, SCORE.y)
+		_plate(box, WHITE if sides[i][2] else HealthBar.BACK, not sides[i][2])
+		_write(box.get_center() + Vector2(0.0, 8.5), str(points), 25, HealthBar.BACK if sides[i][2] else Color.WHITE, MenuStyle.BOLD)
+		# Fills outwards on the way to the goal.
+		var line := Rect2(box.position.x - AbilityBar._lean(SCORE.y + 11.0), box.end.y + 5.0, SCORE.x, 4.0)
+		var share := clampf(float(points) / rules.goal(), 0.0, 1.0)
+		draw_colored_polygon(AbilityBar.slanted(line, 0.0, 1.0, 1.5), HealthBar.BACK)
+		draw_colored_polygon(AbilityBar.slanted(line, 0.0, 1.0), Color(sides[i][1], 0.3))
+		if share > 0.01:
+			draw_colored_polygon(AbilityBar.slanted(line, 0.0 if way > 0 else 1.0 - share, share if way > 0 else 1.0), (sides[i][1] as Color).lightened(0.15))
+		if rules.has_teams():
+			_draw_holding(rules, i + 1, box.get_center() + Vector2(way * (SCORE.x * 0.5 + 26.0), 0.0))
+	var intro := _fade(INTRO_TIME - _in_match)
+	if intro > 0.0 and not rules.over:
+		_write(Vector2(middle, TOP + 62.0), "%s   %d to win" % [MatchRules.MODES[rules.mode].name, rules.goal()], 16, Color(1, 1, 1, 0.85 * intro))
 
 
-func _draw_result(rules: MatchRules) -> void:
+## Beside a score: the flag that this team has to guard, faint while it is away,
+## or the core if they carry it.
+func _draw_holding(rules: MatchRules, team: int, at: Vector2) -> void:
+	if rules.mode == MatchRules.Mode.FLAGS:
+		var home: bool = rules.flags[team][0] == MatchRules.FlagState.HOME
+		var pulse := 1.0 if home else 0.35 + 0.25 * sin(Time.get_ticks_msec() * 0.007)
+		_glyph(Glyph.FLAG, at, 9.0, Color(MatchRules.TEAM_COLORS[team].lightened(0.3), pulse))
+	elif rules.mode == MatchRules.Mode.CORE and rules.core.stage == CoreRun.Stage.CARRIED and Net.team_of(rules.core.holder) == team:
+		_glyph(Glyph.BALL, at, 7.0, CORE_COLOR)
+
+
+func _draw_result(rules: MatchRules, middle: float) -> void:
 	var text := "Draw"
 	var color := Color.WHITE
+	var yours := false
 	if rules.winner_team:
 		text = "%s wins" % rules.winner
-		color = MatchRules.TEAM_COLORS[rules.winner_team].lightened(0.25)
+		color = MatchRules.TEAM_COLORS[rules.winner_team]
+		yours = rules.winner_team == Net.team_of(Net.match_.local_id)
 	elif rules.winner:
-		text = "You win" if rules.winner == Net.name_of(Net.match_.local_id) else "%s wins" % rules.winner
-	draw_rect(Rect2(0, size.y * 0.28, size.x, 104.0), Color(PANEL, 0.75))
-	_center(Vector2(size.x * 0.5, size.y * 0.28 + 56.0), text, 48, color)
-	_center(Vector2(size.x * 0.5, size.y * 0.28 + 88.0), "Next match in %d" % rules.seconds_left, 18, Color(1, 1, 1, 0.8))
+		yours = rules.winner == Net.name_of(Net.match_.local_id)
+		text = "You win" if yours else "%s wins" % rules.winner
+	_draw_banner(middle, text, "Next match in %d" % rules.seconds_left, color, yours)
+
+
+## The big words in the middle: white for your side, with a line in the color of
+## whoever did it.
+func _draw_banner(middle: float, text: String, below: String, color: Color, yours: bool) -> void:
+	text = text.to_upper()
+	var open := smoothstep(0.0, OPEN * 1.4, _banner)
+	if open <= 0.01:
+		return
+	var width := maxf(360.0, _width(text, 52, MenuStyle.title_font()) + 110.0)
+	var box := Rect2(middle - width * 0.5 * open, 250.0, width * open, 78.0)
+	_plate(box, Color(WHITE, 0.95) if yours else HealthBar.BACK, not yours)
+	var line := Rect2(box.position.x - AbilityBar._lean(91.0), box.end.y + 7.0, box.size.x, 5.0)
+	draw_colored_polygon(AbilityBar.slanted(line, 0.0, 1.0), color.lightened(0.15))
+	var alpha := smoothstep(OPEN * 0.7, OPEN * 2.0, _banner)
+	_write(Vector2(middle, box.position.y + 57.0), text, 52, Color(HealthBar.BACK if yours else Color.WHITE, alpha), MenuStyle.title_font())
+	_write(Vector2(middle, box.end.y + 40.0), below, 18, Color(1, 1, 1, 0.9 * alpha))
 
 
 # --- Markers ---
 
 func _draw_markers(rules: MatchRules) -> void:
 	if rules.mode == MatchRules.Mode.HILL:
-		var text := "Hill  %d" % rules.hill_seconds
+		var text := "%d s" % rules.hill_seconds
 		if rules.hill_owner == MatchRules.CONTESTED:
 			text = "Contested"
 		elif rules.hill_owner == Net.match_.local_id:
-			text = "Yours"
-		_mark(rules.hill_place() + Vector3.UP * 2.2, text, Objectives.hill_color(rules))
+			text = "Yours   %d s" % rules.hill_seconds
+		_mark(rules.hill_place() + Vector3.UP * 2.2, Glyph.HILL, text, Objectives.hill_color(rules))
 	elif rules.mode == MatchRules.Mode.FLAGS:
 		var own := Net.team_of(Net.match_.local_id)
 		for team: int in [1, 2]:
 			var flag: Array = rules.flags[team]
-			var color := MatchRules.TEAM_COLORS[team].lightened(0.2)
 			if flag[0] == MatchRules.FlagState.CARRIED and flag[1] == Net.match_.local_id:
-				_center(Vector2(size.x * 0.5, size.y * 0.78), "You have the flag. Bring it home", 22, color)
 				continue
 			var text := "Defend" if team == own else "Take"
 			if flag[0] == MatchRules.FlagState.CARRIED:
 				text = "Get it back" if team == own else "Protect"
 			elif flag[0] == MatchRules.FlagState.DROPPED:
 				text = "Return" if team == own else "Pick up"
-			_mark(Objectives.flag_place(rules, team) + Vector3.UP * 2.9, text, color)
-	elif rules.mode == MatchRules.Mode.CORE and not rules.over:
+			elif team == own and _carrying > 0.0:
+				text = "Home"
+			_mark(Objectives.flag_place(rules, team) + Vector3.UP * 2.9, Glyph.FLAG, text, MatchRules.TEAM_COLORS[team].lightened(0.3))
+	elif rules.mode == MatchRules.Mode.CORE:
 		_mark_core(rules.core)
 
 
 ## Who has the core, and which ring is whose.
 func _mark_core(core: CoreRun) -> void:
 	var own := Net.team_of(Net.match_.local_id)
-	var has_it := core.stage == CoreRun.Stage.CARRIED and core.holder == Net.match_.local_id
-	if has_it:
+	if _carries(Net.match_.rules):
 		_draw_receiver(core)
 	for team: int in core.hoops:
 		if core.stage != CoreRun.Stage.SCORED:
-			_mark(core.hoops[team].global_position, "Defend" if team == own else "Score", MatchRules.TEAM_COLORS[team].lightened(0.2))
-	if core.is_loose():
-		if core.stage == CoreRun.Stage.LOOSE:
-			_mark(core.shown_place() + Vector3.UP * 0.8, "Core", CORE_COLOR)
-	elif not has_it and Net.match_.players.has(core.holder):
+			_mark(core.hoops[team].global_position, Glyph.RING, "Defend" if team == own else "Score", MatchRules.TEAM_COLORS[team].lightened(0.3))
+	if core.stage == CoreRun.Stage.LOOSE:
+		_mark(core.shown_place() + Vector3.UP * 0.8, Glyph.BALL, "", CORE_COLOR)
+	elif core.stage == CoreRun.Stage.CARRIED and core.holder != Net.match_.local_id and Net.match_.players.has(core.holder):
 		var carrier := Net.match_.players[core.holder]
 		var at := carrier.previous_position.lerp(carrier.global_position, Engine.get_physics_interpolation_fraction())
 		var side := Net.team_of(core.holder)
-		_mark(at + Vector3.UP * 2.6, "Protect" if side == own else "Stop", MatchRules.TEAM_COLORS[side].lightened(0.35))
+		_mark(at + Vector3.UP * 2.6, Glyph.PLAYER, "Protect" if side == own else "Stop", MatchRules.TEAM_COLORS[side].lightened(0.35))
 
 
 ## Brackets around the teammate that a throw would bend to now.
@@ -179,44 +264,44 @@ func _draw_receiver(core: CoreRun) -> void:
 	var high := camera.unproject_position(middle + camera.global_basis.y).distance_to(camera.unproject_position(middle))
 	var half := Vector2(0.55, player.motor.data.body_height * 0.5 + 0.2) * high
 	half = half.max(Vector2(12.0, 18.0))
-	var at := camera.unproject_position(middle)
-	var arm := clampf(half.x * 0.5, 6.0, 26.0)
-	for line: Array in [[Color(SHADOW, 0.6), 5.0], [CORE_COLOR, 2.5]]:
+	half /= _zoom
+	var at := camera.unproject_position(middle) / _zoom
+	var arm := clampf(half.x * 0.4, 6.0, 20.0)
+	for line: Array in [[Color(HealthBar.BACK, 0.5), 4.0], [CORE_COLOR, 2.0]]:
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			var tip := at + half * corner
 			draw_polyline(PackedVector2Array([tip - Vector2(arm * corner.x, 0.0), tip, tip - Vector2(0.0, arm * corner.y)]), line[0], line[1], true)
 
 
-## The countdown, the goal, and what to do with the core.
-func _draw_core(core: CoreRun) -> void:
-	var middle := size.x * 0.5
-	match core.stage:
-		CoreRun.Stage.WAITING:
-			if core.is_kickoff and core.ticks_left > 0:
-				_center(Vector2(middle, size.y * 0.34), str(ceili(core.ticks_left * Ticks.DELTA)), 72, Color.WHITE)
-		CoreRun.Stage.CARRIED:
-			if core.holder == Net.match_.local_id:
-				_center(Vector2(middle, TOP + 122.0), "You have the core. Carry it through their ring for 2, throw it for 1", 20, CORE_COLOR)
-		CoreRun.Stage.SCORED:
-			var color := MatchRules.TEAM_COLORS[core.scoring_team].lightened(0.25)
-			_center(Vector2(middle, size.y * 0.3), "%s scores  +%d" % [MatchRules.TEAM_NAMES[core.scoring_team], core.goal_points], 52, color)
-			var how := "carried in by %s" if core.goal_points > core.tuning.throw_points else "thrown in by %s"
-			if Net.team_of(core.scorer) == 3 - core.scoring_team:
-				how = "own goal by %s"
-			_center(Vector2(middle, size.y * 0.3 + 34.0), how % Net.name_of(core.scorer), 20, Color(1, 1, 1, 0.85))
+func _draw_core(core: CoreRun, middle: float) -> void:
+	if core.stage == CoreRun.Stage.WAITING and core.is_kickoff and core.ticks_left > 0:
+		# Each second comes in a little bigger and settles.
+		var left := core.ticks_left * Ticks.DELTA
+		var fresh := clampf(1.0 - (ceilf(left) - left) / OPEN, 0.0, 1.0)
+		_write(Vector2(middle, 320.0 + 10.0 * fresh), str(ceili(left)), roundi(84.0 + 26.0 * fresh), Color(1, 1, 1, 1.0 - 0.5 * fresh), MenuStyle.title_font())
+	elif core.stage == CoreRun.Stage.SCORED:
+		var how := "%s ran it in" if core.goal_points > core.tuning.throw_points else "%s threw it in"
+		if Net.team_of(core.scorer) == 3 - core.scoring_team:
+			how = "Own goal by %s"
+		_draw_banner(middle, "%s  +%d" % [MatchRules.TEAM_NAMES[core.scoring_team], core.goal_points], how % Net.name_of(core.scorer),
+				MatchRules.TEAM_COLORS[core.scoring_team], core.scoring_team == Net.team_of(Net.match_.local_id))
 
 
-## A small diamond over a place, kept on the screen when it is outside.
-func _mark(place: Vector3, text: String, color: Color) -> void:
+## A small sign over a place, with a word and how far it is. Outside of the
+## screen it stays at the edge, and an arrow points the way.
+func _mark(place: Vector3, glyph: Glyph, text: String, color: Color) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or minf(size.x, size.y) < EDGE * 3.0:
+	var area := size / _zoom
+	if camera == null or area.x < EDGE.x * 4.0:
 		return
-	var middle := size * 0.5
-	var at := camera.unproject_position(place)
+	var middle := area * 0.5
+	var at := camera.unproject_position(place) / _zoom
 	var behind := camera.is_position_behind(place)
-	var inside := Rect2(Vector2.ONE * EDGE, size - Vector2.ONE * EDGE * 2.0)
-	if behind or not inside.has_point(at):
-		var way := at - middle
+	var inside := Rect2(EDGE, area - EDGE * 2.0)
+	var outside := behind or not inside.has_point(at)
+	var way := Vector2.DOWN
+	if outside:
+		way = at - middle
 		if behind:
 			way = -way
 			way.y = absf(way.y)  # Behind you is at the bottom.
@@ -224,24 +309,80 @@ func _mark(place: Vector3, text: String, color: Color) -> void:
 		var half := inside.size * 0.5
 		at = middle + way * minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
 	# Out of the way of the crosshair.
-	var alpha := lerpf(0.35, 0.95, clampf(at.distance_to(middle) / 140.0, 0.0, 1.0))
+	var alpha := lerpf(0.3, 1.0, clampf(at.distance_to(middle) / 140.0, 0.0, 1.0))
 	color = Color(color, alpha)
-	var shape := PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0), at + Vector2(0, 9), at + Vector2(-9, 0)])
-	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -12), at + Vector2(12, 0), at + Vector2(0, 12), at + Vector2(-12, 0)]), Color(0, 0, 0, 0.55 * alpha))
-	draw_colored_polygon(shape, color)
-	_center(at + Vector2(0, -17), text, 15, color)
-	_center(at + Vector2(0, 27), "%d m" % roundi(camera.global_position.distance_to(place)), 13, Color(1, 1, 1, 0.8 * alpha))
+	_glyph(glyph, at, 9.0, color)
+	if outside:
+		var side := way.orthogonal() * 6.0
+		var tip := at + way * 27.0
+		_stroke(PackedVector2Array([tip - way * 6.0 + side, tip, tip - way * 6.0 - side]), color)
+	if text:
+		_write(at + Vector2(0.0, -19.0), text, 15, Color(1, 1, 1, alpha), MenuStyle.BOLD)
+	_write(at + Vector2(0.0, 28.0), "%d m" % roundi(camera.global_position.distance_to(place)), 13, Color(1, 1, 1, 0.75 * alpha))
 
 
-func _center(at: Vector2, text: String, font_size: int, color: Color) -> void:
-	var font := get_theme_default_font()
-	var start := at - Vector2(500.0, 0.0)
-	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, font_size, 4, Color(SHADOW, SHADOW.a * color.a))
-	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, font_size, color)
+# --- Drawing ---
+
+func _glyph(glyph: Glyph, at: Vector2, half: float, color: Color) -> void:
+	match glyph:
+		Glyph.RING:
+			for line: Array in [[Color(HealthBar.BACK, 0.6 * color.a), 5.5], [color, 2.6]]:
+				draw_arc(at, half * 0.9, 0.0, TAU, 40, line[0], line[1], true)
+		Glyph.BALL:
+			draw_circle(at, half * 0.72 + 2.0, Color(HealthBar.BACK, 0.6 * color.a), true, -1.0, true)
+			draw_circle(at, half * 0.72, color, true, -1.0, true)
+		Glyph.FLAG:
+			var cloth := PackedVector2Array([Vector2(-0.5, -0.95), Vector2(0.95, -0.95), Vector2(0.6, -0.4), Vector2(0.95, 0.15), Vector2(-0.5, 0.15)])
+			for i: int in cloth.size():
+				cloth[i] = at + cloth[i] * half
+			_stroke(PackedVector2Array([at + Vector2(-0.62, -1.0) * half, at + Vector2(-0.62, 1.0) * half]), color)
+			draw_colored_polygon(cloth, color)
+		Glyph.HILL:
+			_plate(Rect2(at - Vector2(half, half * 0.7), Vector2(half * 2.0, half * 1.4)).grow(2.0), Color(HealthBar.BACK, 0.6 * color.a), false)
+			_plate(Rect2(at - Vector2(half, half * 0.7), Vector2(half * 2.0, half * 1.4)), color, false)
+		Glyph.PLAYER:
+			_stroke(PackedVector2Array([at + Vector2(-0.8, -0.4) * half, at + Vector2(0.0, 0.4) * half, at + Vector2(0.8, -0.4) * half]), color)
 
 
-func _write(at: Vector2, text: String, font_size: int, alpha: float, width: float = -1.0,
-		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var font := get_theme_default_font()
-	draw_string_outline(font, at, text, align, width, font_size, 5, Color(SHADOW, SHADOW.a * alpha))
-	draw_string(font, at, text, align, width, font_size, Color(1, 1, 1, alpha))
+func _stroke(points: PackedVector2Array, color: Color) -> void:
+	draw_polyline(points, Color(HealthBar.BACK, 0.6 * color.a), 5.5, true)
+	draw_polyline(points, color, 2.6, true)
+
+
+func _plate(box: Rect2, color: Color, edge: bool = true) -> void:
+	var corners := AbilityBar.slanted(box, 0.0, 1.0)
+	draw_colored_polygon(corners, color)
+	if edge:
+		corners.append(corners[0])
+		draw_polyline(corners, Color(1, 1, 1, 0.22 * color.a), 1.2, true)
+
+
+## A line of text on a black piece that opens from the middle.
+func _chip(at: Vector2, text: String, alpha: float, age: float = OPEN) -> void:
+	if alpha <= 0.0:
+		return
+	var width := (_width(text, 17, MenuStyle.PLAIN) + 40.0) * smoothstep(0.0, OPEN, age)
+	if width < 2.0:
+		return
+	_plate(Rect2(at.x - width * 0.5, at.y - 15.0, width, 30.0), Color(HealthBar.BACK, HealthBar.BACK.a * alpha))
+	_write(at + Vector2(0.0, 6.0), text, 17, Color(1, 1, 1, alpha * smoothstep(OPEN * 0.6, OPEN, age)))
+
+
+static func _fade(left: float) -> float:
+	return clampf(left / FADE, 0.0, 1.0)
+
+
+static func _width(text: String, letters: int, font: Font) -> float:
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+
+
+## Centered on at.x, with at.y on the baseline. The letters are made at their
+## real size, so they stay sharp on every screen.
+func _write(at: Vector2, text: String, letters: int, color: Color, font: Font = MenuStyle.PLAIN) -> void:
+	var real := maxi(1, roundi(letters * _zoom))
+	var start := at * _zoom - Vector2(_width(text, real, font) * 0.5, 0.0)
+	draw_set_transform(Vector2.ZERO)
+	if color.get_luminance() > 0.3:
+		draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, real, maxi(2, roundi(3.0 * _zoom)), Color(0, 0, 0, 0.35 * color.a))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, real, color)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _zoom)
