@@ -43,6 +43,11 @@ const PART_TIME: float = 0.9
 ## And never further apart than this, or the legs would do the splits.
 const TOGETHER: Array[Array] = [[KNEE_R, KNEE_L, 0.52], [FOOT_R, FOOT_L, 0.80]]
 
+## Share of the normal speed it falls with.
+var pace: float = 1.0
+
+## Part of a tick that is still to come, while it is slower.
+var _due: float = 0.0
 var _at: PackedVector3Array
 var _before: PackedVector3Array
 ## Where the points were a tick ago, for smooth drawing.
@@ -125,11 +130,33 @@ func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D
 	_draw_now(0.0)
 
 
+## A bullet throws it back, most of all where it hit. The rest is dragged along,
+## and the legs come last. push is in metres per second.
+func strike(hit: Vector3, push: Vector3) -> void:
+	for i: int in _at.size():
+		var near := exp(-_at[i].distance_squared_to(hit) / 0.18)
+		var share := 0.62 + 0.75 * near
+		if i in [KNEE_R, KNEE_L, FOOT_R, FOOT_L]:
+			share *= 0.45
+		elif i in [ELBOW_R, ELBOW_L, HAND_R, HAND_L]:
+			share *= 0.8
+		var own := push * share + Vector3.UP * push.length() * (0.30 + 0.12 * near)
+		_before[i] -= own * Ticks.DELTA
+
+
+func middle() -> Vector3:
+	return (_at[NECK] + _at[HIP_R] + _at[HIP_L]) / 3.0
+
+
 func is_fresh() -> bool:
 	return _age < 0.5
 
 
 func _physics_process(delta: float) -> void:
+	_due += pace
+	if _due < 0.999:
+		return
+	_due -= 1.0
 	_age += delta
 	if _age > LIE_TIME + SINK_TIME:
 		queue_free()
@@ -226,7 +253,7 @@ func _stop_at(i: int, hit: Dictionary, thick: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	_draw_now(Engine.get_physics_interpolation_fraction())
+	_draw_now(clampf(_due + Engine.get_physics_interpolation_fraction() * pace, 0.0, 1.0))
 
 
 func _draw_now(share: float) -> void:

@@ -37,6 +37,13 @@ const HEAD_BOB: StringName = &"head_bob"
 const VOLUME: StringName = &"volume"
 const EFFECTS_VOLUME: StringName = &"effects_volume"
 const AMBIENCE_VOLUME: StringName = &"ambience_volume"
+## Help with passing in Core Run. The host's count for everyone, see CoreRun.
+const AUTO_CATCH: StringName = &"auto_catch"
+const CATCH_REACH: StringName = &"catch_reach"
+const PASS_LOCK: StringName = &"pass_lock"
+const LOCK_ANGLE: StringName = &"lock_angle"
+const PASS_CURVE: StringName = &"pass_curve"
+const GRAPPLE_SNITCH: StringName = &"grapple_snitch"
 ## In the order of WeaponHolder.GUNS.
 const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil"]
 ## The sliders from when 100% was this many times weaker. See _loaded().
@@ -57,6 +64,9 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	SPEED_LINES: ["Speed lines", "Streaks at the edge when you are fast.", true],
 	SPEED_VIEW: ["Wider view at speed", "The view opens up as you go faster.", true],
 	HEAD_BOB: ["Head bob", "The view moves a little with every step.", true],
+	AUTO_CATCH: ["Auto-catch", "A teammate catches a pass that comes close enough.", true],
+	PASS_LOCK: ["Pass lock-on", "Look near a teammate to lock on. The throw curves a little to them.", true],
+	GRAPPLE_SNITCH: ["Grapple the snitch", "Your grapple pulls a loose snitch to you.", true],
 	HURT_FLASH: ["Red edge when hurt", "The edge of the screen flashes.", true],
 }
 ## Title and what can be picked. The first is what it starts with.
@@ -79,6 +89,9 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	VOLUME: ["Master", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
 	EFFECTS_VOLUME: ["Effects", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
 	AMBIENCE_VOLUME: ["Ambience", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
+	CATCH_REACH: ["Catch distance", 1.5, 10.0, 0.5, 3.0, "%.1f m"],
+	LOCK_ANGLE: ["Lock-on angle", 2.0, 30.0, 1.0, 12.0, "%.0f°"],
+	PASS_CURVE: ["Curve strength", 0.0, 100.0, 5.0, 40.0, "%.0f%%"],
 	RECOIL[0]: ["Rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[1]: ["Sniper rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[2]: ["Shotgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],

@@ -18,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "next": _next, "surf": _surf, "fling": _fling, "points": _points}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "surf": _surf, "fling": _fling, "points": _points}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -185,7 +185,7 @@ func _teams() -> void:
 	_check("switching sides", _net.team_of(1) == 3 - before, _net.team_of(1))
 	var lone: int = [1, 2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == before)[0]
 	_net._switch(lone)
-	_check("but nobody may empty a team", _net.team_of(lone) == before, _net.team_of(lone))
+	_check("even the last one of a team", _net.team_of(lone) == 3 - before and _net._team_size(before) == 0, _net.team_of(lone))
 	await _stop()
 
 
@@ -473,6 +473,162 @@ func _core_goals() -> void:
 	_check("and the next match needs a ring too", Maps.ALL[_net.map].has("hoops") and _rules.mode == Mode.CORE and _rules.team_scores == [0, 0, 0], _net.map)
 	_net.next_mode = 0
 	_net.next_map = 0
+	await _stop()
+
+
+## Two friends on one side, and the next match leaves them there.
+func _sides() -> void:
+	await _host(Mode.CORE, 0, 1)
+	_check("two players start apart", _net.team_of(1) != _net.team_of(2), "")
+	await _core_down()
+	_put(1, _net.match_.points.core_start)
+	await _wait(3)
+	_check("with the core in hand", _rules.core.holder == 1, _rules.core.holder)
+	var heard: Array[String] = []
+	_net.news.connect(func(text: String) -> void: heard.append(text))
+	_net.switch_team()
+	await _wait(2)
+	var side: int = _net.team_of(2)
+	_check("one changes to the other's side", _net.team_of(1) == side and heard.any(func(text: String) -> bool: return text.contains("team now")), heard)
+	_check("and starts at the new home, without the core", not _who(1).weapons.has_core() and _rules.core.stage == Stage.LOOSE
+			and _net.match_.points.home_spawns(side).any(func(spot: Vector3) -> bool: return spot.distance_to(_who(1).motor.data.position) < 0.3), _who(1).motor.data.position)
+	_net.start_match(Mode.CORE, _net.map)
+	await _loaded()
+	await _wait(3)
+	_check("the next match keeps the sides", _net.team_of(1) == side and _net.team_of(2) == side, [_net.team_of(1), _net.team_of(2)])
+	await _stop()
+	await _host(Mode.CORE, 0, 3)
+	for id: int in [2, 3, 4]:
+		_net.roster[id].team = 1
+	_net.roster[1].team = 1
+	_net._even_out_teams()
+	_check("teams nobody chose are still evened out", _net._team_size(1) == 2, _net._team_size(1))
+	await _stop()
+
+
+## Player 1 and a friend, both far from anyone else, on a big floor in the sky.
+func _pass_field() -> Vector3:
+	await _host(Mode.CORE, 0, 2)
+	for id: int in [1, 2, 3]:
+		_net.roster[id].team = 1 if id < 3 else 2
+	var floor_block := _box(Vector3(0, 59, 0), Vector3(120, 1, 120))
+	current_scene.add_child(floor_block)
+	await _core_down()
+	_put(3, Vector3(-40, 60, -40))
+	return Vector3(0, 60, 0)
+
+
+## Player 1 throws from the middle of the field to a friend who stands this far
+## ahead and to the side. Returns who has it in the end, the closest it came,
+## and how far it was from them when they got it.
+func _pass(field: Vector3, place: Vector3, pitch: float = 0.1) -> Array:
+	var core: Object = _rules.core
+	_put(1, field)
+	_put(2, field + place)
+	await _wait(3)
+	core._send_down(0.0, false)
+	core._let_loose(field + Vector3.UP, Vector3.ZERO, 0.0, 0.0)
+	core._catch(1, _who(1))
+	core.on_thrown(field + Vector3.UP * 1.6, Basis.from_euler(Vector3(pitch, 0, 0)) * Vector3.FORWARD * 36.0, 1)
+	_who(1).weapons.lose_core()
+	var closest := INF
+	var last := INF
+	for i: int in 90:
+		await physics_frame
+		if core.stage == Stage.CARRIED:
+			break
+		last = MovementMotor.flatten(core.position - _who(2).global_position).length()
+		closest = minf(closest, last)
+	return [core.holder, closest, last]
+
+
+func _core_pass() -> void:
+	var field := await _pass_field()
+	var core: Object = _rules.core
+	GameSettings.turn(GameSettings.AUTO_CATCH, false)
+	GameSettings.turn(GameSettings.PASS_LOCK, false)
+	var plain := await _pass(field, Vector3(2.4, 0, -14))
+	_check("without help a pass 2.4 m off is missed", plain[0] == 0 and plain[1] > 2.0, plain)
+	GameSettings.turn(GameSettings.AUTO_CATCH, true)
+	var caught := await _pass(field, Vector3(2.4, 0, -14))
+	_check("auto-catch gets it", caught[0] == 2, caught)
+	_check("where it comes closest", caught[2] < 2.7, caught)
+	GameSettings.slide(GameSettings.CATCH_REACH, 2.0)
+	caught = await _pass(field, Vector3(2.4, 0, -14))
+	_check("not with a shorter distance on the slider", caught[0] == 0, caught)
+	GameSettings.slide(GameSettings.CATCH_REACH, 6.0)
+	caught = await _pass(field, Vector3(5.0, 0, -14))
+	_check("further away with a longer one", caught[0] == 2, caught)
+	_net.roster[2].team = 2
+	caught = await _pass(field, Vector3(2.4, 0, -14))
+	_check("an enemy gets no help", caught[0] == 0, caught)
+	_net.roster[2].team = 1
+	GameSettings.turn(GameSettings.AUTO_CATCH, false)
+
+	# The lock-on.
+	GameSettings.turn(GameSettings.PASS_LOCK, true)
+	_put(1, field)
+	_put(2, field + Vector3(2, 0, -14))
+	await _wait(3)
+	var eye := field + Vector3.UP * 1.6
+	_check("locks on near a teammate", core.find_receiver(1, eye, Vector3.FORWARD) == 2, "")
+	_check("not when looking elsewhere", core.find_receiver(1, eye, Vector3.FORWARD.rotated(Vector3.UP, 0.3)) == 0, "")
+	_check("also when aiming over them", core.find_receiver(1, eye, Vector3(0.14, 0.3, -1)) == 2, "")
+	_net.roster[2].team = 2
+	_check("never on an enemy", core.find_receiver(1, eye, Vector3.FORWARD) == 0, "")
+	_net.roster[2].team = 1
+	var wall := _box(field + Vector3(0, 0, -7), Vector3(8, 4, 1))
+	current_scene.add_child(wall)
+	await _wait(3)
+	_check("nor through a wall", core.find_receiver(1, eye, Vector3.FORWARD) == 0, "")
+	wall.free()
+	await _wait(2)
+	GameSettings.slide(GameSettings.PASS_CURVE, 0.0)
+	var straight := await _pass(field, Vector3(2.4, 0, -14))
+	_check("no curve at 0%", absf(straight[1] - plain[1]) < 0.1, straight)
+	GameSettings.slide(GameSettings.PASS_CURVE, 40.0)
+	var bent := await _pass(field, Vector3(2.4, 0, -14))
+	_check("a slight curve at 40%", bent[1] < plain[1] - 0.4 and bent[1] > 0.5, bent)
+	GameSettings.slide(GameSettings.PASS_CURVE, 100.0)
+	bent = await _pass(field, Vector3(2.4, 0, -14))
+	_check("more at 100%", bent[0] == 2, bent)
+	GameSettings._config = null
+	await _stop()
+
+
+func _core_hook() -> void:
+	var field := await _pass_field()
+	var core: Object = _rules.core
+	var me := _who(2)  # Nobody else runs their ticks.
+	me.set_class(AvatarBuild.new().mobility())
+	for on: bool in [true, false]:
+		GameSettings.turn(GameSettings.GRAPPLE_SNITCH, on)
+		_put(1, field + Vector3(30, 0, 0))
+		_put(2, field)
+		await _wait(2)
+		core._let_loose(field + Vector3(0, 0.3, -12), Vector3.ZERO, 0.0, 0.0)
+		await _wait(3)
+		var way: Vector3 = core.position - me.motor.eye_position()
+		var pitch := asin(way.normalized().y)
+		me.abilities.data.grapple_cooldown_ticks = 0
+		_press(2, InputCommand.Action.GRAPPLE, 0.0, pitch)
+		var hauled := false
+		for i: int in 60:
+			await physics_frame
+			_press(2, 0, 0.0, pitch)
+			hauled = hauled or core._hooked_by == 2
+			if core.stage == Stage.CARRIED:
+				break
+		var moved := me.motor.data.position.distance_to(field)
+		if on:
+			_check("the grapple brings the core", hauled and core.holder == 2 and me.weapons.has_core(), [hauled, core.holder])
+			_check("and the player stays", moved < 0.5, "%.2f m" % moved)
+			core.on_gone(2, field)
+			me.weapons.lose_core()
+			me.abilities.reset()
+		else:
+			_check("turned off, it pulls the player as before", not hauled and moved > 3.0, "%.2f m" % moved)
+	GameSettings._config = null
 	await _stop()
 
 

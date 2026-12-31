@@ -83,11 +83,12 @@ func hold(at: Vector3) -> void:
 	_body.paint(Net.color_of(id), 0.0)
 
 
-## Falls now.
-func release(way: Vector3) -> void:
+## Falls now. Returns the body that does.
+func release(way: Vector3) -> FallenBody:
 	_drop(way)
 	hide()
 	(_player.get_node(^"PlayerView") as Node3D).hide()
+	return _fallen
 
 
 func let_go() -> void:

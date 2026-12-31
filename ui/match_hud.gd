@@ -235,6 +235,8 @@ func _draw_markers(rules: MatchRules) -> void:
 ## Who has the core, and which ring is whose.
 func _mark_core(core: CoreRun) -> void:
 	var own := Net.team_of(Net.match_.local_id)
+	if _carries(Net.match_.rules):
+		_draw_receiver(core)
 	for team: int in core.hoops:
 		if core.stage != CoreRun.Stage.SCORED:
 			_mark(core.hoops[team].global_position, Glyph.RING, "Defend" if team == own else "Score", MatchRules.TEAM_COLORS[team].lightened(0.3))
@@ -247,7 +249,30 @@ func _mark_core(core: CoreRun) -> void:
 		_mark(at + Vector3.UP * 2.6, Glyph.PLAYER, "Protect" if side == own else "Stop", MatchRules.TEAM_COLORS[side].lightened(0.35))
 
 
-## The countdown and the goal.
+## Brackets around the teammate that a throw would bend to now.
+func _draw_receiver(core: CoreRun) -> void:
+	var own := Net.match_.local
+	var camera := get_viewport().get_camera_3d()
+	var way := Basis.from_euler(Vector3(own.input.pitch, own.input.yaw, 0.0)) * Vector3.FORWARD
+	var player: Player = Net.match_.players.get(core.find_receiver(Net.match_.local_id, own.motor.eye_position(), way))
+	if camera == null or player == null:
+		return
+	var feet := player.previous_position.lerp(player.global_position, Engine.get_physics_interpolation_fraction())
+	var middle := feet + Vector3.UP * player.motor.data.body_height * 0.5
+	if camera.is_position_behind(middle):
+		return
+	var high := camera.unproject_position(middle + camera.global_basis.y).distance_to(camera.unproject_position(middle))
+	var half := Vector2(0.55, player.motor.data.body_height * 0.5 + 0.2) * high
+	half = half.max(Vector2(12.0, 18.0))
+	half /= _zoom
+	var at := camera.unproject_position(middle) / _zoom
+	var arm := clampf(half.x * 0.4, 6.0, 20.0)
+	for line: Array in [[Color(HealthBar.BACK, 0.5), 4.0], [CORE_COLOR, 2.0]]:
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var tip := at + half * corner
+			draw_polyline(PackedVector2Array([tip - Vector2(arm * corner.x, 0.0), tip, tip - Vector2(0.0, arm * corner.y)]), line[0], line[1], true)
+
+
 func _draw_core(core: CoreRun, middle: float) -> void:
 	if core.stage == CoreRun.Stage.WAITING and core.is_kickoff and core.ticks_left > 0:
 		# Each second comes in a little bigger and settles.

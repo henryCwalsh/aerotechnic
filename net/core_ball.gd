@@ -10,12 +10,15 @@ const FLOOR: float = 0.7
 ## Slower than this into the floor, it rolls instead of bouncing.
 const ROLL_SPEED: float = 2.0
 const STOP_SPEED: float = 0.15
+## Someone further to the side than this is not steered to any more.
+const PASSED_BY: float = PI / 3.0
 
 var position: Vector3
 var velocity: Vector3
 var ticks: int = 0
 ## Only a throw flies straight at first.
 var straight_ticks: int = 0
+var bounced: bool = false
 
 
 func throw(from: Vector3, with: Vector3, straight: float = 0.0) -> void:
@@ -23,6 +26,19 @@ func throw(from: Vector3, with: Vector3, straight: float = 0.0) -> void:
 	velocity = with
 	ticks = 0
 	straight_ticks = Ticks.from_seconds(straight)
+	bounced = false
+
+
+## Turns sideways towards a place, by this angle at most. How high it goes is
+## up to the thrower.
+func steer(toward: Vector3, most: float) -> void:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var way := Vector3(toward.x - position.x, 0.0, toward.z - position.z)
+	if bounced or flat.length() < 1.0 or way.length() < 0.5:
+		return
+	var angle := flat.signed_angle_to(way, Vector3.UP)
+	if absf(angle) < PASSED_BY:
+		velocity = velocity.rotated(Vector3.UP, clampf(angle, -most, most))
 
 
 func tick(space: PhysicsDirectSpaceState3D, tuning: CoreTuning) -> void:
@@ -76,6 +92,7 @@ func _normal(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameter
 
 func _bounce(normal: Vector3, tuning: CoreTuning) -> void:
 	straight_ticks = 0
+	bounced = true
 	position += normal * 0.002
 	var into := velocity.dot(normal)
 	if into >= 0.0:

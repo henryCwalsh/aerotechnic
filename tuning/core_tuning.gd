@@ -33,6 +33,15 @@ extends Resource
 @export var thrower_wait: float = 0.35
 @export var loser_wait: float = 1.0
 
+@export_group("Passing")
+## A throw counts as a pass for this many seconds. How far away teammates still
+## catch it is in the settings, like the rest of the passing help.
+@export var pass_time: float = 2.5
+## No lock-on further away than this.
+@export var lock_range: float = 40.0
+## Degrees per second a pass turns towards its target at 100% curve.
+@export var most_curve: float = 45.0
+
 @export_group("Knocked loose")
 ## This much damage, in ticks of health, within this many seconds makes the
 ## carrier drop the core. The health bar has 5.

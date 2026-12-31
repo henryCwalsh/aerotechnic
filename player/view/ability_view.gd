@@ -98,7 +98,7 @@ func _process(_delta: float) -> void:
 	if not _rope.visible:
 		return
 	var tip := _from.lerp(_to, Engine.get_physics_interpolation_fraction())
-	if data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.REELING]:
+	if data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.REELING, AbilityData.Harpoon.HAULING]:
 		var share := clampf(tip.distance_to(global_position) / JOIN_DISTANCE, 0.0, 1.0)
 		tip += (_muzzle.global_position - global_position) * (1.0 - share)
 	_harpoon.look_at_from_position(tip, tip + data.harpoon_direction, _up_for(data.harpoon_direction))

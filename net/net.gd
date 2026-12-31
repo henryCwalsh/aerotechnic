@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 31
+const PROTOCOL: int = 32
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -59,6 +59,8 @@ var _key: String = Crypto.new().generate_random_bytes(12).hex_encode()
 # Host only: who has which key, and the scores of those who dropped out.
 var _keys: Dictionary[int, String] = {}
 var _gone: Dictionary[String, Dictionary] = {}
+## Someone chose their side, so the teams stay how the players made them.
+var _teams_chosen: bool = false
 
 
 func _ready() -> void:
@@ -147,6 +149,7 @@ func host(first_port: int = PORT) -> bool:
 	next_map = Maps.fitting(next_map, MatchRules.needs_hoops(next_mode))
 	map = next_map
 	round_number = 0
+	_teams_chosen = false
 	roster = {1: _new_entry(player_name)}
 	if announce:
 		finder.answer_as_host()
@@ -217,7 +220,8 @@ func start_match(new_mode: int, new_map: int) -> void:
 		entry.kills = 0
 		entry.deaths = 0
 	_gone.clear()
-	_even_out_teams()
+	if not _teams_chosen:
+		_even_out_teams()
 	_share_roster()
 	_new_match.rpc(game_mode, map, round_number)
 
@@ -252,7 +256,7 @@ func color_of(id: int) -> Color:
 	return MatchRules.TEAM_COLORS[team] if team else RemotePlayer.COLORS[int(roster[id].color) % RemotePlayer.COLORS.size()]
 
 
-## Allowed as long as it does not leave a team empty or two short.
+## Always allowed, so friends can all be on one side.
 func switch_team() -> void:
 	if is_host():
 		_switch(1)
@@ -268,13 +272,11 @@ func _ask_to_switch() -> void:
 func _switch(id: int) -> void:
 	if not is_host() or not team_of(id):
 		return
-	var own: int = roster[id].team
-	var left := _team_size(own) - 1
-	if left == 0 or _team_size(3 - own) + 1 - left > 2:
-		return
-	roster[id].team = 3 - own
+	_teams_chosen = true
+	roster[id].team = 3 - int(roster[id].team)
 	match_.changed_side(id)
 	_share_roster()
+	match_.rules.news.emit("%s is on the %s team now" % [name_of(id), MatchRules.TEAM_NAMES[roster[id].team].to_lower()])
 
 
 ## Tells the others that this was on purpose, so they do not try to get back in.
@@ -430,6 +432,8 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 	if key and _gone.has(key):
 		for what: String in ["kills", "deaths", "score"]:
 			roster[id][what] = _gone[key][what]
+		if _teams_chosen:
+			roster[id].team = _gone[key].team
 		_gone.erase(key)
 	_welcome.rpc_id(id, game_mode, map, round_number)
 	_share_roster()

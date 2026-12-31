@@ -100,6 +100,7 @@ func _draw() -> void:
 			_draw_grapple_ring(center)
 		elif kit == WeaponHolder.Kit.BOW:
 			_draw_bow_ring(center)
+	_draw_core_in_reach(center)
 	if crosshair < 1.0 and kit == WeaponHolder.Kit.SHOTGUN:
 		# Around the iron sight, so you see how wide the pellets go.
 		draw_arc(center, _gap, 0.0, TAU, 64, Color(0, 0, 0, 0.3 * (1.0 - crosshair)), 3.2, true)
@@ -147,10 +148,20 @@ func _draw_grapple_ring(center: Vector2) -> void:
 			or abilities.data.grapple_cooldown_ticks > 0 or abilities.data.harpoon != AbilityData.Harpoon.STOWED:
 		return
 	var target := abilities.find_grapple_target(player.input.yaw, player.input.pitch)
-	if target.is_empty():
+	if target.is_empty() or target.has("core"):
 		return
 	draw_arc(center, 8.0, 0.0, TAU, 32, OUTLINE, 3.5, true)
 	draw_arc(center, 8.0, 0.0, TAU, 32, Color(1.0, 0.92, 0.2) if target.enemy else Color.WHITE, 2.0, true)
+
+
+## The grapple would bring the core, whatever weapon is in hand.
+func _draw_core_in_reach(center: Vector2) -> void:
+	var abilities := player.abilities
+	if (abilities.core_at.is_finite() and abilities.can_grapple() and abilities.data.grapple_cooldown_ticks == 0
+			and abilities.data.harpoon == AbilityData.Harpoon.STOWED
+			and abilities.find_grapple_target(player.input.yaw, player.input.pitch).has("core")):
+		draw_arc(center, 13.0, 0.0, TAU, 48, OUTLINE, 3.5, true)
+		draw_arc(center, 13.0, 0.0, TAU, 48, RUSH, 2.0, true)
 
 
 ## Stamina with the sword, hover fuel with the gun. Hidden while full.
