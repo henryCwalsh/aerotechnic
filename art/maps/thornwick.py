@@ -35,7 +35,7 @@ What each way is for, as an attacker of the red hoop:
  8 Lanterns over the grass, for hooks."""
 from thornwick_build import *
 
-HOOP = (0, 11.6, 37)
+HOOP = (0, 11.0, 37)
 SECOND, TOP = 7.6, 12.6  # The upper floors of the clock tower
 WALK = 6.6
 RISE = 13 / 9  # Of every roof you surf on: 55 degrees
@@ -351,9 +351,9 @@ def slanted(n, x, y, z, way, w, h, top=0.4, **more):
 def draw_goal():
     g, zh = "Goal", HOOP[2]
     for s, n in ((-1, "West"), (1, "East")):
-        slanted("Front" + n, s * 3.7, 0, 32.4, (-s * 0.42, 0.91), 4, 4, cloth=RED)
-        slanted("Back" + n, s * 3.5, 0, 40.0, (-s * 0.42, -0.91), 3.6, 3.4, cloth=RED)
-        arm = [(s * 5.3, 0.0, zh), (s * 5.2, 2.4, zh), (s * 4.7, 5.0, zh), (s * 3.75, 7.4, zh), (s * 2.35, 9.2, zh)]
+        slanted("Front" + n, s * 3.3, 0, 33.9, (-s * 0.55, 0.835), 4, 4, cloth=RED)
+        slanted("Back" + n, s * 3.2, 0, 39.6, (-s * 0.55, -0.835), 3.6, 3.4, cloth=RED)
+        arm = [(s * 5.3, 0.0, zh), (s * 5.2, 2.4, zh), (s * 4.7, 4.6, zh), (s * 3.75, 6.8, zh), (s * 2.35, 8.6, zh)]
         for i, (a, b) in enumerate(zip(arm, arm[1:])):
             k.beam(g, f"Arm{n}{i}", a, b, 0.34 - 0.04 * i, 0.4 - 0.04 * i, "iron", 0.04, (0, 0, 1), 1.0)
         k.two(g, "ArmFoot" + n, (s * 5.3, 0, zh), (0.9, 0.55, 0.9), draw=lambda q, size: stonebox(q, size, cap=0.14, plinth=0.16, quoin=False))
@@ -362,9 +362,9 @@ def draw_goal():
             for a in arm[1:]:
                 with q.at(*a, basis=turn((0, 0, 1), s * 22)):
                     q.lathe([(0.2, -0.07), (0.27, -0.04), (0.27, 0.04), (0.2, 0.07)], "gold", 1.0, 10)
-            with q.at(s * 2.35, 9.2, zh):
+            with q.at(s * 2.35, 8.6, zh):
                 q.sphere(0.24, "gold")
-            q.tube(smooth([(s * 4.75, 5.0, zh), (s * 5.35, 6.0, zh), (s * 5.25, 6.9, zh), (s * 4.85, 6.7, zh)], 4), 0.045, "gold", sides=6)
+            q.tube(smooth([(s * 4.75, 4.6, zh), (s * 5.35, 5.6, zh), (s * 5.25, 6.5, zh), (s * 4.85, 6.3, zh)], 4), 0.045, "gold", sides=6)
         k.both(gilt)
 
 
@@ -372,14 +372,15 @@ def draw_goal():
 
 BAYS = 8
 WIDE = 2.6
-START, END = 166.0, 35.0
+OVAL = 22.0  # So that it begins in line with the ridge of the hall
+START, END = 179.8, 35.0
 
 
 def bend(t, out=0.0):
     """A point of the plan of the curved roof. out: metres away from the pitch."""
     t = math.radians(t)
-    p = vec(20.5 * math.cos(t), 0, 34 + 14 * math.sin(t))
-    return p + unit(vec(14 * math.cos(t), 0, 20.5 * math.sin(t))) * out
+    p = vec(OVAL * math.cos(t), 0, 34 + 14 * math.sin(t))
+    return p + unit(vec(14 * math.cos(t), 0, OVAL * math.sin(t))) * out
 
 
 def reach(out, z, west):
@@ -401,7 +402,7 @@ def rim_points(out):
 
 def eaves_over(x):
     """The underside of the curved roof."""
-    return 7.75 + 0.55 * min(1.0, abs(x) / 18)
+    return 8.6 + (0.6 if x < 0 else -0.3) * min(1.0, abs(x) / 21.5)
 
 
 def draw_bend():
@@ -504,7 +505,7 @@ def draw_hall():
     arch_wall(g, "Aisle", (AISLE - 0.15, HALL0 + 0.5), (AISLE - 0.15, HALL1 - 0.5), 0, WALK - 0.4, [{**o, "at": o["at"] - 0.5} for o in aisle], 0.5, foot=False, ends="")
     for n, z, door_w, door_top in (("South", HALL0 + 0.25, 4.4, 4.4), ("North", HALL1 - 0.25, 3.8, 3.1)):
         arch_wall(g, "End" + n, (-X, z), (FRONT - 0.6, z), 0, 5.6, [opening(1.55, 1.7, 2.9), opening(RX + X, door_w, door_top)], 0.5, ends="")
-        gable(g, n, z, WALK if n == "South" else WALK + 0.9)
+        gable(g, n, z, WALK)
     for n, x0, x1 in (("Front", FRONT + 0.25, RX), ("Back", AISLE, RX)):
         k.hull(g, "Roof" + n, [(x, roof_y(x) - d, z) for x in (x0, x1) for d in (0, THICK) for z in (HALL0, HALL1)])
     k.span(g, "Walk", -X, AISLE + 0.1, WALK - 0.4, WALK, HALL0, HALL1)
@@ -585,9 +586,9 @@ def hall_roof(q):
         z = HALL0 + 0.5 + 5.4 * i
         with q.at(FRONT, 0, z, ry=90):
             if 0 < i < 5:
-                bar(q, -0.4, 0.4, 0, 5.1, 0, 0.11, "stone_trim", shade(0.88), 0.03, "-z-y")
-                with q.at(0, 5.0, 0.11):
-                    banner(q, 1.0, 3.0, RED if i % 2 else "cloth_cream", out=0.01)
+                bar(q, -0.4, 0.4, 0, 5.1, 0, 0.05, "stone_trim", shade(0.88), 0.03, "-z-y")
+                with q.at(0, 5.0, 0.05):
+                    banner(q, 1.0, 3.0, RED if i % 2 else "cloth_cream", out=0.005)
     for z in (HALL0 + 5.9, HALL1 - 5.9):
         with q.at(FRONT, 2.6, z + 1.0, ry=90):
             wall_lantern(q)
@@ -640,7 +641,7 @@ def hall_things(g):
         k.span(g, f"Shelf{i}", -X, -X + 0.4, 0, 3.3, z - 2.0, z + 2.0)
         put((-X + 0.2, 0, z), 90, lambda q: bookcase(q, 4.0, 3.3, 0.4))
     globe(g, (-29.2, 0, 31.6))
-    k.two(g, "Desk", (-28.6, 0, 9.0), (1.3, 1.1, 2.0), draw=reading_table)
+    k.two(g, "Desk", (-29.35, 0, 9.0), (1.3, 1.1, 2.0), draw=reading_table)
     put((RX, 0, 20), 0, lambda q: rug(q, 2.4, 9.0))
 
     def lights(q):
@@ -658,6 +659,7 @@ def hall_things(g):
 
 FOOT, BROW, BACK = 9.6, 15.2, 21.6
 BANK0, BANK1 = 11.5, 37.0
+TENTS = 19.4
 
 
 def draw_bank():
@@ -684,7 +686,7 @@ def draw_bank():
             bar(q, x_ - (0 if y else 0.1), x_ + wide, y - 0.02, y + 0.02, 15, BANK1, "stone_trim", 0.9, 0.008)
         for z, s in ((BANK0, -1), (BANK1, 1)):
             q.face([(FOOT, 0, z), (17, 0, z), (17, DECK, z), (BROW, DECK, z)], "stone", 0.95, flip=s < 0)
-            q.beam((FOOT, 0.02, z + s * 0.05), (BROW, DECK, z + s * 0.05), 0.12, 0.26, "stone_trim", 0.95, 0.02, up=(-1, 1, 0))
+            q.beam((FOOT + 0.2, -0.1, z + s * 0.04), (BROW + 0.07, DECK - 0.11, z + s * 0.04), 0.08, 0.24, "stone_trim", 0.95, 0.02, up=(-1, 1, 0))
         for z0_, z1_ in ((BANK0, 18.5), (18.5, BANK1)):
             right = 17 if z1_ == 18.5 else BACK
             for z in np.arange(z0_, z1_ - 0.01, 2.0):
@@ -693,7 +695,7 @@ def draw_bank():
         path = [(x0, 0)] + curve + [(x1, 2.0)]
         for a, b in zip(path, path[1:]):
             if math.dist(a, b) > 1e-6:
-                q.quad((*a, z0), (*a, BANK1), (*b, BANK1), (*b, z0), "stone", 0.9)
+                q.quad((*a, z0), (*a, BANK1), (*b, BANK1), (*b, z0), "stone", 0.9, flip=True)
         for z in np.arange(z0 + 0.35, BANK1, 2.95):  # Ribs
             with q.at(0, 0, z):
                 for a, b in zip(path, path[1:]):
@@ -701,9 +703,9 @@ def draw_bank():
                     if math.dist(a, b) < 1e-6:
                         continue
                     i0, i1 = (vec(*v) + unit(c - vec(*v)) * 0.09 for v in (a, b))
-                    q.quad((*i0, 0.17), (*i1, 0.17), (*i1, -0.17), (*i0, -0.17), "stone_trim", shade(0.85), flip=True)
+                    q.quad((*i0, 0.17), (*i1, 0.17), (*i1, -0.17), (*i0, -0.17), "stone_trim", shade(0.85))
                     for d in (-0.17, 0.17):
-                        q.quad((*a, d), (*b, d), (*i1, d), (*i0, d), "stone_trim", 0.85, flip=d > 0)
+                        q.quad((*a, d), (*b, d), (*i1, d), (*i0, d), "stone_trim", 0.85, flip=d < 0)
         for z in np.arange(z0 + 1.8, BANK1, 5.9):
             with q.at(19.3, 3.38, z):
                 hanging_lantern(q)
@@ -721,13 +723,13 @@ def draw_bank():
                 grass(q, 1, r, spot)
     k.both(look)
     put(((FOOT + BROW) / 2, 0, 13.25), -90, lambda q: steps(q, (3.5, DECK, BROW - FOOT), sides=False, back=False, runner=(RED, 1.7)))
-    for i, z in enumerate((24.0, 34.4)):
-        tent(g, f"Tent{i}", (18.4, DECK, z), RED if i else "cloth_cream", "cloth_cream" if i else RED)
-    for n, a, b in (("A", (18.4, SECOND, 18.5), (18.4, 7.4, 21.6)), ("B", (18.4, 7.4, 26.4), (18.4, 7.4, 32.0))):
+    for i, z in enumerate((24.0, 33.2)):
+        tent(g, f"Tent{i}", (TENTS, DECK, z), RED if i else "cloth_cream", "cloth_cream" if i else RED)
+    for n, a, b in (("A", (TENTS, SECOND, 18.5), (TENTS, 7.4, 21.6)), ("B", (TENTS, 7.4, 26.4), (TENTS, 7.4, 30.8))):
         rope_bridge(g, "Rope" + n, a, b)
     k.span(g, "Plank", BACK, 26, DECK - 0.35, DECK, 27.6, 31.0, draw=lambda q, s: deck(q, s, "z"))
     launch("Bank", (BROW, DECK, 29.3), 90, 3.2, 2.6)
-    k.two(g, "Trunks", (20.6, DECK, 20.0), (1.4, 1.1, 1.0), draw=chest_row)
+    k.two(g, "Trunks", (16.0, DECK, 21.4), (1.4, 1.1, 1.0), draw=chest_row)
 
 
 def tent(g, n, p, cloth, other):
@@ -794,7 +796,7 @@ def rope_bridge(g, n, a, b, w=1.5):
         count = round(long / 0.3)
         for i in range(count):
             c0, c1 = line(i / count), line((i + 1) / count)
-            gap = (c1 - c0) * 0.05
+            gap = (c1 - c0) * 0.025
             q.beam(c0 + gap - UP * 0.03, c1 - gap - UP * 0.03, w + float(R.uniform(-0.1, 0.06)), 0.06, "planks", shade(0.7))
         side = unit(np.cross(b - a, UP))
         for s in (-1, 1):
@@ -828,7 +830,7 @@ def floor_with_hole(g, n, y, hole, thick=0.4):
         for (p, r) in (((a, d), (a, c)), ((b, c), (b, d)), ((a, c), (b, c)), ((b, d), (a, d))):  # The edge of the hole
             q.quad((p[0], y - thick, p[1]), (r[0], y - thick, r[1]), (r[0], y, r[1]), (p[0], y, p[1]), "stone_trim", 0.9, flip=True)
         with q.at((TX0 + TX1) / 2, y - thick - 0.06, (TZ0 + TZ1) / 2):
-            band(q, TX1 - TX0, TZ1 - TZ0, 0, thick + 0.04, 0.1)
+            band(q, TX1 - TX0, TZ1 - TZ0, 0, thick + 0.04, 0.1, skip="+y-y")
     k.both(look)
 
 
@@ -847,16 +849,17 @@ def draw_clock_tower():
     floor_with_hole(g, "First", DECK, (20, 20, 12, 12))
     high = SECOND - 0.4 - DECK
     north("1", DECK, SECOND - 0.4, [(19.4, 1.8, 2.8, 1.0), (23.6, 1.8, 2.8, 1.0)], foot=False)
-    south("1", DECK, SECOND - 0.4, [(18.9, 2.2, 2.8, 0)], foot=False)
+    south("1", DECK, SECOND - 0.4, [(19.1, 2.1, 2.8, 0)], foot=False)
     west("1", DECK, SECOND - 0.4, [(13.2, 3.0, 2.8, 0)], foot=False)
     east("1", DECK, SECOND - 0.4, [(12.4, 3.0, 2.8, 0)], foot=False)
     floor_with_hole(g, "Second", SECOND, (21.8, 24.7, 15.6, 17.9))
     north("2", SECOND, TOP - 0.4, [(22.0, 2.4, 2.9, 0), (18.9, 1.5, 3.4, 1.1), (25.0 - 0.1, 1.2, 3.4, 1.1)], foot=False)
-    south("2", SECOND, TOP - 0.4, [(18.4, 1.7, 2.9, 0), (22.4, 2.4, 3.8, 1.1)], foot=False)
+    south("2", SECOND, TOP - 0.4, [(TENTS, 1.7, 2.9, 0), (22.8, 2.4, 3.8, 1.1)], foot=False)
     west("2", SECOND, TOP - 0.4, [(12.2, 2.2, 3.8, 1.1), (15.7, 2.2, 3.8, 1.1)], foot=False)
     east("2", SECOND, TOP - 0.4, [(12.2, 2.2, 3.8, 1.1), (15.7, 2.2, 3.8, 1.1)], foot=False)
     floor_with_hole(g, "Top", TOP, (17.6, 20.0, 10.1, 14.0))
     ramp(g, "FlightA", (22.4, DECK, 16.8), (2.2, SECOND - DECK, 4.6), -90, arches=False)
+    k.span(g, "FlightWall", 24.7, TX1 - 0.6, DECK, SECOND - 0.4, 15.7, 17.9, draw=lambda q, s: q.box(s, "stone", 0.95, skip="-y+y"))  # No gap to get stuck in
     ramp(g, "FlightB", (18.75, SECOND, 13.75), (2.3, TOP - SECOND, 6.5), 0, arches=False, runner=(RED, 1.2))
     k.two(g, "Desk", (24.4, SECOND, 12.2), (1.3, 1.1, 2.0), draw=reading_table)
     k.two(g, "Cargo", (24.2, 0, 16.6), (2.0, 1.4, 1.6), draw=lambda q, s: cargo(q, s, 4))
@@ -886,7 +889,7 @@ def belfry(g):
     k.span(g, "Clock", TX0, TX1, roof, roof + head, TZ0, TZ1)
     c, y = ((TX0 + TX1) / 2, (TZ0 + TZ1) / 2), roof + head
     k.span(g, "ClockRim", TX0 - 0.3, TX1 + 0.3, y, y + 0.9, TZ0 - 0.3, TZ1 + 0.3)
-    k.drum(g, "ClockRoof", (c[0], y + 0.9, c[1]), 4.7, 11.5, 8, 0, 22.5)
+    spire_solid(g, "ClockRoof", (c[0], y + 0.9, c[1]), 4.7 / 1.16, 11.5, 8, 22.5)
     k.span(g, "RailW", TX0, TX0 + 0.35, TOP, TOP + 1, 14.4, 17.6, draw=parapet)
     k.span(g, "RailE", TX1 - 0.35, TX1, TOP, TOP + 1, 10.6, 17.4, draw=parapet)
     k.two(g, "BellChest", (24.6, TOP, 16.8), (1.2, 1.1, 1.0), draw=chest_row)
@@ -899,7 +902,7 @@ def belfry(g):
             quoins(q, w, w, 0.2, head, out=0.06)
             around(q, w, w, lambda wide, i: clock(q))
             for i in range(-3, 4):  # Beams under it
-                q.beam((i * 1.25, -0.06, -w / 2 + 0.7), (i * 1.25, -0.06, w / 2 - 0.7), 0.22, 0.12, "timber", shade(0.8))
+                q.beam((i * 1.25, -0.03, -w / 2 + 0.7), (i * 1.25, -0.03, w / 2 - 0.7), 0.22, 0.12, "timber", shade(0.8))
             for x, z, r in ((0, 0, 0.75), (-2.3, 1.4, 0.45), (2.2, -1.5, 0.4)):
                 with q.at(x, -0.12, z):
                     bell(q, r, r * 1.5)
@@ -958,7 +961,7 @@ def draw_gallery():
         for z in np.arange(9.5, 36.9, 2.75):
             q.quad((26, DECK, z + 2.75), (X, DECK, z + 2.75), (X, DECK, z), (26, DECK, z), "flagstone", shade(0.92))
         q.quad((26, DECK - 0.4, 9.5), (X, DECK - 0.4, 9.5), (X, DECK - 0.4, 37), (26, DECK - 0.4, 37), "planks", 0.75)
-        q.quad((26, DECK - 0.4, 37), (26, DECK, 37), (26, DECK, 9.5), (26, DECK - 0.4, 9.5), "stone_trim", 0.95, flip=True)
+        q.quad((26, DECK - 0.4, 37), (26, DECK, 37), (26, DECK, 9.5), (26, DECK - 0.4, 9.5), "stone_trim", 0.95)
         q.quad((26, DECK - 0.4, 9.5), (26, DECK, 9.5), (X, DECK, 9.5), (X, DECK - 0.4, 9.5), "stone_trim", 0.95)
         bar(q, 25.92, 26.0, DECK - 0.14, DECK, 18.5, 37, "stone_trim", 0.93, 0.02)
         for z in np.arange(10.6, 37, 1.4):
@@ -973,7 +976,7 @@ def draw_gallery():
     for i, (z0, z1) in enumerate(((19.4, 22.6), (24.0, 27.2), (32.4, 35.8))):
         k.span(g, f"Rail{i}", 26, 26.35, DECK, DECK + 1, z0, z1, draw=parapet)
     k.span(g, "RailEnd", 27.6, X, DECK, DECK + 1, 9.5, 9.85, draw=parapet)
-    k.two(g, "Cover", (28.6, DECK, 24.6), (1.3, 1.2, 2.6), draw=lambda q, s: cargo(q, s, 8))
+    k.two(g, "Cover", (29.35, DECK, 24.6), (1.3, 1.2, 2.6), draw=lambda q, s: cargo(q, s, 8))
     launch("Lane", (X, 0, 50.4), -90, 4.2, 4, 0.05)
 
 
@@ -1083,10 +1086,10 @@ def draw_yard():
     k.two(g, "CargoB", (27.8, 0, -0.6), (2.0, 2.0, 2.4), draw=lambda q, s: cargo(q, s, 21))
     k.two(g, "CornerWest", (-21.6, 0, 50.6), (2.4, 1.4, 2.0), draw=lambda q, s: cargo(q, s, 19))
     k.two(g, "HedgeWest", (-22.4, 0, 43.6), (3.6, 2.2, 0.8), draw=lambda q, s: hedge(q, s, 11))
-    for i, (x, z, r, h) in enumerate(((25.6, 6.9, 0.42, 1.05), (19.2, 6.9, 0.38, 0.95), (28.9, 1.4, 0.42, 1.05), (29.2, 42.6, 0.42, 1.05), (28.5, 41.8, 0.36, 0.9), (-23.4, 51.4, 0.4, 1.0), (-28.9, 52.6, 0.42, 1.05), (25.3, 19.3, 0.4, 1.0), (22.3, 35.9, 0.38, 0.95))):
+    for i, (x, z, r, h) in enumerate(((25.6, 6.9, 0.42, 1.05), (19.2, 6.9, 0.38, 0.95), (29.5, 1.6, 0.42, 1.05), (29.5, 42.6, 0.42, 1.05), (29.5, 41.7, 0.36, 0.9), (-23.4, 51.4, 0.4, 1.0), (-29.5, 53.4, 0.42, 1.05), (25.3, 19.3, 0.4, 1.0), (22.3, 35.9, 0.38, 0.95))):
         k.drum(g, f"Barrel{i}", (x, 0, z), r * 0.96, h, 12)
         put((x, 0, z), 0, lambda q: barrel(q, r, h))
-    for i, (x, z, r) in enumerate(((18.6, 7.4, 0.36), (29.1, 40.9, 0.4), (-24.1, 50.7, 0.38), (-28.1, 52.9, 0.34), (25.4, 20.2, 0.38), (28.7, 7.5, 0.36))):
+    for i, (x, z, r) in enumerate(((18.6, 7.4, 0.36), (28.6, 42.4, 0.4), (-24.1, 50.7, 0.38), (-28.5, 53.5, 0.34), (25.4, 20.2, 0.38), (28.7, 7.5, 0.36))):
         k.hull(g, f"Sack{i}", [(x + math.sin(t) * r * wide, y * r * 2.3, z + math.cos(t) * r * wide) for t in np.arange(8) * math.pi / 4 for y, wide in ((0, 0.8), (0.16, 1), (0.42, 0.97), (0.8, 0.3), (0.98, 0.3))])
         put((x, 0, z), float(i * 40), lambda q: sack(q, r, r * 2.3))
     for i, (x, z, ry) in enumerate(((13.2, 52.4, 0), (-13.2, 52.4, 0), (-16.0, 34.9, 90))):
@@ -1106,7 +1109,7 @@ def draw_yard():
 def places():
     """Where players start, and what the modes need."""
     home = [(-9.5, 0, 48.0), (9.5, 0, 48.0), (0, DECK, 48.0), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-12.5, DECK, 46.0)]
-    spawns = [(0, 0, 51.6), (-19.4, 0, 47.6), (20.0, 0, 48.6), (-22, 0, 31.2), (23.8, 0, 24.0), (28.4, DECK, 33.6), (21.6, 0, 12.4), (-22, 0, 13.4)]
+    spawns = [(3.2, 0, 51.8), (-19.4, 0, 47.6), (20.0, 0, 48.6), (-22, 0, 31.2), (23.8, 0, 24.0), (28.4, DECK, 33.6), (21.6, 0, 12.4), (-22, 0, 13.4)]
     hills = [(0, 0, 0), (-22, 0, 20.4), (22, 0, -20.4), (22.0, DECK, 13.0), (-22.0, DECK, -13.0)]
     return {"start": (0, 0, 24), "spawns": spawns, "home": home, "hills": hills, "flag": (0, 0, HOOP[2])}
 

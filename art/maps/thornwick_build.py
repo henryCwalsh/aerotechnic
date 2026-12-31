@@ -62,7 +62,7 @@ class Sandstone(Model):
         super().face(points, mat, color, **more)
 
 
-m = Sandstone((30.0, 27.0))
+m = Sandstone((36.0, 19.2))  # Two parts across and six along, so that what is behind you is not drawn
 k = Yard("Thornwick", m, BLUE_SWAP)
 
 
@@ -264,7 +264,7 @@ def wall_top(q, w):
 
 
 # No deeper than a player is wide, so that nobody gets behind the line of the wall.
-NICHES, NICHE_W, NICHE_H, NICHE_D = (19.6, 23.4, 27.2), 1.7, 3.5, 0.4
+NICHES, NICHE_W, NICHE_H, NICHE_D = (19.6, 23.4, 27.2), 1.7, 3.5, 0.36
 
 
 def niche(q, spring, curve):
@@ -279,13 +279,19 @@ def niche(q, spring, curve):
     molding(q, path, gothic(w + 0.4, NICHE_H + 0.27, steps=5), 0.10, "stone_trim", vary=0.14)
 
 
+def spire_solid(group, name, p, r, h, sides, start):
+    """The solid of spire(): it flares out at the foot."""
+    k.drum(group, name + "Foot", p, r * 1.16, h * 0.13, sides, r * 0.86, start)
+    k.drum(group, name, (p[0], p[1] + h * 0.13, p[2]), r * 0.86, h * 0.87, sides, 0, start)
+
+
 def corner_tower(g, n, s):
     """A round stair tower in each corner of the yard."""
     c = (s * (X + 0.7), 0, Z + 0.7)
     r, h, sides = 2.3, 18.5, 12
     k.drum(g, f"Tower{n}", c, r, h, sides)
     k.drum(g, f"TowerTop{n}", (c[0], h, c[2]), r + 0.25, 1.1, sides)
-    k.drum(g, f"TowerRoof{n}", (c[0], h + 1.1, c[2]), r * 1.12, 8.5, sides, 0)
+    spire_solid(g, f"TowerRoof{n}", (c[0], h + 1.1, c[2]), r + 0.15, 8.5, sides, 0)
 
     def look(q):
         q.lathe([(r + 0.09, 0), (r + 0.09, 0.4), (r, 0.5), (r, h)], "stone", 1.0, sides, False, caps=False)
@@ -390,6 +396,10 @@ def tower_body(q, size):
     quoins(q, w, d, 0.6, h, out=0.06)
 
     def side(wide, i):
+        if i == 0:  # Behind the wall of the yard, where nobody comes
+            with q.at(0, 15.2, 0):
+                window(q, 1.25, 3.9, "window_dark")
+            return
         with q.at(0, 0.6, 0):
             blind_arch(q, 1.3, 3.9)
         for y, tall, glass in ((5.9, 3.7, "window_warm" if i % 2 else "window_dark"), (10.9, 3.1, "window_dark" if i % 2 else "window_warm"), (15.2, 3.9, "window_dark")):
@@ -403,7 +413,7 @@ def gate_tower(g, n, s):
     p = (s * TOWER_X, 0, TOWER_Z)
     k.two(g, "Gate" + n, p, (TOWER_W, TOWER_H, TOWER_W), draw=lambda q, size: tower_body(q, size))
     k.two(g, "GateTop" + n, (p[0], TOWER_H, p[2]), (TOWER_W + 0.5, 1.0, TOWER_W + 0.5))
-    k.drum(g, "GateSpire" + n, (p[0], TOWER_H + 1, p[2]), TOWER_W * 0.5 * 1.16 * 1.05, 13, 8, 0, 22.5)
+    spire_solid(g, "GateSpire" + n, (p[0], TOWER_H + 1, p[2]), TOWER_W * 0.5 * 1.05, 13, 8, 22.5)
 
     def top(q):
         w = TOWER_W + 0.5

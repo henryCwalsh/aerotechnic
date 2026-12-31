@@ -38,12 +38,14 @@ def circle(r, x=0.0, y=0.0, n=16, start=0.0):
 def molding(m, inner, outer, depth, mat, color=1.0, closed=False, soft=0.35, base=0.0, vary=0.0):
     """A frame between two outlines, soft at its inner edge. Nothing at its back."""
     profile = [(0.0, base), (0.0, base + depth * 0.5), (soft, base + depth), (1.0, base + depth), (1.0, base)]
+    if m.origin[1] > 5:  # One slope instead of two, where nobody stands close
+        del profile[1]
     rows = [[(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z) for t, z in profile] for a, b in zip(inner, outer)]
     if closed:
         rows.append(rows[0])
     for one, two in zip(rows, rows[1:]):
         c = np.multiply(color, 1.0 - vary * R.random())
-        for k in range(4):
+        for k in range(len(profile) - 1):
             m.face([one[k], one[k + 1], two[k + 1], two[k]], mat, c)
 
 
@@ -94,7 +96,7 @@ STAINED = ["cloth_red", "copper", "gold", "cloth_blue", "cloth_red"]
 
 def window(m, w, h, glass="window_warm", lights=2, depth=0.09, sill=True, mat="stone_trim", color=1.0, border=0.17):
     """A pointed window with stone tracery and leaded panes, on a wall."""
-    steps = 6
+    steps = 5
     inner, outer = gothic(w, h, steps=steps), gothic(w + 2 * border, h + border * 1.35, steps=steps)
     sheet(m, inner, glass, shade(0.3, 0.7), FLUSH)
     molding(m, inner, outer, depth, mat, color, vary=0.12)
@@ -137,7 +139,7 @@ def window(m, w, h, glass="window_warm", lights=2, depth=0.09, sill=True, mat="s
 
 def blind_arch(m, w, h, fill="stone_dark", depth=0.09, border=0.16, columns=True, mat="stone_trim"):
     """An arch of a cloister that has been walled up, with a slim column on each side."""
-    steps = 6
+    steps = 5
     spring = h - 0.866 * w
     inner, outer = gothic(w, h, steps=steps), gothic(w + 2 * border, h + border * 1.35, steps=steps)
     if fill:
@@ -199,7 +201,7 @@ def rose(m, r, glass="window_warm", mat="stone_trim", petals=12, depth=0.1):
 
 # --- Roofs ---
 
-def tiled(m, tl, tr, br, bl, mat="slate", color=1.0, row=0.24, lift=0.022, piece=2.4, u0=0.0):
+def tiled(m, tl, tr, br, bl, mat="slate", color=1.0, row=0.27, lift=0.022, piece=2.4, u0=0.0):
     """Rows of tiles that really lie on each other. Corners from the ridge down, seen from
     outside. The upper edge of every row is the solid face."""
     tl, tr, br, bl = (np.asarray(p, float) for p in (tl, tr, br, bl))
@@ -222,7 +224,7 @@ def tiled(m, tl, tr, br, bl, mat="slate", color=1.0, row=0.24, lift=0.022, piece
             m.face([d, c, c + n * lift, d + n * lift], mat, np.multiply(tone, 0.6), uvs=[(u(d), v1), (u(c), v1), (u(c), v1 - 0.01), (u(d), v1 - 0.01)])
 
 
-def ridge(m, a, b, mat="clay", r=0.09, step=0.42):
+def ridge(m, a, b, mat="clay", r=0.09, step=0.6):
     """Half-round tiles along the top of a roof."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     n = max(1, round(float(np.linalg.norm(b - a)) / step))
@@ -581,7 +583,7 @@ def flame(m, h=0.11):
 
 
 def candle(m, h=0.22, r=0.03):
-    m.lathe([(r * 1.5, 0), (r * 1.15, h * 0.06), (r, h * 0.12), (r, h * 0.96), (r * 0.6, h)], "cloth_cream", 1.0, 7)
+    m.lathe([(r * 1.5, 0), (r * 1.15, h * 0.06), (r, h * 0.12), (r, h * 0.96), (r * 0.6, h)], "cloth_cream", 1.0, 6)
     with m.at(0, h, 0):
         flame(m)
 
@@ -961,7 +963,7 @@ def hedge(m, size, seed=0):
     m.box(size, "leaves", 0.8, 0.05, skip="-y")
 
     def side(wide, i, high=h):
-        for _ in range(int(wide * high * 45)):
+        for _ in range(int(wide * high * 32)):
             leaf(m, vec(float(r.uniform(-wide / 2, wide / 2)), float(r.uniform(0.05, high)), 0.01), float(r.uniform(0.07, 0.13)), r)
         for _ in range(int(wide * high * 2)):  # Roses
             with m.at(float(r.uniform(-wide / 2, wide / 2)), float(r.uniform(0.3, high)), 0.03, basis=turn((1, 0, 0), 80)):
