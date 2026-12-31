@@ -1,6 +1,7 @@
 shader_type spatial;
 // One plain surface: the sleeve, the strap and the moulded pads.
 #include "arm_surface.gdshaderinc"
+#include "player_rim.gdshaderinc"
 
 uniform vec3 color : source_color = vec3(0.2);
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -25,4 +26,5 @@ void fragment() {
 	ROUGHNESS = clamp(roughness + (broad - 0.5) * 0.25, 0.1, 1.0);
 	SPECULAR = 0.35;
 	NORMAL = bumped(NORMAL, VERTEX, height(place, blend), height(place + dFdx(place), blend), height(place + dFdy(place), blend));
+	EMISSION = player_light(ALBEDO, NORMAL, VIEW, VERTEX);
 }

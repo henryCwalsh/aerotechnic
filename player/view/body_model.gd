@@ -78,12 +78,18 @@ func _init() -> void:
 ## The arms that go with this body get sleeves in its colour.
 func wear(arms: Node) -> void:
 	_sleeve = _own_material(arms, &"arm_sleeve")
+	if _sleeve:
+		_sleeve.set_shader_parameter(&"rim_strength", _cloth.get_shader_parameter(&"rim_strength"))
+		_sleeve.set_shader_parameter(&"least_light", _cloth.get_shader_parameter(&"least_light"))
 
 
 ## flash goes from 0 to 1 and turns everything white.
 func paint(color: Color, flash: float) -> void:
 	_plate.set_shader_parameter(&"finish_color", color.lerp(Color.WHITE, flash))
 	_cloth.set_shader_parameter(&"finish_color", (color * 0.42).lerp(Color.WHITE, flash))
+	for material: ShaderMaterial in [_plate, _cloth, _sleeve]:
+		if material:
+			material.set_shader_parameter(&"rim_color", color.lerp(Color.WHITE, 0.35))
 	if _sleeve:
 		_sleeve.set_shader_parameter(&"color", (color * 0.42).lerp(Color.WHITE, flash))
 

@@ -84,6 +84,7 @@ func _reload_tuning() -> void:
 			_saved("rifle"), _saved("sword"), _saved("sword_movement"), _saved("gun_movement"),
 			_saved("bow"), _saved("launcher"))
 	(player.get_node(^"PlayerView") as PlayerView).tuning = _saved("view")
+	CameraFeel.tuning = _saved("camera")
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))
 	player.weapons.shotgun_tuning = _saved("shotgun")

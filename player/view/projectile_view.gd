@@ -128,6 +128,7 @@ func _play(sound: AudioStream, at: Vector3, volume: float) -> void:
 	player.stream = sound
 	player.volume_db = volume
 	player.unit_size = 12.0
+	player.bus = Sounds.EFFECTS
 	player.top_level = true
 	add_child(player)
 	player.global_position = at

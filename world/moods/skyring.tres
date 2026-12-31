@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MapMood" format=3]
+
+[ext_resource type="Script" path="res://world/atmosphere/map_mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+exposure = 1.1
+zenith = Color(0.1, 0.27, 0.56, 1)
+horizon = Color(0.66, 0.79, 0.92, 1)
+below = Color(0.48, 0.51, 0.55, 1)
+haze = 0.24
+clouds = 0.18
+cloud_color = Color(1.0, 1.0, 1.0, 1)
+cloud_sea = true
+sun_glow_strength = 0.4
+sun_side = 82.0
+sun_height = 48.0
+sun_color = Color(1.0, 0.985, 0.95, 1)
+sun_energy = 2.15
+sky_light = 0.86
+saturation = 0.92
+fog = 0.1
+fog_color = Color(0.66, 0.78, 0.92, 1)
+lamp_color = Color(0.92, 0.96, 1.0, 1)
+lamp_energy = 4.0
+shadow_tint = Color(0.46, 0.5, 0.56, 1)
+bright_tint = Color(0.5, 0.5, 0.5, 1)
+ambience = &"high_wind"
+ambience_volume = -18.0

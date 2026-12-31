@@ -6,7 +6,9 @@ extends StaticBody3D
 
 enum Kind { BOX, RAMP }
 
-const GRID: Shader = preload("res://world/graybox_grid.gdshader")
+## Render layer of the blocks, next to the normal one. The lamps skip it,
+## because their light on the map is worked out ahead of time.
+const LAYER: int = 1 << 9
 
 @export var kind: Kind = Kind.BOX:
 	set(value):
@@ -28,6 +30,7 @@ var _collider: CollisionShape3D
 
 func _ready() -> void:
 	_mesh = MeshInstance3D.new()
+	_mesh.layers = GrayboxBlock.LAYER
 	_collider = CollisionShape3D.new()
 	add_child(_mesh)
 	add_child(_collider)
@@ -62,7 +65,4 @@ func _rebuild() -> void:
 			Vector3(x, 0, -z), Vector3(-x, size.y, -z), Vector3(x, size.y, -z)])
 		_collider.shape = shape
 		_collider.position = Vector3.ZERO
-	var material := ShaderMaterial.new()
-	material.shader = GRID
-	material.set_shader_parameter(&"base_color", color)
-	_mesh.material_override = material
+	_mesh.material_override = Surfaces.material(color, size if kind == Kind.BOX else Vector3.ZERO)

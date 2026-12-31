@@ -71,6 +71,8 @@ func _ready() -> void:
 	_wind.stream = preload("res://audio/wind.wav")
 	_wind.pitch_scale = 1.4
 	_wind.volume_db = -6.0
+	_wind.bus = Sounds.EFFECTS
+	_thud.bus = Sounds.EFFECTS
 	add_child(_wind)
 	_thud.stream = preload("res://audio/kill.wav")
 	_thud.pitch_scale = 0.8

@@ -19,6 +19,7 @@ var _beaten_by: String = ""
 var _beaten_left: float = 0.0
 var _news: String = ""
 var _news_left: float = 0.0
+var _seconds_before: int = 0
 
 
 func _ready() -> void:
@@ -28,13 +29,22 @@ func _ready() -> void:
 			_beaten_left = BEATEN_TIME)
 	Net.news.connect(func(text: String) -> void:
 		_news = text
+		WorldSounds.tell(&"news", -12.0, 1.0, Sounds.INTERFACE)
 		_news_left = NEWS_TIME)
 
 
 func _process(delta: float) -> void:
 	_beaten_left -= delta
 	_news_left -= delta
+	_ring_last_minute()
 	queue_redraw()
+
+
+func _ring_last_minute() -> void:
+	var left := Net.match_.rules.seconds_left if Net.is_online() and Net.match_.running and not Net.match_.rules.over else 0
+	if _seconds_before > 60 and left == 60:
+		WorldSounds.tell(&"last_minute", -10.0, 1.0, Sounds.INTERFACE)
+	_seconds_before = left
 
 
 func _draw() -> void:
