@@ -68,7 +68,7 @@ const DAMAGE_DEALT: int = 40
 
 ## What others need to draw a player, as [component data, variables].
 const SHOWN: Array[Array] = [
-	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"lean", &"look_yaw",
+	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"look_yaw",
 		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
 	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
 		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"pen_tick", &"flip_tick", &"carry_ticks"]],
@@ -106,7 +106,7 @@ var _build_due: bool = false
 ## Players whose build the others have not heard yet.
 var _untold: Array[int] = []
 var _clients: Dictionary[int, ClientInput] = {}
-var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, lean, yaw]}.
+var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, yaw]}.
 var _fallen: Array[int] = []  # Died this tick.
 var _acting: int = 0
 var _outbox: Array = []
@@ -434,8 +434,7 @@ func _host_tick() -> void:
 		var player := players[id]
 		if player.health.is_alive() and player.global_position.y < FALL_LIMIT:
 			player.health.apply_damage(10000.0)
-		_past[id][tick] = [player.motor.data.position, player.motor.data.body_height, player.motor.lean_offset(),
-				player.motor.data.look_yaw]
+		_past[id][tick] = [player.motor.data.position, player.motor.data.body_height, player.motor.data.look_yaw]
 		_past[id].erase(tick - MOST_REWIND - 2)
 	_bring_back()
 	_send_snapshots()
@@ -489,7 +488,6 @@ func _run_client(id: int, client: ClientInput) -> void:
 	var before := player.global_position
 	var recoil := player.weapons.data.recoil
 	var aim := player.weapons.data.aim
-	var lean := player.motor.data.lean
 	# By the clock, not per tick: after this computer froze, everybody's commands
 	# from that time are still waiting. A little extra lets a backlog drain.
 	var now := Time.get_ticks_usec()
@@ -525,7 +523,6 @@ func _run_client(id: int, client: ClientInput) -> void:
 	player.previous_position = before
 	player.previous_recoil = recoil
 	player.previous_aim = aim
-	player.previous_lean = lean
 	if before.distance_to(player.global_position) > 8.0:
 		player.previous_position = player.global_position
 
@@ -543,14 +540,14 @@ func _rewind(shooter: int, view_tick: float) -> void:
 			a = b
 		if not a.is_empty():
 			players[id].motor.place_now((a[0] as Vector3).lerp(b[0], at - early), a[1],
-					(a[2] as Vector3).lerp(b[2], at - early), lerp_angle(a[3], b[3], at - early))
+					lerp_angle(a[2], b[2], at - early))
 
 
 func _undo_rewind(shooter: int) -> void:
 	for id: int in players:
 		if id != shooter:
 			var data := players[id].motor.data
-			players[id].motor.place_now(data.position, data.body_height, players[id].motor.lean_offset(), data.look_yaw)
+			players[id].motor.place_now(data.position, data.body_height, data.look_yaw)
 
 
 func _on_died(id: int) -> void:
@@ -867,7 +864,6 @@ func _show(id: int, a: Array, b: Array, share: float) -> void:
 	for one: ProjectileData in player.weapons.data.projectiles:
 		old_projectiles[one.id] = one.position
 	player.previous_aim = player.weapons.data.aim
-	player.previous_lean = player.motor.data.lean
 	var i := 2
 	for part: Array in SHOWN:
 		var data: Object = player.get(part[0]).data
@@ -883,7 +879,7 @@ func _show(id: int, a: Array, b: Array, share: float) -> void:
 	var at := from.lerp(to, share) if from.distance_to(to) < 8.0 else from
 	player.previous_position = player.global_position if player.global_position.distance_to(at) < 8.0 else at
 	player.motor.data.position = at
-	player.motor.place_now(at, player.motor.data.body_height, player.motor.lean_offset(), player.motor.data.look_yaw)
+	player.motor.place_now(at, player.motor.data.body_height, player.motor.data.look_yaw)
 	player.health.follow(a[1])
 	player.collision_layer = 2 if player.health.is_alive() else 0
 

@@ -11,8 +11,6 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"block": InputCommand.Action.BLOCK,
 	&"dash": InputCommand.Action.DASH,
 	&"grapple": InputCommand.Action.GRAPPLE,
-	&"lean_left": InputCommand.Action.LEAN_LEFT,
-	&"lean_right": InputCommand.Action.LEAN_RIGHT,
 	&"heal": InputCommand.Action.HEAL,
 }
 const WHEEL_ACTIONS: int = InputCommand.Action.NEXT_KIT | InputCommand.Action.LAST_KIT
@@ -31,8 +29,6 @@ const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"block": InputCommand.Action.BLOCK,
 	&"avatar_stab": InputCommand.Action.STAB,
 	&"avatar_speed_shot": InputCommand.Action.HEAL,
-	&"avatar_lean_left": InputCommand.Action.LEAN_LEFT,
-	&"avatar_lean_right": InputCommand.Action.LEAN_RIGHT,
 	&"avatar_next_weapon": InputCommand.Action.NEXT_KIT,
 	&"avatar_last_weapon": InputCommand.Action.LAST_KIT,
 	&"avatar_swap": InputCommand.Action.SWAP_KIT,
@@ -70,9 +66,6 @@ func _ready() -> void:
 	back.button_index = MOUSE_BUTTON_XBUTTON1
 	_add_action(&"satchel", back)
 	_add_action(&"swap_kit_satchel", _key(KEY_F))
-	# Only the rifle leans, and only in classes without a move on Q and E.
-	_add_action(&"lean_left", _key(KEY_Q))
-	_add_action(&"lean_right", _key(KEY_E))
 	_add_action(&"heal", _key(KEY_G))
 	AvatarKeys.set_up()
 
@@ -85,9 +78,6 @@ func use_keys_of(mobility: MobilityClass) -> void:
 	bindings = BINDINGS.duplicate()
 	if mobility.kits.size() > 1:
 		bindings[&"swap_kit_satchel"] = InputCommand.Action.SWAP_KIT
-	if mobility.moves not in [MobilityClass.Moves.BY_WEAPON, MobilityClass.Moves.GUN]:
-		bindings.erase(&"lean_left")  # These have a move on the same keys.
-		bindings.erase(&"lean_right")
 	if mobility.satchels:
 		bindings.merge(SATCHEL_BINDINGS, true)
 

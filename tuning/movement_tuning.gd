@@ -106,13 +106,6 @@ extends Resource
 @export var mantle_speed: float = 7.0
 @export var mantle_min_exit_speed: float = 5.0
 
-@export_group("Lean")
-## How far the eyes move to the side and down. The feet stay where they are.
-@export var lean_distance: float = 0.38
-@export var lean_drop: float = 0.05
-@export var lean_time: float = 0.16
-@export_range(0.0, 1.0) var lean_speed_multiplier: float = 0.6
-
 @export_group("Body and ground")
 @export var stand_height: float = 1.8
 @export var crouch_height: float = 1.0

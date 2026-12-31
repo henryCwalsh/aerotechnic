@@ -1,17 +1,15 @@
 extends GameTest
-## Checks aiming down the sight, leaning, recoil and how the rifle answers clicks.
-## Groups: aimdown lean leanhits settle clicks aimbalance
+## Checks aiming down the sight, recoil and how the rifle answers clicks.
+## Groups: aimdown settle clicks aimbalance
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
 const RELOAD: int = InputCommand.Action.RELOAD
 const SWAP: int = InputCommand.Action.SWAP_KIT
-const LEFT: int = InputCommand.Action.LEAN_LEFT
-const RIGHT: int = InputCommand.Action.LEAN_RIGHT
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"aimdown": _aim_down, "lean": _lean, "leanhits": _lean_hits, "settle": _settle,
+	return {"aimdown": _aim_down, "settle": _settle,
 		"clicks": _clicks, "aimbalance": _aim_balance}
 
 
@@ -43,42 +41,11 @@ func _aim_down() -> void:
 	_check("the sword blocks with the same button", _data().aim == 0.0 and _data().blocking, _data().aim)
 	_player.set_class(load("res://classes/new_class.tres"))
 	_steps(60, NONE)
-	_steps(30, NONE, AIM | RIGHT)
-	_check("the shotgun does not lean, or aim before its push shot", _data().aim == 0.0 and _move().lean == 0.0, _data().aim)
-
-
-func _lean() -> void:
-	await _range(20.0)
-	var upright := _player.motor.eye_position()
-	_steps(12, NONE, RIGHT)
-	var moved := _player.motor.eye_position() - upright
-	_check("leans to the right", absf(moved.x - 0.38) < 0.01 and moved.y < 0.0 and _player.global_position.x == 0.0, moved)
-	_step(NONE, RIGHT | FIRE)
-	_check("bullets start at the eyes", _shots[-1].from.is_equal_approx(_player.motor.eye_position()), _shots[-1].from)
-	_steps(24, NONE, LEFT)
-	_check("leans to the left", _player.motor.eye_position().x < upright.x - 0.37, _player.motor.eye_position().x)
-	_steps(12, NONE, LEFT | RIGHT)
-	_check("both keys stand straight", _move().lean == 0.0, _move().lean)
-	_steps(30, FORWARD, RIGHT)
-	_check("walks slower while leaning", absf(_speed() - 4.8) < 0.1, "%.1f m/s" % _speed())
-	_step(NONE, RIGHT | JUMP)
-	_steps(14, NONE, RIGHT)
-	_check("straightens up in the air", _move().lean == 0.0 and not _move().grounded, _move().lean)
-
-	# A wall close by. The eyes must stay out of it, wherever you turn.
-	await _new_world([_box(Vector3(0, -1, 0), Vector3(90, 1, 90)), _box(Vector3(1.0, 0, 0), Vector3(1, 4, 8))], Vector3(0.05, 0.02, 0))
-	var closest := 9.0
-	for i: int in 240:
-		_step(NONE, RIGHT, i * 0.05)
-		if i > 12:
-			closest = minf(closest, 0.5 - _player.motor.eye_position().x)
-	_check("never puts the eyes in a wall", closest > 0.13 and closest < 0.2, "%.2f m away" % closest)
-	for share: float in [0.0, 0.2, 0.5, 0.9, 1.0]:
-		if absf(MovementMotor.eased_lean(MovementMotor.lean_for(share)) - share) > 0.001:
-			_check("lean_for undoes eased_lean", false, share)
+	_steps(30, NONE, AIM)
+	_check("the shotgun does not aim before its push shot", _data().aim == 0.0, _data().aim)
 
 	await _range(60.0)
-	_steps(5, NONE, RIGHT | AIM)
+	_steps(5, NONE, AIM)
 	var move := _player.motor.data.copy()
 	var weapon := _data().copy()
 	var tick := _player.current_tick
@@ -88,33 +55,10 @@ func _lean() -> void:
 		_player.weapons.data = weapon.copy()
 		_player.current_tick = tick
 		_shots.clear()
-		_steps(30, FORWARD, RIGHT | AIM | FIRE)
-		_steps(20, NONE, LEFT | FIRE)
+		_steps(30, FORWARD, AIM | FIRE)
+		_steps(20, NONE, FIRE)
 		ends.append(_shots.map(func(shot: ShotResult) -> Vector3: return shot.to))
 	_check("replay from saved state matches", ends[0].size() > 5 and ends[0] == ends[1], ends[0].size())
-
-
-## A leaning player's head is outside their capsule and must still be hit.
-func _lean_hits() -> void:
-	await _range(8.0)
-	_player.motor.teleport(Vector3(0, 0.02, 0))
-	await physics_frame
-	await physics_frame
-	_steps(20, NONE)
-	var head := Vector3(0.38, 1.59, 0)
-	_check("nothing beside a player who stands straight", _shoot_at(head + Vector3(0.12, 0, 0)).damage == 0.0, "")
-	_steps(12, NONE, RIGHT)
-	var hit := _shoot_at(head + Vector3(0.12, 0, 0))
-	_check("the leaning head can be hit", hit.headshot and hit.damage == 1.0, hit.damage)
-	hit = _shoot_at(Vector3(0.44, 1.22, 0))
-	_check("the shoulder counts as the body", hit.damage > 0.0 and not hit.headshot, hit.damage)
-	hit = _shoot_at(Vector3(0, 1.62, 0))
-	_check("no headshot where the head was", not hit.headshot, hit.damage)
-	_check("not hit past the head", _shoot_at(head + Vector3(0.25, 0, 0)).damage == 0.0, "")
-	_world.add_child(_box(Vector3(0.0, 0, -4), Vector3(4, 4, 0.3)))
-	await physics_frame
-	await physics_frame
-	_check("walls still protect", _shoot_at(head).damage == 0.0, "")
 
 
 func _settle() -> void:
@@ -200,17 +144,5 @@ func _data() -> WeaponData:
 	return _player.weapons.data
 
 
-func _move() -> MoveData:
-	return _player.motor.data
-
-
 func _spread() -> float:
 	return _player.weapons.rifle.spread(_data(), _player.motor)
-
-
-## One bullet from the dummy, 8 m in front of the player.
-func _shoot_at(target: Vector3) -> ShotResult:
-	_player.health.current = 5.0
-	var from := Vector3(target.x, target.y, -7.0)
-	return Hitscan.fire(_dummy(), from, (target - from).normalized(), 50.0,
-			func(_distance: float) -> float: return 0.5, 0, 1.0, 2.0)

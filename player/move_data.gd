@@ -22,9 +22,7 @@ var body_height: float = 1.8
 ## Multiplies run and crouch speed. Lowered while blocking.
 var speed_scale: float = 1.0
 
-## -1 is all the way to the left, 1 to the right.
-var lean: float = 0.0
-## Look yaw last tick. Leaning goes to the side of it.
+## Look yaw last tick.
 var look_yaw: float = 0.0
 
 var coyote_ticks: int = 0
@@ -61,7 +59,6 @@ func copy() -> MoveData:
 	other.on_curve = on_curve
 	other.body_height = body_height
 	other.speed_scale = speed_scale
-	other.lean = lean
 	other.look_yaw = look_yaw
 	other.coyote_ticks = coyote_ticks
 	other.jump_buffer_ticks = jump_buffer_ticks

@@ -162,7 +162,7 @@ func describe() -> Dictionary:
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0,
 				"moves": fingerprint(player), "stowed": player.weapons.ammo_of(WeaponHolder.Kit.GUN),
-				"aim": player.weapons.data.aim, "lean": player.motor.data.lean, "pen_tick": player.weapons.data.pen_tick}
+				"aim": player.weapons.data.aim, "pen_tick": player.weapons.data.pen_tick}
 	var core: Object = game.rules.core
 	return {"core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "numbers": numbers, "final": game.local.get_node(^"../KillCamera").is_playing(), "seen": seen,

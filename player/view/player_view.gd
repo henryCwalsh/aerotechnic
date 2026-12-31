@@ -42,12 +42,10 @@ func _process(delta: float) -> void:
 
 	var fraction := Engine.get_physics_interpolation_fraction()
 	aim = smoothstep(0.0, 1.0, lerpf(_player.previous_aim, _player.weapons.data.aim, fraction))
-	var lean := lerpf(_player.previous_lean, motor.data.lean, fraction)
 	var feet := _player.previous_position.lerp(_player.global_position, fraction)
 	_follow_height(motor.data.body_height - motor.tuning.eye_offset_from_top, delta)
 	_player.view_error *= exp(-12.0 * delta)
-	global_position = feet + Vector3.UP * (_height + _weapon.motion.dip * 1.2) + _player.view_error \
-			+ motor.lean_offset_at(lean, _player.input.yaw)
+	global_position = feet + Vector3.UP * (_height + _weapon.motion.dip * 1.2) + _player.view_error
 
 	# Look angles come straight from the mouse, so aiming has no added delay.
 	# Recoil is part of the simulation: shots go exactly where the camera points.
@@ -57,8 +55,7 @@ func _process(delta: float) -> void:
 	_follow_turn(delta)
 	_lean = lerpf(_lean, _roll(), blend)
 	var cut := 0.0 if is_remote else deg_to_rad(tuning.slash_tilt_degrees) * _sword.tilt
-	var tip := -deg_to_rad(tuning.lean_roll_degrees) * MovementMotor.eased_lean(lean)
-	rotation = Vector3(pitch, _player.input.yaw + recoil.x, _lean + cut + tip)
+	rotation = Vector3(pitch, _player.input.yaw + recoil.x, _lean + cut)
 
 	var speed := MovementMotor.flatten(motor.data.velocity).length()
 	var fast := clampf(inverse_lerp(tuning.run_speed_reference, tuning.fast_speed_reference, speed), 0.0, 1.0)

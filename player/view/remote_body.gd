@@ -109,8 +109,7 @@ func _process(delta: float) -> void:
 	_body.climbing = state == MovementMotor.StateId.WALL_CLIMB
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
-			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch,
-			MovementMotor.eased_lean(lerpf(_player.previous_lean, move.lean, share)))
+			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch)
 	_body.show_upper_arms(_arms.is_visible_in_tree())
 	var joints := _body.joints()
 	_arms.shoulders = [joints[2] - _arms.global_position, joints[3] - _arms.global_position]

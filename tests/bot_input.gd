@@ -38,7 +38,7 @@ func sample(tick: int) -> InputCommand:
 			orders.hold = 0
 			for button: int in [InputCommand.Action.JUMP, InputCommand.Action.CROUCH, InputCommand.Action.DASH,
 					InputCommand.Action.FIRE, InputCommand.Action.GRAPPLE, InputCommand.Action.BLOCK,
-					InputCommand.Action.SATCHEL, InputCommand.Action.LEAN_LEFT, InputCommand.Action.LEAN_RIGHT,
+					InputCommand.Action.SATCHEL,
 					InputCommand.Action.HEAL]:
 				orders.hold |= button if _random.randf() < 0.25 else 0
 			if orders.get("free", false):

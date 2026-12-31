@@ -16,9 +16,6 @@ const WAIST_ABOVE_HIPS: float = 0.07
 const HIP: Vector3 = Vector3(0.104, -0.01, 0.0)
 const SHOULDER: Vector3 = Vector3(0.203, 0.385, 0.0)
 const STRIDE: float = 2.5
-## How far a full lean takes the neck to the side, and how much the chest tips.
-const LEAN_REACH: float = 0.31
-const LEAN_ANGLE: float = deg_to_rad(27.0)
 const STAND_HEIGHT: float = 1.8
 const CROUCH_HEIGHT: float = 1.0
 
@@ -55,7 +52,6 @@ var _dip_speed: float = 0.0
 ## Jolts back when hit.
 var _jolt: float = 0.0
 var _time: float = 0.0
-var _lean: float = 0.0
 var _pace: Vector3 = Vector3.ZERO  # Smoothed.
 var _cloth: ShaderMaterial
 var _plate: ShaderMaterial
@@ -93,10 +89,8 @@ func paint(color: Color, flash: float) -> void:
 
 
 ## Moves the legs, torso and head. pace is the speed over the ground, seen from
-## the body, so forward is -Z. lean goes from -1, left, to 1.
-func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, sliding: bool, pitch: float,
-		lean: float = 0.0) -> void:
-	_lean = lean
+## the body, so forward is -Z.
+func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, sliding: bool, pitch: float) -> void:
 	_time += delta
 	if on_foot and _rise < -2.0 and rise > _rise + 2.0:
 		_dip_speed -= clampf(-_rise * 0.16, 0.0, 1.7)
@@ -193,11 +187,11 @@ func _pose(pitch: float) -> void:
 	bend += deg_to_rad(11.0) * _in_air * clampf(-_pace.z / 8.0, -0.8, 1.6) * (1.0 - _sliding)
 	bend += -deg_to_rad(34.0) * _dash.z - deg_to_rad(14.0) * _jolt - 1.6 * _dip
 	bend += deg_to_rad(62.0) * _glide + deg_to_rad(20.0) * _pound - deg_to_rad(6.0) * _climb
-	var sideways := -deg_to_rad(6.0) * _walking * clampf(_pace.x / 6.0, -1.0, 1.0) - LEAN_ANGLE * _lean
+	var sideways := -deg_to_rad(6.0) * _walking * clampf(_pace.x / 6.0, -1.0, 1.0)
 	sideways += deg_to_rad(17.0) * _wall - deg_to_rad(26.0) * _dash.x
 	var twist := 0.10 * sin(_stride * TAU) * _walking
 	var chest := Basis.from_euler(Vector3(-bend, twist * 0.4, sideways))
-	var neck := Vector3(LEAN_REACH * _lean, height - NECK_BELOW_TOP + bob - 0.04 * _lean * _lean, 0.02)
+	var neck := Vector3(0.0, height - NECK_BELOW_TOP + bob, 0.02)
 	var waist := neck - chest * Vector3(0, SPINE, 0)
 	_parts["Torso"].transform = Transform3D(chest, waist)
 	var head := Basis.from_euler(Vector3(pitch * 0.75, 0.0, sideways * 0.3))

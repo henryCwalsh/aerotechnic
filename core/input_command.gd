@@ -19,8 +19,6 @@ enum Action {
 	SATCHEL = 1 << 12,
 	CLASS_ORIGINAL = 1 << 13,
 	CLASS_JUNKRAT = 1 << 14,
-	LEAN_LEFT = 1 << 15,
-	LEAN_RIGHT = 1 << 16,
 	## Not a key: the look angles now include the recoil that stays, see
 	## WeaponHolder.settle_recoil().
 	SETTLE = 1 << 17,

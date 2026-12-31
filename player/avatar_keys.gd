@@ -11,8 +11,6 @@ const ALL: Array[Array] = [
 	[&"move_right", "Right", [KEY_D], "Movement"],
 	[&"jump", "Jump", [KEY_SPACE], "Movement"],
 	[&"crouch", "Crouch, slide", [KEY_CTRL, KEY_C], "Movement"],
-	[&"avatar_lean_left", "Lean left", [KEY_Z], "Movement"],
-	[&"avatar_lean_right", "Lean right", [KEY_X], "Movement"],
 	[&"avatar_ability_1", "Ability 1", [KEY_Q], "Abilities"],
 	[&"avatar_ability_2", "Ability 2", [KEY_E], "Abilities"],
 	[&"avatar_ability_3", "Ability 3", [KEY_F], "Abilities"],

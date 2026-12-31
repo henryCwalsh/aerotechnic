@@ -13,7 +13,6 @@ var motor: MovementMotor
 var previous_position: Vector3
 var previous_recoil: Vector2
 var previous_aim: float = 0.0
-var previous_lean: float = 0.0
 var current_tick: int = 0
 ## How far the picture is behind a correction from the host. Fades out.
 var view_error: Vector3 = Vector3.ZERO
@@ -62,7 +61,6 @@ func simulate_tick(command: InputCommand) -> void:
 	weapons.settle_recoil(command)
 	previous_recoil = weapons.data.recoil
 	previous_aim = weapons.data.aim
-	previous_lean = motor.data.lean
 	if not health.is_alive():
 		current_tick += 1
 		return
@@ -106,7 +104,6 @@ func respawn() -> void:
 	previous_position = _spawn
 	previous_recoil = Vector2.ZERO
 	previous_aim = 0.0
-	previous_lean = 0.0
 
 
 ## Class changes are commands like any other, so every computer agrees on them.

@@ -251,7 +251,7 @@ func _pairs() -> void:
 				_hold(20, NONE)
 				var data := _data()
 				if wait == 600 or _move().body_height != 1.8 or data.hops_left != 0 or data.hop_chain != 0 or data.charge_ticks != 0 \
-						or data.power_sliding or data.air_jumps_used != 0 or data.glide_armed or _move().lean != 0.0:
+						or data.power_sliding or data.air_jumps_used != 0 or data.glide_armed:
 					problems.append("%s: something stuck, %s, height %.1f, hops %d, chain %d, harpoon %d" % [label, _player.motor.state_name(),
 							_move().body_height, data.hops_left, data.hop_chain, data.harpoon])
 		_check("%s into everything" % first, problems.is_empty(), problems if problems else "%d ways" % (SECOND.size() * 2))
@@ -284,7 +284,7 @@ func _builds() -> void:
 		_become(_random_build(random, way))
 		print("smallest numbers" if way == 1 else "biggest numbers" if way == 2 else "random build %d" % i)
 		_chaos_run(ARENA, 50 + i, [JUMP, Act.GRAPPLE, Act.POUND], [CROUCH, Act.DASH, Act.BLINK, Act.UPDRAFT, Act.SATCHEL,
-				Act.HEAL, Act.FIRE, Act.BLOCK, Act.NEXT_KIT, Act.RELOAD, Act.LEAN_LEFT], _furthest_step(), _player.abilities.gun_tuning.blink_distance + 2.0)
+				Act.HEAL, Act.FIRE, Act.BLOCK, Act.NEXT_KIT, Act.RELOAD], _furthest_step(), _player.abilities.gun_tuning.blink_distance + 2.0)
 		_place(Vector3(0, 0.02, 29))
 		_hold(200, NONE)
 		_check("and stands still after", _state("Ground") and _speed() < 0.01 and _data().harpoon == AbilityData.Harpoon.STOWED, _player.motor.state_name())
@@ -420,8 +420,6 @@ func _weapons() -> void:
 		_check("%s reloads" % weapon.kit_name(), weapon.data.ammo == weapon.gun().tuning.magazine_size, weapon.data.ammo)
 	_step(NONE, Act.TAKE_GUN)
 	_hold(25, NONE)
-	_hold(20, NONE, Act.LEAN_LEFT)
-	_check("the rifle leans", _move().lean == -1.0, _move().lean)
 	_hold(20, NONE)
 
 	await _range(2.0)
