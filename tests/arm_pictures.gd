@@ -85,6 +85,7 @@ func _hold(what: String) -> void:
 		_tick()
 		await process_frame
 	var data := _player.weapons.data
+	data.carry_ticks = 0
 	if what in ["swing", "stab"]:
 		_tick(InputCommand.Action.FIRE if what == "swing" else InputCommand.Action.GRAPPLE)
 		for i: int in 8:
@@ -157,15 +158,16 @@ func _body(what: String) -> void:
 	other.process_mode = Node.PROCESS_MODE_INHERIT
 	current_scene.add_child(other)
 	var way := Basis(Vector3.UP, 0.35)
-	other.global_position = _player.global_position + way * Vector3(0.1, 0.0, -1.9)
+	other.global_position = _player.global_position + way * Vector3(0.0, 0.0, -1.1)
 	other.rotation.y = 0.35 + PI * 0.8
-	(_player.get_node(^"PlayerView/Camera3D/WeaponView") as Node3D).visible = false
-	(_player.get_node(^"PlayerView/Camera3D/Arms") as Node3D).scale = Vector3.ONE * 0.0001
+	var eye := _player.get_node(^"PlayerView/Camera3D") as Camera3D
+	eye.cull_mask &= ~2  # Not the own arms and weapon.
 	for i: int in 20:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/body.png" % _out)
 	other.free()
+	eye.cull_mask |= 2
 
 
 ## Each word is studio:<pose>:<side>. Six ways to look at that hand on one picture.

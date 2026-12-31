@@ -16,7 +16,8 @@ STEEPEST = 1.6
 # Width of the glove's picture in millimetres, picture_size in arm_glove.gdshader.
 PICTURE_WIDTH = 580
 GAP = 2.4  # Millimetres between two charts.
-STITCH = 2.7
+STITCH = 2.5  # From one stitch to the next.
+THICK = 0.38  # Half the width of the thread.
 RNG = np.random.default_rng(21)
 LATTICE = RNG.random((64, 64, 64)).astype(np.float32)
 
@@ -178,8 +179,8 @@ DARK_KNIT = (0.170, 0.176, 0.182)
 NEOPRENE = (0.150, 0.155, 0.162)
 RUBBER = (0.105, 0.107, 0.112)
 WEBBING = (0.140, 0.143, 0.148)
-THREAD = (0.72, 0.60, 0.43)
-GREY_THREAD = (0.44, 0.45, 0.45)
+THREAD = (0.62, 0.50, 0.35)
+GREY_THREAD = (0.33, 0.335, 0.335)
 
 
 class Paint:
@@ -206,16 +207,16 @@ class Paint:
         self.open *= 1 - 0.75 * line(off, 0.6) * share
 
     def stitches(self, off, along, share=1.0, thread=THREAD):
-        far = np.hypot(np.maximum(np.abs((along / STITCH) % 1 - 0.5) * STITCH - 0.80, 0), off)
-        on = step(0.50, 0.32, far) * share
-        self.height -= 0.16 * line(off, 0.85) * share
-        self.height += 0.42 * np.sqrt(np.clip(1 - (far / 0.52) ** 2, 0, 1)) * share
-        self.open *= 1 - 0.45 * line(far - 0.62, 0.22) * share
+        far = np.hypot(np.maximum(np.abs((along / STITCH) % 1 - 0.5) * STITCH - 0.76, 0), off)
+        on = step(THICK, THICK - 0.14, far) * share
+        self.height -= 0.15 * line(off, 0.75) * share
+        self.height += 0.34 * np.sqrt(np.clip(1 - (far / THICK) ** 2, 0, 1)) * share
+        self.open *= 1 - 0.45 * line(far - THICK - 0.12, 0.2) * share
         self.lay(on, thread, 0.72, 0.0)
         return on
 
 
-def paint_glove(p, level, chain, across, finger, bone):
+def paint_glove(p, n, level, chain, across, finger):
     """level: height above the middle of the finger, towards its back.
     chain: way along the finger from the knuckle. finger is -1 on the hand, 4 for the thumb."""
     out = Paint(len(p))
@@ -239,6 +240,8 @@ def paint_glove(p, level, chain, across, finger, bone):
 
     # The palm and the fingertips: leather.
     edge = level + 2.6
+    # The hollow of the palm is high too, but it faces the palm.
+    edge -= 12 * step(0.25, 0.65, -n[:, 2]) * np.where(on_finger, step(16, 6, chain), 1.0) * np.where(thumb, 0, 1)
     tip = np.where(on_finger, end - chain - 11.5 - 0.055 * across ** 2, 40.0)
     edge = np.where(on_finger & (edge > 0), np.minimum(edge, np.maximum(tip, -9)), edge)
     leather = step(0.12, -0.12, edge) * step(-27, -25.5, y)
@@ -265,7 +268,7 @@ def paint_glove(p, level, chain, across, finger, bone):
 
     # A second layer where a weapon rubs: around the crotch of the thumb.
     rest = H.bones(H.rest_pose())
-    a = (rest["thumb_1"] @ np.array([5.0, 47, 0, 1]))[:3]
+    a = (rest["thumb_1"] @ np.array([5.0, 38, 0, 1]))[:3]
     b = np.array(H.SHAPE["index"][0], float) + (-9, -3, -3)
     m = (a + b) / 2 + (6, -13, 0)
     patch = H.smin(H.cone(p, a, m, 15.0, 17.0), H.cone(p, m, b, 17.0, 11.5), 6)
@@ -273,7 +276,14 @@ def paint_glove(p, level, chain, across, finger, bone):
     out.lay(step(0.15, -0.15, patch), SUEDE, 0.80, 0.15)
     out.height += 0.75 * step(0.35, -0.55, patch)
     out.open *= 1 - 0.45 * line(patch - 0.55, 0.5)
-    around = np.linalg.norm(p - a, axis=1) * 1.02
+    # Along its edge: straight beside the path, round behind its end on the thumb.
+    ahead = (m - a) / np.linalg.norm(m - a)
+    behind = -((p - a) @ ahead)
+    end_here = (behind > 0) & (np.abs(patch) < 6)
+    out_of = n[end_here].mean(0) if end_here.any() else np.array([0, 0, 1.0])
+    sideways = np.cross(ahead, out_of)
+    lateral = (p - a) @ (sideways / np.linalg.norm(sideways))
+    around = np.where(behind > 0, np.arctan2(behind, lateral) * 14, np.linalg.norm(p - a, axis=1) * 1.02 + 60)
     out.stitches(patch + 1.9, around, 1.0)
     out.stitches(patch + 4.1, around + 1.3, 1.0)
 
@@ -313,9 +323,9 @@ def paint_glove(p, level, chain, across, finger, bone):
             for off, depth in inner:
                 d = c - at - off - k * 0.8 + 0.018 * a ** 2
                 mark = step(2, -2, l)
-                h -= depth * 1.35 * line(d, 0.62) * mark
-                h += depth * 0.4 * line(np.abs(d) - 1.6, 1.0) * mark
-                o *= 1 - 0.6 * line(d, 0.8) * mark
+                h -= depth * 1.15 * line(d, 0.85) * mark
+                h += depth * 0.45 * line(np.abs(d) - 1.9, 1.2) * mark
+                o *= 1 - 0.55 * line(d, 0.9) * mark
             for i in range(-outer, outer + 1):
                 d = c - at - i * 2.7 - k * 0.7 - (0.03 * a ** 2 * np.sign(i) if i else 0)
                 strength = math.exp(-(i / (outer * 0.8)) ** 2) * step(-1, 4, l)
@@ -335,6 +345,12 @@ def paint_glove(p, level, chain, across, finger, bone):
     pleats = np.sin(turn * 17 + 2.6 * np.sin(turn * 3) + (y + 4) * 0.05)
     out.height += 0.42 * pleats * line(y + 2, 9) * ~on_finger
     out.open *= 1 - 0.25 * np.clip(-pleats, 0, 1) * line(y + 2, 9) * ~on_finger
+
+    # Leather that has been worn: thin wrinkles across the fingers and the palm.
+    thin = np.abs(cloud(p + (0, 60, 0), (15, 3.6, 15), 2) - 0.5)
+    wrinkles = step(0.05, 0.0, thin) * step(0.45, 0.75, cloud(p + 90, 14)) * leather * (1 - where)
+    out.height -= 0.15 * wrinkles
+    out.open *= 1 - 0.14 * wrinkles
 
     # The cuff: ribbed, with bound edges.
     cuff = step(-24.5, -25.5, y)
@@ -434,7 +450,7 @@ def folds(turn, y):
     band and near the elbow, and fade in and out."""
     warp = (wrap(turn, y, (45, 60), 1) - 0.5) * 2
     out = np.zeros_like(y)
-    for number, (length, slant, high) in enumerate(((36, 0.9, 3.4), (27, -1.3, 2.4), (48, 1.9, 2.8))):
+    for number, (length, slant, high) in enumerate(((36, 0.9, 4.4), (27, -1.3, 3.2), (48, 1.9, 3.4))):
         phase = y / length + slant * np.sin(turn + 1.7 * number) * 0.42 + warp * 0.55 + number * 0.37
         wave = 1 - np.abs((phase % 1) * 2 - 1)  # Sharp valleys, broad backs.
         there = step(0.38, 0.62, wrap(turn, y, (55, 75), 5 + number))
@@ -461,7 +477,7 @@ def paint_sleeve(size):
     h, shade, open_ = np.zeros_like(y), np.ones_like(y), np.ones_like(y)
     # Small folds. The big ones are in the mesh.
     warp = (wrap(turn, y, (22, 30), 11) - 0.5) * 2
-    for number, (length, high) in enumerate(((13.0, 0.85), (8.0, 0.40))):
+    for number, (length, high) in enumerate(((14.0, 1.15), (8.5, 0.50))):
         phase = y / length + 1.1 * np.sin(turn * 2 + number) * 0.5 + warp * 0.9
         wave = np.sin((1 - np.abs((phase % 1) * 2 - 1)) * np.pi / 2)
         there = step(0.42, 0.66, wrap(turn, y, (30, 24), 15 + number)) * step(BAND, BAND - 14, y)
@@ -482,10 +498,10 @@ def paint_sleeve(size):
 
     def stitches(off, along, share):
         nonlocal h, open_, shade
-        far = np.hypot(np.maximum(np.abs((along / STITCH) % 1 - 0.5) * STITCH - 0.80, 0), off)
-        h = h + (0.34 * np.sqrt(np.clip(1 - (far / 0.52) ** 2, 0, 1)) - 0.22 * line(off, 0.9)) * share
-        open_ = open_ * (1 - 0.35 * line(far - 0.62, 0.25) * share)
-        shade = shade * (1 + 0.55 * step(0.50, 0.32, far) * share)
+        far = np.hypot(np.maximum(np.abs((along / STITCH) % 1 - 0.5) * STITCH - 0.76, 0), off)
+        h = h + (0.32 * np.sqrt(np.clip(1 - (far / THICK) ** 2, 0, 1)) - 0.22 * line(off, 0.9)) * share
+        open_ = open_ * (1 - 0.35 * line(far - THICK - 0.12, 0.25) * share)
+        shade = shade * (1 + 0.5 * step(THICK, THICK - 0.14, far) * share)
 
     seam(y - BAND, 1.0, 0.7)
     for off in (2.2, 4.4):

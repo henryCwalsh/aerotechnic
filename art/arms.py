@@ -93,8 +93,12 @@ def guard(p, rest):
         base = np.array(H.SHAPE[f][0], float)
         r = H.SHAPE[f][2][0]
         near = H.cone(p * (1, 1, 0), (base[0] * 0.96, base[1] - 21, 0), (base[0], base[1] + 1.5, 0), r * 0.62, r * 0.80)
-        region = near if region is None else H.smin(region, near, 3.0)
-        dome = np.maximum(dome, 1.9 * H.ramp(1.0, -5.5, near))
+        region = near if region is None else H.smin(region, near, 5.0)
+        dome = np.maximum(dome, 2.2 * H.ramp(1.0, -5.0, near))
+    # A thinner bridge joins them behind the knuckles.
+    for f, g in zip(H.FINGERS, H.FINGERS[1:]):
+        a, b = np.array(H.SHAPE[f][0], float), np.array(H.SHAPE[g][0], float)
+        region = H.smin(region, H.cone(p * (1, 1, 0), (a[0], a[1] - 10, 0), (b[0], b[1] - 10, 0), 6.5, 6.5), 4.0)
     region = np.maximum(region, 2 - p[:, 2])
     return smax(H.palm(p) - 2.3 - dome, region, 1.3)
 
@@ -105,7 +109,7 @@ def finger_pad(p, rest, f, bone):
     q = (p - m[:3, 3]) @ m[:3, :3]
     r = (H.THUMB_RADII if f == "thumb" else H.SHAPE[f][2])[bone - 1]
     length = (H.THUMB_LENGTHS if f == "thumb" else H.SHAPE[f][1])[bone - 1]
-    middle, reach = ((0.56, 0.23), (0.50, 0.20))[bone - 1]
+    middle, reach = ((0.56, 0.23), (0.52, 0.19))[bone - 1]
     region = np.maximum(box(q[:, 0], q[:, 1] - length * middle, r * 0.60, length * reach, r * 0.42), 1 - q[:, 2])
     return smax(H.finger(p, f, rest) - (2.0 if bone == 1 else 1.6), region, 1.1)
 
@@ -428,7 +432,7 @@ def paint(parts, w, side_value, size, draw=True):
     for kind in (GLOVE, GUARD, PAD, STRAPS):
         here = group // 2 == kind
         if kind == GLOVE:
-            made = P.paint_glove(p[here], level[here], chain[here], across[here], finger[here], bone[here])
+            made = P.paint_glove(p[here], n[here], level[here], chain[here], across[here], finger[here])
             # Dark along the edge of whatever lies on it.
             for field, reach in ((strap, 2.6), (lambda q: guard(q, rest), 2.6)):
                 made.open *= 0.45 + 0.55 * P.step(-0.3, reach, field(p[here]))

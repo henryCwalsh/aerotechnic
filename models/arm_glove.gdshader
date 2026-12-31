@@ -14,6 +14,8 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform vec2 picture_size = vec2(580.0, 290.0);
 // The fine patterns repeat every 50 mm.
 uniform float fine_repeats = 2.0;
+// Moulded rubber hardly has any.
+uniform float fine_strength : hint_range(0.0, 1.0) = 1.0;
 
 void vertex() {
 	READ_PLACE
@@ -30,13 +32,13 @@ void fragment() {
 	float open = clamp(1.0 - (1.0 - mark.r) * deeper, 0.0, 1.0);
 
 	vec3 color = texture(paint, chart).rgb * tint;
-	color *= mix(0.74 + 0.34 * grain.w, 0.52 + 0.72 * loops.w, cloth);
+	color *= mix(1.0, mix(0.74 + 0.34 * grain.w, 0.52 + 0.72 * loops.w, cloth), fine_strength);
 	ALBEDO = color * mix(0.45, 1.0, COLOR.a);
 	ROUGHNESS = clamp(mark.g + mix(0.16 * (0.6 - grain.w), 0.0, cloth), 0.15, 1.0);
 	SPECULAR = mix(0.5, 0.25, cloth) * mix(0.35, 1.0, open);
 	AO = COLOR.a * open;
 	AO_LIGHT_AFFECT = 0.55;
 	vec2 rise = painted_rise(texture(shape, chart).rg, picture_size) * deeper;
-	rise += pattern_rise(mix(grain.xyz, loops.xyz, cloth));
+	rise += pattern_rise(mix(grain.xyz, loops.xyz, cloth)) * fine_strength;
 	NORMAL = bumped(NORMAL, VERTEX, rise);
 }
