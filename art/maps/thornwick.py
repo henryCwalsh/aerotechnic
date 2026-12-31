@@ -113,7 +113,7 @@ def draw_ground():
                 x, z = float(r.uniform(-A, A)), float(r.uniform(0.5, 43.5))
                 if abs(x) < edge(z) - 0.2 and math.hypot(x, z) > 9 and not (x > 9 and z > 11):
                     return x, z
-        grass(q, 420, R, spot)
+        grass(q, 300, R, spot)
         for x, z in ((-15.3, 8.0), (-15.3, 26.0), (16.4, 4.5), (24.5, 46.4), (-22, 46.4)):  # Drains
             bar(q, x - 0.35, x + 0.35, -0.01, 0.012, z - 0.35, z + 0.35, "iron", 0.8, skip="-y")
             for i in range(5):
@@ -221,10 +221,10 @@ def bay(q, i, s):
             window(q, 1.5, 3.1 if hall or s < 0 and i in (0, 6) else 4.3, "window_warm" if (i + (x > 0)) % 3 == 0 else "window_dark")
     if (i * 3 + (s > 0)) % 4 == 1 and not hall and not gallery:
         with q.at(1.6, 0, 0):
-            ivy(q, 2.6, 8.5, 420, seed=i * 7 + s)
+            ivy(q, 2.6, 8.5, 330, seed=i * 7 + s)
     if gallery and i % 3 == 1:
         with q.at(-1.2, DECK, 0):
-            ivy(q, 2.4, 6.5, 300, seed=i * 7 + s)
+            ivy(q, 2.4, 6.5, 240, seed=i * 7 + s)
     # The tiled top of the wall
     tiled(q, (-3, LOW + 2.1, -1.2), (3, LOW + 2.1, -1.2), (3, LOW, 0.12), (-3, LOW, 0.12), "slate")
     tiled(q, (3, LOW + 2.1, -1.2), (-3, LOW + 2.1, -1.2), (-3, LOW, -DEEP), (3, LOW, -DEEP), "slate")
@@ -473,8 +473,8 @@ def draw_links():
     ramp(g, "RampWest", (-28, 0, 44.25), (4, DECK, 8.5), 0)
     ramp(g, "RampEast", (24.4, 0, 44.25), (3.8, DECK, 8.5), 0)
     ramp(g, "RampWalk", (-28.5, DECK, 36.6), (3, WALK - DECK, 5.2), 0, arches=False)
-    for i, (x, z) in enumerate(((-24.6, 39.2), (west - 0.6, 35.2), (26.5, 39.4), (21.9, 39.4))):
-        leg(g, f"Leg{i}", x, z, 0.8)
+    for i, (x, z) in enumerate(((-24.6, 39.2), (west - 0.6, 36.6), (26.5, 39.4), (21.9, 39.4))):
+        leg(g, f"Leg{i}", x, z, 0.8, braces=False)
     for x, z in ((-22, 36.6), (28, 38.5), (19.3, 38.5)):
         put((x, DECK - 0.4, z), 0, hanging_lantern)
     k.two(g, "ChestWest", (-19.4, DECK, 34.5), (2.4, 1.1, 0.7), draw=chest_row)
@@ -667,10 +667,10 @@ def draw_bank():
     k.hull(g, "Slope", [(x, y, z) for z in (BANK0, BANK1) for x, y in ((FOOT, 0), (BROW, DECK), (17, DECK), (17, 0))])
     x0, x1, z0 = 17.6, 21.0, 18.5
     curve = [(x, 2.0 + 1.4 * math.sin(math.acos(max(-1.0, min(1.0, (x - 19.3) / 1.7))))) for x in 19.3 + 1.7 * np.cos(np.linspace(math.pi, 0, 11))]
-    outline = [(17, DECK), (17, 0), (x0, 0)] + curve + [(x1, DECK)]
-    carved(g, "Vault", outline, z0, BANK1)
+    k.span(g, "VaultSide", 17, x0, 0, DECK, z0, BANK1)
+    over_arch(g, "Vault", curve, DECK, vec, z0, BANK1)
     long = BANK1 - z0
-    arch_wall(g, "Garden", (x1 + 0.3, z0), (x1 + 0.3, BANK1), 0, DECK, [opening(d, 1.9, 2.8, sill, 0.6) for d, sill in ((3.1, 0), (7.6, 0.9), (10.9, 0.9), (15.4, 0))], 0.6, ends="b")
+    arch_wall(g, "Garden", (x1 + 0.3, z0), (x1 + 0.3, BANK1), 0, DECK, [opening(d, 1.9, 3.3 if sill else 2.8, sill, 0.6) for d, sill in ((3.1, 0), (7.6, 0.9), (10.9, 0.9), (15.4, 0))], 0.6, ends="b")
 
     def look(q):
         slope = math.hypot(BROW - FOOT, DECK)
@@ -696,7 +696,7 @@ def draw_bank():
         for a, b in zip(path, path[1:]):
             if math.dist(a, b) > 1e-6:
                 q.quad((*a, z0), (*a, BANK1), (*b, BANK1), (*b, z0), "stone", 0.9, flip=True)
-        for z in np.arange(z0 + 0.35, BANK1, 2.95):  # Ribs
+        for z in (z0 + 0.35, z0 + 5.3, z0 + 9.25, z0 + 13.2, z0 + 17.9):  # Ribs, between the openings
             with q.at(0, 0, z):
                 for a, b in zip(path, path[1:]):
                     c = vec(19.3, 1.6)
@@ -843,7 +843,7 @@ def draw_clock_tower():
     east = lambda n, y0, y1, holes, **more: arch_wall(g, "East" + n, (x1, TZ0 + 0.6), (x1, TZ1 - 0.6), y0, y1, [opening(z - TZ0 - 0.6, *rest) for z, *rest in holes], t, ends="", **more)
     low = DECK - 0.4
     north("0", 0, low, [(21.5, 5.0, 3.15, 0, 0.6)])
-    south("0", 0, low, [(19.3, 3.0, 3.1, 0, 0.6), (23.6, 2.8, 3.1, 0, 0.6)])
+    south("0", 0, low, [(19.3, 3.4, 3.4, 0, 0.0), (23.6, 2.8, 3.1, 0, 0.6)])
     west("0", 0, low, [])
     east("0", 0, low, [(14.0, 4.0, 3.1, 0, 0.6)])
     floor_with_hole(g, "First", DECK, (20, 20, 12, 12))
@@ -852,7 +852,7 @@ def draw_clock_tower():
     south("1", DECK, SECOND - 0.4, [(19.1, 2.1, 2.8, 0)], foot=False)
     west("1", DECK, SECOND - 0.4, [(13.2, 3.0, 2.8, 0)], foot=False)
     east("1", DECK, SECOND - 0.4, [(12.4, 3.0, 2.8, 0)], foot=False)
-    floor_with_hole(g, "Second", SECOND, (21.8, 24.7, 15.6, 17.9))
+    floor_with_hole(g, "Second", SECOND, (20.9, 24.7, 15.6, 17.9))
     north("2", SECOND, TOP - 0.4, [(22.0, 2.4, 2.9, 0), (18.9, 1.5, 3.4, 1.1), (25.0 - 0.1, 1.2, 3.4, 1.1)], foot=False)
     south("2", SECOND, TOP - 0.4, [(TENTS, 1.7, 2.9, 0), (22.8, 2.4, 3.8, 1.1)], foot=False)
     west("2", SECOND, TOP - 0.4, [(12.2, 2.2, 3.8, 1.1), (15.7, 2.2, 3.8, 1.1)], foot=False)
@@ -977,7 +977,7 @@ def draw_gallery():
         k.span(g, f"Rail{i}", 26, 26.35, DECK, DECK + 1, z0, z1, draw=parapet)
     k.span(g, "RailEnd", 27.6, X, DECK, DECK + 1, 9.5, 9.85, draw=parapet)
     k.two(g, "Cover", (29.35, DECK, 24.6), (1.3, 1.2, 2.6), draw=lambda q, s: cargo(q, s, 8))
-    launch("Lane", (X, 0, 50.4), -90, 4.2, 4, 0.05)
+    launch("Lane", (X, 0, 49.3), -90, 4.2, 4, 0.05)
 
 
 # --- The covered bridge from the clock tower to the other side's hall ---
@@ -1092,14 +1092,14 @@ def draw_yard():
     for i, (x, z, r) in enumerate(((18.6, 7.4, 0.36), (28.6, 42.4, 0.4), (-24.1, 50.7, 0.38), (-28.5, 53.5, 0.34), (25.4, 20.2, 0.38), (28.7, 7.5, 0.36))):
         k.hull(g, f"Sack{i}", [(x + math.sin(t) * r * wide, y * r * 2.3, z + math.cos(t) * r * wide) for t in np.arange(8) * math.pi / 4 for y, wide in ((0, 0.8), (0.16, 1), (0.42, 0.97), (0.8, 0.3), (0.98, 0.3))])
         put((x, 0, z), float(i * 40), lambda q: sack(q, r, r * 2.3))
-    for i, (x, z, ry) in enumerate(((13.2, 52.4, 0), (-13.2, 52.4, 0), (-16.0, 34.9, 90))):
+    for i, (x, z, ry) in enumerate(((13.2, 52.4, 0), (-13.2, 52.4, 0))):
         k.two(g, f"Bench{i}", (x, 0, z), (1.9, 0.45, 0.45), ry, draw=bench)
     for n, p in (("Mid", (-7, 15.5, 7)), ("Front", (6.5, 16, 19)), ("Hall", (-8.5, 15.5, 28)), ("Behind", (3.5, 17, 44)), ("CornerE", (25, 13, 46)), ("CornerW", (-25, 13, 45))):
         k.two("Grapple", "Float" + n, p, (1.5, 1, 1.5), draw=floating_light)
 
     def candles(q):
         r = np.random.default_rng(12)
-        for i in range(34):  # Small ones between the great lanterns
+        for i in range(26):  # Small ones between the great lanterns
             t, d = float(r.uniform(0, math.pi)), float(r.uniform(4, 12))
             with q.at(math.cos(t) * d, float(r.uniform(11.5, 17)), 3 + math.sin(t) * d * 2.6):
                 candle(q, float(r.uniform(0.25, 0.45)), 0.04)
@@ -1108,7 +1108,7 @@ def draw_yard():
 
 def places():
     """Where players start, and what the modes need."""
-    home = [(-9.5, 0, 48.0), (9.5, 0, 48.0), (0, DECK, 48.0), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-12.5, DECK, 46.0)]
+    home = [(-9.5, 0, 48.0), (9.5, 0, 48.0), (1.6, DECK, 48.0), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-12.5, DECK, 46.0)]
     spawns = [(3.2, 0, 51.8), (-19.4, 0, 47.6), (20.0, 0, 48.6), (-22, 0, 31.2), (23.8, 0, 24.0), (28.4, DECK, 33.6), (21.6, 0, 12.4), (-22, 0, 13.4)]
     hills = [(0, 0, 0), (-22, 0, 20.4), (22, 0, -20.4), (22.0, DECK, 13.0), (-22.0, DECK, -13.0)]
     return {"start": (0, 0, 24), "spawns": spawns, "home": home, "hills": hills, "flag": (0, 0, HOOP[2])}

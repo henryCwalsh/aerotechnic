@@ -88,13 +88,12 @@ class Listener(Model):
                 self.found.append((p[0], p[i], p[i + 1]))
 
 
-def carved(group, name, outline, z0, z1, p=(0, 0, 0), ry=0.0):
-    """The solid of an outline with dents, pushed from z0 to z1. Look only: draw it yourself."""
-    ear = Listener()
-    ear.found = []
-    with ear.at(*p, ry=ry):
-        ear.prism(outline, z0, z1, "stone")
-    k.faces(group, name, ear.found)
+def over_arch(group, name, curve, top, at, z0, z1):
+    """The solid between an arch and the straight line above it, from z0 to z1. Upright pieces
+    side by side: long splinters would wedge a player in."""
+    for i, ((ax, ay), (bx, by)) in enumerate(zip(curve, curve[1:])):
+        if abs(ax - bx) > 0.001 and max(top - ay, top - by) > 0.01:
+            k.hull(group, f"{name}{i}", [at(x, y, z) for x, y in ((ax, ay), (bx, by), (bx, top), (ax, top)) for z in (z0, z1)])
 
 
 def opening(at, w, top, sill=0.0, pointed=1.0, trim=True):
@@ -109,7 +108,9 @@ def arch_curve(o, steps=5):
     if o["pointed"] is None:
         return [(a + w / 2, top), (a - w / 2, top)]
     high = arch(w, 0.0, o["pointed"], steps)[steps][1]
-    flat = min(1.0, (top - o["sill"]) * 0.62 / high)  # A wide one is pressed flat, or it would start at the floor
+    # A wide one is pressed flat, or it would start at the floor. Over a way through it starts
+    # above the head: a slope lower down pushes you into the ground.
+    flat = min(1.0, min((top - o["sill"]) * 0.62, 9 if o["sill"] else max(0.4, top - 1.85)) / high)
     return [(a + x, top - (high - y) * flat) for x, y in arch(w, 0.0, o["pointed"], steps)]
 
 
@@ -137,8 +138,7 @@ def arch_wall(group, name, a, b, y0, y1, holes=(), thick=0.6, mat="stone", ends=
         if o["pointed"] is None:
             block(f"Over{i}", x0, x1, o["top"], h)
         else:
-            outline = [(x0, h)] + curve[::-1] + [(x1, h)]
-            carved(group, f"{name}Over{i}", outline, -t, t, tuple(p), ry)
+            over_arch(group, f"{name}Over{i}", curve, h, lambda x, y, z: at(x, y, z), -t, t)
         over.append(curve)
         x = x1
     spans.append((x, long))

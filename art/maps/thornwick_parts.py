@@ -66,7 +66,7 @@ def quoins(m, w, d, y0, y1, mat="stone_trim", out=0.035, rise=0.36):
                 a, b = min(a, w * 0.42), min(b, d * 0.42)
                 hide = ("-x" if sx > 0 else "+x") + ("-z" if sz > 0 else "+z")
                 with m.at(sx * (w / 2 + out - a / 2), y0 + i * h + 0.008, sz * (d / 2 + out - b / 2)):
-                    m.box((a, h - 0.016, b), mat, shade(), 0.018 if y0 + i * h < 6 else 0.0, skip=hide)  # Nobody sees the bevels higher up
+                    m.box((a, h - 0.016, b), mat, shade(), 0.018 if y0 + i * h < 4 else 0.0, skip=hide)  # Nobody sees the bevels higher up
 
 
 def around(m, w, d, draw):
