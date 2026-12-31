@@ -59,6 +59,16 @@ extends Resource
 @export var surf_bend_degrees: float = 25.0
 ## You need to be this fast to run from the floor up a curved ramp.
 @export var surf_enter_speed: float = 9.0
+## Gravity while you surf up a ramp with speed. Lower carries you further up and
+## throws you higher off the top. 1 costs as much speed as dropping gives.
+@export_range(0.0, 1.0) var surf_climb_gravity: float = 0.4
+## The help fades in between these two speeds, so nobody walks up a ramp, and is
+## gone at the third, so going up and down does not speed you up forever.
+@export var surf_climb_speeds: Vector3 = Vector3(5.0, 10.0, 26.0)
+## The extra jump when you surf up and off the edge of a ramp, on top of
+## fling_boost and below its cap. Rising slower than pop_from gives none.
+@export var surf_pop: float = 3.0
+@export var surf_pop_from: float = 1.5
 
 @export_group("Fling")
 ## Gravity while riding up a curved ramp, below the speed cap.

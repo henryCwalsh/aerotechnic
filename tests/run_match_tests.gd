@@ -569,6 +569,34 @@ func _surf() -> void:
 		if i > 20:
 			high = maxf(high, _player.motor.data.position.y)
 	_check("nobody walks up from standing still", high < 18.6, high)
+	# Back up with speed, and off the top.
+	var leaves: Array[float] = []
+	for speed: float in [8.0, 18.0]:
+		await _on_ramp(0.0)
+		_player.motor.teleport(Vector3(3.5, 15.4, -1))
+		_player.motor.data.velocity = Vector3(0, 0, -speed)
+		high = 0.0
+		for i: int in 150:
+			_step(Vector2(-1, 0), 0, PI * 0.25)
+			high = maxf(high, _player.motor.data.position.y - 20.0)
+		leaves.append(high)
+	_check("with speed you surf up and jump off the top", leaves[1] > 1.5 and leaves[0] <= 0.0, leaves)
+	# Up and down again and again.
+	await _on_ramp(0.0)
+	_player.motor.teleport(Vector3(3.0, 16.2, -1))
+	_player.motor.data.velocity = Vector3(0, 0, -20)
+	fast = 0.0
+	ticks = 0
+	var rising := false
+	for i: int in 1500:
+		var move := _player.motor.data
+		if move.position.z < -45.0:
+			_player.motor.set_body_position(move.position + Vector3(0, 0, 40))
+		rising = move.position.y < 16.0 or (rising and move.position.y < 17.0)
+		_step(Vector2(-1, 0), 0, 0.5 if rising else -0.25)
+		ticks += 1 if move.surf_normal != Vector3.ZERO else 0
+		fast = maxf(fast, move.velocity.length())
+	_check("weaving up and down does not speed you up forever", ticks > 1200 and fast < 28.0, "%d ticks, %.1f m/s" % [ticks, fast])
 	# Off the end with the side key still held: straight on, then where you look.
 	await _on_ramp(0.4)
 	_player.motor.data.surfed = true

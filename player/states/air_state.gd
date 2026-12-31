@@ -130,4 +130,9 @@ static func _apply_gravity(data: MoveData, tuning: MovementTuning) -> void:
 	var gravity := tuning.gravity
 	if data.on_curve and data.velocity.y > 0.0 and data.velocity.length() < tuning.fling_speed_cap:
 		gravity *= tuning.fling_climb_gravity
+	elif data.surf_normal != Vector3.ZERO and data.velocity.y > 0.0:
+		var speed := data.velocity.length()
+		var help := smoothstep(tuning.surf_climb_speeds.x, tuning.surf_climb_speeds.y, speed)
+		help *= 1.0 - smoothstep(tuning.surf_climb_speeds.z - 4.0, tuning.surf_climb_speeds.z, speed)
+		gravity *= lerpf(1.0, tuning.surf_climb_gravity, help)
 	data.velocity.y = maxf(data.velocity.y - gravity * Ticks.DELTA * 0.5, -tuning.max_fall_speed)

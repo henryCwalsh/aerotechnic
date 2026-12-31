@@ -109,9 +109,12 @@ func _follow_ramp() -> void:
 			data.surf_normal = hit.get_normal()
 			data.on_curve = hit.get_collider() is LaunchRamp
 			data.velocity = _bend(data.velocity, data.surf_normal)
-		elif data.velocity.y > tuning.fling_min_speed and not data.flung:
+		elif data.velocity.y > (tuning.fling_min_speed if data.on_curve else tuning.surf_pop_from) and not data.flung:
 			data.flung = true
-			data.velocity.y = maxf(data.velocity.y, minf(data.velocity.y * tuning.fling_boost, tuning.fling_speed_cap))
+			var up := data.velocity.y * tuning.fling_boost
+			if not data.on_curve:
+				up += tuning.surf_pop * smoothstep(tuning.surf_pop_from, tuning.surf_pop_from + 2.5, data.velocity.y)
+			data.velocity.y = maxf(data.velocity.y, minf(up, tuning.fling_speed_cap))
 	if data.surf_normal != Vector3.ZERO:
 		data.surfed = true
 		data.coyote_ticks = 0
