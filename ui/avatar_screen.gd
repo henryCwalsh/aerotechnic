@@ -1,17 +1,17 @@
 class_name AvatarScreen
 extends Control
 ## The abilities screen, opened with B: what you can do, how that feels and
-## which keys do it. Up to four abilities go in slots, which start empty. The heal is always there,
-## and passive moves are switched on and off beside them. The weapons are picked
-## on the loadout screen. Everything shown comes from AvatarBuild and AvatarKeys.
-## Every change works at once and is saved on closing.
+## which keys do it. Up to four abilities go in slots, which start empty. The
+## heal is always there, and passive moves are switched on and off beside them.
+## The weapons are picked on the loadout screen. Everything shown comes from
+## AvatarBuild and AvatarKeys, and the look from MenuStyle. Every change works at
+## once and is saved on closing.
 
 ## The screen is laid out in this size and grows or shrinks with the window.
 const STAGE: Vector2 = Vector2(1600, 900)
 const MARGIN: float = 40.0
-const DIM: Color = Color(0.03, 0.04, 0.06, 0.97)
-const ACCENT: Color = Color(1.0, 0.92, 0.2)
-const WARNING: Color = Color(1.0, 0.62, 0.35)
+const DIM: Color = LoadoutScreen.DIM
+const WARNING: Color = Color(1.0, 0.42, 0.42)
 const PAGES: Array[String] = ["Abilities", "Fine tuning", "Keybinds"]
 ## The groups in each column of the keybinds page.
 const KEY_COLUMNS: Array[Array] = [["Movement"], ["Abilities", "Fighting"], ["Weapons", "Screens"]]
@@ -99,6 +99,7 @@ static func offer() -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = MenuStyle.theme()
 	hide()
 	_build_screen()
 	resized.connect(_fit)
@@ -308,10 +309,7 @@ func _fill() -> void:
 		var needs: StringName = NEEDS.get(property, &"")
 		card.disabled = needs != &"" and not build.switches[needs]
 		card.modulate.a = 0.4 if card.disabled else 1.0
-		card.add_theme_stylebox_override(&"normal", _style(0.2 if on else 0.1, on))
-		card.add_theme_stylebox_override(&"disabled", _style(0.1, false))
-		(card.get_meta(&"title") as Label).modulate = ACCENT if on and not card.disabled else Color.WHITE
-		(card.get_meta(&"state") as Label).text = "On" if on and not card.disabled else "Off"
+		(card.get_meta(&"toggle") as MenuStyle.Toggle).on = on and not card.disabled
 	_fill_slots()
 	for key: StringName in _rows:
 		(_rows[key].slider as HSlider).value = build.numbers[key]
@@ -326,17 +324,25 @@ func _fill_slots() -> void:
 	for i: int in _slots.size():
 		var ability := build.slots[i]
 		var chosen := i == _slot_now
-		_slots[i].add_theme_stylebox_override(&"normal", _style(0.22 if ability else 0.1, chosen))
-		(_slots[i].get_meta(&"title") as Label).text = _name_of(ability) if ability else "Empty"
-		(_slots[i].get_meta(&"title") as Label).modulate.a = 1.0 if ability else 0.45
-		(_slots[i].get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability] if ability else "", ACCENT if chosen else Color.WHITE)
+		var ink := Color.BLACK if chosen else Color.WHITE
+		MenuStyle.fill(_slots[i], chosen)
+		_ink(_slots[i], ink)
+		var title: Label = _slots[i].get_meta(&"title")
+		title.text = _name_of(ability) if ability else "Empty"
+		title.modulate.a = 1.0 if ability else MenuStyle.QUIET
+		(_slots[i].get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability] if ability else "", ink)
 	for ability: StringName in _choices:
 		var place := build.slots.find(ability)
 		var card := _choices[ability]
-		card.add_theme_stylebox_override(&"normal", _style(0.2 if place >= 0 else 0.1, place >= 0))
-		(card.get_meta(&"title") as Label).modulate = ACCENT if place >= 0 else Color.WHITE
-		(card.get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability], ACCENT if place >= 0 else Color.WHITE)
+		card.add_theme_stylebox_override(&"normal", MenuStyle.plate(false, place >= 0))
+		(card.get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability], Color.WHITE)
 		(card.get_meta(&"key") as Label).text = "Ability %d" % (place + 1) if place >= 0 else ""
+
+
+## The color of all the words on a card.
+static func _ink(card: Button, color: Color) -> void:
+	for label: Node in card.find_children("*", "Label", true, false):
+		(label as Label).add_theme_color_override(&"font_color", color)
 
 
 static func _name_of(property: StringName) -> String:
@@ -352,7 +358,7 @@ func _show_number(key: StringName) -> void:
 	var number := build.numbers[key]
 	(row.number as Label).text = ("%.2f" if step < 0.1 else "%.1f" if step < 1.0 else "%.0f") % number
 	var changed := absf(number - float(row.line[7])) > step * 0.25
-	(row.number as Label).modulate = ACCENT if changed else Color.WHITE
+	(row.number as Label).modulate.a = 1.0 if changed else 0.6
 	(row.reset as Button).disabled = not changed
 	(row.reset as Button).modulate.a = 1.0 if changed else 0.0
 	var group: String = row.line[2]
@@ -382,17 +388,13 @@ func _show_page(index: int) -> void:
 	_stop_waiting()
 	for i: int in _pages.size():
 		_pages[i].visible = i == index
-		_mark(_page_buttons[i], i == index)
+		MenuStyle.mark_tab(_page_buttons[i], i == index)
 
 
 func _show_group(title: String) -> void:
 	for group: String in _groups:
 		_groups[group].visible = group == title
-		_mark(_group_buttons[group], group == title)
-
-
-func _mark(button: Button, on: bool) -> void:
-	button.add_theme_stylebox_override(&"normal", _style(0.22 if on else 0.12, on, 8))
+		MenuStyle.fill(_group_buttons[group], group == title, 8.0)
 
 
 func _say(text: String, color: Color = Color.WHITE) -> void:
@@ -419,34 +421,34 @@ func _build_screen() -> void:
 	rows.position = Vector2(MARGIN, 26)
 	rows.size = STAGE - Vector2(MARGIN * 2.0, 52)
 
-	var top := _line(rows, 10)
-	_text(top, "Abilities", 32).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top := _line(rows, 34)
+	MenuStyle.title(top, "Abilities", 34).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for i: int in PAGES.size():
-		var button := _button(top, PAGES[i], _show_page.bind(i), 18)
-		button.custom_minimum_size = Vector2(200, 44)
-		_page_buttons.append(button)
+		_page_buttons.append(MenuStyle.tab(top, PAGES[i], _show_page.bind(i)))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
-	_button(top, "Weapons", go_to_weapons, 18).custom_minimum_size = Vector2(130, 44)
-	_button(top, "Done", close, 18).custom_minimum_size = Vector2(110, 44)
+	var ends := _line(top, 14)
+	_button(ends, "Weapons", go_to_weapons, 18).custom_minimum_size = Vector2(150, 44)
+	var done := _button(ends, "Done", close, 18)
+	done.custom_minimum_size = Vector2(150, 44)
+	MenuStyle.fill(done, true)
 
-	var presets := _line(rows, 8)
-	_text(presets, "Start from", 16).modulate.a = 0.7
+	var presets := _line(rows, 10)
+	_text(presets, "Start from", 16, MenuStyle.QUIET)
 	for title: String in AvatarPresets.ALL:
 		_button(presets, title, use_preset.bind(title))
 	var push := Control.new()
 	push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	presets.add_child(push)
-	_text(presets, "Your own", 16).modulate.a = 0.7
+	_text(presets, "Your own", 16, MenuStyle.QUIET)
 	for i: int in range(1, SAVES + 1):
-		var pair := _line(presets, 2)
+		var pair := _line(presets, 5)
 		var load_button := _button(pair, "Saved %d" % i, load_slot.bind(i))
 		load_button.tooltip_text = "Use this one"
 		_load_buttons.append(load_button)
 		var save_button := _button(pair, "Save", save_slot.bind(i))
 		save_button.tooltip_text = "Keep what you have now in slot %d" % i
-		save_button.modulate.a = 0.75
 
 	for page: Control in [_moves_page(), _tuning_page(), _keys_page()]:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -456,7 +458,6 @@ func _build_screen() -> void:
 	var bottom := _line(rows, 10)
 	_note = _text(bottom, "", 18)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_text(bottom, "Changes work right away and are saved when you close.  Esc closes.", 15).modulate.a = 0.6
 	_show_page(0)
 	_show_group(AvatarBuild.SLIDERS[0][2])
 
@@ -470,25 +471,26 @@ func _moves_page() -> Control:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(left)
 	_text(left, "Your abilities", 22)
-	var row := _line(left, 10)
+	var row := _line(_indented(left), 12)
 	for i: int in AvatarBuild.SLOTS:
 		_slots.append(_add_slot(row, "Ability %d" % (i + 1), choose_slot.bind(i)))
 	var heal := _add_slot(row, "Everyone has", Callable())
 	heal.disabled = true
-	heal.add_theme_stylebox_override(&"disabled", _style(0.16, false))
+	heal.add_theme_stylebox_override(&"disabled", MenuStyle.plate(false, false))
 	(heal.get_meta(&"title") as Label).text = "Heal"
 	(heal.get_meta(&"icon") as Icon).show_icon(HEAL_ICON, Color.WHITE)
 	_heal_key = heal.get_meta(&"key")
-	_text(left, "Pick up to four: click a slot, then an ability below. Click it again to take it out.", 16).modulate.a = 0.7
+	_text(left, "Pick up to four: click a slot, then an ability below. Click it again to take it out.", 16, MenuStyle.QUIET)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
 	left.add_child(gap)
 	_text(left, "Choose from", 22)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override(&"h_separation", 10)
-	grid.add_theme_constant_override(&"v_separation", 10)
-	left.add_child(grid)
+	grid.add_theme_constant_override(&"h_separation", 12)
+	grid.add_theme_constant_override(&"v_separation", 12)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_indented(left).add_child(grid)
 
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override(&"separation", 8)
@@ -497,18 +499,18 @@ func _moves_page() -> Control:
 	var head := _line(right, 8)
 	_text(head, "Passives", 22)
 	var about := _text(head, "Always work. Any number of them.", 16)
-	about.modulate.a = 0.7
+	about.modulate.a = MenuStyle.QUIET
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(head, "All on", switch_passives.bind(true))
 	_button(head, "All off", switch_passives.bind(false))
 	var columns := _line(right, 12)
 	for groups: Array in PASSIVE_COLUMNS:
 		var column := VBoxContainer.new()
-		column.add_theme_constant_override(&"separation", 6)
+		column.add_theme_constant_override(&"separation", 4)
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		columns.add_child(column)
 		for group: String in groups:
-			_text(column, group, 16).modulate.a = 0.6
+			_text(column, group, 16, MenuStyle.QUIET)
 			for line: Array in AvatarBuild.SWITCHES:
 				if line[1] == group:
 					_add_passive(column, line)
@@ -518,15 +520,26 @@ func _moves_page() -> Control:
 	return page
 
 
-## The contents of a card, which let clicks through to it.
-func _inside(card: Button, gap: int) -> VBoxContainer:
+## Room at both sides for the slanted ends of tall cards.
+func _indented(parent: Control) -> MarginContainer:
+	var box := MarginContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override(&"margin_left", 22)
+	box.add_theme_constant_override(&"margin_right", 22)
+	parent.add_child(box)
+	return box
+
+
+## The contents of a card, which let clicks through to it. The plate is slanted,
+## so they need more room at the sides the taller it is.
+func _inside(card: Button, gap: int, room: float) -> VBoxContainer:
 	var rows := VBoxContainer.new()
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.add_theme_constant_override(&"separation", gap)
 	card.add_child(rows)
 	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
-	for state: StringName in [&"hover", &"pressed"]:
-		card.add_theme_stylebox_override(state, _style(0.26, true))
+	rows.offset_left = room
+	rows.offset_right = -room
 	return rows
 
 
@@ -542,9 +555,9 @@ func _add_slot(parent: Control, heading: String, action: Callable) -> Button:
 	var card := _button(parent, "", action)
 	card.custom_minimum_size = Vector2(0, 168)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rows := _inside(card, 4)
+	var rows := _inside(card, 4, 10.0)
 	var above := _text(rows, heading, 14)
-	above.modulate.a = 0.65
+	above.modulate.a = 0.6
 	card.set_meta(&"icon", _add_icon(rows, 58.0))
 	card.set_meta(&"title", _text(rows, "", 18))
 	card.set_meta(&"key", _text(rows, "", 16))
@@ -558,7 +571,7 @@ func _add_choice(parent: Control, line: Array) -> void:
 	var card := _button(parent, "", choose_ability.bind(line[0]))
 	card.custom_minimum_size = Vector2(0, 142)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rows := _inside(card, 4)
+	var rows := _inside(card, 4, 32.0)
 	var top := _line(rows, 10)
 	card.set_meta(&"icon", _add_icon(top, 38.0))
 	var title := _text(top, line[2], 19)
@@ -567,23 +580,32 @@ func _add_choice(parent: Control, line: Array) -> void:
 	var about := _text(rows, line[3], 15)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	about.modulate.a = 0.7
+	about.modulate.a = MenuStyle.QUIET
 	card.set_meta(&"key", _text(rows, "", 14))
 	_choices[line[0]] = card
 
 
+## A line like in the settings. All of it can be clicked.
 func _add_passive(parent: Control, line: Array) -> void:
 	var card := _button(parent, "", toggle.bind(line[0]))
-	card.custom_minimum_size = Vector2(0, 56)
-	var rows := _inside(card, 0)
-	rows.offset_top = 5
-	rows.offset_bottom = -5
-	var top := _line(rows, 8)
-	var title := _text(top, line[2], 16)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.set_meta(&"title", title)
-	card.set_meta(&"state", _text(top, "", 14))
-	_text(rows, line[3], 13).modulate.a = 0.7
+	card.custom_minimum_size = Vector2(0, 52)
+	for state: StringName in [&"normal", &"disabled"]:
+		card.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	for state: StringName in [&"hover", &"pressed"]:
+		var lit := MenuStyle.plate(false, false)
+		lit.set_border_width_all(0)
+		card.add_theme_stylebox_override(state, lit)
+	var rows := _inside(card, -2, 12.0)
+	rows.offset_top = 3
+	rows.offset_bottom = -3
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	_text(rows, line[2], 18)
+	_text(rows, line[3], 14, MenuStyle.QUIET)
+	var shown := MenuStyle.Toggle.new()
+	shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(shown)
+	shown.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	card.set_meta(&"toggle", shown)
 	_cards[line[0]] = card
 
 
@@ -674,13 +696,13 @@ func _keys_page() -> Control:
 		column.size_flags_stretch_ratio = 1.0
 		columns.add_child(column)
 		for group: String in groups:
-			_text(column, group, 20).modulate.a = 0.75
+			_text(column, group, 20, MenuStyle.QUIET)
 			for line: Array in AvatarKeys.ALL:
 				if line[3] == group:
 					_add_key(column, line)
 	var bottom := _line(page, 16)
 	_button(bottom, "Reset all keys", reset_keys)
-	_text(bottom, "Click a key, then press the new one. If something else has it, the two change places.", 16).modulate.a = 0.7
+	_text(bottom, "Click a key, then press the new one. If something else has it, the two change places.", 16, MenuStyle.QUIET)
 	return page
 
 
@@ -703,36 +725,11 @@ func _line(parent: Node, gap: int) -> HBoxContainer:
 	return line
 
 
-func _text(parent: Node, text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override(&"font_size", font_size)
-	parent.add_child(label)
-	return label
+func _text(parent: Node, text: String, font_size: int, alpha: float = 1.0) -> Label:
+	return MenuStyle.text(parent, text, font_size, alpha)
 
 
 func _button(parent: Node, text: String, action: Callable, font_size: int = 16) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
+	var button := MenuStyle.button(parent, text, action)
 	button.add_theme_font_size_override(&"font_size", font_size)
-	button.add_theme_stylebox_override(&"normal", _style(0.16, false, 8))
-	button.add_theme_stylebox_override(&"hover", _style(0.26, true, 8))
-	button.add_theme_stylebox_override(&"pressed", _style(0.1, true, 8))
-	button.add_theme_stylebox_override(&"disabled", _style(0.08, false, 8))
-	if action.is_valid():
-		button.pressed.connect(action)
-	parent.add_child(button)
 	return button
-
-
-func _style(shade: float, outlined: bool, inside: int = 0) -> StyleBoxFlat:
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(shade, shade * 1.15, shade * 1.4, 0.96)
-	back.set_corner_radius_all(8)
-	back.border_color = ACCENT if outlined else Color(1, 1, 1, 0.12)
-	back.set_border_width_all(2)
-	back.set_content_margin_all(inside)
-	back.content_margin_left = inside * 1.5
-	back.content_margin_right = inside * 1.5
-	return back

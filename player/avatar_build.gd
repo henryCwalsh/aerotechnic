@@ -28,10 +28,10 @@ const SWITCHES: Array[Array] = [
 	[&"satchels", ABILITY, "Satchels", "Throw, then blow yourself sky high"],
 	[&"blink", ABILITY, "Blink", "Teleport a short way"],
 	[&"ground_pound", ABILITY, "Ground pound", "Slam down. Then jump to bounce, or crouch to slide"],
-	[&"glide", "In the air", "Glide", "Keep holding jump as you fall. Look down to dive"],
+	[&"glide", "In the air", "Glide", "Hold jump to glide. Look down to dive"],
 	[&"hover", "In the air", "Hover", "Press and hold jump in the air"],
 	[&"air_jump", "In the air", "Double jump", "Jump again in the air"],
-	[&"air_strafe", "In the air", "Air strafe", "Hold left or right and turn that way for speed"],
+	[&"air_strafe", "In the air", "Air strafe", "Turn the way you strafe to gain speed"],
 	[&"charge_jump", "Jumping", "Charged jump", "Crouch still, then jump"],
 	[&"bunny_hop", "Jumping", "Bunny hop", "Jump just as you land to gain speed"],
 	[&"auto_hop", "Jumping", "Auto hop", "Hold jump and every hop is perfect"],
@@ -389,4 +389,4 @@ static func write_settings(config: ConfigFile) -> void:
 
 
 static func is_test() -> bool:
-	return DisplayServer.get_name() == "headless"
+	return DisplayServer.get_name() == "headless" or "-s" in OS.get_cmdline_args()  # Scripts that take pictures too.

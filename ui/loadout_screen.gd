@@ -7,7 +7,7 @@ extends Control
 
 ## The screen is laid out for a window this big, and shrinks in smaller ones.
 const LAYOUT: Vector2 = Vector2(1600, 900)
-const DIM: Color = Color(0.02, 0.02, 0.025, 0.93)
+const DIM: Color = Color(0.02, 0.02, 0.025, 0.97)
 const STAGE: Vector2 = Vector2(1000, 400)
 ## How far a model turns towards the mouse, in degrees. Never all the way round.
 const MOST_TURN: float = 16.0
@@ -29,7 +29,6 @@ var slot: int = 0
 var _page: Control
 var _back: Button
 var _play: Button
-var _hint: Label
 var _scores: GridContainer
 ## What the start screen wants done after the first choice.
 var _then: Callable
@@ -51,6 +50,7 @@ var _glow: GradientTexture2D = _new_glow()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = MenuStyle.theme()
 	_build()
 	resized.connect(_fit)
 	_fit()
@@ -78,8 +78,6 @@ func open() -> void:
 	slot = 0
 	_back.text = "Cancel" if Net.started else "Back"
 	_play.text = "Done" if Net.started else "Play"
-	_hint.text = "Scroll or use the arrow keys to change the weapon.  1 and 2 switch slots.  %s" % (
-			"%s saves, Esc cancels." % AbilityBar.key_name(&"open_weapons") if Net.started else "Enter plays.")
 	_list_scores()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -233,10 +231,7 @@ func _show_weapon() -> void:
 	for i: int in _slots.size():
 		var on := i == slot
 		_slots[i].text = "%d   %s" % [i + 1, Loadouts.info_of(picks[i]).name]
-		for state: StringName in [&"normal", &"hover", &"pressed"]:
-			_slots[i].add_theme_stylebox_override(state, _plate(on, state == &"hover"))
-		for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
-			_slots[i].add_theme_color_override(state, Color.BLACK if on else Color.WHITE)
+		MenuStyle.fill(_slots[i], on)
 	for i: int in _marks.get_child_count():
 		var kit: int = Loadouts.WEAPONS[i].kit
 		(_marks.get_child(i) as ColorRect).color = Color(1, 1, 1, 1.0 if kit == picks[slot] else 0.12 if picks.has(kit) else 0.35)
@@ -249,7 +244,7 @@ func _build() -> void:
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.size = LAYOUT
 	add_child(_page)
-	_place_text("Pick your weapons", 34, 56.0)
+	_place_text("LOADOUT", 34, 52.0).add_theme_font_override(&"font", MenuStyle.title_font())
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override(&"separation", 14)
@@ -262,8 +257,7 @@ func _build() -> void:
 
 	_build_stage()
 	for way: int in [-1, 1]:
-		var arrow := Arrow.new()
-		arrow.way = way
+		var arrow := MenuStyle.Arrow.new(way, 30.0)
 		arrow.pressed.connect(scroll.bind(way))
 		_put(arrow, Rect2(LAYOUT.x * 0.5 + way * 590.0 - 40.0, 350, 80, 90))
 	_name = _place_text("", 46, 602.0)
@@ -293,12 +287,7 @@ func _build() -> void:
 	_play = _button(ends, "Play", Vector2(260, 48))
 	var play := _play
 	play.pressed.connect(confirm)
-	for state: StringName in [&"normal", &"hover", &"pressed"]:
-		play.add_theme_stylebox_override(state, _plate(true, state == &"hover"))
-	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
-		play.add_theme_color_override(state, Color.BLACK)
-	_hint = _place_text("", 14, 858.0)
-	_hint.modulate.a = 0.45
+	MenuStyle.fill(play, true)
 	_scores = GridContainer.new()
 	_scores.columns = 4
 	_scores.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -451,32 +440,5 @@ func _button(parent: Node, text: String, least: Vector2) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_PASS  # The wheel scrolls here too.
 	button.add_theme_font_size_override(&"font_size", 20)
-	for state: StringName in [&"normal", &"hover", &"pressed"]:
-		button.add_theme_stylebox_override(state, _plate(false, state == &"hover"))
 	parent.add_child(button)
 	return button
-
-
-## Sharp and slanted, like the health bar.
-static func _plate(filled: bool, lit: bool) -> StyleBoxFlat:
-	var plate := StyleBoxFlat.new()
-	plate.skew = Vector2(0.28, 0)
-	plate.bg_color = Color(1, 1, 1, 1.0 if lit else 0.92) if filled else Color(1, 1, 1, 0.14 if lit else 0.05)
-	plate.border_color = Color(1, 1, 1, 0.9 if filled or lit else 0.3)
-	plate.set_border_width_all(1)
-	return plate
-
-
-class Arrow:
-	extends BaseButton
-
-	var way: int = 1
-
-	func _init() -> void:
-		focus_mode = Control.FOCUS_NONE
-		mouse_filter = Control.MOUSE_FILTER_PASS
-
-	func _draw() -> void:
-		var middle := size * 0.5
-		var points := PackedVector2Array([middle + Vector2(-12 * way, -30), middle + Vector2(12 * way, 0), middle + Vector2(-12 * way, 30)])
-		draw_polyline(points, Color(1, 1, 1, 1.0 if is_hovered() else 0.55), 3.0, true)

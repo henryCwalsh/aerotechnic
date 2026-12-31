@@ -1,0 +1,10 @@
+class_name GeneralPage
+extends SettingsPage
+## The settings that are not about how things look.
+
+
+func _fill() -> void:
+	var column := _column()
+	_switch(column, GameSettings.ABILITY_KEYS)
+	_choice(column, GameSettings.PEN_STYLE, "Everyone carries it. You run faster with it out.")
+	_switch(column, GameSettings.DEBUG_MENU)

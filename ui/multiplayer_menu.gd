@@ -1,45 +1,59 @@
 class_name MultiplayerMenu
 extends Control
-## The start screen: join a game nearby or online, host one or play alone.
-## Later it opens with M or Esc. A second tab holds the settings.
+## The start screen, and the menu that opens with M or Esc later. A few big words
+## on the left, and what belongs to the picked one on the right.
 
-const WIDTH: float = 420.0
+## Laid out for a window this big. It grows and shrinks with the real one.
+const LAYOUT: Vector2 = Vector2(1600, 900)
+const LEFT: float = 110.0
+## Where the pages start, sideways, and how wide the small ones are.
+const PAGE: float = 660.0
+const WIDTH: float = 460.0
+const LIST_TOP: float = 300.0
+const PICKER_LETTERS: int = 22
 
 @export var loadout_screen: LoadoutScreen
 
-var _name: LineEdit
-var _address: LineEdit
-var _status: Label
 var _hint: Label
-var _panel: PanelContainer
-var _alone: VBoxContainer
-var _together: VBoxContainer
+var _hands_shown: bool = true
+var _panel: Control
+var _back: ColorRect
+var _stage: Control
+var _count: Label
+var _status: Label
+var _name: LineEdit
+var _name_line: Control
+## What can be picked on the left, by name, from top to bottom.
+var _entries: Dictionary[StringName, MenuStyle.Entry] = {}
+var _pages: Dictionary[StringName, Control] = {}
+## The open page, or "".
+var _page: StringName = &""
+## What the arrow keys are on, or "".
+var _aim: StringName = &""
+
 var _games: VBoxContainer
-var _info: Label
+var _address: LineEdit
+## Every pair of pickers shows the same choice, as [mode, map, words].
+var _pickers: Array[Array] = []
+var _wifi: Label
+var _online: Label
+var _about_online: Label
 var _copy: Button
 var _go_online: Button
-var _switch: Button
-var _start: Button
-## Every pair of pickers shows the same choice.
-var _pickers: Array[Array] = []
-var _title: Label
-var _back: ColorRect
-var _play: Button
-var _tabs: Array[Button] = []
-var _settings: VBoxContainer
-var _in_settings: bool = false
 ## The two sections of the settings.
-var _general: VBoxContainer
+var _settings: Control
+var _general: GeneralPage
 var _visuals: VisualsPage
 var _sections: Array[Button] = []
 
 
 func _ready() -> void:
-	_hint = Label.new()
-	_hint.modulate.a = 0.6
-	add_child(_hint)
+	theme = MenuStyle.theme()
+	_hint = MenuStyle.text(self, "", 16, 0.6)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 	_build()
+	resized.connect(_fit)
+	_fit()
 	Net.notice.connect(func(text: String) -> void:
 		# Joining can fail after the panel closed. Then try again from here.
 		if text and not Net.is_online() and not Net.rejoining and not is_open():
@@ -57,21 +71,41 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if event.is_action_pressed(&"open_menu") or (key and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE):
-		if _panel.visible:
+		if not _panel.visible:
+			open()
+		elif Net.started:
 			close()
 		else:
-			open()
+			show_page(&"")
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.is_pressed() and _panel.visible:
-		# A click beside the panel.
-		close()
+	elif key and key.pressed and _panel.visible and key.physical_keycode in [KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER]:
+		match key.physical_keycode:
+			KEY_UP: _aim_next(-1)
+			KEY_DOWN: _aim_next(1)
+			_:
+				if _aim and not key.echo:
+					_entries[_aim].pressed.emit()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and _panel.visible:
+		# Letting go counts too, or the game behind the menu takes the mouse.
+		if event.is_pressed():  # A click beside everything.
+			get_viewport().gui_release_focus()
+			close()
+		get_viewport().set_input_as_handled()
+
+
+## Nobody plays while the menu is on the screen, whatever took the mouse.
+func _process(_delta: float) -> void:
+	if _panel.visible and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_panel.show()
-	_in_settings = false
+	_aim = &""
+	# Whoever waits for friends wants the address.
+	_page = &"invite" if Net.is_host() and Net.roster.size() < 2 else &""
 	_hint.hide()
 	# Automatic tests should not call out on the network.
 	if not Net.is_online() and DisplayServer.get_name() != "headless":
@@ -93,11 +127,39 @@ func is_open() -> bool:
 
 
 func hide_panel() -> void:
+	get_viewport().gui_release_focus()
 	_panel.hide()
-	_back.hide()
 	_show_hint()
 	if not Net.is_online():
 		Net.finder.stop()
+
+
+## Opens a page, or closes it if it is open already. "" is only the list.
+func show_page(page: StringName) -> void:
+	get_viewport().gui_release_focus()
+	_page = &"" if page == _page else page
+	_aim = &""
+	_refresh()
+
+
+func show_settings(on: bool) -> void:
+	if on != (_page == &"settings"):
+		show_page(&"settings" if on else &"")
+
+
+func show_section(visuals: bool) -> void:
+	_visuals.visible = visuals
+	_general.visible = not visuals
+	for i: int in _sections.size():
+		MenuStyle.mark_tab(_sections[i], (i == 1) == visuals)
+
+
+func _aim_next(way: int) -> void:
+	var shown := _entries.keys().filter(func(entry: StringName) -> bool: return _entries[entry].visible)
+	var here := shown.find(_aim)
+	_aim = shown[posmod(here + way, shown.size()) if here >= 0 else 0 if way > 0 else -1]
+	for entry: StringName in _entries:
+		_entries[entry].aimed = entry == _aim
 
 
 ## Runs an answer to the start screen, after picking weapons if that was not done yet.
@@ -114,212 +176,264 @@ func _play_alone() -> void:
 	close()
 
 
-func _build() -> void:
-	_back = ColorRect.new()
-	_back.color = Color(0.03, 0.04, 0.06, 0.8)
-	add_child(_back)
-	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var middle := CenterContainer.new()
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(middle)
-	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_panel = PanelContainer.new()
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.07, 0.08, 0.1, 0.94)
-	back.set_corner_radius_all(8)
-	back.set_content_margin_all(22)
-	_panel.add_theme_stylebox_override(&"panel", back)
-	middle.add_child(_panel)
-	var rows := _column(_panel)
-	rows.custom_minimum_size.x = WIDTH
-	_title = _text(rows, "", 26)
-	var tabs := HBoxContainer.new()
-	rows.add_child(tabs)
-	for title: String in ["Play", "Settings"]:
-		var tab := _button(tabs, title, show_settings.bind(title == "Settings"))
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_tabs.append(tab)
-	_build_settings(rows)
+# --- Building it ---
 
-	_alone = _column(rows)
-	_text(_alone, "Your name")
-	_name = _field(_alone, Net.player_name, "Name")
-	_name.max_length = 16
-	_text(_alone, "Join a game on your Wi-Fi", 20)
-	_games = _column(_alone)
-	_text(_alone, "Join a friend online", 20)
-	var line := HBoxContainer.new()
-	_alone.add_child(line)
-	_address = _field(line, "", "Paste the address they sent you")
-	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_address.text_submitted.connect(func(_text_now: String) -> void: _join_typed())
-	_button(line, "Join", _join_typed)
-	_alone.add_child(HSeparator.new())
-	_add_pickers(_alone)
-	_button(_alone, "Host for friends online", func() -> void:
-		_save_name()
-		_begin(Net.host_online))
-	_button(_alone, "Host on this Wi-Fi only", func() -> void:
-		_save_name()
-		_begin(Net.host))
-	_play = _button(_alone, "Play alone", func() -> void:
+func _build() -> void:
+	_panel = Control.new()
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_panel)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_back = ColorRect.new()
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var material_now := ShaderMaterial.new()
+	material_now.shader = preload("res://ui/menu_back.gdshader")
+	_back.material = material_now
+	_panel.add_child(_back)
+	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stage = Control.new()
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(_stage)
+	MenuStyle.title(_stage, "Aerotechnic", 54).position = Vector2(LEFT, 104)
+	_count = MenuStyle.text(_stage, "", 16, MenuStyle.QUIET)
+	_count.position = Vector2(LEFT + 2.0, 184)
+
+	var list := _column(4)
+	list.position = Vector2(LEFT, LIST_TOP)
+	_add_entry(list, &"play", "Play", func() -> void:
 		_save_name()
 		_begin(_play_alone))
+	_add_entry(list, &"resume", "Resume", close)
+	_add_entry(list, &"match", "Match")
+	_add_entry(list, &"invite", "Invite")
+	_add_entry(list, &"host", "Host")
+	_add_entry(list, &"join", "Join")
+	_add_entry(list, &"team", "Switch team", Net.switch_team)
+	_add_entry(list, &"settings", "Settings")
+	_add_entry(list, &"leave", "Leave", func() -> void: Net.leave())
 
-	_together = _column(rows)
-	_info = _text(_together, "")
-	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_copy = _button(_together, "", func() -> void:
-		DisplayServer.clipboard_set(Net.door.address)
-		_copy.text = "Copied. Send it to your friends")
-	_go_online = _button(_together, "", Net.host_online)
-	_switch = _button(_together, "Switch team", Net.switch_team)
-	_add_pickers(_together)
-	_start = _button(_together, "Start this now", func() -> void: Net.start_match(Net.next_mode, Net.next_map))
-	_button(_together, "Back to the game", close)
-	_button(_together, "Leave", func() -> void: Net.leave())
+	_name_line = _line(_stage)
+	_name_line.position = Vector2(LEFT, 808)
+	MenuStyle.text(_name_line, "Name", 15, MenuStyle.QUIET)
+	_name = _field(_name_line, Net.player_name, "Name")
+	_name.max_length = 16
+	_name.custom_minimum_size.x = 220.0
+	_name.text_submitted.connect(func(_text_now: String) -> void:
+		_save_name()
+		_name.release_focus())
 
-	_status = _text(rows, "")
+	_build_host(_new_page(&"host"))
+	_build_join(_new_page(&"join"))
+	var now := _new_page(&"match")
+	_add_pickers(now)
+	_buttons(now, [["Start", func() -> void: Net.start_match(Net.next_mode, Net.next_map), true]])
+	_build_invite(_new_page(&"invite"))
+	_build_settings(_new_page(&"settings"))
+
+	_status = MenuStyle.text(_stage, "", 18)
+	_status.position = Vector2(PAGE, 800)
+	_status.size = Vector2(LAYOUT.x - PAGE - LEFT, 60)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.modulate = Color(1.0, 0.85, 0.4)
 
 
-func show_settings(on: bool) -> void:
-	if on and not _in_settings:
-		# As tall as the other tab, so the tabs stay under the mouse.
-		_settings.custom_minimum_size.y = (_alone if _alone.visible else _together).size.y
-	_in_settings = on
-	_refresh()
+## Without something to do it opens the page of the same name.
+func _add_entry(parent: Node, entry: StringName, words: String, action: Callable = Callable()) -> void:
+	var line := MenuStyle.Entry.new(words)
+	line.pressed.connect(action if action.is_valid() else show_page.bind(entry))
+	parent.add_child(line)
+	_entries[entry] = line
 
 
-func show_section(visuals: bool) -> void:
-	_visuals.visible = visuals
-	_general.visible = not visuals
-	for i: int in _sections.size():
-		_sections[i].modulate.a = 1.0 if (i == 1) == visuals else 0.5
+func _new_page(page: StringName) -> VBoxContainer:
+	var made := _column(14)
+	# Clicks between two lines do not close the menu.
+	made.mouse_filter = Control.MOUSE_FILTER_STOP
+	made.position = Vector2(PAGE, LIST_TOP + 12.0)
+	made.custom_minimum_size.x = WIDTH
+	_pages[page] = made
+	return made
 
 
-## General has one button for each switch, with its state on the right.
-func _build_settings(parent: Node) -> void:
-	_settings = _column(parent)
-	var line := HBoxContainer.new()
-	_settings.add_child(line)
+func _build_host(page: Control) -> void:
+	_add_pickers(page)
+	_buttons(page, [
+		["Online", func() -> void:
+			_save_name()
+			_begin(Net.host_online), true, "Friends anywhere can join"],
+		["Wi-Fi only", func() -> void:
+			_save_name()
+			_begin(Net.host), false, "Only for people in your home"]])
+
+
+func _build_join(page: Control) -> void:
+	_games = VBoxContainer.new()
+	_games.add_theme_constant_override(&"separation", 8)
+	page.add_child(_games)
+	var line := _line(page)
+	_address = _field(line, "", "Friend's address")
+	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_address.text_submitted.connect(func(_text_now: String) -> void: _join_typed())
+	MenuStyle.button(line, "Join", _join_typed).custom_minimum_size = Vector2(110, 40)
+
+
+func _build_invite(page: Control) -> void:
+	_wifi = _fact(page, "Wi-Fi")
+	_online = _fact(page, "Online")
+	_about_online = MenuStyle.text(page, "", 15, MenuStyle.QUIET)
+	_about_online.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var made := _buttons(page, [
+		["Copy address", func() -> void:
+			DisplayServer.clipboard_set(Net.door.address)
+			_copy.text = "Copied", true],
+		["", Net.host_online, true]])
+	_copy = made[0]
+	_go_online = made[1]
+
+
+func _build_settings(page: Control) -> void:
+	_settings = page
+	page.position.y = 100.0
+	var line := _line(page)
 	for title: String in ["General", "Visuals"]:
-		_sections.append(_button(line, title, show_section.bind(title == "Visuals")))
-	_general = _column(_settings)
+		_sections.append(MenuStyle.tab(line, title, show_section.bind(title == "Visuals")))
+	_general = GeneralPage.new()
+	page.add_child(_general)
 	_visuals = VisualsPage.new()
-	_settings.add_child(_visuals)
+	page.add_child(_visuals)
 	show_section(false)
-	for setting: StringName in [GameSettings.DEBUG_MENU, GameSettings.ABILITY_KEYS]:
-		var words: Array = GameSettings.SWITCHES[setting]
-		var button := _button(_general, words[0], Callable())
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var state := _text(button, "")
-		state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-		state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var show_state := func() -> void:
-			state.text = "On" if GameSettings.is_on(setting) else "Off"
-			state.modulate.a = 1.0 if GameSettings.is_on(setting) else 0.5
-		button.pressed.connect(func() -> void:
-			GameSettings.turn(setting, not GameSettings.is_on(setting))
-			show_state.call())
-		# Its own key may have changed it since.
-		_general.visibility_changed.connect(show_state)
-		show_state.call()
-		_text(_general, words[1], 14).modulate.a = 0.7
-	_build_pen_choice()
 
 
-## Each press goes on to the other look of the third weapon.
-func _build_pen_choice() -> void:
-	var words: Array = GameSettings.CHOICES[GameSettings.PEN_STYLE]
-	var button := _button(_general, words[0], Callable())
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var state := _text(button, "")
-	state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var show_state := func() -> void: state.text = words[1][GameSettings.choice(GameSettings.PEN_STYLE)]
-	button.pressed.connect(func() -> void:
-		GameSettings.choose(GameSettings.PEN_STYLE, (GameSettings.choice(GameSettings.PEN_STYLE) + 1) % (words[1] as Array).size())
-		show_state.call())
-	show_state.call()
-	_text(_general, "Everyone carries it on 3. A hit gives you half your health back.", 14).modulate.a = 0.7
+## What is played, and where.
+func _add_pickers(page: Control) -> void:
+	var steppers: Array[Stepper] = []
+	for title: String in ["Mode", "Map"]:
+		var line := _line(page)
+		MenuStyle.text(line, title, 17, MenuStyle.QUIET).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var stepper := Stepper.new(330.0, PICKER_LETTERS)
+		line.add_child(stepper)
+		steppers.append(stepper)
+	steppers[0].stepped.connect(func(way: int) -> void:
+		Net.next_mode = posmod(Net.next_mode + way, MatchRules.MODES.size())
+		Net.next_map = Maps.fitting(Net.next_map, MatchRules.needs_hoops(Net.next_mode))
+		_show_choice())
+	steppers[1].stepped.connect(func(way: int) -> void:
+		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode), way)
+		_show_choice())
+	page.add_child(Control.new())  # A little room before the buttons.
+	_pickers.append(steppers)
 
+
+## Next to each other, as [words, action, filled, what it is for].
+func _buttons(page: Control, lines: Array) -> Array[Button]:
+	var row := _line(page)
+	row.add_theme_constant_override(&"separation", 16)
+	var made: Array[Button] = []
+	for line: Array in lines:
+		var button := MenuStyle.button(row, line[0], line[1], line[2])
+		button.custom_minimum_size = Vector2(170, 46)
+		button.tooltip_text = line[3] if line.size() > 3 else ""
+		made.append(button)
+	return made
+
+
+func _fact(page: Control, title: String) -> Label:
+	var line := _line(page)
+	MenuStyle.text(line, title, 17, MenuStyle.QUIET).custom_minimum_size.x = 90.0
+	return MenuStyle.text(line, "", PICKER_LETTERS)
+
+
+func _column(gap: int) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override(&"separation", gap)
+	_stage.add_child(column)
+	return column
+
+
+func _line(parent: Node) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.add_theme_constant_override(&"separation", 18)
+	parent.add_child(line)
+	return line
+
+
+func _field(parent: Node, text: String, example: String) -> LineEdit:
+	var field := LineEdit.new()
+	field.text = text
+	field.placeholder_text = example
+	parent.add_child(field)
+	return field
+
+
+func _fit() -> void:
+	var share := minf(size.x / LAYOUT.x, size.y / LAYOUT.y)
+	_stage.scale = Vector2.ONE * share
+	# On a wide screen the words stay at the left.
+	_stage.position = Vector2(0.0, (size.y - LAYOUT.y * share) * 0.5)
+
+
+# --- Showing how things are ---
 
 func _refresh() -> void:
 	var alone := not Net.is_online() and not Net.rejoining
-	_settings.visible = _in_settings
-	_alone.visible = alone and not _in_settings
-	_together.visible = not alone and not _in_settings
-	for i: int in _tabs.size():
-		_tabs[i].modulate.a = 1.0 if (i == 1) == _in_settings else 0.5
-	_show_hint()
-	_title.text = "Multiplayer" if Net.started else "AEROTECHNIC"
-	_title.add_theme_font_size_override(&"font_size", 26 if Net.started else 44)
-	_back.visible = not Net.started and _panel.visible
-	_play.visible = not Net.started
+	var hosting := Net.is_host()
+	var shown: Dictionary[StringName, bool] = {
+		&"play": alone and not Net.started, &"resume": Net.started, &"match": hosting, &"invite": hosting, &"host": alone, &"join": alone,
+		&"team": Net.team_of(Net.match_.local_id) > 0, &"settings": true, &"leave": not alone,
+	}
+	if _page and not shown[_page]:
+		_page = &""
+	if _aim and not shown[_aim]:
+		_aim = &""
+	for entry: StringName in _entries:
+		_entries[entry].visible = shown[entry]
+		_entries[entry].on = entry == _page
+		_entries[entry].aimed = entry == _aim
+	for page: StringName in _pages:
+		_pages[page].visible = page == _page
+	(_back.material as ShaderMaterial).set_shader_parameter(&"start", 0.0 if Net.started else 1.0)
+	_name_line.visible = alone
+	_count.text = "%d of %d players" % [Net.roster.size(), Net.MAX_PLAYERS] if Net.is_online() else ""
 	_status.text = Net.last_notice
-	_status.visible = not Net.last_notice.is_empty()
-	if Net.is_host():
-		var addresses := NetFinder.local_addresses()
-		var typed := addresses[0] if not addresses.is_empty() else "this computer's address"
-		if Net.port != Net.PORT:
-			typed += ":%d" % Net.port
-		_info.text = "You are hosting. %d of %d players.\nOn your Wi-Fi: press %s and pick your game, or type  %s\n%s" % [
-				Net.roster.size(), Net.MAX_PLAYERS, AbilityBar.key_name(&"open_menu"), typed, _about_door(typed)]
-	elif Net.is_online():
-		_info.text = "In a game with %d players." % Net.roster.size()
-	else:
-		_info.text = ""
-	_copy.visible = Net.is_host() and Net.door.status == NetDoor.Status.OPEN
-	_copy.text = "Copy the address"
-	_go_online.visible = Net.is_host() and Net.door.status in [NetDoor.Status.SHUT, NetDoor.Status.FAILED]
-	_switch.visible = Net.team_of(Net.match_.local_id) > 0
-	_start.visible = Net.is_host()
+	_show_hint()
 	_show_choice()
-	_go_online.text = "Try again" if Net.door.status == NetDoor.Status.FAILED else "Let friends join online"
+	_show_door()
 	_list_games()
-
-
-## Two buttons that step through the modes and the maps. Only for whoever hosts.
-func _add_pickers(parent: Node) -> void:
-	var box := _column(parent)
-	var mode := _button(box, "", func() -> void:
-		Net.next_mode = (Net.next_mode + 1) % MatchRules.MODES.size()
-		Net.next_map = Maps.fitting(Net.next_map, MatchRules.needs_hoops(Net.next_mode))
-		_show_choice())
-	var map := _button(box, "", func() -> void:
-		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode))
-		_show_choice())
-	var about := _text(box, "", 14)
-	about.modulate.a = 0.7
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_pickers.append([box, mode, map, about])
 
 
 func _show_choice() -> void:
 	var mode := MatchRules.MODES[Net.next_mode]
 	var map := Maps.ALL[Net.next_map]
 	for picker: Array in _pickers:
-		(picker[0] as Control).visible = not Net.is_online() or Net.is_host()
-		(picker[1] as Button).text = "Mode:  %s   >" % mode.name
-		(picker[2] as Button).text = "Map:  %s   >" % map.name
-		(picker[3] as Label).text = "%s. %s." % [mode.about, map.about]
+		(picker[0] as Stepper).show_text(mode.name)
+		(picker[1] as Stepper).show_text(map.name)
 
 
-## For the host: whether friends elsewhere can get in.
-func _about_door(local: String) -> String:
-	match Net.door.status:
+## For the host: how friends get in.
+func _show_door() -> void:
+	if not Net.is_host():
+		return
+	var addresses := NetFinder.local_addresses()
+	var local := addresses[0] if not addresses.is_empty() else "this computer's address"
+	_wifi.text = local + (":%d" % Net.port if Net.port != Net.PORT else "")
+	var status := Net.door.status
+	_copy.visible = status == NetDoor.Status.OPEN
+	_copy.text = "Copy address"
+	_go_online.visible = status in [NetDoor.Status.SHUT, NetDoor.Status.FAILED]
+	_go_online.text = "Try again" if status == NetDoor.Status.FAILED else "Go online"
+	match status:
 		NetDoor.Status.OPENING:
-			return "Online: asking your router to let friends in…"
+			_online.text = "Opening…"
+			_about_online.text = "Asking your router to let friends in."
 		NetDoor.Status.OPEN:
-			return "Online: send friends this address. Only give it to people you know.\n%s" % Net.door.address
+			_online.text = Net.door.address
+			_about_online.text = "Only give it to people you know."
 		NetDoor.Status.FAILED:
-			return "Online: %s\nOr forward UDP port %d to %s in your router's settings yourself." % [
-					Net.door.problem, Net.port, local.get_slice(":", 0)]
-	return "Friends elsewhere cannot join yet."
+			_online.text = "Closed"
+			_about_online.text = "%s\nOr forward UDP port %d to %s in your router's settings yourself." % [Net.door.problem, Net.port, local]
+		_:
+			_online.text = "Off"
+			_about_online.text = "Friends elsewhere cannot join yet."
 
 
 ## The line at the top while playing.
@@ -336,23 +450,42 @@ func _show_hint() -> void:
 		_hint.text = ""
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 	_hint.visible = Net.started and not _panel.visible and not _hint.text.is_empty()
+	if _hands_shown == Net.started:
+		return
+	# Nobody plays yet, so the picture behind the start screen has no hands.
+	_hands_shown = Net.started
+	for part: NodePath in [^"PlayerView/Camera3D/WeaponView", ^"PlayerView/Camera3D/Arms/Model"]:
+		(loadout_screen.player.get_node(part) as Node3D).visible = Net.started
 
 
 func _list_games() -> void:
 	for old: Node in _games.get_children():
 		old.queue_free()
 	if Net.finder.games.is_empty():
-		_text(_games, "Looking for games…").modulate.a = 0.6
+		MenuStyle.text(_games, "Looking for games on your Wi-Fi…", 17, MenuStyle.QUIET)
 	for address: String in Net.finder.games:
 		var game: Dictionary = Net.finder.games[address]
-		var title := "%s's game   %d/%d" % [game.name, game.players, game.limit]
-		if game.what:
-			title += "\n%s" % game.what
-		if game.protocol != Net.PROTOCOL:
-			title += "   (other version)"
-		_button(_games, title, func() -> void:
+		var button := MenuStyle.button(_games, "", func() -> void:
 			_save_name()
 			_begin(Net.join.bind(address, int(game.port))))
+		button.custom_minimum_size.y = 62.0
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(line)
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		line.offset_left = 26.0
+		line.offset_right = -26.0
+		var words := VBoxContainer.new()
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_theme_constant_override(&"separation", -2)
+		line.add_child(words)
+		MenuStyle.text(words, game.name, 20)
+		var about: String = "Other version" if game.protocol != Net.PROTOCOL else game.what
+		if about:
+			MenuStyle.text(words, about, 14, MenuStyle.QUIET)
+		MenuStyle.text(line, "%d/%d" % [game.players, game.limit], 20)
 
 
 func _join_typed() -> void:
@@ -361,7 +494,6 @@ func _join_typed() -> void:
 	var typed := NetDoor.read_address(_address.text, Net.PORT)
 	if typed.is_empty():
 		_status.text = "That address does not look right."
-		_status.show()
 		return
 	_save_name()
 	_begin(Net.join.bind(typed[0], typed[1]))
@@ -369,48 +501,3 @@ func _join_typed() -> void:
 
 func _save_name() -> void:
 	Net.set_player_name(_name.text)
-
-
-func _column(parent: Node) -> VBoxContainer:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 8)
-	parent.add_child(column)
-	return column
-
-
-func _text(parent: Node, text: String, font_size: int = 16) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override(&"font_size", font_size)
-	parent.add_child(label)
-	return label
-
-
-func _field(parent: Node, text: String, example: String) -> LineEdit:
-	var field := LineEdit.new()
-	field.text = text
-	field.placeholder_text = example
-	parent.add_child(field)
-	return field
-
-
-func _button(parent: Node, text: String, action: Callable) -> Button:
-	var button := new_button(text, 8)
-	if action.is_valid():
-		button.pressed.connect(action)
-	parent.add_child(button)
-	return button
-
-
-## In the look of this menu.
-static func new_button(text: String, inside: int) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	for state: Array in [[&"normal", 0.2], [&"hover", 0.3], [&"pressed", 0.14]]:
-		var back := StyleBoxFlat.new()
-		back.bg_color = Color(state[1], state[1] * 1.15, state[1] * 1.4)
-		back.set_corner_radius_all(5)
-		back.set_content_margin_all(inside)
-		button.add_theme_stylebox_override(state[0], back)
-	return button
