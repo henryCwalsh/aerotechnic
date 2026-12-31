@@ -332,6 +332,43 @@ def bolt_knob(forearm):
     return m, pose, [stick]
 
 
+# How far the pen and the knife lean out of the fist: the forearm meets a held
+# handle at a slant. player/view/pen_view.gd has the same number.
+PEN_SLANT = 32.0
+
+
+def pen_grip(weapon, middle, width, thumb_up=0.0):
+    """A relaxed fist around something thin and straight that stands up out of it.
+    The knuckles point to +Y. The thumb lies on top of the fingers, or its pad
+    presses on the near side this far above the middle of the fist."""
+    s = math.radians(PEN_SLANT)
+    forearm = (0, -math.cos(s), -math.sin(s))
+    best = None
+    for along in (58, 64, 70, 76):
+        m = press_palm(weapon, aim((0, 0, 1), forearm, (0, 0, middle), width / 2 + 16, along, slants=(0, 60)), 1.4)
+        pose = H.rest_pose()
+        left = sum(fit(weapon, m, pose, f, splay) for f, splay in zip(H.FINGERS, (2, 0.5, -1.5, -4)))
+        if best is None or left < best[0]:
+            best = (left, m, pose, along)
+    print("FIT", [round(float(best[0]), 1), best[3]])
+    _, m, pose, _ = best
+    side = -m[:3, 2]
+    guess = np.array([0, 0, middle + 26]) + side * (width / 2 + 2) + m[:3, 1] * -5
+    facing = -side
+    if thumb_up:
+        out = side * 0.75 - m[:3, 1] * (1, 1, 0) * 0.66
+        out /= np.linalg.norm(out)
+        guess, facing = np.array([0, 0, middle + thumb_up]) + out * width / 2, -out
+    best = None
+    for start in ((0, 0, 0, 20, 25), (0, 0, 0, 10, 10), (20, 0, 0, 10, 15), (-20, 0, 0, 10, 15), (0, 20, 20, 15, 15), (0, -20, -20, 15, 15)):
+        left = reach(weapon, m, pose, "thumb", guess, facing, start, (14, 14, 14, 10, 10), THUMB_LIMITS, rounds=700)
+        if best is None or left < best[0]:
+            best = (left, pose["thumb"])
+    left, pose["thumb"] = best
+    print("THUMB", round(float(left), 1), {k: [round(float(a)) for a in v] for k, v in pose.items()})
+    return m, pose
+
+
 # --- Where the forearms come from ---
 
 def _view(weapon):
@@ -358,6 +395,12 @@ def solve(name, side, objects):
     left = side == "left"
     if name == "sniper" and not left:  # Its pistol grip is the rifle's.
         return bolt_knob(forearm_direction(name, side, KNOB))
+    if name == "pen":
+        solid = Weapon(objects, False)
+        return *pen_grip(solid, 0.0, 22.8, 40.0), [solid]
+    if name == "butterfly":  # Fingers lie across the holes and the gap in the middle.
+        solid = Weapon(objects, False, ((-20, -20, -78), (20, 20, 46)))
+        return *pen_grip(solid, -27.0, 30.0), [solid]
     solid = Weapon(objects, left)
     if name == "katana":
         if left:

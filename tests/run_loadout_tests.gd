@@ -530,6 +530,21 @@ func _pen() -> void:
 			await process_frame
 		_check("shows the %s" % ("butterfly knife" if butterfly else "pen"), view.visible and view.get_node(^"Model/Butterfly").visible == butterfly
 				and view.get_node(^"Model/Plain").visible != butterfly and _data().kit == WeaponHolder.Kit.PEN, _data().kit)
+		# However the body moves, the hand stays where it holds on.
+		var arms: ArmView = _player.get_node(^"PlayerView/Camera3D/Arms")
+		var rig: Node3D = arms.get_node(^"Model/RightRig/Skeleton3D")
+		var model: Node3D = view.get_node(^"Model")
+		var hold := (model.global_transform.affine_inverse() * rig.global_transform).origin
+		var off := 0.0
+		var bend := 0.0
+		for i: int in 50:
+			_step(Vector2(0, 1), InputCommand.Action.SPRINT if i < 30 else InputCommand.Action.JUMP, i * 0.05)
+			_player.input.yaw = i * 0.05
+			await process_frame
+			off = maxf(off, (model.global_transform.affine_inverse() * rig.global_transform).origin.distance_to(hold))
+			bend = maxf(bend, rig.global_basis.z.angle_to(arms.right_elbow - rig.global_position))
+		_check("the hand stays on it while running, turning and jumping", off < 0.001, off)
+		_check("and the wrist is nearly straight", bend < deg_to_rad(30.0), rad_to_deg(bend))
 	_step(NONE, FIRE)
 	for i: int in tuning.works_at() + 40:
 		_step(NONE)

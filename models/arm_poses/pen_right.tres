@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ArmPose" format=3]
+
+[ext_resource type="Script" path="res://player/view/arm_pose.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+hand = Transform3D(0, 1, 0, -0.848048, 0, -0.529919, -0.529919, 0, 0.848048, 0.0278528, -0.0353983, 0.0604232)
+turns = {
+"index_1": Quaternion(-0.192621, -0.102532, 0.0270711, 0.975526),
+"index_2": Quaternion(-0.698001, -0.0741469, 0.0980976, 0.70546),
+"index_3": Quaternion(-0.708427, -0.0730368, 0.0995629, 0.694899),
+"middle_1": Quaternion(-0.474906, -0.026869, 0.0186591, 0.879428),
+"middle_2": Quaternion(-0.850044, -0.0160526, 0.0333983, 0.525406),
+"middle_3": Quaternion(-0.903794, -0.0130245, 0.0355101, 0.426294),
+"ring_1": Quaternion(-0.585032, 0.0388548, -0.0434754, 0.808911),
+"ring_2": Quaternion(-0.812087, 0.0278469, -0.0603485, 0.57974),
+"ring_3": Quaternion(-0.948196, 0.0148623, -0.0704631, 0.309416),
+"little_1": Quaternion(-0.582507, 0.104961, -0.118512, 0.79726),
+"little_2": Quaternion(-0.721601, 0.0883092, -0.146811, 0.670775),
+"little_3": Quaternion(-0.865782, 0.0611378, -0.176145, 0.464388),
+"thumb_1": Quaternion(0.123833, 0.175928, 0.120586, 0.96911),
+"thumb_2": Quaternion(0.109716, -0.0676994, 0.265019, 0.955586),
+"thumb_3": Quaternion(0.102169, -0.157482, 0.313606, 0.930812)
+}
