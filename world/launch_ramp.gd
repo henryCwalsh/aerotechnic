@@ -5,7 +5,6 @@ extends StaticBody3D
 ## throws you up. Rises towards -Z like the other ramps. The origin is the
 ## center of the bottom edge at the back. Only plain shapes: final art later.
 
-const GRID: Shader = preload("res://world/graybox_grid.gdshader")
 ## Degrees between two flat strips. Small enough to feel round.
 const STEP: float = 5.0
 
@@ -38,6 +37,7 @@ var _collider: CollisionShape3D
 
 func _ready() -> void:
 	_mesh = MeshInstance3D.new()
+	_mesh.layers = GrayboxBlock.LAYER
 	_collider = CollisionShape3D.new()
 	add_child(_mesh)
 	add_child(_collider)
@@ -81,10 +81,7 @@ func _rebuild() -> void:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(mesh.get_faces())
 	_collider.shape = shape
-	var material := ShaderMaterial.new()
-	material.shader = GRID
-	material.set_shader_parameter(&"base_color", color)
-	_mesh.material_override = material
+	_mesh.material_override = Surfaces.material(color)
 
 
 static func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:

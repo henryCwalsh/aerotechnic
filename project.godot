@@ -541,3 +541,33 @@ grapple={
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/multi_bounce_occlusion/enabled=true
+lights_and_shadows/contact_shadow/enabled=true
+
+[shader_globals]
+
+cloud_drift={
+"type": "float",
+"value": 0.0
+}
+light_volume_on={
+"type": "float",
+"value": 0.0
+}
+light_volume_origin={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+light_volume_size={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+light_volume_color={
+"type": "sampler3D",
+"value": ""
+}
+light_volume_side={
+"type": "sampler3D",
+"value": ""
+}

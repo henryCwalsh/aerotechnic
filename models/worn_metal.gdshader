@@ -2,6 +2,8 @@ shader_type spatial;
 // Weapon surface with a finish that wears off at the edges.
 // Vertex colour red marks edges, green is how open the surface is to light.
 
+#include "player_rim.gdshaderinc"
+
 uniform vec3 finish_color : source_color = vec3(0.1);
 uniform float finish_metallic : hint_range(0.0, 1.0) = 0.5;
 uniform float finish_roughness : hint_range(0.0, 1.0) = 0.5;
@@ -45,4 +47,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = bump * (1.0 - 0.7 * worn);
 	AO = COLOR.g * COLOR.g;
 	AO_LIGHT_AFFECT = 0.45;
+	EMISSION = player_light(ALBEDO, NORMAL, VIEW, VERTEX);
 }

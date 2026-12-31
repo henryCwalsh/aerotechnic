@@ -30,6 +30,7 @@ const HURT_FLASH: StringName = &"hurt_flash"
 const KILL_FEED: StringName = &"kill_feed"
 const BULLET_CAMERA: StringName = &"bullet_camera"
 const PEN_STYLE: StringName = &"pen_style"
+const QUALITY: StringName = &"quality"
 ## In the order of WeaponHolder.GUNS.
 const RECOIL: Array[StringName] = [&"rifle_recoil", &"recoil_sniper", &"recoil_shotgun", &"recoil_sniper_shotgun"]
 ## The rifle's slider from when its recoil was 2.15 times weaker. See _loaded().
@@ -57,6 +58,7 @@ const CHOICES: Dictionary[StringName, Array] = {
 	CROSSHAIR_COLOR: ["Color", Crosshair.COLOR_NAMES],
 	BULLET_CAMERA: ["Bullet camera", ["Final kill", "Every kill", "Every shot", "Off"]],
 	PEN_STYLE: ["Third weapon", ["Pen", "Butterfly knife"]],
+	QUALITY: ["Quality", ["High", "Medium", "Low"]],
 }
 ## Title, least, most, step, what it starts with and how it is written.
 const SLIDERS: Dictionary[StringName, Array] = {
@@ -79,6 +81,8 @@ const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMA
 enum BulletCamera { FINAL_KILL, EVERY_KILL, EVERY_SHOT, OFF }
 ## The same for PEN_STYLE.
 enum PenStyle { PEN, BUTTERFLY }
+## The same for QUALITY.
+enum Quality { HIGH, MEDIUM, LOW }
 
 static var _config: ConfigFile
 

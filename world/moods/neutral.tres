@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MapMood" format=3]
+
+[ext_resource type="Script" path="res://world/atmosphere/map_mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+clouds = 0.25
+sun_side = 78.0
+sun_height = 50.0
+sun_energy = 1.5
+sky_light = 0.75
+fog = 0.0
+motes = 0
+room_haze = 0.0
+lamp_energy = 0.0
+saturation = 1.0
+ambience = &"room_air"
+ambience_volume = -24.0
