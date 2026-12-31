@@ -23,6 +23,10 @@ const BEHIND: Vector2 = Vector2(0.6, 3.0)
 ## Degrees around the bullet at the end, 180 is right in front of it. The first
 ## with enough space is taken, so it is less with a wall behind the target.
 const AROUND: Array[float] = [138.0, 118.0, 95.0, 62.0]
+## The bullet, and then the body, is never further from the middle of the picture
+## than this, in degrees: when it leaves the gun, and once the camera has caught
+## up and looks for whoever fired. In between it gets to the very middle.
+const MOST_ASIDE: Vector2 = Vector2(24.0, 5.0)
 const BAR: float = 0.09
 ## Metres per second for the body of whoever it kills.
 const PUSH: float = 14.0
@@ -56,7 +60,8 @@ var _last_wave: float = 0.0
 var _shake: float = 0.0
 var _fallen: FallenBody
 var _shooter: ShooterFigure
-var _look: Vector3
+## Share of the way out to its place that walls leave to the camera.
+var _space: float = 1.0
 var _noise: FastNoiseLite = FastNoiseLite.new()
 var _time: float = -1.0
 var _flight: float = 1.0
@@ -176,7 +181,7 @@ func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3, kills: bool, 
 	_last_wave = -INF
 	_shake = 0.0
 	_fallen = null
-	_look = _start * Vector3(0.0, 0.0, -5.0)
+	_space = 1.0
 	_stop_everything()
 	if victim:
 		victim.call(&"hold", at)
@@ -359,7 +364,7 @@ func _place(delta: float) -> void:
 	_bullet.global_position = bullet
 	_bullet.rotate_object_local(Vector3.FORWARD, delta * 14.0)
 	# Bigger while it is far ahead, or you would lose it.
-	_bullet.scale = Vector3.ONE * maxf(lerpf(1.0, 1.9, share), clampf(_camera.global_position.distance_to(bullet), 1.0, 3.2))
+	_bullet.scale = Vector3.ONE * maxf(lerpf(1.0, 1.9, share), clampf(_camera.global_position.distance_to(bullet) * 0.8, 1.0, 5.0))
 	if GameSettings.is_on(GameSettings.BULLET_TRAILS) and gone > 0.02:
 		# Stays for a while, so you see where it came from.
 		_trail.show()
@@ -373,20 +378,30 @@ func _place(delta: float) -> void:
 	var far := lerpf(BEHIND.x, BEHIND.y, swing)
 	var back := (-_way).rotated(flat, lerpf(deg_to_rad(8.0) * signf(_around), _around, swing) + after * 0.07 * signf(_around))
 	var eye := bullet + back * (far + after * 0.3) + flat * lerpf(0.10, 0.45, swing)
-	eye = _in_front_of_walls(bullet, eye)
-	# Ahead at first. At the end a little back along its way, to have both the
-	# target and whoever fired in view.
-	var look := bullet + _way * (4.0 * (1.0 - smoothstep(0.05, 0.4, share)) - 0.95 * far * maxf(0.0, -cos(_around)) * smoothstep(0.55, 1.0, share))
-	if is_instance_valid(_fallen):
-		look = look.lerp(_fallen.middle(), smoothstep(0.1, 0.9, after))
-		_fallen.pace = lerpf(SLOW, 1.0, smoothstep(0.25, SLOW_TIME, after))
-	_look = look if delta == 0.0 else _look.lerp(look, 1.0 - exp(-14.0 * delta))
-	var chase := Transform3D(Basis.IDENTITY, eye).looking_at(_look, flat)
+	# Walls push it in at once and let it out again slowly.
+	var free := _in_front_of_walls(bullet, eye).distance_to(bullet) / bullet.distance_to(eye)
+	_space = minf(free, _space + delta * 1.5)
+	eye = bullet.lerp(eye, _space)
 	var joined := smoothstep(0.0, 1.0, clampf(_time / CATCH_UP, 0.0, 1.0))
+	eye = _start.origin.lerp(eye, joined)
+	var middle := bullet
+	if is_instance_valid(_fallen):
+		middle = bullet.lerp(_fallen.middle(), smoothstep(0.1, 0.9, after))
+		_fallen.pace = lerpf(SLOW, 1.0, smoothstep(0.25, SLOW_TIME, after))
+	# Out of your eyes at first. At the end a little back along its way, to have
+	# whoever fired in view too.
+	var ahead := -_start.basis.z
+	if joined >= 1.0:
+		ahead = (middle - _way * far * 0.6 * maxf(0.0, -cos(_around)) * smoothstep(0.6, 1.0, share) - eye).normalized()
+	ahead = _keep_near(ahead, (middle - eye).normalized(), deg_to_rad(MOST_ASIDE.x * (1.0 - joined) if joined < 1.0 else MOST_ASIDE.y))
+	var chase := Transform3D(Basis.looking_at(ahead, flat), eye)
+	# A tilted head straightens up.
+	var tilt := _start.basis.y.signed_angle_to(Basis.looking_at(-_start.basis.z, flat).y, -_start.basis.z) if absf(_start.basis.z.dot(flat)) < 0.98 else 0.0
+	chase.basis = chase.basis * Basis(Vector3.BACK, tilt * (1.0 - joined))
 	_shake = maxf(0.0, _shake - delta / 0.6)
 	var shake := _shake * _shake * CameraFeel.wanted()
 	var shaken := Vector3(_noise.get_noise_2d(_time * 400.0, 0.0), _noise.get_noise_2d(_time * 400.0, 90.0), _noise.get_noise_2d(_time * 400.0, 180.0)) * shake
-	_camera.global_transform = _start.interpolate_with(chase, joined) * Transform3D(Basis.from_euler(shaken * Vector3(0.05, 0.05, 0.12)), shaken * 0.12)
+	_camera.global_transform = chase * Transform3D(Basis.from_euler(shaken * Vector3(0.05, 0.05, 0.12)), shaken * 0.12)
 	# Opens up while it catches up, and closes in on the hit.
 	_camera.fov = lerpf(_start_view, VIEW, joined) + 14.0 * sin(PI * joined) - 7.0 * _shake * _shake
 
@@ -398,6 +413,12 @@ func _place(delta: float) -> void:
 	for i: int in 2:
 		_bars[i].size = Vector2(screen.x, screen.y * BAR * closed)
 		_bars[i].position = Vector2(0.0, 0.0 if i == 0 else screen.y - _bars[i].size.y)
+
+
+## Turns a direction so far that it is at most this many radians from another.
+static func _keep_near(way: Vector3, to: Vector3, most: float) -> Vector3:
+	var off := to.angle_to(way)
+	return way if off <= most else to.slerp(way, most / off).normalized()
 
 
 ## Shots stop at the round shape around a body. This goes on to the body itself.

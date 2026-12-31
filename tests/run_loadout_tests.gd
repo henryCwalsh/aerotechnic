@@ -487,8 +487,13 @@ func _camera() -> void:
 func _ride(camera: Node, title: String) -> void:
 	_check("%s: the bullet is on its way at once" % title, camera._bullet.global_position.distance_to(camera._from + camera._aside) > 0.6 * camera._from.distance_to(camera._to) * camera._time / camera._flight, camera._time)
 	_check("%s: without a sound of its own" % title, camera.find_children("*", "AudioStreamPlayer", true, false).is_empty(), "")
+	var most := 0.0
 	while not camera._landed and camera.is_playing():
+		var view: Camera3D = camera._camera
+		if camera._time > camera.CATCH_UP:
+			most = maxf(most, rad_to_deg((-view.global_basis.z).angle_to(camera._bullet.global_position - view.global_position)))
 		await process_frame
+	_check("%s: the bullet stays in the middle" % title, most < 6.0, most)
 	var ahead: Vector3 = -camera._camera.global_basis.z
 	_check("%s: looks back when it hits" % title, ahead.dot(camera._way) < -0.3 or absf(camera._around) < 2.0, [ahead.dot(camera._way), camera._around])
 	var fallen: FallenBody = camera._fallen

@@ -43,6 +43,14 @@ const PART_TIME: float = 0.9
 ## And never further apart than this, or the legs would do the splits.
 const TOGETHER: Array[Array] = [[KNEE_R, KNEE_L, 0.52], [FOOT_R, FOOT_L, 0.80]]
 
+## Arms mostly go where the chest goes: this much of what they do by themselves
+## is lost each tick, and until they lie they are drawn to the sides.
+const ARM_CALM: float = 0.30
+const ARM_REST: float = 0.07
+## Right elbow and hand from the middle of the shoulders, seen from the chest.
+const ELBOW_PLACE: Vector3 = Vector3(0.29, -0.25, 0.02)
+const HAND_PLACE: Vector3 = Vector3(0.33, -0.46, -0.14)
+
 ## Share of the normal speed it falls with.
 var pace: float = 1.0
 
@@ -135,17 +143,24 @@ func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D
 func strike(hit: Vector3, push: Vector3) -> void:
 	for i: int in _at.size():
 		var near := exp(-_at[i].distance_squared_to(hit) / 0.18)
+		if i in [ELBOW_R, ELBOW_L, HAND_R, HAND_L]:
+			near = 0.0  # Or an arm in the way would whirl around.
 		var share := 0.62 + 0.75 * near
 		if i in [KNEE_R, KNEE_L, FOOT_R, FOOT_L]:
 			share *= 0.45
-		elif i in [ELBOW_R, ELBOW_L, HAND_R, HAND_L]:
-			share *= 0.8
 		var own := push * share + Vector3.UP * push.length() * (0.30 + 0.12 * near)
 		_before[i] -= own * Ticks.DELTA
 
 
+## Where it is drawn now.
 func middle() -> Vector3:
-	return (_at[NECK] + _at[HIP_R] + _at[HIP_L]) / 3.0
+	var share := _drawn_share()
+	return (_shown[NECK].lerp(_at[NECK], share) + _shown[HIP_R].lerp(_at[HIP_R], share) + _shown[HIP_L].lerp(_at[HIP_L], share)) / 3.0
+
+
+## Between the last two ticks.
+func _drawn_share() -> float:
+	return clampf(_due + Engine.get_physics_interpolation_fraction() * pace, 0.0, 1.0)
 
 
 func is_fresh() -> bool:
@@ -170,9 +185,32 @@ func _physics_process(delta: float) -> void:
 		var now := _at[i]
 		_at[i] = now + (now - _before[i]) * keep + Vector3.DOWN * GRAVITY * delta * delta
 		_before[i] = now
+	_calm_arms()
 	for round: int in 5:
 		_hold_together()
 	_land()
+
+
+func _calm_arms() -> void:
+	var chest := _chest(_at)
+	var turned := chest * _chest(_before).affine_inverse()
+	var rest := ARM_REST * (1.0 - smoothstep(0.7, 1.3, _age))
+	for i: int in [ELBOW_R, ELBOW_L, HAND_R, HAND_L]:
+		_at[i] = _at[i].lerp(turned * _before[i], ARM_CALM)
+		var place := ELBOW_PLACE if i <= ELBOW_L else HAND_PLACE
+		if i in [ELBOW_L, HAND_L]:
+			place.x = -place.x
+		var fix := (chest * place - _at[i]) * rest
+		_at[i] += fix
+		_before[i] += fix
+
+
+## Between the shoulders, with the neck up and the back at +Z.
+static func _chest(points: PackedVector3Array) -> Transform3D:
+	var right := (points[SHOULDER_R] - points[SHOULDER_L]).normalized()
+	var up := points[NECK] - (points[HIP_R] + points[HIP_L]) * 0.5
+	up = (up - right * up.dot(right)).normalized()
+	return Transform3D(Basis(right, up, right.cross(up)), (points[SHOULDER_R] + points[SHOULDER_L]) * 0.5)
 
 
 func _hold_together() -> void:
@@ -253,7 +291,7 @@ func _stop_at(i: int, hit: Dictionary, thick: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	_draw_now(clampf(_due + Engine.get_physics_interpolation_fraction() * pace, 0.0, 1.0))
+	_draw_now(_drawn_share())
 
 
 func _draw_now(share: float) -> void:
