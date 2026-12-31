@@ -95,12 +95,14 @@ func use_keys_of(mobility: MobilityClass) -> void:
 		bindings.erase(&"speed_shot")
 
 
-## Number keys for the two weapons, and keys of moves that are switched off do
+## Number keys for the weapons, and keys of moves that are switched off do
 ## what they did in the classes: Shift dashes, blinks or launches, F swaps
 ## weapons, and Q and E lean.
 func _add_spare_keys(mobility: MobilityClass) -> void:
 	for i: int in mini(2, mobility.kits.size()):
 		bindings[StringName("avatar_weapon_%d" % (i + 1))] = WeaponHolder.TAKE_ACTIONS.find_key(mobility.kits[i])
+	if not mobility.kits.is_empty():
+		bindings[&"avatar_weapon_3"] = InputCommand.Action.TAKE_PEN
 	if not mobility.sprint:
 		if mobility.dash:
 			bindings[&"avatar_sprint"] = InputCommand.Action.DASH

@@ -42,6 +42,10 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.35, -0.25), Vector2(0.2, -0.36)], [Vector2(0.1, 0.05), Vector2(0.12, 0.35)]],
 	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
+	"Pen": [[Vector2(-0.8, 0.65), Vector2(0.1, -0.05), Vector2(0.3, 0.2), Vector2(-0.6, 0.9), Vector2(-0.8, 0.65)], [Vector2(0.2, 0.07), Vector2(0.5, -0.17)],
+		[Vector2(0.55, -0.45), Vector2(0.4, -0.65), Vector2(0.6, -0.85)], [Vector2(0.85, -0.4), Vector2(0.75, -0.6), Vector2(0.95, -0.8)]],
+	"Butterfly": [[Vector2(-0.05, 0.1), Vector2(-0.75, 0.35)], [Vector2(-0.05, 0.1), Vector2(-0.3, 0.8)], [Vector2(-0.05, 0.1), Vector2(0.45, -0.35)],
+		[Vector2(0.35, -0.5), Vector2(0.6, -0.2)], [Vector2(0.5, -0.4), Vector2(0.8, -0.7)]],
 	"Sniper shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)], [Vector2(-0.4, -0.42), Vector2(0.25, -0.55)]],
 }
@@ -149,7 +153,7 @@ func read() -> Array[Status]:
 		list.append(_block())
 	if mobility.satchels:
 		list.append(_satchel())
-	if mobility.kits.size() > 1:
+	if mobility.kits.size() > 1 and weapon.previous_kit != WeaponHolder.Kit.PEN:
 		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"swap_kit_satchel", 1.0, weapon.swap_ticks == 0, false))
 	return list
 
@@ -198,7 +202,9 @@ func _read_free() -> Array[Status]:
 		list.append(jump)
 	if mobility.hover:
 		list.append(_hover())
-	if mobility.kits.size() > 1:
+	if not mobility.kits.is_empty():
+		list.append(_pen())
+	if mobility.kits.size() > 1 and player.weapons.data.previous_kit != WeaponHolder.Kit.PEN:
 		var weapon := player.weapons.data
 		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"avatar_swap" if mobility.updraft else &"avatar_updraft",
 				1.0, weapon.swap_ticks == 0, false))
@@ -219,6 +225,14 @@ func _push_shot() -> Status:
 	var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
 	return Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,
 			loaded and weapon.fire_cooldown_ticks == 0, false)
+
+
+## Always there, with the key that takes it out or the click for a hit.
+func _pen() -> Status:
+	var data := player.weapons.data
+	var held := data.kit == WeaponHolder.Kit.PEN
+	return _on_cooldown("Butterfly" if player.build.butterfly else "Pen", &"fire" if held else &"avatar_weapon_3",
+			data.pen_cooldown_ticks, player.weapons.pen.tuning.cooldown, data.pen_tick > 0)
 
 
 func _hover() -> Status:

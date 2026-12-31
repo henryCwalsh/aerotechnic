@@ -28,8 +28,18 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	_follow_pen_style()
 	if not Net.is_online() and player.global_position.y < FALL_LIMIT:
 		player.respawn()
+
+
+## The build carries it, so in a game with others they see the same.
+func _follow_pen_style() -> void:
+	var butterfly := GameSettings.choice(GameSettings.PEN_STYLE) == GameSettings.PenStyle.BUTTERFLY
+	if player.build.butterfly != butterfly:
+		var build := player.build.copy()
+		build.butterfly = butterfly
+		player.use_build(build)
 
 
 func _notification(what: int) -> void:
@@ -80,6 +90,8 @@ func _reload_tuning() -> void:
 	player.weapons.sniper_shotgun.tuning = player.weapons.sniper_shotgun_tuning
 	player.weapons.sniper_tuning = _saved("sniper")
 	player.weapons.sniper.tuning = player.weapons.sniper_tuning
+	player.weapons.pen_tuning = _saved("pen")
+	player.weapons.pen.tuning = player.weapons.pen_tuning
 	player.abilities.updraft_tuning = _saved("updraft")
 	player.abilities.avatar_tuning = _saved("avatar")
 	player.before_new_tuning()

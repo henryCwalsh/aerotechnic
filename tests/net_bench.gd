@@ -93,6 +93,8 @@ func change_build(changes: Dictionary) -> void:
 				build.set_number(line, changes[key])
 	if changes.has(&"kits"):
 		build.kits.assign(changes[&"kits"])
+	if changes.has(&"butterfly"):  # The rig passes it on.
+		GameSettings.choose(GameSettings.PEN_STYLE, 1 if changes[&"butterfly"] else 0)
 	net.match_.local.use_build(build)
 
 
@@ -153,7 +155,7 @@ func describe() -> Dictionary:
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0,
 				"moves": fingerprint(player), "stowed": player.weapons.ammo_of(WeaponHolder.Kit.GUN),
-				"aim": player.weapons.data.aim, "lean": player.motor.data.lean}
+				"aim": player.weapons.data.aim, "lean": player.motor.data.lean, "pen_tick": player.weapons.data.pen_tick}
 	return {"map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "numbers": numbers, "final": game.local.get_node(^"../KillCamera").is_playing(), "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,

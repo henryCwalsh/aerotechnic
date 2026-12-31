@@ -228,6 +228,24 @@ func _build_settings(parent: Node) -> void:
 		_general.visibility_changed.connect(show_state)
 		show_state.call()
 		_text(_general, words[1], 14).modulate.a = 0.7
+	_build_pen_choice()
+
+
+## Each press goes on to the other look of the third weapon.
+func _build_pen_choice() -> void:
+	var words: Array = GameSettings.CHOICES[GameSettings.PEN_STYLE]
+	var button := _button(_general, words[0], Callable())
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var state := _text(button, "")
+	state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var show_state := func() -> void: state.text = words[1][GameSettings.choice(GameSettings.PEN_STYLE)]
+	button.pressed.connect(func() -> void:
+		GameSettings.choose(GameSettings.PEN_STYLE, (GameSettings.choice(GameSettings.PEN_STYLE) + 1) % (words[1] as Array).size())
+		show_state.call())
+	show_state.call()
+	_text(_general, "Everyone carries it on 3. A hit gives you health back.", 14).modulate.a = 0.7
 
 
 func _refresh() -> void:

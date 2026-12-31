@@ -152,6 +152,9 @@ var numbers: Dictionary[StringName, float] = {}
 ## The two weapons from the loadout screen. They win over the weapons in
 ## switches, which only count when this is empty. Kept by Loadouts.
 var kits: Array[int] = []
+## The third weapon is the butterfly knife and not the plain pen. Follows
+## GameSettings.PEN_STYLE, and is only in here so that the others see it too.
+var butterfly: bool = false
 
 
 func _init() -> void:
@@ -176,7 +179,7 @@ static func is_wire(wire: Variant) -> bool:
 
 
 static func _wire_size() -> int:
-	return SWITCHES.size() + SLIDERS.size() + Loadouts.COUNT
+	return SWITCHES.size() + SLIDERS.size() + Loadouts.COUNT + 1
 
 
 func is_same(other: AvatarBuild) -> bool:
@@ -203,7 +206,7 @@ func tuned(file: StringName, plain: Resource) -> Resource:
 
 
 ## Everything in the order of the lists: 1 or 0 for switches, then the numbers,
-## then the weapons.
+## then the weapons and the look of the pen.
 func to_wire() -> PackedFloat32Array:
 	var wire := PackedFloat32Array()
 	for line: Array in SWITCHES:
@@ -212,6 +215,7 @@ func to_wire() -> PackedFloat32Array:
 		wire.append(numbers[key_of(line)])
 	for i: int in Loadouts.COUNT:
 		wire.append(kits[i] if i < kits.size() else -1)
+	wire.append(1.0 if butterfly else 0.0)
 	return wire
 
 
@@ -225,10 +229,11 @@ static func from_wire(wire: PackedFloat32Array) -> AvatarBuild:
 	for i: int in SLIDERS.size():
 		build.set_number(SLIDERS[i], wire[SWITCHES.size() + i])
 	var picked: Array[int] = []
-	for number: float in wire.slice(-Loadouts.COUNT):
+	for number: float in wire.slice(-Loadouts.COUNT - 1, -1):
 		picked.append(int(number) if is_finite(number) else -1)
 	if Loadouts.is_valid(picked):
 		build.kits = picked
+	build.butterfly = wire[-1] > 0.5
 	return build
 
 

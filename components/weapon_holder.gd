@@ -29,7 +29,7 @@ signal hit_confirmed(killed: bool, headshot: bool)
 signal damage_dealt(amount: int, headshot: bool, place: Vector3, victim: int)
 
 ## The number is sent over the network, so add new ones at the end.
-enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, SNIPER_SHOTGUN }
+enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, SNIPER_SHOTGUN, PEN }
 
 ## Every gun with ammo of its own. See WeaponData.stored_ammo.
 const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN, Kit.SNIPER_SHOTGUN]
@@ -42,6 +42,7 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 	InputCommand.Action.TAKE_SNIPER: Kit.SNIPER,
 	InputCommand.Action.TAKE_SHOTGUN: Kit.SHOTGUN,
 	InputCommand.Action.TAKE_SNIPER_SHOTGUN: Kit.SNIPER_SHOTGUN,
+	InputCommand.Action.TAKE_PEN: Kit.PEN,
 }
 
 @export var rifle_tuning: RifleTuning
@@ -51,6 +52,7 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var shotgun_tuning: ShotgunTuning
 @export var sniper_shotgun_tuning: SniperShotgunTuning
 @export var sniper_tuning: SniperTuning
+@export var pen_tuning: PenTuning
 
 var data: WeaponData
 var rifle: Rifle
@@ -60,6 +62,7 @@ var sniper_shotgun: SniperShotgun
 var sword: Sword
 var bow: Bow
 var launcher: Launcher
+var pen: Pen
 var stamina: StaminaComponent
 var body: CharacterBody3D
 var motor: MovementMotor
@@ -88,6 +91,7 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
 	sword = Sword.new(sword_tuning)
 	bow = Bow.new(bow_tuning)
 	launcher = Launcher.new(launcher_tuning)
+	pen = Pen.new(pen_tuning)
 	_player_tuning = player_tuning
 	reset()
 
@@ -101,6 +105,7 @@ func simulate(command: InputCommand) -> void:
 		data.stored_cooldown[i] = maxi(0, data.stored_cooldown[i] - 1)
 	bow.cool_down(data)
 	launcher.cool_down(data)
+	pen.cool_down(data)
 	RifleStance.update(self, command)
 	Projectiles.simulate(self)
 	var wanted := _wanted_kit()
@@ -116,6 +121,8 @@ func simulate(command: InputCommand) -> void:
 		sword.tick(self, command)
 	elif data.kit == Kit.BOW:
 		bow.tick(self, command)
+	elif data.kit == Kit.PEN:
+		pen.tick(self, command)
 	else:
 		launcher.tick(self, command)
 	motor.data.speed_scale = 1.0
@@ -286,7 +293,7 @@ func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_bow: BowTuni
 
 
 ## In the order they are listed in, or of the number keys. There is always at
-## least one weapon.
+## least one weapon. Whoever picked their weapons always has the pen as well.
 func allow_kits(mobility: MobilityClass) -> void:
 	can_swap_again = mobility.free_moves
 	_allowed_kits.assign(mobility.kits)
@@ -298,6 +305,8 @@ func allow_kits(mobility: MobilityClass) -> void:
 				_allowed_kits.append(choice[1])
 	if _allowed_kits.is_empty():
 		_allowed_kits.append(Kit.SWORD)
+	if not mobility.kits.is_empty():
+		_allowed_kits.append(Kit.PEN)
 	_second_kit = _allowed_kits[1 % _allowed_kits.size()]
 	if data.kit not in _allowed_kits:
 		_change_kit(_allowed_kits[0])
@@ -350,6 +359,7 @@ func _change_kit(kit: int) -> void:
 	data.swap_ticks = Ticks.from_seconds(_player_tuning.kit_swap_time)
 	sword.put_away(data)
 	bow.put_away(data)
+	pen.put_away(data)
 	data.reload_ticks = 0  # Swapping away cancels a reload.
 	kit_swapped.emit(data.kit)
 

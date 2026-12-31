@@ -33,7 +33,7 @@ var _logs: Array[String] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netfalcon": _falcon,
+	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
 		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf}
 
 
@@ -816,6 +816,35 @@ func _shotgun() -> void:
 	await _finish()
 
 
+## A joined player hits the pen, and picks the butterfly knife.
+func _pen() -> void:
+	await _start(47899, ["Ann"])
+	var id := _client()
+	_find_lane()
+	await _set_up({1: _lane + Vector3(6, 0, 0), id: _lane}, {1: InputCommand.Action.CLASS_RIFLE, id: InputCommand.Action.CLASS_RIFLE})
+	_bench.change_build.rpc_id(id, {&"butterfly": true})
+	_bench.order.rpc_id(id, {"tap": InputCommand.Action.TAKE_PEN})
+	await _wait(0.8)
+	_check("the host sees the butterfly knife", _who(id).weapons.data.kit == WeaponHolder.Kit.PEN and _who(id).build.butterfly, _who(id).weapons.kit_name())
+	_who(id).health.current = 30.0
+	_bench.order.rpc_id(id, {"tap": FIRE})
+	await _wait(0.5)
+	_check("the host sees the hit", _who(id).weapons.data.pen_tick > 5, _who(id).weapons.data.pen_tick)
+	await _wait(1.6)
+	var there := await _ask(id)
+	_check("50 health on both computers", _who(id).health.current == 80.0 and there.shown[id].health == 80.0, [_who(id).health.current, there.shown[id].health])
+	_check("and nothing had to be corrected", there.corrections <= 1, there.corrections)
+
+	# The other way around: the joined player watches the host.
+	_bench.order({"tap": InputCommand.Action.TAKE_PEN})
+	await _wait(0.6)
+	_bench.order({"tap": FIRE})
+	await _wait(0.6)
+	there = await _ask(id)
+	_check("the joined player sees the host's hit", there.shown[1].kit == WeaponHolder.Kit.PEN and there.shown[1].pen_tick > 5, there.shown[1])
+	await _finish()
+
+
 ## Weapons picked in the loadout menu, the scope's one bullet and damage numbers.
 func _loadout() -> void:
 	await _start(47894, ["Ann"])
@@ -825,16 +854,16 @@ func _loadout() -> void:
 	var close := _lane + Vector3(4, 0, 0)
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
 	var there := await _ask(id)
-	_check("starts with the rifle", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN] and there.corrections == 0, _who(id).weapons.allowed_kits())
+	_check("starts with the rifle", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.PEN] and there.corrections == 0, _who(id).weapons.allowed_kits())
 	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]})
 	await _wait(0.8)
 	there = await _ask(id)
-	_check("both computers use the picked weapons", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]
+	_check("both computers use the picked weapons", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and there.shown[id].kit == WeaponHolder.Kit.SNIPER_SHOTGUN and _who(id).weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN
 			and there.shown[id].ammo == 6 and there.corrections <= 1, "%s, %d corrections" % [there.shown[id], there.corrections])
 	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.SWORD]})
 	await _wait(0.6)
-	_check("weapons that are not on offer are refused", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN], _who(id).weapons.allowed_kits())
+	_check("weapons that are not on offer are refused", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.PEN], _who(id).weapons.allowed_kits())
 	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]})
 	await _wait(0.6)
 

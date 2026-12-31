@@ -46,6 +46,7 @@ var _draw_shown: float = 0.0
 @onready var _gun: Node3D = $Gun
 @onready var _sword: SwordView = $Sword
 @onready var sniper: SniperView = $Sniper
+@onready var pen: PenView = $Pen
 @onready var _magazine: Node3D = $Gun/Model/Magazine
 @onready var _bolt: Node3D = $Gun/Model/Bolt
 @onready var _trigger: Node3D = $Gun/Model/Trigger
@@ -100,8 +101,9 @@ func _process(delta: float) -> void:
 		rotation += INJECT_TURN * (PI / 180.0) * inject.offered
 	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
-	# A cut keeps its exact path.
-	var share := 1.0 - _sword.left_arm_busy
+	pen.pose(not _sword.visible and data.kit == WeaponHolder.Kit.PEN, delta)
+	# A cut keeps its exact path, and the pen stays at the mouth.
+	var share := (1.0 - _sword.left_arm_busy) * (1.0 - 0.8 * pen.raised)
 	position += motion.offset * share
 	rotation += motion.turn * share
 	if _view.aim > 0.0:

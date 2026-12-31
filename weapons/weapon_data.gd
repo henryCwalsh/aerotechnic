@@ -64,6 +64,12 @@ var launcher_cooldown_ticks: int = 0
 var projectiles: Array[ProjectileData] = []
 var next_projectile_id: int = 1
 
+## 0 when idle, otherwise counts up from 1 through a hit of the pen.
+var pen_tick: int = 0
+var pen_cooldown_ticks: int = 0
+## The same for twirling the pen or the butterfly knife, only for show.
+var flip_tick: int = 0
+
 
 func copy() -> WeaponData:
 	var other := WeaponData.new()
@@ -104,4 +110,7 @@ func copy() -> WeaponData:
 	for projectile: ProjectileData in projectiles:
 		other.projectiles.append(projectile.copy())
 	other.next_projectile_id = next_projectile_id
+	other.pen_tick = pen_tick
+	other.pen_cooldown_ticks = pen_cooldown_ticks
+	other.flip_tick = flip_tick
 	return other

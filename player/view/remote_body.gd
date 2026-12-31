@@ -50,12 +50,12 @@ func _fall() -> void:
 
 func _drop(velocity: Vector3) -> void:
 	var weapon: Node3D = null
-	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model"]:
+	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model", ^"Pen/Model/Plain", ^"Pen/Model/Butterfly"]:
 		var one := _player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(place) as Node3D
 		if one.is_visible_in_tree():
 			weapon = one
 	_fallen = FallenBody.drop(_body, _arms.right_elbow + _shift, _arms.left_elbow + _shift, velocity, Net.color_of(id), weapon,
-			Vector3.UP if _player.weapons.data.kit == WeaponHolder.Kit.SWORD else Vector3.FORWARD)
+			Vector3.UP if _player.weapons.data.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] else Vector3.FORWARD)
 
 
 ## For the final kill: stands where the bullet found them, until release().

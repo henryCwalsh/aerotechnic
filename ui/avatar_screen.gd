@@ -183,6 +183,7 @@ func load_slot(number: int) -> void:
 
 func _use(new_build: AvatarBuild, note: String) -> void:
 	new_build.kits = build.kits.duplicate()
+	new_build.butterfly = build.butterfly
 	build = new_build
 	_apply()
 	_fill()

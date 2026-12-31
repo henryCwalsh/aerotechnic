@@ -26,6 +26,7 @@ const BULLET_TRAILS: StringName = &"bullet_trails"
 const HURT_FLASH: StringName = &"hurt_flash"
 const KILL_FEED: StringName = &"kill_feed"
 const BULLET_CAMERA: StringName = &"bullet_camera"
+const PEN_STYLE: StringName = &"pen_style"
 
 ## Title, what it does and whether it starts turned on.
 const SWITCHES: Dictionary[StringName, Array] = {
@@ -46,6 +47,7 @@ const CHOICES: Dictionary[StringName, Array] = {
 	HIT_STYLE: ["Style", HitMarker.STYLES],
 	CROSSHAIR_COLOR: ["Color", Crosshair.COLOR_NAMES],
 	BULLET_CAMERA: ["Bullet camera", ["Final kill", "Every kill", "Every shot", "Off"]],
+	PEN_STYLE: ["Third weapon", ["Pen", "Butterfly knife"]],
 }
 ## Title, least, most, step, what it starts with and how it is written.
 const SLIDERS: Dictionary[StringName, Array] = {
@@ -62,6 +64,8 @@ const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMA
 
 ## The places in BULLET_CAMERA's list.
 enum BulletCamera { FINAL_KILL, EVERY_KILL, EVERY_SHOT, OFF }
+## The same for PEN_STYLE.
+enum PenStyle { PEN, BUTTERFLY }
 
 static var _config: ConfigFile
 

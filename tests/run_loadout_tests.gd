@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks both shotguns, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera
+## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera pen
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -181,27 +181,28 @@ func _screen() -> void:
 	await _press(KEY_ENTER)
 	for i: int in 50:
 		await physics_frame
-	_check("then the game has the picked weapons and nothing else", not screen.visible and begun[0] == 1
-			and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]
+	_check("then the game has the picked weapons, the pen and nothing else", not screen.visible and begun[0] == 1
+			and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _data().kit == WeaponHolder.Kit.SNIPER_SHOTGUN and _data().previous_kit == WeaponHolder.Kit.SWORD and _player.is_avatar(), _player.weapons.allowed_kits())
 	_check("the abilities open once", abilities.visible, "")
 	_check("remembered for next time", Loadouts.saved() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD], Loadouts.saved())
 
 	# From one screen to the other, with the keys.
 	abilities.use_preset("Falcon")
-	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]
+	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _player.abilities.mobility.updraft and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
 	_check("Tab goes to the weapons", screen.visible and not abilities.visible, "")
 	screen._pick(WeaponHolder.Kit.SNIPER, 1)
 	await _press(KEY_TAB)
-	_check("and Tab again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD]
+	_check("and Tab again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _data().kit == WeaponHolder.Kit.SNIPER and _data().ammo == _player.weapons.gun().tuning.magazine_size and _player.abilities.mobility.updraft, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
 	await _press(KEY_B)
 	_check("B goes to the abilities", abilities.visible and not screen.visible, "")
 	abilities.close()
 	var keys: Dictionary = _player.input.bindings
+	_check("3 takes the pen", keys[&"avatar_weapon_3"] == InputCommand.Action.TAKE_PEN, "")
 	_check("1 and 2 take the picked weapons", keys[&"avatar_weapon_1"] == InputCommand.Action.TAKE_SNIPER and keys[&"avatar_weapon_2"] == InputCommand.Action.TAKE_SWORD, "")
 	abilities.open()
 	abilities.use_preset("Rifle")
@@ -455,3 +456,63 @@ func _camera() -> void:
 				and _player.process_mode == Node.PROCESS_MODE_INHERIT and not _player.input.is_still, waited)
 		_player.set_physics_process(true)
 	GameSettings.choose(GameSettings.BULLET_CAMERA, 0)
+
+
+## The third weapon: always there, 50 health for each hit, and two looks.
+func _pen() -> void:
+	const TAKE: int = InputCommand.Action.TAKE_PEN
+	await _range(4.0)
+	_play(FALCON, [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN])
+	var weapons := _player.weapons
+	var tuning: PenTuning = weapons.pen.tuning
+	_check("everyone carries it as the third weapon", weapons.allowed_kits() == [0, 5, WeaponHolder.Kit.PEN] and _data().kit == WeaponHolder.Kit.GUN, weapons.allowed_kits())
+	_step(NONE, InputCommand.Action.LAST_KIT)
+	_steps(25, NONE)
+	_check("the wheel gets to it", _data().kit == WeaponHolder.Kit.PEN, weapons.kit_name())
+	_player.health.current = 20.0
+	_step(NONE, FIRE)
+	_steps(tuning.works_at() - 2, NONE)
+	_check("nothing before the end of the hit", _player.health.current == 20.0 and _data().pen_tick > 0, [_player.health.current, _data().pen_tick])
+	_step(NONE)
+	_check("then 50 health", _player.health.current == 70.0 and _data().pen_cooldown_ticks > 0, _player.health.current)
+	_steps(Ticks.from_seconds(tuning.cooldown) - 5, NONE, FIRE)
+	_check("not again before it has recharged", _player.health.current == 70.0, _player.health.current)
+	_steps(tuning.works_at() + 10, NONE, FIRE)
+	_check("never above full health", _player.health.current == 100.0, _player.health.current)
+	_steps(Ticks.from_seconds(tuning.cooldown + 1.0), NONE)
+	_player.health.current = 20.0
+	_step(NONE, FIRE)
+	_steps(30, NONE)
+	_step(NONE, SWAP)
+	_steps(90, NONE)
+	_check("putting it away early gives nothing and costs nothing", _player.health.current == 20.0 and _data().pen_cooldown_ticks == 0 and _data().kit == WeaponHolder.Kit.GUN,
+			[_player.health.current, _data().pen_cooldown_ticks, weapons.kit_name()])
+	_step(NONE, TAKE)
+	_steps(25, NONE)
+	_step(NONE, AIM)
+	_steps(10, NONE)
+	_check("a right click twirls it", _data().flip_tick > 5 and _data().pen_tick == 0, _data().flip_tick)
+	_steps(Ticks.from_seconds(tuning.flip_time), NONE)
+	_check("and it hurts nobody", _data().flip_tick == 0 and _dummy().health.current == 100.0, _dummy().health.current)
+
+	# What is drawn.
+	var view: Node3D = _player.get_node(^"PlayerView/Camera3D/WeaponView/Pen")
+	for butterfly: bool in [false, true]:
+		var build := _player.build.copy()
+		build.butterfly = butterfly
+		_check("the look goes over the network", AvatarBuild.from_wire(build.to_wire()).butterfly == butterfly, "")
+		_player.use_build(build)
+		for i: int in 2:
+			await process_frame
+		_check("shows the %s" % ("butterfly knife" if butterfly else "pen"), view.visible and view.get_node(^"Model/Butterfly").visible == butterfly
+				and view.get_node(^"Model/Plain").visible != butterfly and _data().kit == WeaponHolder.Kit.PEN, _data().kit)
+	_step(NONE, FIRE)
+	for i: int in tuning.works_at() + 40:
+		_step(NONE)
+		await process_frame
+	_check("smoke comes out", view._since_hit < 5.0, view._since_hit)
+	_step(NONE, InputCommand.Action.TAKE_GUN)
+	for i: int in 2:
+		await process_frame
+	_check("then it is out of sight", not view.visible, "")
+	GameSettings.choose(GameSettings.PEN_STYLE, GameSettings.PenStyle.PEN)

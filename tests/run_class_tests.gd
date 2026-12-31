@@ -85,7 +85,7 @@ func _maps() -> void:
 	_player.use_build(build)
 	Classes.picked = true
 	await _wait_ticks(60)
-	_check("with weapons picked they play their own build", _player.is_avatar() and _player.weapons.allowed_kits() == Loadouts.DEFAULT, _player.weapons.allowed_kits())
+	_check("with weapons picked they play their own build", _player.is_avatar() and _player.weapons.allowed_kits() == Loadouts.DEFAULT + [WeaponHolder.Kit.PEN], _player.weapons.allowed_kits())
 	_world.get_node(^"TestRig")._reload_tuning()
 	_check("reloading tuning keeps it", _player.is_avatar() and _player.motor.tuning.bunny_hop_speed_cap == 22.0, _player.motor.tuning.bunny_hop_speed_cap)
 	_player.respawn()

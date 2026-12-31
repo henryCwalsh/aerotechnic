@@ -19,6 +19,7 @@ const ALL: Array[Array] = [
 	[&"avatar_swap", "Last used weapon", [KEY_QUOTELEFT, -MOUSE_BUTTON_XBUTTON2]],
 	[&"avatar_weapon_1", "First weapon", [KEY_1]],
 	[&"avatar_weapon_2", "Second weapon", [KEY_2]],
+	[&"avatar_weapon_3", "Pen", [KEY_3]],
 	[&"avatar_builder", "Abilities", [KEY_B]],
 ]
 const SECTION: String = "keys"

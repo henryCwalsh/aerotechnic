@@ -17,12 +17,12 @@ const MOST_MARKS: int = 60
 
 ## Every effect of a kind shares one mesh and one material. Making new ones for
 ## each bullet costs time in the middle of a fight.
-static var _tracer: Mesh = _shape(BoxMesh.new(), preload("res://weapons/effects/tracer.gdshader"))
-static var _impact: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/impact.gdshader"))
-static var _mark: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
-static var _fireball: Mesh = _shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
-static var _gust: Mesh = _shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
-static var _ring: Mesh = _shape(_flat(), preload("res://weapons/effects/ring.gdshader"))
+static var _tracer: Mesh = shape(BoxMesh.new(), preload("res://weapons/effects/tracer.gdshader"))
+static var _impact: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/impact.gdshader"))
+static var _mark: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
+static var _fireball: Mesh = shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
+static var _gust: Mesh = shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
+static var _ring: Mesh = shape(_flat(), preload("res://weapons/effects/ring.gdshader"))
 static var _marks: Array[MeshInstance3D] = []
 
 
@@ -181,7 +181,8 @@ static func _flat() -> PlaneMesh:
 	return plane
 
 
-static func _shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:
+## A mesh that is drawn with one of the effect shaders.
+static func shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	mesh.material = material
