@@ -45,6 +45,12 @@ static func fingerprint(map: Node, mood: MapMood) -> int:
 			parts.append("%s %s %s %s %s %s" % [_place(map, block), block.width, block.height, block.lip_degrees, block.top, block.color.to_html()])
 		elif block is SurfRamp:
 			parts.append("%s %s %s %s %s" % [_place(map, block), block.line, block.side_width, block.side_height, block.color.to_html()])
+		elif block is HullBlock:
+			parts.append("%s %s" % [_place(map, block), block.points])
+		elif block.get_script() == null:
+			for part: Node in block.get_children():
+				if part is CollisionShape3D and part.shape is ConcavePolygonShape3D:
+					parts.append("%s %s" % [_place(map, block), part.shape.get_faces()])
 	parts.sort()
 	for value: Variant in [mood.zenith, mood.horizon, mood.below, mood.haze, mood.clouds, mood.cloud_color, mood.sun_glow,
 			mood.sun_glow_strength, mood.sky_light, mood.sun_side, mood.sun_height, mood.sun_color, mood.sun_energy,

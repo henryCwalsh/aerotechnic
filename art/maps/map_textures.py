@@ -2,7 +2,8 @@
 something here: writes models/maps/textures/*.png and models/maps/materials/*.tres.
 
     python map_textures.py            all of them
-    python map_textures.py slate moss  only these
+    python map_textures.py slate rock  only these
+    python map_textures.py materials   all materials, without the pictures
 """
 from concurrent.futures import ProcessPoolExecutor
 import os
@@ -335,27 +336,31 @@ def _make(name):
     return name, np.round(color.mean((0, 1)), 2)
 
 
-def _resource(name, lines, textures=()):
-    text = "[gd_resource type=\"StandardMaterial3D\" format=3]\n\n" + "".join(
-        f'[ext_resource type="Texture2D" path="res://models/maps/textures/{t}.png" id="{i}"]\n' for i, t in enumerate(textures, 1)) + ("\n" if textures else "")
-    text += f'[resource]\nresource_name = "{name}"\nvertex_color_use_as_albedo = true\n' + "\n".join(lines) + "\n"
+def _resource(name, values, textures=()):
+    text = '[gd_resource type="ShaderMaterial" format=3]\n\n[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]\n'
+    text += "".join(f'[ext_resource type="Texture2D" path="res://models/maps/textures/{t}.png" id="{slot}"]\n' for slot, t in textures)
+    text += f'\n[resource]\nresource_name = "{name}"\nshader = ExtResource("shader")\n'
+    text += "".join(f"shader_parameter/{key} = {value}\n" for key, value in values)
+    text += "".join(f'shader_parameter/{slot}_texture = ExtResource("{slot}")\n' for slot, t in textures)
     open(os.path.join(FOLDER, "materials", name + ".tres"), "w", newline="\n").write(text)
 
 
 def main(only):
     for folder in ("textures", "materials"):
         os.makedirs(os.path.join(FOLDER, folder), exist_ok=True)
+    # "materials" writes only those: the pictures take half a minute.
+    paint = "materials" not in only
+    only = [name for name in only if name != "materials"]
     wanted = [name for name in SURFACES if not only or name in only]
-    with ProcessPoolExecutor(6) as pool:
-        for name, mean in pool.map(_make, wanted):
-            print(name, "mean", mean)
+    if paint:
+        with ProcessPoolExecutor(6) as pool:
+            for name, mean in pool.map(_make, wanted):
+                print(name, "mean", mean)
     for name in wanted:
-        _resource(name, ['albedo_texture = ExtResource("1")', f"metallic = {1.0 if SURFACES[name][2] else 0.0}", 'metallic_texture = ExtResource("3")', "metallic_texture_channel = 2", 'roughness_texture = ExtResource("3")',
-                         "roughness_texture_channel = 1", "normal_enabled = true", 'normal_texture = ExtResource("2")', "ao_enabled = true", 'ao_texture = ExtResource("3")', "ao_texture_channel = 0",
-                         "texture_filter = 5"], (name, name + "_normal", name + "_orm"))
+        _resource(name, [("metallic", 1.0 if SURFACES[name][2] else 0.0)], (("albedo", name), ("normal", name + "_normal"), ("orm", name + "_orm")))
     for name, (color, rough, metallic, shine) in PLAIN.items():
-        c = ", ".join(f"{v:g}" for v in color)
-        _resource(name, [f"albedo_color = Color({c}, 1)", f"roughness = {rough}", f"metallic = {metallic}"] + ([f"emission_enabled = true", f"emission = Color({c}, 1)", f"emission_energy_multiplier = {shine}"] if shine else []))
+        c = "Color(" + ", ".join(f"{v:g}" for v in color) + ", 1)"
+        _resource(name, [("tint", c), ("roughness", rough), ("metallic", metallic)] + ([("shine", c), ("shine_strength", shine)] if shine else []))
 
 
 if __name__ == "__main__":

@@ -55,4 +55,4 @@ static func material(color: Color, box: Vector3 = Vector3.ZERO) -> ShaderMateria
 
 ## What was hit or stepped on. Things that are no part of a map are concrete.
 static func kind_at(thing: Object) -> Kind:
-	return kind_of(thing.color) if thing is GrayboxBlock or thing is LaunchRamp or thing is SurfRamp else Kind.CONCRETE
+	return kind_of(thing.color) if thing is GrayboxBlock or thing is LaunchRamp or thing is SurfRamp or thing is HullBlock else Kind.CONCRETE

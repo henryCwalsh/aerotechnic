@@ -476,12 +476,14 @@ size = Vector3(0.78, 0.2, 0.6)
 position = Vector3(-23.4, 1.2425, 54.0487)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.2, -1.043, -0.1487, -0.2, -1.043, 0.1513, 0.2, -1.043, -0.1487, 0.2, -1.043, 0.1513, -0.36, 0.0575, -0.2087, -0.36, 0.0575, 0.1913, 0.36, 0.0575, -0.2087, 0.36, 0.0575, 0.1913, -0.33, 0.3075, -0.1487, -0.33, 0.3075, 0.1513, 0.33, 0.3075, -0.1487, 0.33, 0.3075, 0.1513, -0.1, 0.6775, -0.1187, -0.1, 0.6775, 0.1313, 0.1, 0.6775, -0.1187, 0.1, 0.6775, 0.1313)
 
 [node name="EndWestArmour1N" type="StaticBody3D" parent="Shell"]
 position = Vector3(23.4, 1.2425, -54.0487)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.2, -1.043, -0.1487, -0.2, -1.043, 0.1513, 0.2, -1.043, -0.1487, 0.2, -1.043, 0.1513, -0.36, 0.0575, -0.2087, -0.36, 0.0575, 0.1913, 0.36, 0.0575, -0.2087, 0.36, 0.0575, 0.1913, -0.33, 0.3075, -0.1487, -0.33, 0.3075, 0.1513, 0.33, 0.3075, -0.1487, 0.33, 0.3075, 0.1513, -0.1, 0.6775, -0.1187, -0.1, 0.6775, 0.1313, 0.1, 0.6775, -0.1187, 0.1, 0.6775, 0.1313)
 
 [node name="EndWestNiche2S" type="StaticBody3D" parent="Shell"]
@@ -1048,12 +1050,14 @@ size = Vector3(0.78, 0.2, 0.6)
 position = Vector3(23.4, 1.2425, 54.0487)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.2, -1.043, -0.1487, -0.2, -1.043, 0.1513, 0.2, -1.043, -0.1487, 0.2, -1.043, 0.1513, -0.36, 0.0575, -0.2087, -0.36, 0.0575, 0.1913, 0.36, 0.0575, -0.2087, 0.36, 0.0575, 0.1913, -0.33, 0.3075, -0.1487, -0.33, 0.3075, 0.1513, 0.33, 0.3075, -0.1487, 0.33, 0.3075, 0.1513, -0.1, 0.6775, -0.1187, -0.1, 0.6775, 0.1313, 0.1, 0.6775, -0.1187, 0.1, 0.6775, 0.1313)
 
 [node name="EndEastArmour1N" type="StaticBody3D" parent="Shell"]
 position = Vector3(-23.4, 1.2425, -54.0487)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.2, -1.043, -0.1487, -0.2, -1.043, 0.1513, 0.2, -1.043, -0.1487, 0.2, -1.043, 0.1513, -0.36, 0.0575, -0.2087, -0.36, 0.0575, 0.1913, 0.36, 0.0575, -0.2087, 0.36, 0.0575, 0.1913, -0.33, 0.3075, -0.1487, -0.33, 0.3075, 0.1513, 0.33, 0.3075, -0.1487, 0.33, 0.3075, 0.1513, -0.1, 0.6775, -0.1187, -0.1, 0.6775, 0.1313, 0.1, 0.6775, -0.1187, 0.1, 0.6775, 0.1313)
 
 [node name="EndEastNiche2S" type="StaticBody3D" parent="Shell"]
@@ -1225,6 +1229,7 @@ position = Vector3(0, 0, 55.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(35, 12, 3)
 
@@ -1233,6 +1238,7 @@ position = Vector3(-0, 0, -55.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(35, 12, 3)
 
@@ -1324,84 +1330,98 @@ points = PackedVector3Array(3.553e-15, -0.6538, 2.576, 1.288, -0.6538, 2.231, 2.
 position = Vector3(31.5, 14.5, 25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.5, -2.5, -5, 1.5, -2.5, -5, -1.5, 2.5, -5, 1.5, 2.5, -5, -1.5, -2.5, 5, 1.5, -2.5, 5, -1.5, 2.5, 5, 1.5, 2.5, 5)
 
 [node name="StandSideLaneN" type="StaticBody3D" parent="Shell"]
 position = Vector3(-31.5, 14.5, -25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.5, -2.5, -5, 1.5, -2.5, -5, -1.5, 2.5, -5, 1.5, 2.5, -5, -1.5, -2.5, 5, 1.5, -2.5, 5, -1.5, 2.5, 5, 1.5, 2.5, 5)
 
 [node name="StandRoofSideLaneS" type="StaticBody3D" parent="Shell"]
 position = Vector3(31.4933, 18.5333, 25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.613, -1.533, -5.25, 1.607, -1.533, -5.25, 0.006667, 3.067, -5.25, -1.613, -1.533, 5.25, 1.607, -1.533, 5.25, 0.006667, 3.067, 5.25)
 
 [node name="StandRoofSideLaneN" type="StaticBody3D" parent="Shell"]
 position = Vector3(-31.4933, 18.5333, -25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.613, -1.533, -5.25, 1.607, -1.533, -5.25, 0.006667, 3.067, -5.25, -1.613, -1.533, 5.25, 1.607, -1.533, 5.25, 0.006667, 3.067, 5.25)
 
 [node name="StandSideWorksS" type="StaticBody3D" parent="Shell"]
 position = Vector3(-31.5, 14.5, 25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.5, -2.5, 5, -1.5, -2.5, 5, 1.5, 2.5, 5, -1.5, 2.5, 5, 1.5, -2.5, -5, -1.5, -2.5, -5, 1.5, 2.5, -5, -1.5, 2.5, -5)
 
 [node name="StandSideWorksN" type="StaticBody3D" parent="Shell"]
 position = Vector3(31.5, 14.5, -25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.5, -2.5, 5, -1.5, -2.5, 5, 1.5, 2.5, 5, -1.5, 2.5, 5, 1.5, -2.5, -5, -1.5, -2.5, -5, 1.5, 2.5, -5, -1.5, 2.5, -5)
 
 [node name="StandRoofSideWorksS" type="StaticBody3D" parent="Shell"]
 position = Vector3(-31.4933, 18.5333, 25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.613, -1.533, 5.25, -1.607, -1.533, 5.25, -0.006667, 3.067, 5.25, 1.613, -1.533, -5.25, -1.607, -1.533, -5.25, -0.006667, 3.067, -5.25)
 
 [node name="StandRoofSideWorksN" type="StaticBody3D" parent="Shell"]
 position = Vector3(31.4933, 18.5333, -25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.613, -1.533, 5.25, -1.607, -1.533, 5.25, -0.006667, 3.067, 5.25, 1.613, -1.533, -5.25, -1.607, -1.533, -5.25, -0.006667, 3.067, -5.25)
 
 [node name="StandSideBellS" type="StaticBody3D" parent="Shell"]
 position = Vector3(-31.5, 14.5, 1)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.5, -2.5, 5.5, -1.5, -2.5, 5.5, 1.5, 2.5, 5.5, -1.5, 2.5, 5.5, 1.5, -2.5, -5.5, -1.5, -2.5, -5.5, 1.5, 2.5, -5.5, -1.5, 2.5, -5.5)
 
 [node name="StandSideBellN" type="StaticBody3D" parent="Shell"]
 position = Vector3(31.5, 14.5, -1)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.5, -2.5, 5.5, -1.5, -2.5, 5.5, 1.5, 2.5, 5.5, -1.5, 2.5, 5.5, 1.5, -2.5, -5.5, -1.5, -2.5, -5.5, 1.5, 2.5, -5.5, -1.5, 2.5, -5.5)
 
 [node name="StandRoofSideBellS" type="StaticBody3D" parent="Shell"]
 position = Vector3(-31.4933, 18.5333, 1)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.613, -1.533, 5.75, -1.607, -1.533, 5.75, -0.006667, 3.067, 5.75, 1.613, -1.533, -5.75, -1.607, -1.533, -5.75, -0.006667, 3.067, -5.75)
 
 [node name="StandRoofSideBellN" type="StaticBody3D" parent="Shell"]
 position = Vector3(31.4933, 18.5333, -1)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.613, -1.533, 5.75, -1.607, -1.533, 5.75, -0.006667, 3.067, 5.75, 1.613, -1.533, -5.75, -1.607, -1.533, -5.75, -0.006667, 3.067, -5.75)
 
 [node name="StandHallS" type="StaticBody3D" parent="Shell"]
 position = Vector3(0, 15, 55.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(8.5, -3, -1.5, 8.5, -3, 1.5, 8.5, 3, -1.5, 8.5, 3, 1.5, -8.5, -3, -1.5, -8.5, -3, 1.5, -8.5, 3, -1.5, -8.5, 3, 1.5)
 
 [node name="StandHallN" type="StaticBody3D" parent="Shell"]
 position = Vector3(-0, 15, -55.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(8.5, -3, -1.5, 8.5, -3, 1.5, 8.5, 3, -1.5, 8.5, 3, 1.5, -8.5, -3, -1.5, -8.5, -3, 1.5, -8.5, 3, -1.5, -8.5, 3, 1.5)
 
 [node name="StandRoofHallS" type="StaticBody3D" parent="Shell"]
@@ -1486,48 +1506,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(-9.075, 2.995, 21.2)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg0Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(9.075, 2.995, -21.2)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg0Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10.925, 2.995, 21.2)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg0Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(10.925, 2.995, -21.2)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg0Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, 22.125)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg0Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, -22.125)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg0Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, 20.275)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg0Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, -20.275)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg1S" type="StaticBody3D" parent="Goal"]
@@ -1550,48 +1578,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(10.925, 2.995, 21.2)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg1Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10.925, 2.995, -21.2)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg1Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(9.075, 2.995, 21.2)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg1Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-9.075, 2.995, -21.2)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg1Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, 22.125)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg1Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, -22.125)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg1Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, 20.275)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg1Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, -20.275)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg2S" type="StaticBody3D" parent="Goal"]
@@ -1614,48 +1650,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(-9.075, 2.995, 31.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg2Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(9.075, 2.995, -31.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg2Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10.925, 2.995, 31.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg2Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(10.925, 2.995, -31.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg2Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, 32.725)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg2Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, -32.725)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg2Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, 30.875)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg2Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, -30.875)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg3S" type="StaticBody3D" parent="Goal"]
@@ -1678,48 +1722,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(10.925, 2.995, 31.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg3Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10.925, 2.995, -31.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg3Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(9.075, 2.995, 31.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg3Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-9.075, 2.995, -31.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg3Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, 32.725)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg3Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, -32.725)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg3Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(10, 2.995, 30.875)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg3Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-10, 2.995, -30.875)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg4S" type="StaticBody3D" parent="Goal"]
@@ -1727,6 +1779,7 @@ position = Vector3(-5.2, 0, 25.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1, 3.5, 1)
 
@@ -1735,6 +1788,7 @@ position = Vector3(5.2, 0, -25.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1, 3.5, 1)
 
@@ -1742,48 +1796,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(-4.275, 2.995, 25.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg4Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(4.275, 2.995, -25.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg4Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-6.125, 2.995, 25.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg4Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(6.125, 2.995, -25.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg4Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.2, 2.995, 26.425)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg4Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.2, 2.995, -26.425)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg4Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.2, 2.995, 24.575)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg4Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.2, 2.995, -24.575)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg5S" type="StaticBody3D" parent="Goal"]
@@ -1791,6 +1853,7 @@ position = Vector3(5.2, 0, 25.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1, 3.5, 1)
 
@@ -1799,6 +1862,7 @@ position = Vector3(-5.2, 0, -25.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1, 3.5, 1)
 
@@ -1806,48 +1870,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(6.125, 2.995, 25.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg5Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-6.125, 2.995, -25.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="Leg5Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(4.275, 2.995, 25.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg5Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-4.275, 2.995, -25.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="Leg5Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.2, 2.995, 26.425)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg5Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.2, 2.995, -26.425)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="Leg5Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.2, 2.995, 24.575)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="Leg5Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.2, 2.995, -24.575)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RailWestS" type="StaticBody3D" parent="Goal"]
@@ -1887,6 +1959,7 @@ position = Vector3(-9.4, 3.9, 24.9)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2, 1.1, 0.6)
 
@@ -1895,6 +1968,7 @@ position = Vector3(9.4, 3.9, -24.9)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2, 1.1, 0.6)
 
@@ -1903,6 +1977,7 @@ position = Vector3(6.7, 3.9, 20.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3, 1.1, 0.6)
 
@@ -1911,6 +1986,7 @@ position = Vector3(-6.7, 3.9, -20.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3, 1.1, 0.6)
 
@@ -1970,48 +2046,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(-4.675, 2.995, 48.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="BackLeg0Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(4.675, 2.995, -48.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="BackLeg0Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-6.525, 2.995, 48.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="BackLeg0Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(6.525, 2.995, -48.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="BackLeg0Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.6, 2.995, 49.425)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="BackLeg0Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.6, 2.995, -49.425)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="BackLeg0Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.6, 2.995, 47.575)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="BackLeg0Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.6, 2.995, -47.575)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="BackLeg1S" type="StaticBody3D" parent="Goal"]
@@ -2034,48 +2118,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(0.925, 2.995, 48.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="BackLeg1Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-0.925, 2.995, -48.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="BackLeg1Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-0.925, 2.995, 48.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="BackLeg1Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(0.925, 2.995, -48.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="BackLeg1Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(0, 2.995, 49.425)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="BackLeg1Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-0, 2.995, -49.425)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="BackLeg1Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(0, 2.995, 47.575)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="BackLeg1Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-0, 2.995, -47.575)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="BackLeg2S" type="StaticBody3D" parent="Goal"]
@@ -2098,48 +2190,56 @@ size = Vector3(1, 3.5, 1)
 position = Vector3(6.525, 2.995, 48.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="BackLeg2Arm0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-6.525, 2.995, -48.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="BackLeg2Arm1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(4.675, 2.995, 48.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="BackLeg2Arm1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-4.675, 2.995, -48.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="BackLeg2Arm2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.6, 2.995, 49.425)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="BackLeg2Arm2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.6, 2.995, -49.425)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="BackLeg2Arm3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.6, 2.995, 47.575)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="BackLeg2Arm3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.6, 2.995, -47.575)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="BackWayEastS" type="StaticBody3D" parent="Goal"]
@@ -2262,60 +2362,70 @@ size = Vector3(3.5, 1, 3.5)
 position = Vector3(-7, 23.4444, 43.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(0.6992, -1.444, 1.688, 1.688, -1.444, 0.6992, 1.688, -1.444, -0.6992, 0.6992, -1.444, -1.688, -0.6992, -1.444, -1.688, -1.688, -1.444, -0.6992, -1.688, -1.444, 0.6992, -0.6992, -1.444, 1.688, 0, 11.56, 0)
 
 [node name="GateSpireWestN" type="StaticBody3D" parent="Goal"]
 position = Vector3(7, 23.4444, -43.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(0.6992, -1.444, 1.688, 1.688, -1.444, 0.6992, 1.688, -1.444, -0.6992, 0.6992, -1.444, -1.688, -0.6992, -1.444, -1.688, -1.688, -1.444, -0.6992, -1.688, -1.444, 0.6992, -0.6992, -1.444, 1.688, 0, 11.56, 0)
 
 [node name="PinnacleWest0S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-8.55, 23.5833, 42.25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleWest0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(8.55, 23.5833, -42.25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleWest1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-8.55, 23.5833, 45.35)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleWest1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(8.55, 23.5833, -45.35)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleWest2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.45, 23.5833, 42.25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleWest2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.45, 23.5833, -42.25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleWest3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.45, 23.5833, 45.35)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleWest3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.45, 23.5833, -45.35)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="BastionEastS" type="StaticBody3D" parent="Goal"]
@@ -2388,60 +2498,70 @@ size = Vector3(3.5, 1, 3.5)
 position = Vector3(7, 23.4444, 43.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(0.6992, -1.444, 1.688, 1.688, -1.444, 0.6992, 1.688, -1.444, -0.6992, 0.6992, -1.444, -1.688, -0.6992, -1.444, -1.688, -1.688, -1.444, -0.6992, -1.688, -1.444, 0.6992, -0.6992, -1.444, 1.688, 0, 11.56, 0)
 
 [node name="GateSpireEastN" type="StaticBody3D" parent="Goal"]
 position = Vector3(-7, 23.4444, -43.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(0.6992, -1.444, 1.688, 1.688, -1.444, 0.6992, 1.688, -1.444, -0.6992, 0.6992, -1.444, -1.688, -0.6992, -1.444, -1.688, -1.688, -1.444, -0.6992, -1.688, -1.444, 0.6992, -0.6992, -1.444, 1.688, 0, 11.56, 0)
 
 [node name="PinnacleEast0S" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.45, 23.5833, 42.25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleEast0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.45, 23.5833, -42.25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleEast1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(5.45, 23.5833, 45.35)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleEast1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-5.45, 23.5833, -45.35)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleEast2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(8.55, 23.5833, 42.25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleEast2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-8.55, 23.5833, -42.25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleEast3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(8.55, 23.5833, 45.35)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="PinnacleEast3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-8.55, 23.5833, -45.35)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(-0.21, -1.583, -0.21, -0.21, -1.583, 0.21, 0.21, -1.583, -0.21, 0.21, -1.583, 0.21, -0.25, -0.1833, -0.25, -0.25, -0.1833, 0.25, 0.25, -0.1833, -0.25, 0.25, -0.1833, 0.25, -0.03, 1.767, -0.03, -0.03, 1.767, 0.03, 0.03, 1.767, -0.03, 0.03, 1.767, 0.03)
 
 [node name="CrownS" type="StaticBody3D" parent="Goal"]
@@ -2693,6 +2813,7 @@ position = Vector3(0, 14.6, 30)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(7, 2, 2)
 
@@ -2701,6 +2822,7 @@ position = Vector3(0, 14.6, -30)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(7, 2, 2)
 
@@ -2708,60 +2830,70 @@ size = Vector3(7, 2, 2)
 position = Vector3(0, 17.4, 30)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.75, -0.8, -1.25, -3.75, -0.8, 1.25, -3.75, 1.6, 0, 3.75, -0.8, -1.25, 3.75, -0.8, 1.25, 3.75, 1.6, 0)
 
 [node name="EaveRoofN" type="StaticBody3D" parent="Goal"]
 position = Vector3(-0, 17.4, -30)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.75, -0.8, -1.25, -3.75, -0.8, 1.25, -3.75, 1.6, 0, 3.75, -0.8, -1.25, 3.75, -0.8, 1.25, 3.75, 1.6, 0)
 
 [node name="Cask0S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-2.6, 0.525, 20.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.525, 0.3936, 0.1968, -0.525, 0.3409, 0.3409, -0.525, 0.1968, 0.3936, -0.525, 0, 0.3409, -0.525, -0.1968, 0.1968, -0.525, -0.3409, 0, -0.525, -0.3936, -0.1968, -0.525, -0.3409, -0.3409, -0.525, -0.1968, -0.3936, -0.525, 0, -0.3409, -0.525, 0.1968, -0.1968, -0.525, 0.3409, 0, 0.525, 0.3936, 0.1968, 0.525, 0.3409, 0.3409, 0.525, 0.1968, 0.3936, 0.525, 0, 0.3409, 0.525, -0.1968, 0.1968, 0.525, -0.3409, 0, 0.525, -0.3936, -0.1968, 0.525, -0.3409, -0.3409, 0.525, -0.1968, -0.3936, 0.525, 0, -0.3409, 0.525, 0.1968, -0.1968, 0.525, 0.3409)
 
 [node name="Cask0N" type="StaticBody3D" parent="Goal"]
 position = Vector3(2.6, 0.525, -20.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.525, 0.3936, 0.1968, -0.525, 0.3409, 0.3409, -0.525, 0.1968, 0.3936, -0.525, 0, 0.3409, -0.525, -0.1968, 0.1968, -0.525, -0.3409, 0, -0.525, -0.3936, -0.1968, -0.525, -0.3409, -0.3409, -0.525, -0.1968, -0.3936, -0.525, 0, -0.3409, -0.525, 0.1968, -0.1968, -0.525, 0.3409, 0, 0.525, 0.3936, 0.1968, 0.525, 0.3409, 0.3409, 0.525, 0.1968, 0.3936, 0.525, 0, 0.3409, 0.525, -0.1968, 0.1968, 0.525, -0.3409, 0, 0.525, -0.3936, -0.1968, 0.525, -0.3409, -0.3409, 0.525, -0.1968, -0.3936, 0.525, 0, -0.3409, 0.525, 0.1968, -0.1968, 0.525, 0.3409)
 
 [node name="Cask1S" type="StaticBody3D" parent="Goal"]
 position = Vector3(-1.7, 0.485, 20.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-4.441e-16, -0.485, 0.3744, 0.1872, -0.485, 0.3242, 0.3242, -0.485, 0.1872, 0.3744, -0.485, 0, 0.3242, -0.485, -0.1872, 0.1872, -0.485, -0.3242, -4.441e-16, -0.485, -0.3744, -0.1872, -0.485, -0.3242, -0.3242, -0.485, -0.1872, -0.3744, -0.485, 0, -0.3242, -0.485, 0.1872, -0.1872, -0.485, 0.3242, -4.441e-16, 0.485, 0.3744, 0.1872, 0.485, 0.3242, 0.3242, 0.485, 0.1872, 0.3744, 0.485, 0, 0.3242, 0.485, -0.1872, 0.1872, 0.485, -0.3242, -4.441e-16, 0.485, -0.3744, -0.1872, 0.485, -0.3242, -0.3242, 0.485, -0.1872, -0.3744, 0.485, 0, -0.3242, 0.485, 0.1872, -0.1872, 0.485, 0.3242)
 
 [node name="Cask1N" type="StaticBody3D" parent="Goal"]
 position = Vector3(1.7, 0.485, -20.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-4.441e-16, -0.485, 0.3744, 0.1872, -0.485, 0.3242, 0.3242, -0.485, 0.1872, 0.3744, -0.485, 0, 0.3242, -0.485, -0.1872, 0.1872, -0.485, -0.3242, -4.441e-16, -0.485, -0.3744, -0.1872, -0.485, -0.3242, -0.3242, -0.485, -0.1872, -0.3744, -0.485, 0, -0.3242, -0.485, 0.1872, -0.1872, -0.485, 0.3242, -4.441e-16, 0.485, 0.3744, 0.1872, 0.485, 0.3242, 0.3242, 0.485, 0.1872, 0.3744, 0.485, 0, 0.3242, 0.485, -0.1872, 0.1872, 0.485, -0.3242, -4.441e-16, 0.485, -0.3744, -0.1872, 0.485, -0.3242, -0.3242, 0.485, -0.1872, -0.3744, 0.485, 0, -0.3242, 0.485, 0.1872, -0.1872, 0.485, 0.3242)
 
 [node name="Cask2S" type="StaticBody3D" parent="Goal"]
 position = Vector3(1.75, 0.525, 20.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(2.22e-16, -0.525, 0.3936, 0.1968, -0.525, 0.3409, 0.3409, -0.525, 0.1968, 0.3936, -0.525, 0, 0.3409, -0.525, -0.1968, 0.1968, -0.525, -0.3409, 2.22e-16, -0.525, -0.3936, -0.1968, -0.525, -0.3409, -0.3409, -0.525, -0.1968, -0.3936, -0.525, 0, -0.3409, -0.525, 0.1968, -0.1968, -0.525, 0.3409, 2.22e-16, 0.525, 0.3936, 0.1968, 0.525, 0.3409, 0.3409, 0.525, 0.1968, 0.3936, 0.525, 0, 0.3409, 0.525, -0.1968, 0.1968, 0.525, -0.3409, 2.22e-16, 0.525, -0.3936, -0.1968, 0.525, -0.3409, -0.3409, 0.525, -0.1968, -0.3936, 0.525, 0, -0.3409, 0.525, 0.1968, -0.1968, 0.525, 0.3409)
 
 [node name="Cask2N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-1.75, 0.525, -20.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(2.22e-16, -0.525, 0.3936, 0.1968, -0.525, 0.3409, 0.3409, -0.525, 0.1968, 0.3936, -0.525, 0, 0.3409, -0.525, -0.1968, 0.1968, -0.525, -0.3409, 2.22e-16, -0.525, -0.3936, -0.1968, -0.525, -0.3409, -0.3409, -0.525, -0.1968, -0.3936, -0.525, 0, -0.3409, -0.525, 0.1968, -0.1968, -0.525, 0.3409, 2.22e-16, 0.525, 0.3936, 0.1968, 0.525, 0.3409, 0.3409, 0.525, 0.1968, 0.3936, 0.525, 0, 0.3409, 0.525, -0.1968, 0.1968, 0.525, -0.3409, 2.22e-16, 0.525, -0.3936, -0.1968, 0.525, -0.3409, -0.3409, 0.525, -0.1968, -0.3936, 0.525, 0, -0.3409, 0.525, 0.1968, -0.1968, 0.525, 0.3409)
 
 [node name="Cask3S" type="StaticBody3D" parent="Goal"]
 position = Vector3(2.65, 0.485, 20.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.485, 0.3744, 0.1872, -0.485, 0.3242, 0.3242, -0.485, 0.1872, 0.3744, -0.485, 0, 0.3242, -0.485, -0.1872, 0.1872, -0.485, -0.3242, 0, -0.485, -0.3744, -0.1872, -0.485, -0.3242, -0.3242, -0.485, -0.1872, -0.3744, -0.485, 0, -0.3242, -0.485, 0.1872, -0.1872, -0.485, 0.3242, 0, 0.485, 0.3744, 0.1872, 0.485, 0.3242, 0.3242, 0.485, 0.1872, 0.3744, 0.485, 0, 0.3242, 0.485, -0.1872, 0.1872, 0.485, -0.3242, 0, 0.485, -0.3744, -0.1872, 0.485, -0.3242, -0.3242, 0.485, -0.1872, -0.3744, 0.485, 0, -0.3242, 0.485, 0.1872, -0.1872, 0.485, 0.3242)
 
 [node name="Cask3N" type="StaticBody3D" parent="Goal"]
 position = Vector3(-2.65, 0.485, -20.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.485, 0.3744, 0.1872, -0.485, 0.3242, 0.3242, -0.485, 0.1872, 0.3744, -0.485, 0, 0.3242, -0.485, -0.1872, 0.1872, -0.485, -0.3242, 0, -0.485, -0.3744, -0.1872, -0.485, -0.3242, -0.3242, -0.485, -0.1872, -0.3744, -0.485, 0, -0.3242, -0.485, 0.1872, -0.1872, -0.485, 0.3242, 0, 0.485, 0.3744, 0.1872, 0.485, 0.3242, 0.3242, 0.485, 0.1872, 0.3744, 0.485, 0, 0.3242, 0.485, -0.1872, 0.1872, 0.485, -0.3242, 0, 0.485, -0.3744, -0.1872, 0.485, -0.3242, -0.3242, 0.485, -0.1872, -0.3744, 0.485, 0, -0.3242, 0.485, 0.1872, -0.1872, 0.485, 0.3242)
 
 [node name="Works" type="Node3D" parent="."]
@@ -2851,6 +2983,7 @@ position = Vector3(-14.2, 0, 21.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.4, 3.5, 5)
 
@@ -2859,6 +2992,7 @@ position = Vector3(14.2, 0, -21.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.4, 3.5, 5)
 
@@ -2915,6 +3049,7 @@ position = Vector3(-19.7, 0, 14.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.6, 3.5, 0.4)
 
@@ -2923,6 +3058,7 @@ position = Vector3(19.7, 0, -14.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.6, 3.5, 0.4)
 
@@ -2931,6 +3067,7 @@ position = Vector3(-24.4, 0, 22.2)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3.2, 3.5, 0.4)
 
@@ -2939,6 +3076,7 @@ position = Vector3(24.4, 0, -22.2)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3.2, 3.5, 0.4)
 
@@ -2947,6 +3085,7 @@ position = Vector3(-25.825, 0, 12)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.35, 3.5, 4.8)
 
@@ -2955,6 +3094,7 @@ position = Vector3(25.825, 0, -12)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.35, 3.5, 4.8)
 
@@ -2963,6 +3103,7 @@ position = Vector3(-25.825, 0, 18.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.35, 3.5, 5.8)
 
@@ -2971,6 +3112,7 @@ position = Vector3(25.825, 0, -18.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.35, 3.5, 5.8)
 
@@ -2979,6 +3121,7 @@ position = Vector3(-20, 3.22, 11)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -2987,6 +3130,7 @@ position = Vector3(20, 3.22, -11)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -2995,6 +3139,7 @@ position = Vector3(-20, 3.22, 17)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -3003,6 +3148,7 @@ position = Vector3(20, 3.22, -17)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -3011,6 +3157,7 @@ position = Vector3(-20, 3.22, 20)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -3019,6 +3166,7 @@ position = Vector3(20, 3.22, -20)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -3027,6 +3175,7 @@ position = Vector3(-20, 3.22, 25)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -3035,6 +3184,7 @@ position = Vector3(20, 3.22, -25)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(12, 0.28, 0.3)
 
@@ -3059,6 +3209,7 @@ position = Vector3(-17, 0, 20.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.3, 2)
 
@@ -3067,6 +3218,7 @@ position = Vector3(17, 0, -20.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.3, 2)
 
@@ -3075,6 +3227,7 @@ position = Vector3(-23.5, 0, 26.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2, 2, 2)
 
@@ -3083,6 +3236,7 @@ position = Vector3(23.5, 0, -26.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2, 2, 2)
 
@@ -3091,6 +3245,7 @@ position = Vector3(-18.5, 3.9, 14)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.3, 2.4)
 
@@ -3099,6 +3254,7 @@ position = Vector3(18.5, 3.9, -14)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.3, 2.4)
 
@@ -3107,6 +3263,7 @@ position = Vector3(-22, 3.9, 22.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3, 2.2, 1.2)
 
@@ -3115,6 +3272,7 @@ position = Vector3(22, 3.9, -22.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3, 2.2, 1.2)
 
@@ -3155,6 +3313,7 @@ position = Vector3(-25.3, 3.2, 30.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.8, 0.3, 0.8)
 
@@ -3163,6 +3322,7 @@ position = Vector3(25.3, 3.2, -30.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.8, 0.3, 0.8)
 
@@ -3170,12 +3330,14 @@ size = Vector3(0.8, 0.3, 0.8)
 position = Vector3(-25.3, 1.775, 30.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -1.425, 0.32, 0.1881, -1.425, 0.2589, 0.3043, -1.425, 0.09889, 0.3043, -1.425, -0.09889, 0.1881, -1.425, -0.2589, 3.553e-15, -1.425, -0.32, -0.1881, -1.425, -0.2589, -0.3043, -1.425, -0.09889, -0.3043, -1.425, 0.09889, -0.1881, -1.425, 0.2589, 3.553e-15, 1.425, 0.32, 0.1881, 1.425, 0.2589, 0.3043, 1.425, 0.09889, 0.3043, 1.425, -0.09889, 0.1881, 1.425, -0.2589, 3.553e-15, 1.425, -0.32, -0.1881, 1.425, -0.2589, -0.3043, 1.425, -0.09889, -0.3043, 1.425, 0.09889, -0.1881, 1.425, 0.2589)
 
 [node name="Post0N" type="StaticBody3D" parent="Works"]
 position = Vector3(25.3, 1.775, -30.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -1.425, 0.32, 0.1881, -1.425, 0.2589, 0.3043, -1.425, 0.09889, 0.3043, -1.425, -0.09889, 0.1881, -1.425, -0.2589, 3.553e-15, -1.425, -0.32, -0.1881, -1.425, -0.2589, -0.3043, -1.425, -0.09889, -0.3043, -1.425, 0.09889, -0.1881, -1.425, 0.2589, 3.553e-15, 1.425, 0.32, 0.1881, 1.425, 0.2589, 0.3043, 1.425, 0.09889, 0.3043, 1.425, -0.09889, 0.1881, 1.425, -0.2589, 3.553e-15, 1.425, -0.32, -0.1881, 1.425, -0.2589, -0.3043, 1.425, -0.09889, -0.3043, 1.425, 0.09889, -0.1881, 1.425, 0.2589)
 
 [node name="PostFoot1S" type="StaticBody3D" parent="Works"]
@@ -3199,6 +3361,7 @@ position = Vector3(-14.6, 3.2, 30.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.8, 0.3, 0.8)
 
@@ -3207,6 +3370,7 @@ position = Vector3(14.6, 3.2, -30.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.8, 0.3, 0.8)
 
@@ -3214,12 +3378,14 @@ size = Vector3(0.8, 0.3, 0.8)
 position = Vector3(-14.6, 1.775, 30.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.776e-15, -1.425, 0.32, 0.1881, -1.425, 0.2589, 0.3043, -1.425, 0.09889, 0.3043, -1.425, -0.09889, 0.1881, -1.425, -0.2589, -1.776e-15, -1.425, -0.32, -0.1881, -1.425, -0.2589, -0.3043, -1.425, -0.09889, -0.3043, -1.425, 0.09889, -0.1881, -1.425, 0.2589, -1.776e-15, 1.425, 0.32, 0.1881, 1.425, 0.2589, 0.3043, 1.425, 0.09889, 0.3043, 1.425, -0.09889, 0.1881, 1.425, -0.2589, -1.776e-15, 1.425, -0.32, -0.1881, 1.425, -0.2589, -0.3043, 1.425, -0.09889, -0.3043, 1.425, 0.09889, -0.1881, 1.425, 0.2589)
 
 [node name="Post1N" type="StaticBody3D" parent="Works"]
 position = Vector3(14.6, 1.775, -30.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.776e-15, -1.425, 0.32, 0.1881, -1.425, 0.2589, 0.3043, -1.425, 0.09889, 0.3043, -1.425, -0.09889, 0.1881, -1.425, -0.2589, -1.776e-15, -1.425, -0.32, -0.1881, -1.425, -0.2589, -0.3043, -1.425, -0.09889, -0.3043, -1.425, 0.09889, -0.1881, -1.425, 0.2589, -1.776e-15, 1.425, 0.32, 0.1881, 1.425, 0.2589, 0.3043, 1.425, 0.09889, 0.3043, 1.425, -0.09889, 0.1881, 1.425, -0.2589, -1.776e-15, 1.425, -0.32, -0.1881, 1.425, -0.2589, -0.3043, 1.425, -0.09889, -0.3043, 1.425, 0.09889, -0.1881, 1.425, 0.2589)
 
 [node name="PostFoot2S" type="StaticBody3D" parent="Works"]
@@ -3243,6 +3409,7 @@ position = Vector3(-20, 3.2, 30.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.8, 0.3, 0.8)
 
@@ -3251,6 +3418,7 @@ position = Vector3(20, 3.2, -30.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.8, 0.3, 0.8)
 
@@ -3258,12 +3426,14 @@ size = Vector3(0.8, 0.3, 0.8)
 position = Vector3(-20, 1.775, 30.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -1.425, 0.32, 0.1881, -1.425, 0.2589, 0.3043, -1.425, 0.09889, 0.3043, -1.425, -0.09889, 0.1881, -1.425, -0.2589, 3.553e-15, -1.425, -0.32, -0.1881, -1.425, -0.2589, -0.3043, -1.425, -0.09889, -0.3043, -1.425, 0.09889, -0.1881, -1.425, 0.2589, 3.553e-15, 1.425, 0.32, 0.1881, 1.425, 0.2589, 0.3043, 1.425, 0.09889, 0.3043, 1.425, -0.09889, 0.1881, 1.425, -0.2589, 3.553e-15, 1.425, -0.32, -0.1881, 1.425, -0.2589, -0.3043, 1.425, -0.09889, -0.3043, 1.425, 0.09889, -0.1881, 1.425, 0.2589)
 
 [node name="Post2N" type="StaticBody3D" parent="Works"]
 position = Vector3(20, 1.775, -30.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -1.425, 0.32, 0.1881, -1.425, 0.2589, 0.3043, -1.425, 0.09889, 0.3043, -1.425, -0.09889, 0.1881, -1.425, -0.2589, 3.553e-15, -1.425, -0.32, -0.1881, -1.425, -0.2589, -0.3043, -1.425, -0.09889, -0.3043, -1.425, 0.09889, -0.1881, -1.425, 0.2589, 3.553e-15, 1.425, 0.32, 0.1881, 1.425, 0.2589, 0.3043, 1.425, 0.09889, 0.3043, 1.425, -0.09889, 0.1881, 1.425, -0.2589, 3.553e-15, 1.425, -0.32, -0.1881, 1.425, -0.2589, -0.3043, 1.425, -0.09889, -0.3043, 1.425, 0.09889, -0.1881, 1.425, 0.2589)
 
 [node name="BenchAS" type="StaticBody3D" parent="Works"]
@@ -3271,6 +3441,7 @@ position = Vector3(-17, 0, 18.75)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2, 0.45, 0.45)
 
@@ -3279,6 +3450,7 @@ position = Vector3(17, 0, -18.75)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2, 0.45, 0.45)
 
@@ -3287,6 +3459,7 @@ position = Vector3(-21.6, 0, 11.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 0.45, 0.45)
 
@@ -3295,6 +3468,7 @@ position = Vector3(21.6, 0, -11.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 0.45, 0.45)
 
@@ -3302,12 +3476,14 @@ size = Vector3(2.4, 0.45, 0.45)
 position = Vector3(-24.6, 0.6, 29.3)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(0, -0.6, 0.36, 0.2546, -0.6, 0.2546, 0.36, -0.6, 3.553e-15, 0.2546, -0.6, -0.2546, 0, -0.6, -0.36, -0.2546, -0.6, -0.2546, -0.36, -0.6, 3.553e-15, -0.2546, -0.6, 0.2546, 0, 0.6, 0.36, 0.2546, 0.6, 0.2546, 0.36, 0.6, 3.553e-15, 0.2546, 0.6, -0.2546, 0, 0.6, -0.36, -0.2546, 0.6, -0.2546, -0.36, 0.6, 3.553e-15, -0.2546, 0.6, 0.2546)
 
 [node name="GlobeN" type="StaticBody3D" parent="Works"]
 position = Vector3(24.6, 0.6, -29.3)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.45, 0.6, 0.7, 1)
 points = PackedVector3Array(0, -0.6, 0.36, 0.2546, -0.6, 0.2546, 0.36, -0.6, 3.553e-15, 0.2546, -0.6, -0.2546, 0, -0.6, -0.36, -0.2546, -0.6, -0.2546, -0.36, -0.6, 3.553e-15, -0.2546, -0.6, 0.2546, 0, 0.6, 0.36, 0.2546, 0.6, 0.2546, 0.36, 0.6, 3.553e-15, 0.2546, 0.6, -0.2546, 0, 0.6, -0.36, -0.2546, 0.6, -0.2546, -0.36, 0.6, 3.553e-15, -0.2546, 0.6, 0.2546)
 
 [node name="HearthAS" type="StaticBody3D" parent="Works"]
@@ -3438,60 +3614,70 @@ size = Vector3(1, 12, 1)
 position = Vector3(-24.05, 11.125, -3.3)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.7455, -0.9326, 0.14, 0.9545, -0.7174, 0.14, 0.7455, -0.9326, -0.14, 0.9545, -0.7174, -0.14, -0.9545, 0.7174, 0.14, -0.7455, 0.9326, 0.14, -0.9545, 0.7174, -0.14, -0.7455, 0.9326, -0.14)
 
 [node name="EyrieArm0N" type="StaticBody3D" parent="Works"]
 position = Vector3(24.05, 11.125, 3.3)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.7455, -0.9326, 0.14, 0.9545, -0.7174, 0.14, 0.7455, -0.9326, -0.14, 0.9545, -0.7174, -0.14, -0.9545, 0.7174, 0.14, -0.7455, 0.9326, 0.14, -0.9545, 0.7174, -0.14, -0.7455, 0.9326, -0.14)
 
 [node name="EyrieArm1S" type="StaticBody3D" parent="Works"]
 position = Vector3(-28.05, 11.125, -3.3)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.7455, -0.9326, -0.14, -0.9545, -0.7174, -0.14, -0.7455, -0.9326, 0.14, -0.9545, -0.7174, 0.14, 0.9545, 0.7174, -0.14, 0.7455, 0.9326, -0.14, 0.9545, 0.7174, 0.14, 0.7455, 0.9326, 0.14)
 
 [node name="EyrieArm1N" type="StaticBody3D" parent="Works"]
 position = Vector3(28.05, 11.125, 3.3)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.7455, -0.9326, -0.14, -0.9545, -0.7174, -0.14, -0.7455, -0.9326, 0.14, -0.9545, -0.7174, 0.14, 0.9545, 0.7174, -0.14, 0.7455, 0.9326, -0.14, 0.9545, 0.7174, 0.14, 0.7455, 0.9326, 0.14)
 
 [node name="EyrieArm2S" type="StaticBody3D" parent="Works"]
 position = Vector3(-22.7, 11.125, -1.95)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.14, -0.9326, -0.7455, 0.14, -0.7174, -0.9545, -0.14, -0.9326, -0.7455, -0.14, -0.7174, -0.9545, 0.14, 0.7174, 0.9545, 0.14, 0.9326, 0.7455, -0.14, 0.7174, 0.9545, -0.14, 0.9326, 0.7455)
 
 [node name="EyrieArm2N" type="StaticBody3D" parent="Works"]
 position = Vector3(22.7, 11.125, 1.95)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.14, -0.9326, -0.7455, 0.14, -0.7174, -0.9545, -0.14, -0.9326, -0.7455, -0.14, -0.7174, -0.9545, 0.14, 0.7174, 0.9545, 0.14, 0.9326, 0.7455, -0.14, 0.7174, 0.9545, -0.14, 0.9326, 0.7455)
 
 [node name="EyrieArm3S" type="StaticBody3D" parent="Works"]
 position = Vector3(-29.4, 11.125, -1.95)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.14, -0.9326, -0.7455, 0.14, -0.7174, -0.9545, -0.14, -0.9326, -0.7455, -0.14, -0.7174, -0.9545, 0.14, 0.7174, 0.9545, 0.14, 0.9326, 0.7455, -0.14, 0.7174, 0.9545, -0.14, 0.9326, 0.7455)
 
 [node name="EyrieArm3N" type="StaticBody3D" parent="Works"]
 position = Vector3(29.4, 11.125, 1.95)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.14, -0.9326, -0.7455, 0.14, -0.7174, -0.9545, -0.14, -0.9326, -0.7455, -0.14, -0.7174, -0.9545, 0.14, 0.7174, 0.9545, 0.14, 0.9326, 0.7455, -0.14, 0.7174, 0.9545, -0.14, 0.9326, 0.7455)
 
 [node name="EyrieArm4S" type="StaticBody3D" parent="Works"]
 position = Vector3(-24.6, 10.575, 5.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.295, -1.482, -0.14, -1.505, -1.268, -0.14, -1.295, -1.482, 0.14, -1.505, -1.268, 0.14, 1.505, 1.268, -0.14, 1.295, 1.482, -0.14, 1.505, 1.268, 0.14, 1.295, 1.482, 0.14)
 
 [node name="EyrieArm4N" type="StaticBody3D" parent="Works"]
 position = Vector3(24.6, 10.575, -5.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.295, -1.482, -0.14, -1.505, -1.268, -0.14, -1.295, -1.482, 0.14, -1.505, -1.268, 0.14, 1.505, 1.268, -0.14, 1.295, 1.482, -0.14, 1.505, 1.268, 0.14, 1.295, 1.482, 0.14)
 
 [node name="BellPost0S" type="StaticBody3D" parent="Works"]
@@ -3499,6 +3685,7 @@ position = Vector3(-22.35, 12.6, -3.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3507,6 +3694,7 @@ position = Vector3(22.35, 12.6, 3.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3515,6 +3703,7 @@ position = Vector3(-29.65, 12.6, -3.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3523,6 +3712,7 @@ position = Vector3(29.65, 12.6, 3.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3531,6 +3721,7 @@ position = Vector3(-22.35, 12.6, 5.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3539,6 +3730,7 @@ position = Vector3(22.35, 12.6, -5.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3547,6 +3739,7 @@ position = Vector3(-29.65, 12.6, 5.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3555,6 +3748,7 @@ position = Vector3(29.65, 12.6, -5.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(0.42, 4.6, 0.42)
 
@@ -3562,168 +3756,196 @@ size = Vector3(0.42, 4.6, 0.42)
 position = Vector3(-26, 17, -3.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.65, -0.2, 0.18, 3.65, 0.2, 0.18, 3.65, -0.2, -0.18, 3.65, 0.2, -0.18, -3.65, -0.2, 0.18, -3.65, 0.2, 0.18, -3.65, -0.2, -0.18, -3.65, 0.2, -0.18)
 
 [node name="BellBeam0N" type="StaticBody3D" parent="Works"]
 position = Vector3(26, 17, 3.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.65, -0.2, 0.18, 3.65, 0.2, 0.18, 3.65, -0.2, -0.18, 3.65, 0.2, -0.18, -3.65, -0.2, 0.18, -3.65, 0.2, 0.18, -3.65, -0.2, -0.18, -3.65, 0.2, -0.18)
 
 [node name="BellArm00S" type="StaticBody3D" parent="Works"]
 position = Vector3(-23.2, 16.15, -3.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.5793, -0.7207, 0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, -0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, -0.1)
 
 [node name="BellArm00N" type="StaticBody3D" parent="Works"]
 position = Vector3(23.2, 16.15, 3.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.5793, -0.7207, 0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, -0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, -0.1)
 
 [node name="BellArm01S" type="StaticBody3D" parent="Works"]
 position = Vector3(-28.8, 16.15, -3.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, -0.7207, -0.5793, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793, 0.1, 0.5793, 0.7207, 0.1)
 
 [node name="BellArm01N" type="StaticBody3D" parent="Works"]
 position = Vector3(28.8, 16.15, 3.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, -0.7207, -0.5793, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793, 0.1, 0.5793, 0.7207, 0.1)
 
 [node name="BellBeam1S" type="StaticBody3D" parent="Works"]
 position = Vector3(-26, 17, 5.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.65, -0.2, 0.18, 3.65, 0.2, 0.18, 3.65, -0.2, -0.18, 3.65, 0.2, -0.18, -3.65, -0.2, 0.18, -3.65, 0.2, 0.18, -3.65, -0.2, -0.18, -3.65, 0.2, -0.18)
 
 [node name="BellBeam1N" type="StaticBody3D" parent="Works"]
 position = Vector3(26, 17, -5.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.65, -0.2, 0.18, 3.65, 0.2, 0.18, 3.65, -0.2, -0.18, 3.65, 0.2, -0.18, -3.65, -0.2, 0.18, -3.65, 0.2, 0.18, -3.65, -0.2, -0.18, -3.65, 0.2, -0.18)
 
 [node name="BellArm10S" type="StaticBody3D" parent="Works"]
 position = Vector3(-23.2, 16.15, 5.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.5793, -0.7207, 0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, -0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, -0.1)
 
 [node name="BellArm10N" type="StaticBody3D" parent="Works"]
 position = Vector3(23.2, 16.15, -5.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.5793, -0.7207, 0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, -0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, -0.1)
 
 [node name="BellArm11S" type="StaticBody3D" parent="Works"]
 position = Vector3(-28.8, 16.15, 5.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, -0.7207, -0.5793, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793, 0.1, 0.5793, 0.7207, 0.1)
 
 [node name="BellArm11N" type="StaticBody3D" parent="Works"]
 position = Vector3(28.8, 16.15, -5.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, -0.7207, -0.5793, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793, 0.1, 0.5793, 0.7207, 0.1)
 
 [node name="BellBeam2S" type="StaticBody3D" parent="Works"]
 position = Vector3(-22.35, 17, 1)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.18, -0.2, -4.65, 0.18, 0.2, -4.65, -0.18, -0.2, -4.65, -0.18, 0.2, -4.65, 0.18, -0.2, 4.65, 0.18, 0.2, 4.65, -0.18, -0.2, 4.65, -0.18, 0.2, 4.65)
 
 [node name="BellBeam2N" type="StaticBody3D" parent="Works"]
 position = Vector3(22.35, 17, -1)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.18, -0.2, -4.65, 0.18, 0.2, -4.65, -0.18, -0.2, -4.65, -0.18, 0.2, -4.65, 0.18, -0.2, 4.65, 0.18, 0.2, 4.65, -0.18, -0.2, 4.65, -0.18, 0.2, 4.65)
 
 [node name="BellArm20S" type="StaticBody3D" parent="Works"]
 position = Vector3(-22.35, 16.15, -2.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.1, -0.7207, -0.5793, 0.1, -0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, 0.5793, 0.7207, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793)
 
 [node name="BellArm20N" type="StaticBody3D" parent="Works"]
 position = Vector3(22.35, 16.15, 2.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.1, -0.7207, -0.5793, 0.1, -0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, 0.5793, 0.7207, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793)
 
 [node name="BellArm21S" type="StaticBody3D" parent="Works"]
 position = Vector3(-22.35, 16.15, 4.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, -0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, 0.1, 0.7207, -0.5793)
 
 [node name="BellArm21N" type="StaticBody3D" parent="Works"]
 position = Vector3(22.35, 16.15, -4.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, -0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, 0.1, 0.7207, -0.5793)
 
 [node name="BellBeam3S" type="StaticBody3D" parent="Works"]
 position = Vector3(-29.65, 17, 1)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.18, -0.2, -4.65, 0.18, 0.2, -4.65, -0.18, -0.2, -4.65, -0.18, 0.2, -4.65, 0.18, -0.2, 4.65, 0.18, 0.2, 4.65, -0.18, -0.2, 4.65, -0.18, 0.2, 4.65)
 
 [node name="BellBeam3N" type="StaticBody3D" parent="Works"]
 position = Vector3(29.65, 17, -1)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.18, -0.2, -4.65, 0.18, 0.2, -4.65, -0.18, -0.2, -4.65, -0.18, 0.2, -4.65, 0.18, -0.2, 4.65, 0.18, 0.2, 4.65, -0.18, -0.2, 4.65, -0.18, 0.2, 4.65)
 
 [node name="BellArm30S" type="StaticBody3D" parent="Works"]
 position = Vector3(-29.65, 16.15, -2.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.1, -0.7207, -0.5793, 0.1, -0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, 0.5793, 0.7207, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793)
 
 [node name="BellArm30N" type="StaticBody3D" parent="Works"]
 position = Vector3(29.65, 16.15, 2.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.1, -0.7207, -0.5793, 0.1, -0.5793, -0.7207, -0.1, -0.7207, -0.5793, -0.1, -0.5793, -0.7207, 0.1, 0.5793, 0.7207, 0.1, 0.7207, 0.5793, -0.1, 0.5793, 0.7207, -0.1, 0.7207, 0.5793)
 
 [node name="BellArm31S" type="StaticBody3D" parent="Works"]
 position = Vector3(-29.65, 16.15, 4.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, -0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, 0.1, 0.7207, -0.5793)
 
 [node name="BellArm31N" type="StaticBody3D" parent="Works"]
 position = Vector3(29.65, 16.15, -4.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.1, -0.7207, 0.5793, -0.1, -0.5793, 0.7207, 0.1, -0.7207, 0.5793, 0.1, -0.5793, 0.7207, -0.1, 0.5793, -0.7207, -0.1, 0.7207, -0.5793, 0.1, 0.5793, -0.7207, 0.1, 0.7207, -0.5793)
 
 [node name="BellYokeS" type="StaticBody3D" parent="Works"]
 position = Vector3(-26, 16.98, 1)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.65, -0.21, 0.2, 3.65, 0.21, 0.2, 3.65, -0.21, -0.2, 3.65, 0.21, -0.2, -3.65, -0.21, 0.2, -3.65, 0.21, 0.2, -3.65, -0.21, -0.2, -3.65, 0.21, -0.2)
 
 [node name="BellYokeN" type="StaticBody3D" parent="Works"]
 position = Vector3(26, 16.98, -1)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.65, -0.21, 0.2, 3.65, 0.21, 0.2, 3.65, -0.21, -0.2, 3.65, 0.21, -0.2, -3.65, -0.21, 0.2, -3.65, 0.21, 0.2, -3.65, -0.21, -0.2, -3.65, 0.21, -0.2)
 
 [node name="BellRoofS" type="StaticBody3D" parent="Works"]
 position = Vector3(-25.8875, 20.3, 1)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-4.113, -3.1, -5.45, 4.337, -3.1, -5.45, 4.337, -3.1, 5.45, -4.113, -3.1, 5.45, -0.8125, 3.1, -1.3, 0.5875, 3.1, -1.3, 0.5875, 3.1, 1.3, -0.8125, 3.1, 1.3)
 
 [node name="BellRoofN" type="StaticBody3D" parent="Works"]
 position = Vector3(25.8875, 20.3, -1)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-4.113, -3.1, -5.45, 4.337, -3.1, -5.45, 4.337, -3.1, 5.45, -4.113, -3.1, 5.45, -0.8125, 3.1, -1.3, 0.5875, 3.1, -1.3, 0.5875, 3.1, 1.3, -0.8125, 3.1, 1.3)
 
 [node name="BellCapS" type="StaticBody3D" parent="Works"]
@@ -3731,6 +3953,7 @@ position = Vector3(-26, 23.4, 1)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.4, 1.5, 2.6)
 
@@ -3739,6 +3962,7 @@ position = Vector3(26, 23.4, -1)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.4, 1.5, 2.6)
 
@@ -3761,6 +3985,7 @@ position = Vector3(-9.9, 6.8, 24.9)
 rotation_degrees = Vector3(0, 26.2814, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.5, 5.8, 18.0677)
 
@@ -3769,6 +3994,7 @@ position = Vector3(9.9, 6.8, -24.9)
 rotation_degrees = Vector3(0, -153.719, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.5, 5.8, 18.0677)
 
@@ -3789,6 +4015,7 @@ position = Vector3(-13.6, 3.9, 17.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.5, 2.9, 0.5)
 
@@ -3797,6 +4024,7 @@ position = Vector3(13.6, 3.9, -17.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.5, 2.9, 0.5)
 
@@ -3804,12 +4032,14 @@ size = Vector3(0.5, 2.9, 0.5)
 position = Vector3(-13.2679, 6.1025, 18.0725)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.1109, -0.739, -0.4618, -0.1878, -0.596, -0.6175, -0.2992, -0.739, -0.3688, -0.3761, -0.596, -0.5245, 0.3761, 0.596, 0.5245, 0.2992, 0.739, 0.3688, 0.1878, 0.596, 0.6175, 0.1109, 0.739, 0.4618)
 
 [node name="WallLegAArm0N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(13.2679, 6.1025, -18.0725)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.1109, -0.739, -0.4618, -0.1878, -0.596, -0.6175, -0.2992, -0.739, -0.3688, -0.3761, -0.596, -0.5245, 0.3761, 0.596, 0.5245, 0.2992, 0.739, 0.3688, 0.1878, 0.596, 0.6175, 0.1109, 0.739, 0.4618)
 
 [node name="WallLegBS" type="StaticBody3D" parent="HighRun"]
@@ -3817,6 +4047,7 @@ position = Vector3(-6.4, 3.9, 32)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.5, 2.9, 0.5)
 
@@ -3825,6 +4056,7 @@ position = Vector3(6.4, 3.9, -32)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.5, 2.9, 0.5)
 
@@ -3832,12 +4064,14 @@ size = Vector3(0.5, 2.9, 0.5)
 position = Vector3(-6.7321, 6.1025, 31.3275)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.1109, -0.739, 0.4618, 0.1878, -0.596, 0.6175, 0.2992, -0.739, 0.3688, 0.3761, -0.596, 0.5245, -0.3761, 0.596, -0.5245, -0.2992, 0.739, -0.3688, -0.1878, 0.596, -0.6175, -0.1109, 0.739, -0.4618)
 
 [node name="WallLegBArm0N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(6.7321, 6.1025, -31.3275)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.1109, -0.739, 0.4618, 0.1878, -0.596, 0.6175, 0.2992, -0.739, 0.3688, 0.3761, -0.596, 0.5245, -0.3761, 0.596, -0.5245, -0.2992, 0.739, -0.3688, -0.1878, 0.596, -0.6175, -0.1109, 0.739, -0.4618)
 
 [node name="WallLegCS" type="StaticBody3D" parent="HighRun"]
@@ -3845,6 +4079,7 @@ position = Vector3(-9.9, 5, 24.9)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.44, 1.8, 0.44)
 
@@ -3853,6 +4088,7 @@ position = Vector3(9.9, 5, -24.9)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.44, 1.8, 0.44)
 
@@ -3860,24 +4096,28 @@ size = Vector3(0.44, 1.8, 0.44)
 position = Vector3(-9.6396, 6.26, 25.4272)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.06548, -0.5722, -0.3413, -0.1337, -0.4478, -0.4794, -0.2312, -0.5722, -0.2594, -0.2994, -0.4478, -0.3975, 0.2994, 0.4478, 0.3975, 0.2312, 0.5722, 0.2594, 0.1337, 0.4478, 0.4794, 0.06548, 0.5722, 0.3413)
 
 [node name="WallLegCArm0N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(9.6396, 6.26, -25.4272)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.06548, -0.5722, -0.3413, -0.1337, -0.4478, -0.4794, -0.2312, -0.5722, -0.2594, -0.2994, -0.4478, -0.3975, 0.2994, 0.4478, 0.3975, 0.2312, 0.5722, 0.2594, 0.1337, 0.4478, 0.4794, 0.06548, 0.5722, 0.3413)
 
 [node name="WallLegCArm1S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-10.1604, 6.26, 24.3728)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.06548, -0.5722, 0.3413, 0.1337, -0.4478, 0.4794, 0.2312, -0.5722, 0.2594, 0.2994, -0.4478, 0.3975, -0.2994, 0.4478, -0.3975, -0.2312, 0.5722, -0.2594, -0.1337, 0.4478, -0.4794, -0.06548, 0.5722, -0.3413)
 
 [node name="WallLegCArm1N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(10.1604, 6.26, -24.3728)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.06548, -0.5722, 0.3413, 0.1337, -0.4478, 0.4794, 0.2312, -0.5722, 0.2594, 0.2994, -0.4478, 0.3975, -0.2994, 0.4478, -0.3975, -0.2312, 0.5722, -0.2594, -0.1337, 0.4478, -0.4794, -0.06548, 0.5722, -0.3413)
 
 [node name="PerchS" type="StaticBody3D" parent="HighRun"]
@@ -3980,48 +4220,56 @@ size = Vector3(0.8, 3.5, 0.8)
 position = Vector3(-5.875, 2.995, 9.7)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadBendLegArm0N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(5.875, 2.995, -9.7)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadBendLegArm1S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-7.525, 2.995, 9.7)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadBendLegArm1N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(7.525, 2.995, -9.7)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadBendLegArm2S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-6.7, 2.995, 10.525)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadBendLegArm2N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(6.7, 2.995, -10.525)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadBendLegArm3S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-6.7, 2.995, 8.875)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RoadBendLegArm3N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(6.7, 2.995, -8.875)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RoadBendLegBS" type="StaticBody3D" parent="HighRun"]
@@ -4044,48 +4292,56 @@ size = Vector3(0.8, 3.5, 0.8)
 position = Vector3(-5.875, 2.995, 17.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadBendLegBArm0N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(5.875, 2.995, -17.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadBendLegBArm1S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-7.525, 2.995, 17.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadBendLegBArm1N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(7.525, 2.995, -17.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadBendLegBArm2S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-6.7, 2.995, 18.425)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadBendLegBArm2N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(6.7, 2.995, -18.425)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadBendLegBArm3S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-6.7, 2.995, 16.775)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RoadBendLegBArm3N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(6.7, 2.995, -16.775)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RoadRailS" type="StaticBody3D" parent="HighRun"]
@@ -4124,48 +4380,56 @@ size = Vector3(0.8, 3.5, 0.8)
 position = Vector3(-12.175, 2.995, 14.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadLegArm0N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(12.175, 2.995, -14.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadLegArm1S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-13.825, 2.995, 14.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadLegArm1N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(13.825, 2.995, -14.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadLegArm2S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-13, 2.995, 15.225)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadLegArm2N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(13, 2.995, -15.225)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadLegArm3S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-13, 2.995, 13.575)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RoadLegArm3N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(13, 2.995, -13.575)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RoadLegBS" type="StaticBody3D" parent="HighRun"]
@@ -4188,48 +4452,56 @@ size = Vector3(0.8, 3.5, 0.8)
 position = Vector3(-12.575, 2.995, 6.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadLegBArm0N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(12.575, 2.995, -6.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.3527, -0.5141, -0.09, -0.4973, -0.3759, -0.09, -0.3527, -0.5141, 0.09, -0.4973, -0.3759, 0.09, 0.4973, 0.3759, -0.09, 0.3527, 0.5141, -0.09, 0.4973, 0.3759, 0.09, 0.3527, 0.5141, 0.09)
 
 [node name="RoadLegBArm1S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-14.225, 2.995, 6.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadLegBArm1N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(14.225, 2.995, -6.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.3527, -0.5141, 0.09, 0.4973, -0.3759, 0.09, 0.3527, -0.5141, -0.09, 0.4973, -0.3759, -0.09, -0.4973, 0.3759, 0.09, -0.3527, 0.5141, 0.09, -0.4973, 0.3759, -0.09, -0.3527, 0.5141, -0.09)
 
 [node name="RoadLegBArm2S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-13.4, 2.995, 7.425)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadLegBArm2N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(13.4, 2.995, -7.425)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.09, -0.5141, -0.3527, 0.09, -0.3759, -0.4973, -0.09, -0.5141, -0.3527, -0.09, -0.3759, -0.4973, 0.09, 0.3759, 0.4973, 0.09, 0.5141, 0.3527, -0.09, 0.3759, 0.4973, -0.09, 0.5141, 0.3527)
 
 [node name="RoadLegBArm3S" type="StaticBody3D" parent="HighRun"]
 position = Vector3(-13.4, 2.995, 5.775)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RoadLegBArm3N" type="StaticBody3D" parent="HighRun"]
 position = Vector3(13.4, 2.995, -5.775)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.09, -0.5141, 0.3527, -0.09, -0.3759, 0.4973, 0.09, -0.5141, 0.3527, 0.09, -0.3759, 0.4973, -0.09, 0.3759, -0.4973, -0.09, 0.5141, -0.3527, 0.09, 0.3759, -0.4973, 0.09, 0.5141, -0.3527)
 
 [node name="RunS" type="StaticBody3D" parent="Launch"]
@@ -4319,6 +4591,7 @@ position = Vector3(16.4, 2.6, 20.9)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.6, 1.8842, 0.6)
 
@@ -4327,6 +4600,7 @@ position = Vector3(-16.4, 2.6, -20.9)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.6, 1.8842, 0.6)
 
@@ -4334,48 +4608,56 @@ size = Vector3(0.6, 1.8842, 0.6)
 position = Vector3(17.0355, 3.632, 20.2985)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.4633, -0.8099, 0.287, -0.5958, -0.654, 0.4125, -0.312, -0.8099, 0.4468, -0.4446, -0.654, 0.5722, 0.4446, 0.654, -0.5722, 0.312, 0.8099, -0.4468, 0.5958, 0.654, -0.4125, 0.4633, 0.8099, -0.287)
 
 [node name="RidgeArm0N" type="StaticBody3D" parent="Surf"]
 position = Vector3(-17.0355, 3.632, -20.2985)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.4633, -0.8099, 0.287, -0.5958, -0.654, 0.4125, -0.312, -0.8099, 0.4468, -0.4446, -0.654, 0.5722, 0.4446, 0.654, -0.5722, 0.312, 0.8099, -0.4468, 0.5958, 0.654, -0.4125, 0.4633, 0.8099, -0.287)
 
 [node name="RidgeArm1S" type="StaticBody3D" parent="Surf"]
 position = Vector3(15.7645, 3.708, 21.5015)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.4606, -0.8814, -0.2845, 0.5985, -0.7346, -0.415, 0.3094, -0.8814, -0.4443, 0.4473, -0.7346, -0.5748, -0.4473, 0.7346, 0.5748, -0.3094, 0.8814, 0.4443, -0.5985, 0.7346, 0.415, -0.4606, 0.8814, 0.2845)
 
 [node name="RidgeArm1N" type="StaticBody3D" parent="Surf"]
 position = Vector3(-15.7645, 3.708, -21.5015)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.4606, -0.8814, -0.2845, 0.5985, -0.7346, -0.415, 0.3094, -0.8814, -0.4443, 0.4473, -0.7346, -0.5748, -0.4473, 0.7346, 0.5748, -0.3094, 0.8814, 0.4443, -0.5985, 0.7346, 0.415, -0.4606, 0.8814, 0.2845)
 
 [node name="RidgeArm2S" type="StaticBody3D" parent="Surf"]
 position = Vector3(16.9327, 3.6475, 21.4629)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.2135, -0.8165, -0.3856, -0.3485, -0.6785, -0.5282, -0.3733, -0.8165, -0.2344, -0.5083, -0.6785, -0.377, 0.5083, 0.6785, 0.377, 0.3733, 0.8165, 0.2344, 0.3485, 0.6785, 0.5282, 0.2135, 0.8165, 0.3856)
 
 [node name="RidgeArm2N" type="StaticBody3D" parent="Surf"]
 position = Vector3(-16.9327, 3.6475, -21.4629)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-0.2135, -0.8165, -0.3856, -0.3485, -0.6785, -0.5282, -0.3733, -0.8165, -0.2344, -0.5083, -0.6785, -0.377, 0.5083, 0.6785, 0.377, 0.3733, 0.8165, 0.2344, 0.3485, 0.6785, 0.5282, 0.2135, 0.8165, 0.3856)
 
 [node name="RidgeArm3S" type="StaticBody3D" parent="Surf"]
 position = Vector3(15.8673, 3.6467, 20.3371)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.2135, -0.8158, 0.3856, 0.3485, -0.6777, 0.5282, 0.3733, -0.8158, 0.2344, 0.5082, -0.6777, 0.377, -0.5082, 0.6777, -0.377, -0.3733, 0.8158, -0.2344, -0.3485, 0.6777, -0.5282, -0.2135, 0.8158, -0.3856)
 
 [node name="RidgeArm3N" type="StaticBody3D" parent="Surf"]
 position = Vector3(-15.8673, 3.6467, -20.3371)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.2135, -0.8158, 0.3856, 0.3485, -0.6777, 0.5282, 0.3733, -0.8158, 0.2344, 0.5082, -0.6777, 0.377, -0.5082, 0.6777, -0.377, -0.3733, 0.8158, -0.2344, -0.3485, 0.6777, -0.5282, -0.2135, 0.8158, -0.3856)
 
 [node name="RailPost0S" type="StaticBody3D" parent="Surf"]
@@ -4383,6 +4665,7 @@ position = Vector3(10.8, 4.9, 28.65)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.34, 1.4847, 0.34)
 
@@ -4391,6 +4674,7 @@ position = Vector3(-10.8, 4.9, -28.65)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.34, 1.4847, 0.34)
 
@@ -4398,12 +4682,14 @@ size = Vector3(0.34, 1.4847, 0.34)
 position = Vector3(10, 5.7838, 28.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.6481, -0.9841, -0.05195, 0.7875, -0.8742, -0.08182, 0.6125, -0.9841, -0.2182, 0.7519, -0.8742, -0.2481, -0.7519, 0.8742, 0.2481, -0.6125, 0.9841, 0.2182, -0.7875, 0.8742, 0.08182, -0.6481, 0.9841, 0.05195)
 
 [node name="RailArm0N" type="StaticBody3D" parent="Surf"]
 position = Vector3(-10, 5.7838, -28.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.6481, -0.9841, -0.05195, 0.7875, -0.8742, -0.08182, 0.6125, -0.9841, -0.2182, 0.7519, -0.8742, -0.2481, -0.7519, 0.8742, 0.2481, -0.6125, 0.9841, 0.2182, -0.7875, 0.8742, 0.08182, -0.6481, 0.9841, 0.05195)
 
 [node name="RailPost1S" type="StaticBody3D" parent="Surf"]
@@ -4411,6 +4697,7 @@ position = Vector3(10.8, 4.9, 30.7)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.34, 2.0945, 0.34)
 
@@ -4419,6 +4706,7 @@ position = Vector3(-10.8, 4.9, -30.7)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.34, 2.0945, 0.34)
 
@@ -4426,12 +4714,14 @@ size = Vector3(0.34, 2.0945, 0.34)
 position = Vector3(10, 6.3969, 30.85)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.648, -0.9873, -0.05193, 0.7876, -0.8777, -0.08184, 0.6124, -0.9873, -0.2182, 0.752, -0.8777, -0.2481, -0.752, 0.8777, 0.2481, -0.6124, 0.9873, 0.2182, -0.7876, 0.8777, 0.08184, -0.648, 0.9873, 0.05193)
 
 [node name="RailArm1N" type="StaticBody3D" parent="Surf"]
 position = Vector3(-10, 6.3969, -30.85)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0.648, -0.9873, -0.05193, 0.7876, -0.8777, -0.08184, 0.6124, -0.9873, -0.2182, 0.752, -0.8777, -0.2481, -0.752, 0.8777, 0.2481, -0.6124, 0.9873, 0.2182, -0.7876, 0.8777, 0.08184, -0.648, 0.9873, 0.05193)
 
 [node name="FastLane" type="Node3D" parent="."]
@@ -4539,6 +4829,7 @@ position = Vector3(18, 0, 31.5)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3, 1.4, 1.4)
 
@@ -4547,6 +4838,7 @@ position = Vector3(-18, 0, -31.5)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(3, 1.4, 1.4)
 
@@ -4571,6 +4863,7 @@ position = Vector3(-26, 0, 48)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.4, 2.4)
 
@@ -4579,6 +4872,7 @@ position = Vector3(26, 0, -48)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.4, 2.4)
 
@@ -4603,6 +4897,7 @@ position = Vector3(26, 0, 48)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.4, 2.4)
 
@@ -4611,6 +4906,7 @@ position = Vector3(-26, 0, -48)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(2.4, 1.4, 2.4)
 
@@ -4775,6 +5071,7 @@ position = Vector3(27.9, 0.95, 39.9)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.16, 1.55, 0.16)
 
@@ -4783,6 +5080,7 @@ position = Vector3(-27.9, 0.95, -39.9)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.16, 1.55, 0.16)
 
@@ -4791,6 +5089,7 @@ position = Vector3(27.9, 0.95, 41.7)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.16, 1.55, 0.16)
 
@@ -4799,6 +5098,7 @@ position = Vector3(-27.9, 0.95, -41.7)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(0.16, 1.55, 0.16)
 
@@ -4806,12 +5106,14 @@ size = Vector3(0.16, 1.55, 0.16)
 position = Vector3(27.9, 2.8, 40.8)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.05, -0.4, -1.35, 1.05, -0.4, -1.35, 3.553e-15, 0.8, -1.35, -1.05, -0.4, 1.35, 1.05, -0.4, 1.35, 3.553e-15, 0.8, 1.35)
 
 [node name="WellRoofN" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-27.9, 2.8, -40.8)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-1.05, -0.4, -1.35, 1.05, -0.4, -1.35, 3.553e-15, 0.8, -1.35, -1.05, -0.4, 1.35, 1.05, -0.4, 1.35, 3.553e-15, 0.8, 1.35)
 
 [node name="CartS" type="StaticBody3D" parent="FastLane"]
@@ -4819,6 +5121,7 @@ position = Vector3(-27.4, 0, 43)
 rotation_degrees = Vector3(0, 14, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.7, 1.15, 3)
 
@@ -4827,6 +5130,7 @@ position = Vector3(27.4, 0, -43)
 rotation_degrees = Vector3(0, -166, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.7, 1.15, 3)
 
@@ -4834,144 +5138,168 @@ size = Vector3(1.7, 1.15, 3)
 position = Vector3(-28.0179, 1.625, 42.175)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.553e-15, -0.475, 0.3648, 0.1824, -0.475, 0.3159, 0.3159, -0.475, 0.1824, 0.3648, -0.475, -7.105e-15, 0.3159, -0.475, -0.1824, 0.1824, -0.475, -0.3159, -3.553e-15, -0.475, -0.3648, -0.1824, -0.475, -0.3159, -0.3159, -0.475, -0.1824, -0.3648, -0.475, -7.105e-15, -0.3159, -0.475, 0.1824, -0.1824, -0.475, 0.3159, -3.553e-15, 0.475, 0.3648, 0.1824, 0.475, 0.3159, 0.3159, 0.475, 0.1824, 0.3648, 0.475, -7.105e-15, 0.3159, 0.475, -0.1824, 0.1824, 0.475, -0.3159, -3.553e-15, 0.475, -0.3648, -0.1824, 0.475, -0.3159, -0.3159, 0.475, -0.1824, -0.3648, 0.475, -7.105e-15, -0.3159, 0.475, 0.1824, -0.1824, 0.475, 0.3159)
 
 [node name="CartBarrel0N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(28.0179, 1.625, -42.175)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.553e-15, -0.475, 0.3648, 0.1824, -0.475, 0.3159, 0.3159, -0.475, 0.1824, 0.3648, -0.475, -7.105e-15, 0.3159, -0.475, -0.1824, 0.1824, -0.475, -0.3159, -3.553e-15, -0.475, -0.3648, -0.1824, -0.475, -0.3159, -0.3159, -0.475, -0.1824, -0.3648, -0.475, -7.105e-15, -0.3159, -0.475, 0.1824, -0.1824, -0.475, 0.3159, -3.553e-15, 0.475, 0.3648, 0.1824, 0.475, 0.3159, 0.3159, 0.475, 0.1824, 0.3648, 0.475, -7.105e-15, 0.3159, 0.475, -0.1824, 0.1824, 0.475, -0.3159, -3.553e-15, 0.475, -0.3648, -0.1824, 0.475, -0.3159, -0.3159, 0.475, -0.1824, -0.3648, 0.475, -7.105e-15, -0.3159, 0.475, 0.1824, -0.1824, 0.475, 0.3159)
 
 [node name="CartBarrel1S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-27.2102, 1.6, 42.0251)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 0, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, 3.553e-15, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 0, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, 3.553e-15, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 0, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, 3.553e-15, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 0, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="CartBarrel1N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(27.2102, 1.6, -42.0251)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 0, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, 3.553e-15, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 0, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, 3.553e-15, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 0, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, 3.553e-15, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 0, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="CartBarrel2S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-27.4484, 1.6, 42.8059)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.553e-15, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 0, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, -3.553e-15, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 0, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, -3.553e-15, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 0, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, -3.553e-15, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 0, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="CartBarrel2N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(27.4484, 1.6, -42.8059)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.553e-15, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 0, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, -3.553e-15, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 0, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, -3.553e-15, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 0, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, -3.553e-15, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 0, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="Barrel0S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(13.2, 0.525, 32.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.776e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 0, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, 1.776e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 0, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, 1.776e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 0, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, 1.776e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 0, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel0N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-13.2, 0.525, -32.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.776e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 0, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, 1.776e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 0, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, 1.776e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 0, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, 1.776e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 0, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel1S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(12.4, 0.475, 33.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.475, 0.3648, 0.1824, -0.475, 0.3159, 0.3159, -0.475, 0.1824, 0.3648, -0.475, 0, 0.3159, -0.475, -0.1824, 0.1824, -0.475, -0.3159, 0, -0.475, -0.3648, -0.1824, -0.475, -0.3159, -0.3159, -0.475, -0.1824, -0.3648, -0.475, 0, -0.3159, -0.475, 0.1824, -0.1824, -0.475, 0.3159, 0, 0.475, 0.3648, 0.1824, 0.475, 0.3159, 0.3159, 0.475, 0.1824, 0.3648, 0.475, 0, 0.3159, 0.475, -0.1824, 0.1824, 0.475, -0.3159, 0, 0.475, -0.3648, -0.1824, 0.475, -0.3159, -0.3159, 0.475, -0.1824, -0.3648, 0.475, 0, -0.3159, 0.475, 0.1824, -0.1824, 0.475, 0.3159)
 
 [node name="Barrel1N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-12.4, 0.475, -33.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.475, 0.3648, 0.1824, -0.475, 0.3159, 0.3159, -0.475, 0.1824, 0.3648, -0.475, 0, 0.3159, -0.475, -0.1824, 0.1824, -0.475, -0.3159, 0, -0.475, -0.3648, -0.1824, -0.475, -0.3159, -0.3159, -0.475, -0.1824, -0.3648, -0.475, 0, -0.3159, -0.475, 0.1824, -0.1824, -0.475, 0.3159, 0, 0.475, 0.3648, 0.1824, 0.475, 0.3159, 0.3159, 0.475, 0.1824, 0.3648, 0.475, 0, 0.3159, 0.475, -0.1824, 0.1824, 0.475, -0.3159, 0, 0.475, -0.3648, -0.1824, 0.475, -0.3159, -0.3159, 0.475, -0.1824, -0.3648, 0.475, 0, -0.3159, 0.475, 0.1824, -0.1824, 0.475, 0.3159)
 
 [node name="Barrel2S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-29.2, 0.525, 38.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 0, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, 3.553e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 0, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, 3.553e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 0, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, 3.553e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 0, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel2N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(29.2, 0.525, -38.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 0, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, 3.553e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 0, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, 3.553e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 0, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, 3.553e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 0, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel3S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-13.3, 0.5, 27.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.5, 0.384, 0.192, -0.5, 0.3326, 0.3326, -0.5, 0.192, 0.384, -0.5, -3.553e-15, 0.3326, -0.5, -0.192, 0.192, -0.5, -0.3326, 3.553e-15, -0.5, -0.384, -0.192, -0.5, -0.3326, -0.3326, -0.5, -0.192, -0.384, -0.5, -3.553e-15, -0.3326, -0.5, 0.192, -0.192, -0.5, 0.3326, 3.553e-15, 0.5, 0.384, 0.192, 0.5, 0.3326, 0.3326, 0.5, 0.192, 0.384, 0.5, -3.553e-15, 0.3326, 0.5, -0.192, 0.192, 0.5, -0.3326, 3.553e-15, 0.5, -0.384, -0.192, 0.5, -0.3326, -0.3326, 0.5, -0.192, -0.384, 0.5, -3.553e-15, -0.3326, 0.5, 0.192, -0.192, 0.5, 0.3326)
 
 [node name="Barrel3N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(13.3, 0.5, -27.6)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.5, 0.384, 0.192, -0.5, 0.3326, 0.3326, -0.5, 0.192, 0.384, -0.5, -3.553e-15, 0.3326, -0.5, -0.192, 0.192, -0.5, -0.3326, 3.553e-15, -0.5, -0.384, -0.192, -0.5, -0.3326, -0.3326, -0.5, -0.192, -0.384, -0.5, -3.553e-15, -0.3326, -0.5, 0.192, -0.192, -0.5, 0.3326, 3.553e-15, 0.5, 0.384, 0.192, 0.5, 0.3326, 0.3326, 0.5, 0.192, 0.384, 0.5, -3.553e-15, 0.3326, 0.5, -0.192, 0.192, 0.5, -0.3326, 3.553e-15, 0.5, -0.384, -0.192, 0.5, -0.3326, -0.3326, 0.5, -0.192, -0.384, 0.5, -3.553e-15, -0.3326, 0.5, 0.192, -0.192, 0.5, 0.3326)
 
 [node name="Barrel4S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(28.9, 0.525, 13.2)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.553e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 1.776e-15, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, -3.553e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 1.776e-15, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, -3.553e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 1.776e-15, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, -3.553e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 1.776e-15, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel4N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-28.9, 0.525, -13.2)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(-3.553e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 1.776e-15, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, -3.553e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 1.776e-15, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, -3.553e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 1.776e-15, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, -3.553e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 1.776e-15, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel5S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(29.1, 0.45, 12.2)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 1.776e-15, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, 3.553e-15, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 1.776e-15, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, 3.553e-15, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 1.776e-15, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, 3.553e-15, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 1.776e-15, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="Barrel5N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-29.1, 0.45, -12.2)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(3.553e-15, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 1.776e-15, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, 3.553e-15, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 1.776e-15, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, 3.553e-15, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 1.776e-15, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, 3.553e-15, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 1.776e-15, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="Barrel6S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(27.3, 0.5, 46.4)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.5, 0.384, 0.192, -0.5, 0.3326, 0.3326, -0.5, 0.192, 0.384, -0.5, 1.421e-14, 0.3326, -0.5, -0.192, 0.192, -0.5, -0.3326, 0, -0.5, -0.384, -0.192, -0.5, -0.3326, -0.3326, -0.5, -0.192, -0.384, -0.5, 1.421e-14, -0.3326, -0.5, 0.192, -0.192, -0.5, 0.3326, 0, 0.5, 0.384, 0.192, 0.5, 0.3326, 0.3326, 0.5, 0.192, 0.384, 0.5, 1.421e-14, 0.3326, 0.5, -0.192, 0.192, 0.5, -0.3326, 0, 0.5, -0.384, -0.192, 0.5, -0.3326, -0.3326, 0.5, -0.192, -0.384, 0.5, 1.421e-14, -0.3326, 0.5, 0.192, -0.192, 0.5, 0.3326)
 
 [node name="Barrel6N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-27.3, 0.5, -46.4)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.5, 0.384, 0.192, -0.5, 0.3326, 0.3326, -0.5, 0.192, 0.384, -0.5, 1.421e-14, 0.3326, -0.5, -0.192, 0.192, -0.5, -0.3326, 0, -0.5, -0.384, -0.192, -0.5, -0.3326, -0.3326, -0.5, -0.192, -0.384, -0.5, 1.421e-14, -0.3326, -0.5, 0.192, -0.192, -0.5, 0.3326, 0, 0.5, 0.384, 0.192, 0.5, 0.3326, 0.3326, 0.5, 0.192, 0.384, 0.5, 1.421e-14, 0.3326, 0.5, -0.192, 0.192, 0.5, -0.3326, 0, 0.5, -0.384, -0.192, 0.5, -0.3326, -0.3326, 0.5, -0.192, -0.384, 0.5, 1.421e-14, -0.3326, 0.5, 0.192, -0.192, 0.5, 0.3326)
 
 [node name="Barrel7S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-14.8, 0.525, 8.3)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.776e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 1.776e-15, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, 1.776e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 1.776e-15, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, 1.776e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 1.776e-15, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, 1.776e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 1.776e-15, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel7N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(14.8, 0.525, -8.3)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(1.776e-15, -0.525, 0.4032, 0.2016, -0.525, 0.3492, 0.3492, -0.525, 0.2016, 0.4032, -0.525, 1.776e-15, 0.3492, -0.525, -0.2016, 0.2016, -0.525, -0.3492, 1.776e-15, -0.525, -0.4032, -0.2016, -0.525, -0.3492, -0.3492, -0.525, -0.2016, -0.4032, -0.525, 1.776e-15, -0.3492, -0.525, 0.2016, -0.2016, -0.525, 0.3492, 1.776e-15, 0.525, 0.4032, 0.2016, 0.525, 0.3492, 0.3492, 0.525, 0.2016, 0.4032, 0.525, 1.776e-15, 0.3492, 0.525, -0.2016, 0.2016, 0.525, -0.3492, 1.776e-15, 0.525, -0.4032, -0.2016, 0.525, -0.3492, -0.3492, 0.525, -0.2016, -0.4032, 0.525, 1.776e-15, -0.3492, 0.525, 0.2016, -0.2016, 0.525, 0.3492)
 
 [node name="Barrel8S" type="StaticBody3D" parent="FastLane"]
 position = Vector3(22, 0.45, 10.9)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 0, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, 0, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 0, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, 0, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 0, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, 0, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 0, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="Barrel8N" type="StaticBody3D" parent="FastLane"]
 position = Vector3(-22, 0.45, -10.9)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("hull")
+color = Color(0.72, 0.62, 0.48, 1)
 points = PackedVector3Array(0, -0.45, 0.3456, 0.1728, -0.45, 0.2993, 0.2993, -0.45, 0.1728, 0.3456, -0.45, 0, 0.2993, -0.45, -0.1728, 0.1728, -0.45, -0.2993, 0, -0.45, -0.3456, -0.1728, -0.45, -0.2993, -0.2993, -0.45, -0.1728, -0.3456, -0.45, 0, -0.2993, -0.45, 0.1728, -0.1728, -0.45, 0.2993, 0, 0.45, 0.3456, 0.1728, 0.45, 0.2993, 0.2993, 0.45, 0.1728, 0.3456, 0.45, 0, 0.2993, 0.45, -0.1728, 0.1728, 0.45, -0.2993, 0, 0.45, -0.3456, -0.1728, 0.45, -0.2993, -0.2993, 0.45, -0.1728, -0.3456, 0.45, 0, -0.2993, 0.45, 0.1728, -0.1728, 0.45, 0.2993)
 
 [node name="Sack0S" type="StaticBody3D" parent="FastLane"]
@@ -5099,6 +5427,7 @@ position = Vector3(13, 0, 47)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.9, 0.45, 0.45)
 
@@ -5107,6 +5436,7 @@ position = Vector3(-13, 0, -47)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.9, 0.45, 0.45)
 
@@ -5115,6 +5445,7 @@ position = Vector3(-13, 0, 47)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.9, 0.45, 0.45)
 
@@ -5123,6 +5454,7 @@ position = Vector3(13, 0, -47)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.9, 0.45, 0.45)
 
@@ -5131,6 +5463,7 @@ position = Vector3(-28.9, 0, 47.5)
 rotation_degrees = Vector3(0, 90, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.9, 0.45, 0.45)
 
@@ -5139,6 +5472,7 @@ position = Vector3(28.9, 0, -47.5)
 rotation_degrees = Vector3(0, -90, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.72, 0.62, 0.48, 1)
 kind = 0
 size = Vector3(1.9, 0.45, 0.45)
 
@@ -5199,6 +5533,7 @@ position = Vector3(11, 16, 0)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5207,6 +5542,7 @@ position = Vector3(-11, 16, 0)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5215,6 +5551,7 @@ position = Vector3(3, 16, 14)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5223,6 +5560,7 @@ position = Vector3(-3, 16, -14)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5231,6 +5569,7 @@ position = Vector3(-19, 13, 16)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5239,6 +5578,7 @@ position = Vector3(19, 13, -16)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5247,6 +5587,7 @@ position = Vector3(20, 13, 32)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5255,6 +5596,7 @@ position = Vector3(-20, 13, -32)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5263,6 +5605,7 @@ position = Vector3(-17, 13, 46)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5271,6 +5614,7 @@ position = Vector3(17, 13, -46)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5279,6 +5623,7 @@ position = Vector3(17, 13, 46)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 
@@ -5287,6 +5632,7 @@ position = Vector3(-17, 13, -46)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("block")
 shown = false
+color = Color(0.45, 0.6, 0.7, 1)
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 

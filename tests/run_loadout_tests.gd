@@ -286,7 +286,17 @@ func _settings() -> void:
 	menu._entries[&"settings"].pressed.emit()
 	_check("the settings have their own page", menu._settings.visible and not menu._pages[&"host"].visible and menu._entries[&"settings"].on, menu._page)
 	var toggles: Array = menu._general.find_children("*", "BaseButton", true, false).filter(func(one: Node) -> bool: return one is MenuStyle.Toggle)
-	var toggle: MenuStyle.Toggle = toggles[1]
+	var counter: FpsCounter = _world.get_node(^"TestRig/HudLayer/FpsCounter")
+	_check("the FPS counter starts off", not counter.visible, "")
+	(toggles[1] as MenuStyle.Toggle).pressed.emit()
+	for i: int in 60:
+		await process_frame
+	_check("a click shows it, and it counts", counter.visible and counter.shown > 0, counter.shown)
+	(toggles[1] as MenuStyle.Toggle).pressed.emit()
+	await process_frame
+	await process_frame
+	_check("and another hides it", not counter.visible, "")
+	var toggle: MenuStyle.Toggle = toggles[2]
 	toggle.pressed.emit()
 	await process_frame
 	await process_frame

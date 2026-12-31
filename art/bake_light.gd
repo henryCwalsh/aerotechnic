@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . -s art/bake_light.gd -- [map ...]
 ## A quick look with fewer rays: add "fast". Writes world/moods/<map>_light.res.
 
-const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring"]
+const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal"]
 ## Metres between two samples, and rays for each.
 const CELL: float = 0.75
 const RAYS: int = 96
@@ -18,6 +18,8 @@ const ROOF_TO: float = 7.5
 const LEAST_ROOM: float = 16.0
 const LAMP_GAP: float = 6.0
 const LAMP_REACH: float = 12.0
+## Share of the light that comes back from the solids of a map with its own model.
+const MODEL_PAINT: Vector3 = Vector3(0.32, 0.30, 0.28)
 
 var _space: PhysicsDirectSpaceState3D
 var _mood: MapMood
@@ -73,7 +75,7 @@ func _bake(title: String, fast: bool) -> void:
 	var bounds := AABB()
 	for body: Node in map.find_children("*", "StaticBody3D", true, false):
 		if &"color" in body:
-			_paints[body.get_instance_id()] = _vector(Surfaces.paint(body.color))
+			_paints[body.get_instance_id()] = _vector(Surfaces.paint(body.color)) if not body is HullBlock and (not &"shown" in body or body.shown) else MODEL_PAINT
 			for mesh: Node in body.get_children():
 				if mesh is MeshInstance3D:
 					var box: AABB = mesh.global_transform * mesh.get_aabb()
@@ -318,8 +320,10 @@ func _group(roofs: PackedFloat32Array, wide: int, long: int, corner: Vector3, fl
 		for i: int in across:
 			for j: int in along:
 				var at := Vector2(least) + Vector2((i + 0.5) / across * span.x, (j + 0.5) / along * span.y)
-				if Vector2i(at) in cells or Vector2i(at - Vector2.ONE * 0.1) in cells:
-					var spot := corner * Vector3(1, 0, 1) + Vector3(at.x, roof, at.y)
+				var under := Vector2i(at) if Vector2i(at) in cells else Vector2i(at - Vector2.ONE * 0.1)
+				if under in cells:
+					# The roof of a room may have steps of a few centimetres.
+					var spot := corner * Vector3(1, 0, 1) + Vector3(at.x, roofs[under.y * wide + under.x], at.y)
 					if _is_flat(spot):
 						made.lamps.append(spot)
 

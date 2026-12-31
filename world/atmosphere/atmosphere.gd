@@ -144,13 +144,14 @@ func _set_light() -> void:
 func _add_lamps() -> void:
 	if light == null or mood.lamp_energy <= 0.0 or light.lamps.is_empty():
 		return
-	var glow := _shining(mood.lamp_color, 2.6)
-	var frame := StandardMaterial3D.new()
-	frame.albedo_color = Color(0.05, 0.05, 0.055)
-	frame.roughness = 0.5
-	frame.metallic = 0.6
-	_bars(light.lamps, LAMP, Vector3.DOWN * LAMP.y * 0.5, frame)
-	_bars(light.lamps, Vector3(LAMP.x - 0.06, 0.02, LAMP.z - 0.05), Vector3.DOWN * (LAMP.y + 0.005), glow)
+	if mood.lamp_bars:
+		var glow := _shining(mood.lamp_color, 2.6)
+		var frame := StandardMaterial3D.new()
+		frame.albedo_color = Color(0.05, 0.05, 0.055)
+		frame.roughness = 0.5
+		frame.metallic = 0.6
+		_bars(light.lamps, LAMP, Vector3.DOWN * LAMP.y * 0.5, frame)
+		_bars(light.lamps, Vector3(LAMP.x - 0.06, 0.02, LAMP.z - 0.05), Vector3.DOWN * (LAMP.y + 0.005), glow)
 	for spot: Vector3 in light.lamps:
 		var lamp := SpotLight3D.new()
 		lamp.light_color = mood.lamp_color

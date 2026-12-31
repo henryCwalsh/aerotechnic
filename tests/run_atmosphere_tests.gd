@@ -2,7 +2,7 @@ extends GameTest
 ## Checks the light and air of every map.
 ## Groups: moods fairness surfaces quality
 
-const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring"]
+const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal"]
 
 
 func _groups() -> Dictionary[String, Callable]:

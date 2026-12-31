@@ -8,6 +8,7 @@ extends RefCounted
 const FILE: String = "user://settings.cfg"
 const SECTION: String = "show"
 const DEBUG_MENU: StringName = &"debug_menu"
+const SHOW_FPS: StringName = &"show_fps"
 const ABILITY_KEYS: StringName = &"ability_keys"
 ## The switch there was before the style could be None. See _loaded().
 const OLD_DAMAGE_NUMBERS: StringName = &"damage_numbers"
@@ -45,6 +46,7 @@ const MOST_RECOIL: float = 300.0
 ## Title, what it does and whether it starts turned on.
 const SWITCHES: Dictionary[StringName, Array] = {
 	DEBUG_MENU: ["Debug menu", "Live numbers in the corner, for testing.", false],
+	SHOW_FPS: ["Show FPS", "Frames per second in the top left corner.", false],
 	ABILITY_KEYS: ["Ability keys", "Shows the button above each ability.", true],
 	DAMAGE_ADDS: ["Add up hits", "Quick hits on one enemy share a number.", true],
 	CROSSHAIR_SPREADS: ["Moves with spread", "Opens up as far as your bullets can stray.", true],

@@ -19,6 +19,9 @@ UP = np.array([0.0, 1.0, 0.0])
 # Metres that one repeat of each material's texture covers. Textures are in map_textures.py.
 TILE = {}
 RNG = np.random.default_rng(5)
+# What does not sound like stone, as the colour that Surfaces.kind_of() knows it by.
+SOUNDS = {**dict.fromkeys(("planks", "shingle", "timber", "wood"), "Color(0.72, 0.62, 0.48, 1)"),
+          **dict.fromkeys(("steel", "iron", "grating", "rust", "copper", "gold"), "Color(0.45, 0.6, 0.7, 1)")}
 
 
 def vec(*p):
@@ -406,7 +409,7 @@ class Map:
     def __init__(self, name, model, swap=None):
         self.name, self.model, self.swap = name, model, swap or {}
         self.out, self.groups, self.names = [], [], set()
-        self.shapes = []
+        self.shapes, self.spots = [], []
 
     @contextmanager
     def _one(self, side):
@@ -427,7 +430,46 @@ class Map:
             self.out.append(f'[node name="{group}" type="Node3D" parent="."]\n')
         ry = ((ry + 180) % 360) - 180
         self.out.append(f'[node name="{name}" type="StaticBody3D" parent="{group}"]\nposition = Vector3({_f(p)})\nrotation_degrees = Vector3(0, {ry:g}, 0)\n'
-                        f'script = ExtResource("{script}")\nshown = false\n' + "".join(f"{k} = {v}\n" for k, v in props))
+                        f'script = ExtResource("{script}")\nshown = false\n{self._sound(p, ry, dict(props))}' + "".join(f"{k} = {v}\n" for k, v in props))
+
+    def _sound(self, p, ry, props):
+        """Marks where to put the colour, and remembers a spot on top of the solid. The
+        look is often drawn after the solid, so save() finds out what lies there."""
+        if "line" in props:
+            q = [float(v) for v in props["line"][len("PackedVector3Array("):-1].split(",")]
+            i = len(q) // 6 * 3
+            a, b = vec(*q[i - 3:i]), vec(*q[i:i + 3])
+            away = unit(np.cross(unit(b - a), UP))
+            spot = (a + b) / 2 + away * float(props["side_width"]) * .3 - UP * float(props["side_height"]) * .3
+        elif "size" in props:
+            x, y, z = [float(v) for v in props["size"][len("Vector3("):-1].split(",")]
+            spot = vec(x * .23, y * (.5 if props["kind"] else 1), 0 if props["kind"] else z * .23)
+        elif "points" in props:
+            q = np.array([float(v) for v in props["points"][len("PackedVector3Array("):-1].split(",")]).reshape(-1, 3)
+            spot = vec(q[:, 0].mean(), q[:, 1].max(), q[:, 2].mean())
+        else:
+            spot = vec(float(props["width"]) * .23, float(props["height"]) * .1, 0)
+        self.spots.append(vec(*p) + yaw(ry) @ spot)
+        return f"<sound {len(self.spots) - 1}>"
+
+    def _sounds(self, text):
+        """What is drawn nearest to each spot decides how the solid sounds."""
+        parts = []
+        for key, faces in self.model.faces.items():
+            kind = SOUNDS.get(key[2])
+            for q, *_ in faces:
+                n = np.cross(q[1] - q[0], q[2] - q[0])
+                if n[1] > .3 * np.linalg.norm(n):
+                    parts.append((np.min(q, axis=0), np.max(q, axis=0), kind))
+        low, high = np.array([q[0] for q in parts]), np.array([q[1] for q in parts])
+        for i, spot in enumerate(self.spots):
+            away = np.linalg.norm(np.maximum(0, np.maximum(low - spot, spot - high)), axis=1)
+            near = np.flatnonzero(away < away.min() + .02)
+            # Of those that lie there, the largest: not a nail or a stripe.
+            best = near[np.argmax(np.prod((high - low)[near][:, ::2], axis=1))]
+            kind = parts[best][2] if away[best] < .6 else None
+            text = text.replace(f"<sound {i}>", f"color = {kind}\n" if kind else "")
+        return text
 
     def _pair(self, group, name, p, ry, script, props):
         x, y, z = p
@@ -504,7 +546,7 @@ class Map:
             far = one.endswith("_skyline")
             s += f'\n[node name="{"Skyline" if far else "Look"}" type="Node3D" parent="."]\nscript = ExtResource("look")\n' + ("shadows = false\n" if far else "")
             s += f'\n[node name="Model" parent="{"Skyline" if far else "Look"}" instance=ExtResource("{one}")]\n'
-        s += "\n" + "\n".join(self.out)
+        s += "\n" + self._sounds("\n".join(self.out))
         for title, p, team in (("Red", hoop, 1), ("Blue", neg(hoop), 2)):
             s += f'\n[node name="Hoop{title}" type="StaticBody3D" parent="."]\nposition = Vector3({_f(p)})\nscript = ExtResource("hoop")\nteam = {team}\nradius = {hoop_radius:g}\n'
         s += f'\n[node name="SkyWalls" type="StaticBody3D" parent="."]\nscript = ExtResource("sky")\nhalf_size = Vector2({half_size[0]:g}, {half_size[1]:g})\n'

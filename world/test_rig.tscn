@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://ui/damage_numbers.gd" id="damage_numbers"]
 [ext_resource type="Script" path="res://world/atmosphere/atmosphere.gd" id="atmosphere"]
 [ext_resource type="Script" path="res://sound/world_sounds.gd" id="world_sounds"]
+[ext_resource type="Script" path="res://ui/fps_counter.gd" id="fps_counter"]
 
 [sub_resource type="Environment" id="env"]
 resource_local_to_scene = true
@@ -145,3 +146,10 @@ script = ExtResource("loadout_screen")
 player = NodePath("../../Player")
 menu = NodePath("../MultiplayerMenu")
 abilities = NodePath("../AvatarScreen")
+
+[node name="FpsCounter" type="Control" parent="HudLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("fps_counter")

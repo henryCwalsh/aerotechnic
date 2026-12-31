@@ -12,6 +12,8 @@ const MATERIALS: String = "res://models/maps/materials/%s.tres"
 
 func _ready() -> void:
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		# The lamps skip this layer: their light on the map is worked out ahead of time.
+		part.layers = GrayboxBlock.LAYER
 		if not shadows:
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i: int in part.mesh.get_surface_count():
