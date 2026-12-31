@@ -21,6 +21,16 @@ var siphon_share: float = 0.0
 static var acting: HealthComponent
 ## Who sent back the bullet that is flying now, if a sword blocked it.
 static var returning: HealthComponent
+## What hurts right now if it is not the weapon in the attacker's hands: "bow",
+## "launcher", "satchel" or "pound".
+static var cause: StringName = &""
+## What this one died of last: one of those, or a weapon by its name in
+## WeaponHolder.Kit in small letters. Empty for a fall.
+var killed_with: StringName = &""
+var killed_by_head: bool = false
+## Everyone who died since take_deaths(), as [killer or null, victim]. For
+## playing alone; in a game with others the host tells.
+static var _deaths: Array[Array] = []
 ## Harm done to others since take_hits(), as [attacker, victim, amount, headshot].
 static var _hits: Array[Array] = []
 const MOST_HITS: int = 128
@@ -80,9 +90,27 @@ func apply_damage(amount: float, headshot: bool = false) -> float:
 	_remember(minf(amount, maximum), headshot)
 	damaged.emit(dealt)
 	if not is_alive():
+		_note_death(headshot)
 		_reward()
 		died.emit()
 	return dealt
+
+
+func _note_death(headshot: bool) -> void:
+	var killer := returning if returning else acting
+	killed_by_head = headshot
+	killed_with = cause
+	if killed_with.is_empty() and killer and killer != self and killer.guard:
+		killed_with = StringName((WeaponHolder.Kit.find_key(killer.guard.data.kit) as String).to_lower())
+	if _deaths.size() < MOST_HITS:
+		_deaths.append([killer, self])
+
+
+static func take_deaths() -> Array[Array]:
+	var found := _deaths.filter(func(death: Array) -> bool:
+		return is_instance_valid(death[1]) and (death[0] == null or is_instance_valid(death[0])))
+	_deaths.clear()
+	return found
 
 
 ## Whoever did this gets some health back.

@@ -1,10 +1,10 @@
 class_name MatchHud
 extends Control
 ## The match on screen: score, clock, markers for the hill and the flags, who
-## killed whom, and the result. The full table is on ClassScreen.
+## got you, and the result. KillFeed shows everyone else, and ClassScreen has
+## the full table.
 ## Draws nothing when playing alone.
 
-const KILL_TIME: float = 5.0
 const BEATEN_TIME: float = 2.0
 const NEWS_TIME: float = 3.0
 const SHADOW: Color = Color(0, 0, 0, 0.7)
@@ -13,8 +13,6 @@ const TOP: float = 40.0
 ## Markers stay this far from the edge of the screen.
 const EDGE: float = 60.0
 
-## Newest last, as [text, seconds left].
-var _kills: Array[Array] = []
 ## Respawning is immediate, so this says what happened.
 var _beaten_by: String = ""
 var _beaten_left: float = 0.0
@@ -23,12 +21,9 @@ var _news_left: float = 0.0
 
 
 func _ready() -> void:
-	Net.kill.connect(func(killer: String, victim: String) -> void:
-		_kills.append(["%s  >  %s" % [killer, victim] if killer else "%s died" % victim, KILL_TIME])
-		if _kills.size() > 5:
-			_kills.pop_front()
-		if victim == Net.name_of(Net.match_.local_id):
-			_beaten_by = "%s got you" % killer if killer else "You died"
+	Net.kill.connect(func(killer: int, victim: int, _killed_with: String, _headshot: bool) -> void:
+		if victim == Net.match_.local_id:
+			_beaten_by = "%s got you" % Net.name_of(killer) if killer else "You died"
 			_beaten_left = BEATEN_TIME)
 	Net.news.connect(func(text: String) -> void:
 		_news = text
@@ -38,9 +33,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_beaten_left -= delta
 	_news_left -= delta
-	for kill: Array in _kills:
-		kill[1] -= delta
-	_kills = _kills.filter(func(kill: Array) -> bool: return kill[1] > 0.0)
 	queue_redraw()
 
 
@@ -53,10 +45,6 @@ func _draw() -> void:
 	var rules := Net.match_.rules
 	_draw_markers(rules)
 	_draw_score(rules)
-	var y := 34.0
-	for kill: Array in _kills:
-		_write(Vector2(size.x - 420.0, y), kill[0], 18, minf(1.0, kill[1]), 396.0, HORIZONTAL_ALIGNMENT_RIGHT)
-		y += 26.0
 	if rules.over:
 		_draw_result(rules)
 		return

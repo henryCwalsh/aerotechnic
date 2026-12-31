@@ -343,8 +343,8 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 	var usable := status.ready or status.active
 	var tired := not usable and status.seconds_left <= 0.0 and status.flashes
 	var color := HealthBar.LOW if tired else HealthBar.FULL
-	draw_colored_polygon(_slanted(tile, 0.0, 1.0, FRAME), HealthBar.BACK)
-	var charged := _slanted(tile, 0.0, share)
+	draw_colored_polygon(slanted(tile, 0.0, 1.0, FRAME), HealthBar.BACK)
+	var charged := slanted(tile, 0.0, share)
 	if share > 0.01:
 		draw_colored_polygon(charged, Color(color, 1.0 if usable else 0.26))
 	var middle := tile.get_center()
@@ -359,14 +359,14 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 			draw_polyline(part, HealthBar.BACK, LINE, true)
 		for part: PackedVector2Array in Geometry2D.clip_polyline_with_polygon(points, charged):
 			draw_polyline(part, color, LINE, true)
-	_outline(_slanted(tile, 0.0, 1.0, FRAME), Color(color, 0.22), 1.2)
+	_outline(slanted(tile, 0.0, 1.0, FRAME), Color(color, 0.22), 1.2)
 	if status.active:
-		_outline(_slanted(tile, 0.0, 1.0, FRAME + 3.0), Color.WHITE, 1.8)
+		_outline(slanted(tile, 0.0, 1.0, FRAME + 3.0), Color.WHITE, 1.8)
 	for i: int in status.most:
 		_draw_charge(tile, i, status)
 	var flash: float = _flashes.get(status.name, 0.0) / FLASH_TIME
 	if flash > 0.0:
-		_outline(_slanted(tile, 0.0, 1.0, FRAME + 7.0 * (1.0 - flash)), Color(1, 1, 1, flash), 1.8)
+		_outline(slanted(tile, 0.0, 1.0, FRAME + 7.0 * (1.0 - flash)), Color(1, 1, 1, flash), 1.8)
 	if GameSettings.is_on(GameSettings.ABILITY_KEYS):
 		_key(status.action, Vector2(middle.x + _lean(TILE.y), corner.y - 11.0))
 
@@ -377,10 +377,10 @@ func _draw_charge(tile: Rect2, index: int, status: Status) -> void:
 	var held := int(status.count)
 	var width := (tile.size.x - (status.most - 1) * 4.0) / status.most
 	var slot := Rect2(tile.position.x + index * (width + 4.0) - _lean(TILE.y + 14.0), tile.end.y + 7.0, width, 3.5)
-	draw_colored_polygon(_slanted(slot, 0.0, 1.0, 1.5), HealthBar.BACK)
+	draw_colored_polygon(slanted(slot, 0.0, 1.0, 1.5), HealthBar.BACK)
 	var share := 1.0 if index < held else status.next if index == held else 0.0
 	if share > 0.01:
-		draw_colored_polygon(_slanted(slot, 0.0, share), Color(1, 1, 1, 1.0 if index < held else 0.45))
+		draw_colored_polygon(slanted(slot, 0.0, share), Color(1, 1, 1, 1.0 if index < held else 0.45))
 
 
 ## Half of how far something this high leans, at the angle of the health bar.
@@ -389,7 +389,7 @@ static func _lean(height: float) -> float:
 
 
 ## A slanted piece of a box between two shares, or a little around it.
-static func _slanted(box: Rect2, from: float, to: float, more: float = 0.0) -> PackedVector2Array:
+static func slanted(box: Rect2, from: float, to: float, more: float = 0.0) -> PackedVector2Array:
 	var top := box.position.y - more
 	var bottom := box.end.y + more
 	var left := box.position.x + box.size.x * from - more * 1.3

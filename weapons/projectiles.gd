@@ -40,7 +40,9 @@ static func _fly_arrow(holder: WeaponHolder, arrow: ProjectileData) -> bool:
 	elif health.is_alive():
 		if _deflected(health, arrow, contact.position):
 			return false
+		HealthComponent.cause = &"bow"
 		hit.damage = health.apply_damage(arrow.damage)
+		HealthComponent.cause = &""
 		hit.killed = hit.damage > 0.0 and not health.is_alive()
 	holder.projectile_hit.emit(hit)
 	return false
@@ -114,10 +116,13 @@ static func _explode(holder: WeaponHolder, grenade: ProjectileData, normal: Vect
 		var damage := tuning.direct_damage
 		if health != touched:
 			damage = _blast_damage(holder, grenade.position, target)
+		HealthComponent.cause = &"launcher"
 		if target == holder.body:
 			health.apply_damage(damage * tuning.self_damage_share)
+			HealthComponent.cause = &""
 			continue
 		var dealt := health.apply_damage(damage)
+		HealthComponent.cause = &""
 		hit.damage += dealt
 		hit.killed = hit.killed or (dealt > 0.0 and not health.is_alive())
 	holder.projectile_hit.emit(hit)

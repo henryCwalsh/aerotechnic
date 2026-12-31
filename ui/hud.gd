@@ -1,30 +1,22 @@
 class_name Hud
 extends Control
 ## Crosshair, hit marker, stamina or fuel bar, and a red edge flash when hurt.
-## The crosshair gap shows the rifle's real spread. The dot in the rifle's
-## sight replaces it while aiming. The shotgun's circle is as wide as its
-## pellets spread. The sword has two blade marks that turn red when a slash
-## would reach an enemy, and a small ring when the grapple is ready and
-## something is in range, yellow for an enemy.
+## How the crosshair and the hit marker look is picked in the settings, see
+## Crosshair and HitMarker. The crosshair gap shows the rifle's real spread, and
+## the dot in the rifle's sight replaces it while aiming. The sword's crosshair
+## turns red when a slash would reach an enemy. It has a small ring when the
+## grapple is ready and something is in range, yellow for an enemy.
 
-const HIT_MARKER_TIME: float = 0.18
-const LINE_LENGTH: float = 7.0
 const HURT_TIME: float = 0.35
 const IN_REACH: Color = Color(1.0, 0.36, 0.28)
 ## The edges of the view light up when the speed shot starts to work.
 const RUSH_TIME: float = 0.5
 const RUSH: Color = Color(1.0, 0.55, 0.12)
-## Half of the opening between two of the shotgun's four arcs, in radians.
-const ARC_GAP: float = 0.3
-## One of the sword's marks from tip to tip, like a short blade. The other is
-## the same turned around.
-const BLADE_MARK: PackedVector2Array = [Vector2(12.5, 9.0), Vector2(17.2, 1.8), Vector2(20.5, -9.0), Vector2(15.0, -0.2)]
 const BAR_SIZE: Vector2 = Vector2(90, 5)
 const OUTLINE: Color = Color(0, 0, 0, 0.6)
 
 @export var player: Player
 
-const LAUNCHER_GAP: float = 10.0
 const HOPPING: Color = Color(1.0, 0.92, 0.2)
 ## An Avatar's fastest speed stays readable this long after slowing down.
 const BEST_TIME: float = 2.5
@@ -35,6 +27,7 @@ const LINES_FULL: float = 32.0
 static var speedometer: bool = true
 
 var _hit_time_left: float = 0.0
+var _hit_time: float = HitMarker.TIME
 var _hit_color: Color = Color.WHITE
 var _hit_head: bool = false
 var _gap: float = 4.0
@@ -94,28 +87,21 @@ func _draw() -> void:
 	var crosshair := 1.0 - smoothstep(0.35, 0.75, player.weapons.data.aim)
 	if crosshair <= 0.0:
 		pass
-	elif player.weapons.holds_shotgun():
-		_draw_pellet_circle(center, crosshair)
-	elif player.weapons.holds_gun() or kit == WeaponHolder.Kit.LAUNCHER:
-		var gap := LAUNCHER_GAP if kit == WeaponHolder.Kit.LAUNCHER else maxf(3.0, _gap)
-		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			var start := center + direction * gap
-			_line(start, start + direction * LINE_LENGTH, Color(1, 1, 1, crosshair))
 	else:
-		draw_circle(center, 3.5, OUTLINE)
-		draw_circle(center, 2.0, Color.WHITE)
+		var color := Crosshair.picked_color()
 		if kit == WeaponHolder.Kit.SWORD:
-			_draw_blades(center)
+			color = color.lerp(IN_REACH, _reach)
+		Crosshair.draw(self, kit, center, _gap, Color(color, crosshair), _reach)
+		if kit == WeaponHolder.Kit.SWORD:
 			_draw_grapple_ring(center)
-		else:
+		elif kit == WeaponHolder.Kit.BOW:
 			_draw_bow_ring(center)
 	if crosshair < 1.0 and kit == WeaponHolder.Kit.SHOTGUN:
 		# Around the iron sight, so you see how wide the pellets go.
 		draw_arc(center, _gap, 0.0, TAU, 64, Color(0, 0, 0, 0.3 * (1.0 - crosshair)), 3.2, true)
 		draw_arc(center, _gap, 0.0, TAU, 64, Color(1, 1, 1, 0.55 * (1.0 - crosshair)), 1.4, true)
 	if _hit_time_left > 0.0:
-		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
-			_line(center + direction * 9.0, center + direction * (22.0 if _hit_head else 17.0), _hit_color)
+		HitMarker.draw(self, center, _hit_color, _hit_head, _hit_time_left / _hit_time)
 	_draw_bar(center)
 	if player.abilities.mobility.free_moves:
 		_draw_avatar(center)
@@ -126,9 +112,12 @@ func _draw() -> void:
 	elif player.abilities.speed_boost() > 1.0:
 		# Running with the speed shot already shows them.
 		_draw_speed_lines(center, clampf(inverse_lerp(7.0, 16.0, player.motor.data.velocity.length()), 0.0, 1.0))
+	else:
+		# Surfing, ramps and long hops.
+		_draw_speed_lines(center, clampf(inverse_lerp(LINES_FROM, LINES_FULL, player.motor.data.velocity.length()), 0.0, 1.0))
 	if _rush_time_left > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(RUSH, 0.35 * _rush_time_left / RUSH_TIME), false, 60.0)
-	if _hurt_time_left > 0.0:
+	if _hurt_time_left > 0.0 and GameSettings.is_on(GameSettings.HURT_FLASH):
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
 
@@ -140,34 +129,6 @@ func _draw_bow_ring(center: Vector2) -> void:
 		var color := Color(1.0, 0.92, 0.2) if share >= 1.0 else Color.WHITE
 		draw_arc(center, 14.0, 0.0, TAU, 48, OUTLINE, 4.5, true)
 		draw_arc(center, 14.0, -PI * 0.5, -PI * 0.5 + TAU * share, 48, color, 2.5, true)
-
-
-## As wide as the pellets really spread, broken at the top, bottom and sides.
-func _draw_pellet_circle(center: Vector2, share: float) -> void:
-	var dark := Color(OUTLINE, OUTLINE.a * share)
-	var light := Color(1, 1, 1, share)
-	draw_circle(center, 3.0, dark)
-	draw_circle(center, 1.7, light)
-	for i: int in 4:
-		var from := TAU * i / 4.0 + ARC_GAP
-		var to := TAU * (i + 1) / 4.0 - ARC_GAP
-		var step := 1.0 / maxf(_gap, 1.0)
-		draw_arc(center, _gap, from - step, to + step, 24, dark, 4.5, true)
-		draw_arc(center, _gap, from, to, 24, light, 2.2, true)
-
-
-## Close in a little and turn red when an enemy is in reach.
-func _draw_blades(center: Vector2) -> void:
-	var color := Color.WHITE.lerp(IN_REACH, _reach)
-	for side: float in [1.0, -1.0]:
-		var points := PackedVector2Array()
-		for point: Vector2 in BLADE_MARK:
-			points.append(center + (point - Vector2(2.5 * _reach, 0.0)) * side)
-		var edge := points.duplicate()
-		edge.append(points[0])
-		draw_polyline(edge, OUTLINE, 3.5, true)
-		draw_colored_polygon(points, color)
-		draw_polyline(edge, color, 1.0, true)
 
 
 func _draw_grapple_ring(center: Vector2) -> void:
@@ -249,7 +210,7 @@ func _number(text: String, at: Vector2, font_size: float, color: Color) -> void:
 ## Streaks at the edge of the view that build with speed, so it reads clearly
 ## without having to go faster.
 func _draw_speed_lines(center: Vector2, strength: float) -> void:
-	if strength <= 0.0:
+	if strength <= 0.0 or not GameSettings.is_on(GameSettings.SPEED_LINES):
 		return
 	var step := int(Time.get_ticks_msec() / 45.0)
 	for i: int in 26:
@@ -272,14 +233,8 @@ func _draw_satchels(center: Vector2) -> void:
 		draw_circle(center + Vector2(0.0, below), 4.5, Color(1.0, 0.3, 0.2))
 	for i: int in data.hops_left:
 		var at := center + Vector2((i - (data.hops_left - 1) * 0.5) * 18.0, below + 18.0)
-		_line(at + Vector2(-5, 3), at + Vector2(0, -3), Color.WHITE)
-		_line(at + Vector2(0, -3), at + Vector2(5, 3), Color.WHITE)
-
-
-func _line(from: Vector2, to: Vector2, color: Color) -> void:
-	var step := (to - from).normalized()
-	draw_line(from - step, to + step, Color(OUTLINE, OUTLINE.a * color.a), 4.0)
-	draw_line(from, to, color, 2.0)
+		Crosshair.line(self, at + Vector2(-5, 3), at + Vector2(0, -3), Color.WHITE)
+		Crosshair.line(self, at + Vector2(0, -3), at + Vector2(5, 3), Color.WHITE)
 
 
 func _spread_pixels() -> float:
@@ -301,6 +256,7 @@ func _on_volley_fired(shots: Array[ShotResult]) -> void:
 
 ## Red for a kill, gold and longer for the head.
 func _mark_hit(killed: bool, headshot: bool = false) -> void:
-	_hit_time_left = HIT_MARKER_TIME * (1.8 if killed else 1.0)
+	_hit_time = HitMarker.KILL_TIME if killed else HitMarker.TIME
+	_hit_time_left = _hit_time
 	_hit_head = headshot
-	_hit_color = Color(1.0, 0.3, 0.25) if killed else Color(1.0, 0.82, 0.25) if headshot else Color.WHITE
+	_hit_color = HitMarker.color_of(killed, headshot)

@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks both shotguns, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: slug iron classes picks screen numbers health settings siphon tally
+## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 3
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -254,7 +254,7 @@ func _settings() -> void:
 	_check("the menu opens on playing", menu._alone.visible and not menu._settings.visible, menu._settings.visible)
 	menu._tabs[1].pressed.emit()
 	_check("the settings have their own tab", menu._settings.visible and not menu._alone.visible and not menu._together.visible, menu._settings.visible)
-	var button: Button = menu._settings.get_child(0)
+	var button: Button = menu._general.get_child(0)
 	button.pressed.emit()
 	await process_frame
 	await process_frame
@@ -311,3 +311,88 @@ func _tally() -> void:
 	numbers._process(0.5)
 	_check("old ones go", shown.call() == [[23, true]], shown.call())
 	numbers.free()
+
+
+## Every style can be drawn, is kept, and goes back with one button.
+func _visuals() -> void:
+	_clear()
+	GameSettings._config = null
+	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
+	root.add_child(_world)
+	_player = _world.get_node(^"TestRig/Player")
+	# Without its type: "Net", which it uses, does not exist yet when this script is read.
+	var menu: Variant = _world.get_node(^"TestRig/HudLayer/MultiplayerMenu")
+	await process_frame
+	menu.open()
+	menu.show_settings(true)
+	menu.show_section(true)
+	_check("visuals have their own section", menu._visuals.visible and not menu._general.visible, menu._visuals.visible)
+	var preview: Control = menu._visuals.preview
+	for kit: int in WeaponHolder.Kit.values():
+		preview.kit = kit
+		for style: int in Crosshair.STYLES.size():
+			GameSettings.choose_crosshair(kit, style)
+			preview.queue_redraw()
+			await process_frame
+	_check("each weapon keeps its own crosshair", GameSettings.crosshair(WeaponHolder.Kit.GUN) == Crosshair.STYLES.size() - 1, "")
+	GameSettings.choose_crosshair(WeaponHolder.Kit.SNIPER, 4)
+	_check("changing one leaves the others", GameSettings.crosshair(WeaponHolder.Kit.GUN) == Crosshair.STYLES.size() - 1
+			and GameSettings.crosshair(WeaponHolder.Kit.SNIPER) == 4, "")
+	for setting: StringName in GameSettings.CHOICES:
+		for pick: int in (GameSettings.CHOICES[setting][1] as Array).size():
+			GameSettings.choose(setting, pick)
+			preview._hit([0.0, 18, pick % 2 == 0])
+			await process_frame
+	for setting: StringName in GameSettings.SLIDERS:
+		GameSettings.slide(setting, 1000.0)
+		_check("%s stays in its range" % setting, GameSettings.value(setting) == GameSettings.SLIDERS[setting][2], GameSettings.value(setting))
+	var view := _player.get_node(^"PlayerView") as PlayerView
+	_check("the field of view follows", view.base_view() == 110.0, view.base_view())
+	GameSettings.turn(GameSettings.IMPACTS, false)
+	GameSettings._config.set_value("show", "hit_style", 99)
+	_check("a strange saved value is ignored", GameSettings.choice(GameSettings.HIT_STYLE) == 0, GameSettings.choice(GameSettings.HIT_STYLE))
+	GameSettings.reset_visuals()
+	_check("all back to normal", GameSettings.crosshair(WeaponHolder.Kit.GUN) == 0 and GameSettings.is_on(GameSettings.IMPACTS)
+			and is_equal_approx(GameSettings.value(GameSettings.DAMAGE_WINDOW), 0.5) and view.base_view() == view.tuning.field_of_view, view.base_view())
+	# How long hits add up, and not at all.
+	var numbers: Variant = load("res://ui/damage_numbers.gd").new()
+	numbers.player = _player
+	GameSettings.slide(GameSettings.DAMAGE_WINDOW, 2.0)
+	numbers.show_damage(18, false, Vector3.ZERO, 7)
+	numbers._process(1.9)
+	numbers.show_damage(18, false, Vector3.ZERO, 7)
+	_check("adds up for as long as picked", numbers._numbers.size() == 1 and numbers._numbers[0].amount == 36, numbers._numbers.size())
+	GameSettings.turn(GameSettings.DAMAGE_ADDS, false)
+	numbers.show_damage(18, false, Vector3.ZERO, 7)
+	_check("or every hit alone", numbers._numbers.size() == 2, numbers._numbers.size())
+	numbers.free()
+	GameSettings._config = null
+
+
+func _feed() -> void:
+	await _range(8.0)
+	HealthComponent.take_deaths()
+	_play(RIFLE)
+	_dummy().health.current = 1.0
+	_step(NONE, FIRE, 0.0, _height(1.62, 8.0))
+	var deaths := HealthComponent.take_deaths()
+	_check("a death is noted once, with the head", deaths.size() == 1 and deaths[0][1] == _dummy().health and _dummy().health.killed_by_head, deaths.size())
+	HealthComponent.acting = _player.health
+	_dummy().health.reset(100.0)
+	_dummy().health.apply_damage(200.0)
+	_check("with the weapon in hand", _dummy().health.killed_with == &"gun" and not _dummy().health.killed_by_head, _dummy().health.killed_with)
+	HealthComponent.cause = &"satchel"
+	_dummy().health.reset(100.0)
+	_dummy().health.apply_damage(200.0)
+	HealthComponent.cause = &""
+	_check("or what really did it", _dummy().health.killed_with == &"satchel", _dummy().health.killed_with)
+	HealthComponent.acting = null
+	_player.health.apply_damage(1000.0)
+	_check("a fall has no weapon", _player.health.killed_with == &"", _player.health.killed_with)
+	HealthComponent.take_deaths()
+	var feed: Variant = load("res://ui/kill_feed.gd").new()
+	for i: int in 7:
+		feed.add("Ann", "Bo", ["gun", "nonsense"][i % 2], false, false)
+	_check("shows the last five, and knows every icon", feed._rows.size() == 5 and feed._rows.all(func(row: Variant) -> bool:
+		return feed.ICONS.has(row.icon) or feed.LINES.has(row.icon)), feed._rows.size())
+	feed.free()

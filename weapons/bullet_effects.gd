@@ -1,7 +1,10 @@
 class_name BulletEffects
 ## Tracers, impacts and explosions, shared by every weapon. Visual only.
 
-const TRACER_TIME: float = 0.07
+const TRACER_TIME: float = 0.16
+## Faint on purpose.
+const TRACER_STRENGTH: float = 0.34
+const TRACER_WIDTH: float = 0.009
 ## A tracer starts this far out, where the flash ends.
 const TRACER_GAP: float = 0.7
 const IMPACT_TIME: float = 0.32
@@ -25,12 +28,12 @@ static var _marks: Array[MeshInstance3D] = []
 
 static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
-	if length > 0.5:
+	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
 		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to, length)
 	# Marks on your own body would sit right in front of the camera.
 	var camera := parent.get_viewport().get_camera_3d()
 	var in_your_face := camera != null and camera.global_position.distance_to(shot.to) < 1.0
-	if shot.hit_something and not in_your_face:
+	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS) and not in_your_face:
 		_show_impact(parent, muzzle, shot)
 
 
@@ -99,10 +102,10 @@ static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3, length: flo
 	var tracer := _add(parent, _tracer)
 	var steep := absf((to - from).normalized().y) > 0.99
 	tracer.look_at_from_position((from + to) * 0.5, to, Vector3.RIGHT if steep else Vector3.UP)
-	tracer.scale = Vector3(0.012, 0.012, length)
+	tracer.scale = Vector3(TRACER_WIDTH, TRACER_WIDTH, length)
 	var fade := tracer.create_tween()
-	fade.tween_method(_set_value.bind(tracer, &"strength"), 1.0, 0.0, TRACER_TIME) \
-			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fade.tween_method(_set_value.bind(tracer, &"strength"), TRACER_STRENGTH, 0.0, TRACER_TIME) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	fade.tween_callback(tracer.queue_free)
 
 

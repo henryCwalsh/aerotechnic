@@ -544,7 +544,7 @@ func _on_died(id: int) -> void:
 	for other: int in players:
 		if players[other].weapons.returning_bullet:
 			killer = other
-	Net.count_kill.call_deferred(killer, id)
+	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head)
 
 
 ## Free for all: everyone who died this tick is back at once, far from the others.

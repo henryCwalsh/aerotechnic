@@ -2,17 +2,11 @@ class_name DamageNumbers
 extends Control
 ## The damage you do, popping up where it landed: white for the body, gold for
 ## the head. Quick hits on the same enemy add up in one number, in the color of
-## the latest hit. In a game with others the host says how much it was. Only
-## reads the simulation.
+## the latest hit. How they look and how long they add up is picked in the
+## settings. In a game with others the host says how much it was. Only reads the
+## simulation. Without a player it is a preview, where places are points on it.
 
-const BODY: Color = Color(1, 1, 1)
-const HEAD: Color = Color(1.0, 0.80, 0.30)
-const BODY_SIZE: int = 32
-const HEAD_SIZE: int = 40
-## Harm within this many seconds of the last is added to the same number.
-const ADD_WITHIN: float = 0.5
 const TIME: float = 0.95
-const POP_TIME: float = 0.14
 const FADE_TIME: float = 0.35
 const RISE: float = 46.0
 ## How quickly a number follows an enemy who moved between two hits.
@@ -22,9 +16,6 @@ const SIDES: Array[float] = [18.0, -20.0, 40.0, -44.0, 4.0]
 const MOST: int = 24
 
 @export var player: Player
-
-## The lettering, with what to use on computers without the first ones.
-static var font: SystemFont = _new_font()
 
 ## Oldest first.
 var _numbers: Array[Number] = []
@@ -45,13 +36,16 @@ class Number:
 
 
 func _ready() -> void:
+	if player == null:
+		return
 	if not player.is_node_ready():
 		await player.ready
 	player.weapons.damage_dealt.connect(show_damage)
 
 
 func show_damage(amount: int, headshot: bool, place: Vector3, victim: int) -> void:
-	var at := _numbers.find_custom(func(one: Number) -> bool: return one.victim == victim and one.since_hit <= ADD_WITHIN)
+	var within := GameSettings.value(GameSettings.DAMAGE_WINDOW) if GameSettings.is_on(GameSettings.DAMAGE_ADDS) else -1.0
+	var at := _numbers.find_custom(func(one: Number) -> bool: return one.victim == victim and one.since_hit <= within)
 	var number := _numbers[at] if at >= 0 else Number.new()
 	number.amount += amount
 	number.headshot = headshot
@@ -69,7 +63,7 @@ func show_damage(amount: int, headshot: bool, place: Vector3, victim: int) -> vo
 
 
 func _physics_process(_delta: float) -> void:
-	if Net.is_online():
+	if player == null or Net.is_online():
 		return  # NetMatch does this.
 	for hit: Array in HealthComponent.take_hits():
 		if hit[0] == null or hit[0] == player.health:
@@ -77,36 +71,41 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var time := _time()
 	for number: Number in _numbers:
 		number.age += delta
 		number.since_hit += delta
 		number.place = number.place.lerp(number.target, 1.0 - exp(-FOLLOW * delta))
-	_numbers = _numbers.filter(func(number: Number) -> bool: return number.since_hit < TIME)
+	_numbers = _numbers.filter(func(number: Number) -> bool: return number.since_hit < time)
 	queue_redraw()
 
 
+## A number stays at least as long as something can still be added to it.
+func _time() -> float:
+	if not GameSettings.is_on(GameSettings.DAMAGE_ADDS):
+		return TIME
+	return maxf(TIME, GameSettings.value(GameSettings.DAMAGE_WINDOW) + FADE_TIME)
+
+
 func _draw() -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
+	var camera := get_viewport().get_camera_3d() if player else null
+	if player and camera == null:
 		return
-	var zoom := size.y / 900.0
-	for number: Number in _numbers:
-		if camera.is_position_behind(number.place):
+	var style := GameSettings.choice(GameSettings.DAMAGE_STYLE) as DamageStyle.Style
+	var zoom := size.y / 900.0 if player else 1.0
+	var time := _time()
+	for i: int in _numbers.size():
+		var number := _numbers[i]
+		var at := Vector2(number.place.x, number.place.y)
+		if style == DamageStyle.Style.FIXED:
+			# The newest is next to the crosshair, older ones below it.
+			at = size * 0.5 + Vector2(44.0, 30.0 + 26.0 * (_numbers.size() - 1 - i)) * zoom
+		elif camera and camera.is_position_behind(number.place):
 			continue
-		var text := str(number.amount)
-		var up := 1.0 - pow(1.0 - minf(number.age / TIME, 1.0), 3.0)
-		var at := camera.unproject_position(number.place) + Vector2(number.side, -14.0 - RISE * up) * zoom
-		var pop := lerpf(1.55, 1.0, 1.0 - pow(1.0 - minf(number.since_hit / POP_TIME, 1.0), 2.0))
-		var alpha := minf(1.0, (TIME - number.since_hit) / FADE_TIME)
-		var letters := HEAD_SIZE if number.headshot else BODY_SIZE
-		var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x * 0.5
-		draw_set_transform(at, 0.0, Vector2.ONE * zoom * pop)
-		draw_string_outline(font, Vector2(-half, 0.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters, 5, Color(0.03, 0.02, 0.01, 0.7 * alpha))
-		draw_string(font, Vector2(-half, 0.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters, Color(HEAD if number.headshot else BODY, alpha))
-
-
-static func _new_font() -> SystemFont:
-	var made := SystemFont.new()
-	made.font_names = PackedStringArray(["Times New Roman", "Times", "Liberation Serif", "Tinos", "DejaVu Serif", "serif"])
-	made.font_weight = 700
-	return made
+		elif camera:
+			at = camera.unproject_position(number.place)
+		if style != DamageStyle.Style.FIXED:
+			var up := 1.0 - pow(1.0 - minf(number.age / TIME, 1.0), 3.0)
+			at += Vector2(number.side, -14.0 - RISE * up) * zoom
+		DamageStyle.draw(self, style, number.amount, number.headshot, number.side, number.since_hit, at,
+				zoom * GameSettings.value(GameSettings.DAMAGE_SIZE), minf(1.0, (time - number.since_hit) / FADE_TIME))

@@ -213,7 +213,8 @@ func _shake(roll_degrees: float, widen: float) -> void:
 
 
 func _widen(degrees: float) -> void:
-	_camera.fov = minf(_camera.fov + degrees, _view.tuning.field_of_view + _view.tuning.speed_fov_bonus + 12.0)
+	if GameSettings.is_on(GameSettings.SPEED_VIEW):
+		_camera.fov = minf(_camera.fov + degrees, _view.base_view() + _view.tuning.speed_fov_bonus + 12.0)
 
 
 func _show_blast(center: Vector3) -> void:

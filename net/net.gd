@@ -5,14 +5,14 @@ extends Node
 signal roster_changed
 ## Something the player should read, such as why joining failed.
 signal notice(text: String)
-signal kill(killer: String, victim: String)
+signal kill(killer: int, victim: int, killed_with: String, headshot: bool)
 ## Something about the match that everyone should know.
 signal news(text: String)
 
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 16
+const PROTOCOL: int = 17
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -317,14 +317,14 @@ func name_of(id: int) -> String:
 
 
 ## Host only. killer is 0 for a fall.
-func count_kill(killer: int, victim: int) -> void:
+func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false) -> void:
 	if roster.has(victim):
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
 		roster[killer].kills += 1
 	match_.rules.on_kill(killer, victim)
 	_share_roster()
-	_show_kill.rpc(name_of(killer) if killer and killer != victim else "", name_of(victim))
+	_show_kill.rpc(killer if killer != victim else 0, victim, killed_with, headshot)
 
 
 func _unreachable() -> String:
@@ -474,5 +474,5 @@ func _set_roster(new_roster: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_kill(killer: String, victim: String) -> void:
-	kill.emit(killer, victim)
+func _show_kill(killer: int, victim: int, killed_with: String, headshot: bool) -> void:
+	kill.emit(killer, victim, killed_with, headshot)

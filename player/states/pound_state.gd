@@ -88,7 +88,9 @@ static func _blast(motor: MovementMotor, power: float) -> void:
 		if health == null or not health.is_alive() or tuning.pound_damage <= 0.0:
 			continue
 		var away := clampf(Satchel._distance_to(center, target) / radius, 0.0, 1.0)
+		HealthComponent.cause = &"pound"
 		hurt = health.apply_damage(tuning.pound_damage * power * lerpf(1.0, EDGE_DAMAGE, away)) > 0.0 or hurt
+		HealthComponent.cause = &""
 		killed = killed or not health.is_alive()
 	holder.pounded.emit(center, hurt, killed)
 

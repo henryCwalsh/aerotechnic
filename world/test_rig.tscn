@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://ui/loadout_screen.gd" id="loadout_screen"]
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
 [ext_resource type="Script" path="res://ui/match_hud.gd" id="match_hud"]
+[ext_resource type="Script" path="res://ui/kill_feed.gd" id="kill_feed"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://world/test_rig.gd" id="3"]
 [ext_resource type="PackedScene" path="res://ui/debug_overlay.tscn" id="4"]
@@ -103,6 +104,14 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("match_hud")
+
+[node name="KillFeed" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("kill_feed")
+player = NodePath("../../Player")
 
 [node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("class_screen")]
 anchors_preset = 15

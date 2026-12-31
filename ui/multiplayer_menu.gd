@@ -28,6 +28,10 @@ var _play: Button
 var _tabs: Array[Button] = []
 var _settings: VBoxContainer
 var _in_settings: bool = false
+## The two sections of the settings.
+var _general: VBoxContainer
+var _visuals: VisualsPage
+var _sections: Array[Button] = []
 
 
 func _ready() -> void:
@@ -198,12 +202,27 @@ func show_settings(on: bool) -> void:
 	_refresh()
 
 
-## One button for each switch, with its state on the right.
+func show_section(visuals: bool) -> void:
+	_visuals.visible = visuals
+	_general.visible = not visuals
+	for i: int in _sections.size():
+		_sections[i].modulate.a = 1.0 if (i == 1) == visuals else 0.5
+
+
+## General has one button for each switch, with its state on the right.
 func _build_settings(parent: Node) -> void:
 	_settings = _column(parent)
-	for setting: StringName in GameSettings.SWITCHES:
+	var line := HBoxContainer.new()
+	_settings.add_child(line)
+	for title: String in ["General", "Visuals"]:
+		_sections.append(_button(line, title, show_section.bind(title == "Visuals")))
+	_general = _column(_settings)
+	_visuals = VisualsPage.new()
+	_settings.add_child(_visuals)
+	show_section(false)
+	for setting: StringName in [GameSettings.DEBUG_MENU, GameSettings.ABILITY_KEYS]:
 		var words: Array = GameSettings.SWITCHES[setting]
-		var button := _button(_settings, words[0], Callable())
+		var button := _button(_general, words[0], Callable())
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var state := _text(button, "")
 		state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
@@ -216,9 +235,9 @@ func _build_settings(parent: Node) -> void:
 			GameSettings.turn(setting, not GameSettings.is_on(setting))
 			show_state.call())
 		# Its own key may have changed it since.
-		_settings.visibility_changed.connect(show_state)
+		_general.visibility_changed.connect(show_state)
 		show_state.call()
-		_text(_settings, words[1], 14).modulate.a = 0.7
+		_text(_general, words[1], 14).modulate.a = 0.7
 
 
 func _refresh() -> void:
@@ -365,6 +384,15 @@ func _field(parent: Node, text: String, example: String) -> LineEdit:
 
 
 func _button(parent: Node, text: String, action: Callable) -> Button:
+	var button := new_button(text, 8)
+	if action.is_valid():
+		button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+
+## In the look of this menu.
+static func new_button(text: String, inside: int) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
@@ -372,9 +400,6 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 		var back := StyleBoxFlat.new()
 		back.bg_color = Color(state[1], state[1] * 1.15, state[1] * 1.4)
 		back.set_corner_radius_all(5)
-		back.set_content_margin_all(8)
+		back.set_content_margin_all(inside)
 		button.add_theme_stylebox_override(state[0], back)
-	if action.is_valid():
-		button.pressed.connect(action)
-	parent.add_child(button)
 	return button

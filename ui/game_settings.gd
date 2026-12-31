@@ -1,17 +1,62 @@
 class_name GameSettings
 extends RefCounted
 ## What the settings tab of the menu changes. Kept for next time on this
-## computer. To add a switch, add it to SWITCHES and ask is_on() where it matters.
+## computer. To add one, add it to SWITCHES, CHOICES or SLIDERS, show it in
+## MultiplayerMenu or VisualsPage, and ask is_on(), choice() or value() where
+## it matters.
 
 const FILE: String = "user://settings.cfg"
 const SECTION: String = "show"
 const DEBUG_MENU: StringName = &"debug_menu"
 const ABILITY_KEYS: StringName = &"ability_keys"
+const DAMAGE_STYLE: StringName = &"damage_style"
+const DAMAGE_SIZE: StringName = &"damage_size"
+const DAMAGE_ADDS: StringName = &"damage_adds"
+const DAMAGE_WINDOW: StringName = &"damage_window"
+const HIT_STYLE: StringName = &"hit_style"
+const HIT_SIZE: StringName = &"hit_size"
+const CROSSHAIR_COLOR: StringName = &"crosshair_color"
+const CROSSHAIR_SIZE: StringName = &"crosshair_size"
+const CROSSHAIR_SPREADS: StringName = &"crosshair_spreads"
+const FIELD_OF_VIEW: StringName = &"field_of_view"
+const SPEED_LINES: StringName = &"speed_lines"
+const SPEED_VIEW: StringName = &"speed_view"
+const IMPACTS: StringName = &"impacts"
+const BULLET_TRAILS: StringName = &"bullet_trails"
+const HURT_FLASH: StringName = &"hurt_flash"
+const KILL_FEED: StringName = &"kill_feed"
+
 ## Title, what it does and whether it starts turned on.
 const SWITCHES: Dictionary[StringName, Array] = {
 	DEBUG_MENU: ["Debug menu", "Live numbers in the corner, for testing.", false],
 	ABILITY_KEYS: ["Ability keys", "Shows the button above each ability.", true],
+	DAMAGE_ADDS: ["Add up hits", "Quick hits on one enemy share a number.", true],
+	CROSSHAIR_SPREADS: ["Moves with spread", "Opens up as far as your bullets can stray.", true],
+	KILL_FEED: ["Kill feed", "Who killed whom, and with what.", true],
+	IMPACTS: ["Impact effects", "Sparks, dust and marks where bullets land.", true],
+	BULLET_TRAILS: ["Bullet trails", "A faint line behind each bullet.", true],
+	SPEED_LINES: ["Speed lines", "Streaks at the edge when you are fast.", true],
+	SPEED_VIEW: ["Wider view at speed", "The view opens up as you go faster.", true],
+	HURT_FLASH: ["Red edge when hurt", "The edge of the screen flashes.", true],
 }
+## Title and what can be picked. The first is what it starts with.
+const CHOICES: Dictionary[StringName, Array] = {
+	DAMAGE_STYLE: ["Style", DamageStyle.STYLES],
+	HIT_STYLE: ["Style", HitMarker.STYLES],
+	CROSSHAIR_COLOR: ["Color", Crosshair.COLOR_NAMES],
+}
+## Title, least, most, step, what it starts with and how it is written.
+const SLIDERS: Dictionary[StringName, Array] = {
+	DAMAGE_SIZE: ["Size", 0.5, 2.0, 0.1, 1.0, "%.1fx"],
+	DAMAGE_WINDOW: ["Time to add up", 0.1, 3.0, 0.1, 0.5, "%.1f s"],
+	HIT_SIZE: ["Size", 0.5, 2.0, 0.1, 1.0, "%.1fx"],
+	CROSSHAIR_SIZE: ["Size", 0.5, 2.0, 0.1, 1.0, "%.1fx"],
+	FIELD_OF_VIEW: ["Field of view", 60.0, 110.0, 1.0, 75.0, "%.0f°"],
+}
+## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
+const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
+	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, IMPACTS, BULLET_TRAILS, SPEED_LINES,
+	SPEED_VIEW, HURT_FLASH]
 
 static var _config: ConfigFile
 
@@ -21,7 +66,67 @@ static func is_on(setting: StringName) -> bool:
 
 
 static func turn(setting: StringName, on: bool) -> void:
-	_loaded().set_value(SECTION, setting, on)
+	_store(setting, on)
+
+
+## The place of what was picked in its list.
+static func choice(setting: StringName) -> int:
+	return _pick(setting, (CHOICES[setting][1] as Array).size())
+
+
+static func choose(setting: StringName, index: int) -> void:
+	_store(setting, index)
+
+
+static func value(setting: StringName) -> float:
+	var line: Array = SLIDERS[setting]
+	var saved: Variant = _loaded().get_value(SECTION, setting, line[4])
+	return clampf(saved, line[1], line[2]) if saved is float or saved is int else line[4]
+
+
+static func slide(setting: StringName, to: float) -> void:
+	_store(setting, to)
+
+
+## Whether the player ever changed it.
+static func has(setting: StringName) -> bool:
+	return _loaded().has_section_key(SECTION, setting)
+
+
+## The place in Crosshair.STYLES for a weapon.
+static func crosshair(kit: WeaponHolder.Kit) -> int:
+	return _pick(_crosshair_key(kit), Crosshair.STYLES.size())
+
+
+static func choose_crosshair(kit: WeaponHolder.Kit, style: int) -> void:
+	_store(_crosshair_key(kit), style)
+
+
+static func reset_visuals() -> void:
+	var settings := VISUALS.duplicate()
+	for kit: int in WeaponHolder.Kit.values():
+		settings.append(_crosshair_key(kit))
+	for setting: StringName in settings:
+		if has(setting):
+			_loaded().erase_section_key(SECTION, setting)
+	_save()
+
+
+static func _crosshair_key(kit: WeaponHolder.Kit) -> StringName:
+	return StringName("crosshair_" + (WeaponHolder.Kit.find_key(kit) as String).to_lower())
+
+
+static func _pick(setting: StringName, count: int) -> int:
+	var saved: Variant = _loaded().get_value(SECTION, setting, 0)
+	return saved if saved is int and saved >= 0 and saved < count else 0
+
+
+static func _store(setting: StringName, to: Variant) -> void:
+	_loaded().set_value(SECTION, setting, to)
+	_save()
+
+
+static func _save() -> void:
 	# Automatic tests should not change what the player picked.
 	if DisplayServer.get_name() != "headless":
 		_config.save(FILE)
