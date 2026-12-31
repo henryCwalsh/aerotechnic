@@ -86,6 +86,9 @@ class Status:
 	## How many of them there can be, and how far the next one has recharged.
 	var most: int = 0
 	var next: float = 0.0
+	## False for what is ready again with every landing. Lighting up and turning
+	## red each time would flicker while bunny hopping.
+	var flashes: bool = true
 
 	func _init(ability: String, input_action: StringName, charge: float, is_ready: bool,
 			is_active: bool, wait: float = 0.0) -> void:
@@ -160,6 +163,7 @@ func _read_free() -> Array[Status]:
 	if mobility.updraft:
 		var updraft := _on_cooldown("Updraft", &"avatar_updraft", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
 		updraft.ready = updraft.ready and (player.motor.data.grounded or mobility.air_updraft)
+		updraft.flashes = false
 		list.append(updraft)
 	if mobility.ground_pound:
 		list.append(_on_cooldown("Pound", &"avatar_pound", data.pound_cooldown_ticks, abilities.avatar_tuning.pound_cooldown,
@@ -172,6 +176,7 @@ func _read_free() -> Array[Status]:
 		var most := abilities.avatar_tuning.air_jump_count
 		var left := maxi(0, most - data.air_jumps_used)
 		var jump := Status.new("Air jump", &"jump", 1.0 if left > 0 else 0.0, left > 0, false)
+		jump.flashes = false
 		if most > 1:
 			jump.count = str(left)
 			jump.most = most
@@ -293,7 +298,7 @@ func _process(delta: float) -> void:
 	for ability: String in _flashes:
 		_flashes[ability] = maxf(0.0, _flashes[ability] - delta)
 	for status: Status in read():
-		if status.ready and not _was_ready.get(status.name, true):
+		if status.flashes and status.ready and not _was_ready.get(status.name, true):
 			_flashes[status.name] = FLASH_TIME
 		_was_ready[status.name] = status.ready
 	queue_redraw()
@@ -319,7 +324,7 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 	if status.active:
 		color = ACTIVE
 	elif not status.ready:
-		color = CHARGING if status.seconds_left > 0.0 else EMPTY
+		color = CHARGING if status.seconds_left > 0.0 else EMPTY if status.flashes else READY
 	var full := status.share >= 1.0
 	var share := status.share
 	var total := 0.0

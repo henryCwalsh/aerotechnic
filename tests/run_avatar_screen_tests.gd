@@ -175,3 +175,15 @@ func _bar() -> void:
 	await _frames(25)
 	_check("push shot with the shotgun", names.call()[0] == "Push shot" and _player.weapons.holds_shotgun(), names.call())
 	_check("keys have short names", AbilityBar.key_name(&"avatar_next_weapon") == "Wheel down" and AbilityBar.key_name(&"avatar_swap") == "`", AbilityBar.key_name(&"avatar_swap"))
+	_screen.use_preset("Everything")
+	var weapons := _player.weapons
+	weapons._change_kit(WeaponHolder.Kit.GUN)
+	await _frames(25)
+	_player.set_physics_process(false)
+	for i: int in 6:  # Three quick notches, far faster than a weapon comes up.
+		var command := InputCommand.new()
+		command.buttons = InputCommand.Action.NEXT_KIT if i % 2 == 0 else 0
+		weapons.simulate(command)
+	_check("quick notches of the wheel all count", weapons.data.kit == weapons.allowed_kits()[3], weapons.kit_name())
+	_check("weapons passed on the way are not the last used", weapons.data.previous_kit == WeaponHolder.Kit.GUN, weapons.data.previous_kit)
+	_player.set_physics_process(true)

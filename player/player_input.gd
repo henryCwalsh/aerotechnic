@@ -15,6 +15,7 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"lean_right": InputCommand.Action.LEAN_RIGHT,
 	&"speed_shot": InputCommand.Action.SPEED_SHOT,
 }
+const WHEEL_ACTIONS: int = InputCommand.Action.NEXT_KIT | InputCommand.Action.LAST_KIT
 ## Classes with satchels: the Q key and the back button on the mouse throw
 ## one and set it off, and F swaps between the shotgun and the sniper rifle.
 const SATCHEL_BINDINGS: Dictionary[StringName, int] = {
@@ -57,6 +58,8 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 ## Remembers presses between ticks so a very quick tap is never lost.
 var _tapped: int = 0
+var _tapped_again: int = 0
+var _last_buttons: int = 0
 ## Held buttons that do nothing until let go.
 var _ignored: int = 0
 
@@ -112,6 +115,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	for action: StringName in bindings:
 		if event.is_action_pressed(action):
+			if _tapped & bindings[action]:
+				_tapped_again |= bindings[action]
 			_tapped |= bindings[action]
 
 
@@ -119,6 +124,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func capture_mouse() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_tapped = 0
+	_tapped_again = 0
 	_ignored = ~0
 
 
@@ -146,8 +152,15 @@ func sample(tick: int) -> InputCommand:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_ignored &= held
 		command.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
-		command.buttons = (held | _tapped) & ~_ignored
-	_tapped = 0
+		# Two notches of the wheel can come closer together than two ticks. A tick
+		# without the button between them makes the second one a new press.
+		var waiting := _tapped & _last_buttons & WHEEL_ACTIONS & ~held
+		command.buttons = (held | _tapped & ~waiting) & ~_ignored
+		_tapped = waiting | _tapped_again & WHEEL_ACTIONS
+	else:
+		_tapped = 0
+	_tapped_again = 0
+	_last_buttons = command.buttons
 	command.buttons |= settle
 	# Pressed every other tick until the chosen class's weapon is in hand.
 	if tick % 2 == 0:
