@@ -461,6 +461,8 @@ func _camera() -> void:
 			await process_frame
 		var title := "setting %d, health %.2f, %s" % [case[0], case[1], "aimed at" if case[2] else "past them"]
 		_check("%s: %s" % [title, "plays" if case[3] else "nothing"], camera.is_playing() == case[3], [camera.is_playing(), target.health.current])
+		if case[3] and case[1] < 1.0:
+			await _ride(camera, title)
 		var waited := 0
 		while camera.is_playing() and waited < 2000:
 			waited += 1
@@ -469,6 +471,22 @@ func _camera() -> void:
 				and _player.process_mode == Node.PROCESS_MODE_INHERIT and not _player.input.is_still, waited)
 		_player.set_physics_process(true)
 	GameSettings.choose(GameSettings.BULLET_CAMERA, 0)
+
+
+## What the bullet camera shows of a kill.
+func _ride(camera: Node, title: String) -> void:
+	_check("%s: the bullet is on its way at once" % title, camera._bullet.global_position.distance_to(camera._from + camera._aside) > 0.6 * camera._from.distance_to(camera._to) * camera._time / camera._flight, camera._time)
+	_check("%s: without a sound of its own" % title, camera.find_children("*", "AudioStreamPlayer", true, false).is_empty(), "")
+	while not camera._landed and camera.is_playing():
+		await process_frame
+	var ahead: Vector3 = -camera._camera.global_basis.z
+	_check("%s: looks back when it hits" % title, ahead.dot(camera._way) < -0.3 or absf(camera._around) < 2.0, [ahead.dot(camera._way), camera._around])
+	var fallen: FallenBody = camera._fallen
+	var from := fallen.middle()
+	while camera.is_playing():
+		await process_frame
+	var thrown: float = (fallen.middle() - from).dot(camera._way)
+	_check("%s: the body is thrown back" % title, thrown > 1.0 and fallen.pace == 1.0, thrown)
 
 
 ## The third weapon: always there, faster on foot, hits only for show, and two looks.

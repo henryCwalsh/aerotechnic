@@ -34,12 +34,13 @@ static var _dusts: Array[MeshInstance3D] = []
 static var _marks: Array[MeshInstance3D] = []
 
 
-static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
+static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult, silent: bool = false) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
 	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
 		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to)
 	var kind := _surface(parent, shot)
-	WorldSounds.bullet(muzzle, shot, kind)
+	if not silent:
+		WorldSounds.bullet(muzzle, shot, kind)
 	if shot.damage > 0.0:
 		BloodEffects.spray(parent, shot.to, shot.to - shot.from, shot.damage, shot.headshot)
 	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS):
@@ -107,6 +108,15 @@ static func shockwave(parent: Node3D, center: Vector3, radius: float, strength: 
 				.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		fly.tween_method(_set_value.bind(puff, &"age"), 0.15, 1.0, RING_TIME * randf_range(0.9, 1.2))
 		fly.chain().tween_callback(puff.queue_free)
+
+
+## Sparks and dust for its owner to color and to let age from 0 to 1.
+static func burst(parent: Node3D, at: Vector3, size: float) -> MeshInstance3D:
+	var made := add(parent, _impact)
+	made.global_position = at
+	made.scale = Vector3.ONE * size
+	made.set_instance_shader_parameter(&"seed", randf() * 10.0)
+	return made
 
 
 ## A faint line that stays until its owner takes it away.
