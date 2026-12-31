@@ -30,13 +30,15 @@ static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
 	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
 		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to)
+	if shot.damage > 0.0:
+		BloodEffects.spray(parent, shot.to, shot.to - shot.from, shot.damage, shot.headshot)
 	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS):
 		_show_impact(parent, muzzle, shot)
 
 
 ## A ball of fire that grows to radius, so you can see how far it reached.
 static func explode(parent: Node3D, center: Vector3, radius: float, seconds: float) -> void:
-	var fire := _add(parent, _fireball)
+	var fire := add(parent, _fireball)
 	fire.set_instance_shader_parameter(&"seed", randf() * 50.0)
 	fire.global_position = center
 	fire.scale = Vector3.ONE * 0.5
@@ -57,7 +59,7 @@ static func explode(parent: Node3D, center: Vector3, radius: float, seconds: flo
 
 ## Wind rushing up from the floor around feet.
 static func updraft(parent: Node3D, feet: Vector3) -> void:
-	var gust := _add(parent, _gust)
+	var gust := add(parent, _gust)
 	gust.set_instance_shader_parameter(&"seed", randf() * 10.0)
 	gust.global_position = feet + Vector3.UP * GUST_HEIGHT * 0.5
 	var tween := gust.create_tween()
@@ -68,7 +70,7 @@ static func updraft(parent: Node3D, feet: Vector3) -> void:
 ## A ring that runs along the floor out to radius. strength from 0 to 1 is how
 ## bright it is; from half on, dust is thrown up along it.
 static func shockwave(parent: Node3D, center: Vector3, radius: float, strength: float) -> void:
-	var ring := _add(parent, _ring)
+	var ring := add(parent, _ring)
 	ring.set_instance_shader_parameter(&"seed", randf() * 10.0)
 	ring.set_instance_shader_parameter(&"strength", strength)
 	ring.global_position = center + Vector3.UP * 0.06
@@ -80,7 +82,7 @@ static func shockwave(parent: Node3D, center: Vector3, radius: float, strength: 
 		return
 	for i: int in PUFFS:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + randf() * 0.6) / PUFFS)
-		var puff := _add(parent, _impact)
+		var puff := add(parent, _impact)
 		puff.set_instance_shader_parameter(&"seed", randf() * 10.0)
 		puff.set_instance_shader_parameter(&"spark_color", Color(0.40, 0.38, 0.35))
 		puff.set_instance_shader_parameter(&"dust_color", Color(0.78, 0.74, 0.66))
@@ -97,7 +99,7 @@ static func shockwave(parent: Node3D, center: Vector3, radius: float, strength: 
 
 ## A faint line that stays until its owner takes it away.
 static func new_trail(parent: Node3D) -> MeshInstance3D:
-	var trail := _add(parent, _tracer)
+	var trail := add(parent, _tracer)
 	trail.set_instance_shader_parameter(&"strength", TRACER_STRENGTH)
 	return trail
 
@@ -125,17 +127,19 @@ static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> v
 	# Whatever hits your own body is right in front of the camera.
 	var camera := parent.get_viewport().get_camera_3d()
 	var away := camera.global_position.distance_to(shot.to) if camera else INF
-	if away < 1.0 and (shot.victim or shot.blocked):
+	if away < 1.0 and (shot.damage > 0.0 or shot.blocked):
 		return
 	if shot.damage > 0.0:
-		spark = Color(1.0, 0.36, 0.20)
-		dust = Color(0.55, 0.12, 0.08)
+		if GameSettings.is_on(GameSettings.BLOOD):
+			spark = Color(0.62, 0.03, 0.03)
+			dust = Color(0.36, 0.02, 0.02)
+			size = 0.55
 	elif shot.blocked:
 		spark = Color(0.80, 0.92, 1.0)
 		size = 1.1
 	else:
 		_leave_mark(parent, shot.to, out)
-	var impact := _add(parent, _impact)
+	var impact := add(parent, _impact)
 	impact.global_position = shot.to + out * 0.06
 	impact.scale = Vector3.ONE * size * clampf(away, 0.25, 1.0)  # Up close it would hide the wall.
 	impact.set_instance_shader_parameter(&"seed", randf() * 10.0)
@@ -150,7 +154,7 @@ static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> v
 static func _leave_mark(parent: Node3D, at: Vector3, out: Vector3) -> void:
 	# The wall keeps it, not the gun.
 	var scene := parent.get_tree().current_scene
-	var mark := _add(scene if scene else parent, _mark)
+	var mark := add(scene if scene else parent, _mark)
 	mark.look_at_from_position(at + out * 0.004, at - out, Vector3.RIGHT if absf(out.y) > 0.99 else Vector3.UP)
 	mark.scale = Vector3.ONE * randf_range(0.20, 0.28)
 	mark.set_instance_shader_parameter(&"seed", randf() * 50.0)
@@ -192,7 +196,8 @@ static func shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:
 	return mesh
 
 
-static func _add(parent: Node, mesh: Mesh) -> MeshInstance3D:
+## Puts one effect into the world.
+static func add(parent: Node, mesh: Mesh) -> MeshInstance3D:
 	var effect := MeshInstance3D.new()
 	effect.mesh = mesh
 	effect.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

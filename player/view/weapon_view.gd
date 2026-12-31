@@ -199,6 +199,8 @@ func _on_projectile_launched(kind: ProjectileData.Kind) -> void:
 
 func _on_projectile_hit(hit: ProjectileHit) -> void:
 	if hit.damage > 0.0:
+		if hit.kind == ProjectileData.Kind.ARROW:
+			BloodEffects.spray(self, hit.position, hit.direction, hit.damage, hit.killed)
 		($Kill if hit.killed else $Hit).play()
 
 
@@ -208,7 +210,7 @@ func _on_fired(shot: ShotResult) -> void:
 		if shot.damage > 0.0:
 			play_hit(shot.killed, shot.headshot)
 		return
-	_kick = 1.0
+	_kick = 1.6
 	$Shot.pitch_scale = randf_range(0.96, 1.04)
 	$Shot.play()
 	if shot.damage > 0.0:
@@ -234,6 +236,11 @@ func _on_bullet_returned(shot: ShotResult) -> void:
 
 
 func _on_melee_hit(hit: MeleeHit) -> void:
+	if hit.damage > 0.0:
+		var way := hit.position - _player.motor.eye_position() + Vector3.UP * 0.5
+		# A stab goes straight in, a slash or a dash also throws it aside.
+		var aside := Vector3.ZERO if hit.stab else way.cross(Vector3.UP).normalized() * randf_range(-0.7, 0.7)
+		BloodEffects.spray(self, hit.position - way.normalized() * 0.3 + Vector3.UP * 0.25, way.normalized() + aside, hit.damage, hit.killed)
 	($StabHit if hit.stab else $SwordHit).play()
 	if hit.killed:
 		$Kill.play()

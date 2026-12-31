@@ -39,8 +39,8 @@ func _fill() -> void:
 	_switch(right, GameSettings.CROSSHAIR_SPREADS)
 	_title(right, "Effects")
 	_choice(right, GameSettings.BULLET_CAMERA)
-	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BULLET_TRAILS, GameSettings.SPEED_LINES,
-			GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH]:
+	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BLOOD, GameSettings.BULLET_TRAILS,
+			GameSettings.SPEED_LINES, GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH]:
 		_switch(right, setting)
 	_slider(right, GameSettings.FIELD_OF_VIEW)
 	var reset := MenuStyle.button(right, "Reset", func() -> void:

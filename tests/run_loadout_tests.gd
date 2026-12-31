@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks both shotguns, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera pen holes
+## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera pen holes blood
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -594,3 +594,32 @@ func _holes() -> void:
 			_steps(5, NONE)
 			_check("%s leaves a hole %.1f m from the wall" % [WeaponHolder.Kit.find_key(kit), gap], _data().kit == kit and not BulletEffects._marks.is_empty(),
 					"%d holes, eye %.2f m away" % [BulletEffects._marks.size(), _player.motor.eye_position().z + 1.0 + gap])
+
+
+## Blood lands behind whoever is hit, on the side the shot was going to.
+func _blood() -> void:
+	for side: float in [-1.0, 1.0]:
+		await _new_world([_box(Vector3(0, -1, 0), Vector3(100, 1, 100)), _box(Vector3(0, 0, -9.5), Vector3(40, 20, 1))], Vector3(0, 0.02, 0))
+		var target := (load("res://world/target_dummy.tscn") as PackedScene).instantiate() as Node3D
+		target.position = Vector3(side * 4.0, 0.02, -7.0)
+		_world.add_child(target)
+		await physics_frame
+		_play(RIFLE, [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.GUN])
+		_steps(120, NONE)
+		for on: bool in [false, true]:
+			GameSettings.turn(GameSettings.BLOOD, on)
+			BloodEffects._splats.clear()
+			var middle := target.global_position + Vector3.UP * 1.2 - _player.motor.eye_position()
+			var before: float = HealthComponent.of(target).current
+			_data().ammo = 5
+			_step(NONE, FIRE, atan2(-middle.x, -middle.z), atan2(middle.y, Vector2(middle.x, middle.z).length()))
+			_steps(100, NONE)
+			var splats := BloodEffects._splats
+			if not on:
+				_check("switched off there is none", splats.is_empty(), splats.size())
+				HealthComponent.of(target).current = before
+				continue
+			var further := splats.filter(func(one: MeshInstance3D) -> bool: return one.global_position.z < target.global_position.z and one.global_position.x * side > 3.5)
+			_check("blood lands behind, where the shot went", not splats.is_empty() and further.size() >= splats.size() - 1,
+					splats.map(func(one: MeshInstance3D) -> Vector3: return one.global_position.snapped(Vector3.ONE * 0.1)))
+	GameSettings._config = null

@@ -24,6 +24,7 @@ const FIELD_OF_VIEW: StringName = &"field_of_view"
 const SPEED_LINES: StringName = &"speed_lines"
 const SPEED_VIEW: StringName = &"speed_view"
 const IMPACTS: StringName = &"impacts"
+const BLOOD: StringName = &"blood"
 const BULLET_TRAILS: StringName = &"bullet_trails"
 const HURT_FLASH: StringName = &"hurt_flash"
 const KILL_FEED: StringName = &"kill_feed"
@@ -38,6 +39,7 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	CROSSHAIR_SPREADS: ["Moves with spread", "Opens up as far as your bullets can stray.", true],
 	KILL_FEED: ["Kill feed", "Who killed whom, and with what.", true],
 	IMPACTS: ["Impact effects", "Sparks, dust and marks where bullets land.", true],
+	BLOOD: ["Blood", "Sprays the way the shot went, and splats on walls and floors.", true],
 	BULLET_TRAILS: ["Bullet trails", "A faint line behind each bullet.", true],
 	SPEED_LINES: ["Speed lines", "Streaks at the edge when you are fast.", true],
 	SPEED_VIEW: ["Wider view at speed", "The view opens up as you go faster.", true],
@@ -61,7 +63,7 @@ const SLIDERS: Dictionary[StringName, Array] = {
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
-	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BULLET_TRAILS, SPEED_LINES,
+	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BLOOD, BULLET_TRAILS, SPEED_LINES,
 	SPEED_VIEW, HURT_FLASH]
 
 ## The places in BULLET_CAMERA's list.
