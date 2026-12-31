@@ -576,10 +576,15 @@ func _avatar() -> void:
 	_bench.change_build({&"movement/gravity": 15.0})
 	await _wait(6.0)
 	_bench.order.rpc_id(id, {})
-	await _wait(1.5)
+	for i: int in 40:  # A last updraft or slide can take a while to end.
+		await _wait(0.15)
+		if _who(id).motor.data.grounded and _who(id).motor.data.velocity.length() < 0.05:
+			break
+	await _wait(0.5)
 	there = await _ask(id)
 	_check("random moves of every kind stay together", agree.call(there) and there.corrections <= 3
-			and (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, "%d corrections" % there.corrections)
+			and (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, "%d corrections, same moves: %s, %s and %s at %s, %s" % [there.corrections,
+			agree.call(there), there.places[id], _who(id).motor.data.position, _who(id).motor.data.velocity, _who(id).motor.state_name()])
 
 	# The same on uneven Wi-Fi: changes may be corrected, but it must settle.
 	_net.match_.fake_delay = Vector2(0.02, 0.05)

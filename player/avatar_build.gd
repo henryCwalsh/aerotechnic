@@ -232,7 +232,9 @@ func save_to(config: ConfigFile, section: String) -> void:
 static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	var build := AvatarBuild.new()
 	for line: Array in SWITCHES:
-		build.switches[line[0]] = bool(config.get_value(section, line[0], build.switches[line[0]]))
+		var saved: Variant = config.get_value(section, line[0], build.switches[line[0]])
+		if saved is bool:
+			build.switches[line[0]] = saved
 	for line: Array in SLIDERS:
 		var saved: Variant = config.get_value(section, key_of(line), line[7])
 		if saved is float or saved is int:

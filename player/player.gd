@@ -132,11 +132,14 @@ func _follow_class() -> void:
 ## Changes what the player can do, what they carry and which keys do it.
 func set_class(mobility: MobilityClass) -> void:
 	_use_tuning_of(mobility)
+	# The two kinds of grapple pull in different ways, so neither can take over.
+	var lets_go := (not mobility.grapple
+			or (mobility.free_moves and mobility.fast_harpoon != abilities.mobility.fast_harpoon))
 	abilities.mobility = mobility
 	if not mobility.satchels:
 		abilities.data.satchel_stage = Satchel.Stage.NONE
 		abilities.data.hops_left = 0
-	if not mobility.grapple:
+	if lets_go:
 		abilities.data.harpoon = AbilityData.Harpoon.STOWED
 	weapons.allow_kits(mobility)
 	weapons.carry_shotgun(mobility.shotgun)

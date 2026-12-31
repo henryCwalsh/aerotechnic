@@ -1,6 +1,7 @@
 extends GameTest
 ## Checks the Avatar's moves in the air: double jump, ground pound, glide and wall climb.
-## Groups: jump pound power glide climb off mixed chaos
+## Also that a build can change at any moment.
+## Groups: jump pound power glide climb off mixed change refill classes chaos
 
 const POUND: int = InputCommand.Action.POUND
 const DASH: int = InputCommand.Action.DASH
@@ -16,7 +17,8 @@ var _watched: Player
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"jump": _jump, "pound": _pound, "power": _power, "glide": _glide, "climb": _climb_wall, "off": _off, "mixed": _mixed, "chaos": _chaos}
+	return {"jump": _jump, "pound": _pound, "power": _power, "glide": _glide, "climb": _climb_wall, "off": _off, "mixed": _mixed,
+			"change": _change, "refill": _refill, "classes": _classes, "chaos": _chaos}
 
 
 ## Only the listed moves, or all of them.
@@ -431,6 +433,177 @@ func _mixed() -> void:
 	_player.motor.data.previous_buttons = 0
 	_step(FORWARD, JUMP)
 	_check("jumps off a climb", _player.motor.data.velocity.z > 6.0 and _up() > 6.0, _player.motor.data.velocity)
+
+
+## The player's build with some lines changed.
+func _changed(switches: Dictionary, numbers: Dictionary = {}) -> AvatarBuild:
+	var build := _player.build.copy()
+	build.switches.merge(switches, true)
+	for line: Array in AvatarBuild.SLIDERS:
+		if numbers.has(line[1]):
+			build.set_number(line, numbers[line[1]])
+	return build
+
+
+func _hook_a_block() -> void:
+	await _new_world([_box(Vector3(0, -1, 0), FLOOR_SIZE), _box(Vector3(0, 14, -20), Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
+
+
+func _grapple_it() -> void:
+	_drop_from(6.0)
+	_step(NONE, GRAPPLE, 0.0, atan2(14.5 - _player.motor.eye_position().y, 19.0))
+	_until("Grapple", 60, NONE)
+	_steps(4, NONE)
+
+
+func _change() -> void:
+	# The two grapples pull in different ways, so a change must let go.
+	for fast: bool in [false, true]:
+		await _hook_a_block()
+		_become()
+		_player.use_build(_changed({&"fast_harpoon": fast}))
+		_grapple_it()
+		var hooked := _state("Grapple")
+		_player.use_build(_changed({&"fast_harpoon": not fast}))
+		_step(NONE)
+		_check("changing the grapple lets go (%s)" % fast, hooked and _state("Air") and _data().harpoon != AbilityData.Harpoon.PULLING, _player.motor.state_name())
+
+	await _hook_a_block()
+	_step(NONE, InputCommand.Action.TAKE_SWORD)
+	_steps(20, NONE)
+	_grapple_it()
+	var by_sword := _state("Grapple")
+	_step(NONE, InputCommand.Action.CLASS_AVATAR)
+	_check("becoming an Avatar lets go of the katana's grapple", by_sword and _state("Air"), _player.motor.state_name())
+
+	# A wall right behind leaves no room to blink.
+	await _new_world([_box(Vector3(0, -1, 0), FLOOR_SIZE), _box(Vector3(0, 14, -20), Vector3(1.5, 1, 1.5)), _box(Vector3(0, 0, 1), Vector3(20, 60, 1))], Vector3(0, 0.02, 0))
+	_become()
+	_player.use_build(_changed({&"blink_any_way": false, &"wall_kick": false}))
+	_drop_from(6.0)
+	_step(NONE, GRAPPLE, 0.0, atan2(14.5 - _player.motor.eye_position().y, 19.0))
+	_until("Grapple", 60, NONE)
+	_player.motor.data.velocity = Vector3.ZERO
+	var before := _state("Grapple")
+	_step(NONE, BLINK)
+	_check("a blink without room does not half let go", before and _data().blink_cooldown_ticks == 0
+			and (_state("Grapple") == (_data().hops_left == 0)), "%s, %d hops" % [_player.motor.state_name(), _data().hops_left])
+
+	await _open_world()
+	_become()
+	var weapons := _player.weapons
+	for i: int in AvatarBuild.SWITCHES.size():
+		var line := AvatarBuild.SWITCHES[i]
+		if line[1] != "Weapons":
+			break
+		_player.use_build(AvatarBuild.new())
+		_steps(20, NONE)
+		_step(NONE, InputCommand.Action.TAKE_SNIPER)
+		_steps(20, NONE)
+		_step(NONE, InputCommand.Action.TAKE_SWORD)
+		_steps(20, NONE)
+		_player.use_build(_changed({line[0]: false}))
+		_steps(20, NONE)
+		var held := weapons.data.kit
+		_step(NONE, InputCommand.Action.SWAP_KIT)
+		_check("the swap key still swaps without the %s" % line[2], held in weapons.allowed_kits()
+				and weapons.data.kit != held and weapons.data.kit in weapons.allowed_kits(), [held, weapons.data.kit])
+
+
+## Nothing may come back by changing the build and changing it back.
+func _refill() -> void:
+	await _open_world()
+	var takes: Array[int] = [InputCommand.Action.TAKE_GUN, InputCommand.Action.TAKE_SWORD, InputCommand.Action.TAKE_BOW,
+		InputCommand.Action.TAKE_LAUNCHER, InputCommand.Action.TAKE_SHOTGUN, InputCommand.Action.TAKE_SNIPER]
+	var weapon_lines := AvatarBuild.SWITCHES.filter(func(line: Array) -> bool: return line[1] == "Weapons")
+	var problems: Array[String] = []
+	for take: int in takes:
+		for out: int in weapon_lines.size() + 1:
+			_become()
+			var ammo := {}
+			for gun: Array in [[InputCommand.Action.TAKE_GUN, 7], [InputCommand.Action.TAKE_SHOTGUN, 3], [InputCommand.Action.TAKE_SNIPER, 2]]:
+				_step(NONE, gun[0])
+				_steps(20, NONE)
+				_player.weapons.data.ammo = gun[1]
+			_player.weapons.data.grenades = 1
+			_step(NONE, take)
+			_steps(5, NONE)
+			var off := {}
+			for i: int in weapon_lines.size():
+				if i == out or (out == weapon_lines.size() and i != 1):
+					off[weapon_lines[i][0]] = false
+			_player.use_build(_changed(off))
+			_steps(3, NONE)
+			_player.use_build(AvatarBuild.new())
+			for gun: Array in [["rifle", InputCommand.Action.TAKE_GUN], ["shotgun", InputCommand.Action.TAKE_SHOTGUN], ["sniper", InputCommand.Action.TAKE_SNIPER]]:
+				_steps(20, NONE)
+				_step(NONE, gun[1])
+				_steps(1, NONE)
+				ammo[gun[0]] = _player.weapons.data.ammo
+			if ammo != {"rifle": 7, "shotgun": 3, "sniper": 2} or _player.weapons.data.grenades != 1:
+				problems.append("%d without %d: %s" % [take, out, ammo])
+	_check("weapons keep their ammo while they are off", problems.is_empty(), problems)
+
+	_become()
+	var most := _player.abilities.blast_tuning.satchel_charges
+	_data().satchel_charges = 0
+	_data().satchel_recharge_ticks = 100
+	_data().fuel = 0.2
+	_data().fuel_delay_ticks = 100
+	_data().dash_cooldown_ticks = 100
+	_data().speed_shot_cooldown_ticks = 100
+	for step: int in 10:
+		_player.use_build(_changed({&"satchels": step % 2 == 0, &"hover": step % 2 == 0, &"speed_shot": step % 2 == 0, &"dash": step % 2 == 0},
+				{&"satchel_charges": 1.0 if step % 2 else 10.0, &"fuel_time": 0.2 if step % 2 else 8.0}))
+		_step(NONE)
+	_check("charges, fuel and cooldowns do not come back", most == 3 and _data().satchel_charges == 0 and _data().fuel <= 0.21
+			and _data().dash_cooldown_ticks == 90 and _data().speed_shot_cooldown_ticks == 90,
+			[_data().satchel_charges, _data().fuel, _data().dash_cooldown_ticks, _data().speed_shot_cooldown_ticks])
+
+
+## Leaving the Avatar in the middle of any move, and coming back.
+func _classes() -> void:
+	var others: Array[int] = [InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT, InputCommand.Action.CLASS_FALCON]
+	for other: int in others:
+		var problems: Array[String] = []
+		for state: int in MovementMotor.StateId.values():
+			await _hook_a_block()
+			var plain := [_player.motor.tuning, _player.abilities.sword_tuning, _player.abilities.gun_tuning,
+					_player.abilities.blast_tuning, _player.abilities.updraft_tuning, _player.abilities.avatar_tuning]
+			_become([], {"run_speed": 16.0, "gravity": 6.0})
+			_grapple_it()
+			if state == MovementMotor.StateId.MANTLE:
+				continue  # Has a goal of its own, see the mantle tests.
+			if state != MovementMotor.StateId.GRAPPLE:
+				var command := InputCommand.new()
+				_player.motor.change_state(state, command)
+			_step(NONE, other)
+			var now := [_player.motor.tuning, _player.abilities.sword_tuning, _player.abilities.gun_tuning,
+					_player.abilities.blast_tuning, _player.abilities.updraft_tuning, _player.abilities.avatar_tuning]
+			if now != plain:
+				problems.append("%s keeps tuning" % state)
+			_steps(2, NONE)
+			if _player.motor.data.state not in [MovementMotor.StateId.AIR, MovementMotor.StateId.GROUND, MovementMotor.StateId.SLIDE]:
+				problems.append("%s stays %s" % [state, _player.motor.state_name()])
+			_steps(200, NONE)
+			if not _player.motor.data.grounded:
+				problems.append("%s never lands" % state)
+			_step(NONE, InputCommand.Action.CLASS_AVATAR)
+			if not is_equal_approx(_player.motor.tuning.run_speed, 16.0):
+				problems.append("%s loses the build" % state)
+		_check("leaving the Avatar in any move, to class %d" % others.find(other), problems.is_empty(), problems)
+
+	# Tuning files that are loaded again while an Avatar.
+	await _open_world()
+	_become([], {"run_speed": 16.0})
+	var fresh := _player._plain[&"movement"].duplicate() as MovementTuning
+	fresh.stand_height = 1.9
+	_player.before_new_tuning()
+	_player.motor.set_tuning(fresh)
+	_player.after_new_tuning()
+	var kept := _player.motor.tuning.run_speed == 16.0 and _player.motor.tuning.stand_height == 1.9
+	_step(NONE, InputCommand.Action.CLASS_ORIGINAL)
+	_check("new tuning reaches the build and stays plain", kept and _player.motor.tuning == fresh and fresh.run_speed == 8.0, fresh.run_speed)
 
 
 func _chaos() -> void:

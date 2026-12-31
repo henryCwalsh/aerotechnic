@@ -186,7 +186,6 @@ func _simulate_free(command: InputCommand, pressed: int) -> void:
 		_let_go_of_grapple()
 		_dash(command)
 	elif pressed & InputCommand.Action.BLINK and mobility.blink and data.blink_cooldown_ticks == 0:
-		_let_go_of_grapple()
 		_blink(command)
 	elif pressed & InputCommand.Action.UPDRAFT and can_updraft():
 		_let_go_of_grapple()
@@ -353,14 +352,16 @@ func _refill_fuel() -> void:
 ## says otherwise.
 func _blink(command: InputCommand) -> void:
 	var back := -command.facing()
-	var leaving := gun_tuning.blink_exit_speed
 	if mobility.blink_any_way:
 		var wish := command.wish_direction()
 		back = wish.normalized() if wish.length() > 0.1 else command.facing()
-		leaving = maxf(leaving, MovementMotor.flatten(_motor.data.velocity).length())
 	if _motor.blink(back, gun_tuning.blink_distance) < MIN_BLINK_DISTANCE:
 		blink_failed.emit()
 		return
+	_let_go_of_grapple()
+	var leaving := gun_tuning.blink_exit_speed
+	if mobility.blink_any_way:
+		leaving = maxf(leaving, MovementMotor.flatten(_motor.data.velocity).length())
 	data.blink_cooldown_ticks = Ticks.from_seconds(gun_tuning.blink_cooldown)
 	data.passing = true
 	_motor.data.velocity = back * leaving
@@ -507,7 +508,7 @@ func _fade_burst() -> void:
 func _stop_moves_of_other_class(command: InputCommand) -> void:
 	var state := _motor.data.state
 	if ((state == MovementMotor.StateId.WALL_RUN and not mobility.wall_run)
-			or (state == MovementMotor.StateId.GRAPPLE and not mobility.grapple)
+			or (state == MovementMotor.StateId.GRAPPLE and data.harpoon == AbilityData.Harpoon.STOWED)
 			or (state == MovementMotor.StateId.HOVER and not mobility.hover)
 			or (state == MovementMotor.StateId.POUND and not mobility.ground_pound)
 			or (state == MovementMotor.StateId.GLIDE and not mobility.glide)

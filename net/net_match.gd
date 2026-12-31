@@ -512,7 +512,7 @@ static func _harm_of(arguments: Array) -> int:
 		return 0 if arguments[0].damage <= 0.0 else 2 if arguments[0].killed else 1
 	if arguments[0] is Array:
 		return (arguments[0] as Array).map(func(shot: ShotResult) -> int: return _harm_of([shot])).max()
-	if arguments.size() == 3:  # A satchel: where, hurt, killed.
+	if arguments.size() == 3:  # A satchel or a ground pound: where, hurt, killed.
 		return 0 if not arguments[1] else 2 if arguments[2] else 1
 	return 0
 
