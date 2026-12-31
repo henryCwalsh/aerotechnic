@@ -117,17 +117,13 @@ static func tell(title: StringName, volume: float, pitch: float = 1.0, channel: 
 
 
 ## A bullet landed on something or went past your head.
-static func bullet(muzzle: Vector3, shot: ShotResult) -> void:
+static func bullet(muzzle: Vector3, shot: ShotResult, kind: Surfaces.Kind) -> void:
 	if not is_instance_valid(here):
 		return
 	var camera := here.get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var way := (shot.to - shot.from).normalized()
 	if shot.hit_something and shot.damage <= 0.0 and not shot.blocked and shot.victim == null:
-		var ray := PhysicsRayQueryParameters3D.create(shot.to - way * 0.15, shot.to + way * 0.15, Projectiles.WORLD_MASK)
-		var hit := here.get_world_3d().direct_space_state.intersect_ray(ray)
-		var kind := Surfaces.kind_at(hit.collider) if hit else Surfaces.Kind.CONCRETE
 		at(Sounds.on("hit", kind), shot.to, -7.0, 5.0)
 	var ear := camera.global_position
 	if muzzle.distance_to(ear) < 4.0 or shot.victim == here.player:

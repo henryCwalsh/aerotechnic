@@ -12,6 +12,10 @@ const GUST_TIME: float = 0.7
 const GUST_HEIGHT: float = 4.5
 const RING_TIME: float = 0.55
 const PUFFS: int = 9
+const DUST_TIME: float = 1.4
+const DUST_FAR: float = 45.0
+## By Surfaces.Kind.
+const DUSTS: Array[Color] = [Color(0.80, 0.78, 0.75), Color(0.60, 0.61, 0.63), Color(0.72, 0.58, 0.42), Color(0.60, 0.60, 0.62)]
 const MARK_TIME: float = 30.0
 const MOST_MARKS: int = 120
 
@@ -19,6 +23,7 @@ const MOST_MARKS: int = 120
 ## each bullet costs time in the middle of a fight.
 static var _tracer: Mesh = shape(BoxMesh.new(), preload("res://weapons/effects/tracer.gdshader"))
 static var _impact: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/impact.gdshader"))
+static var _dust: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/dust.gdshader"))
 static var _mark: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
 static var _fireball: Mesh = shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
 static var _gust: Mesh = shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
@@ -30,11 +35,12 @@ static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
 	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
 		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to)
-	WorldSounds.bullet(muzzle, shot)
+	var kind := _surface(parent, shot)
+	WorldSounds.bullet(muzzle, shot, kind)
 	if shot.damage > 0.0:
 		BloodEffects.spray(parent, shot.to, shot.to - shot.from, shot.damage, shot.headshot)
 	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS):
-		_show_impact(parent, muzzle, shot)
+		_show_impact(parent, muzzle, shot, kind)
 
 
 ## A ball of fire that grows to radius, so you can see how far it reached.
@@ -122,7 +128,7 @@ static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
 	fade.tween_callback(tracer.queue_free)
 
 
-static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
+static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult, kind: Surfaces.Kind) -> void:
 	var out := shot.normal if shot.normal.length() > 0.5 else (muzzle - shot.to).normalized()
 	var spark := Color(1.0, 0.80, 0.45)
 	var dust := Color(0.62, 0.62, 0.64)
@@ -142,6 +148,12 @@ static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> v
 		size = 1.1
 	else:
 		_leave_mark(parent, shot.to, out)
+		dust = DUSTS[kind]
+		if kind == Surfaces.Kind.METAL:
+			size = 0.95  # Longer sparks.
+		elif kind == Surfaces.Kind.WOOD:
+			spark = Color(0.78, 0.58, 0.36)  # Splinters.
+		_leave_dust(parent, shot.to + out * 0.12, dust)
 	var impact := add(parent, _impact)
 	impact.global_position = shot.to + out * 0.06
 	impact.scale = Vector3.ONE * size * clampf(away, 0.25, 1.0)  # Up close it would hide the wall.
@@ -152,6 +164,30 @@ static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> v
 	var tween := impact.create_tween()
 	tween.tween_method(_set_value.bind(impact, &"age"), 0.0, 1.0, IMPACT_TIME)
 	tween.tween_callback(impact.queue_free)
+
+
+## The surface a bullet hit. Concrete if it hit no part of the map.
+static func _surface(parent: Node3D, shot: ShotResult) -> Surfaces.Kind:
+	if not shot.hit_something or shot.damage > 0.0 or shot.blocked or not parent.is_inside_tree():
+		return Surfaces.Kind.CONCRETE
+	var way := (shot.to - shot.from).normalized() * 0.15
+	var hit := parent.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(shot.to - way, shot.to + way, Projectiles.WORLD_MASK))
+	return Surfaces.kind_at(hit.collider) if hit else Surfaces.Kind.CONCRETE
+
+
+static func _leave_dust(parent: Node3D, at: Vector3, color: Color) -> void:
+	var camera := parent.get_viewport().get_camera_3d()
+	if camera == null or camera.global_position.distance_to(at) > DUST_FAR:
+		return
+	var dust := add(parent, _dust)
+	dust.global_position = at
+	dust.scale = Vector3.ONE * randf_range(0.5, 0.75)
+	dust.set_instance_shader_parameter(&"seed", randf() * 50.0)
+	dust.set_instance_shader_parameter(&"dust_color", color)
+	var tween := dust.create_tween()
+	tween.tween_method(_set_value.bind(dust, &"age"), 0.0, 1.0, DUST_TIME)
+	tween.tween_callback(dust.queue_free)
 
 
 static func _leave_mark(parent: Node3D, at: Vector3, out: Vector3) -> void:
