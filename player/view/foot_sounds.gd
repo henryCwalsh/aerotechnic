@@ -6,6 +6,7 @@ extends Node3D
 const STEP_LENGTH: float = 2.3
 const QUIET_BELOW: float = 4.5
 const LANDING_FROM: float = 4.0
+const HEAVY_FROM: float = 11.0
 
 var _walked: float = 0.0
 var _was_grounded: bool = true
@@ -36,6 +37,7 @@ func _physics_process(_delta: float) -> void:
 		_play(^"Fling", clampf(0.85 + move.velocity.y * 0.02, 0.85, 1.25), 0.0)
 	_was_flung = move.flung
 	if move.grounded and not _was_grounded and _fall > LANDING_FROM:
+		$Land.set(&"stream", Sounds.of(&"land_heavy" if _fall > HEAVY_FROM else &"land_light"))
 		_play(^"Land", 1.0, lerpf(-8.0, 2.0, clampf(inverse_lerp(LANDING_FROM, 16.0, _fall), 0.0, 1.0)))
 		_walked = 0.0
 	_was_grounded = move.grounded
@@ -44,7 +46,19 @@ func _physics_process(_delta: float) -> void:
 		_walked += speed * Ticks.DELTA
 		if _walked >= STEP_LENGTH:
 			_walked -= STEP_LENGTH
-			_play(^"Step", randf_range(0.9, 1.1), randf_range(-2.0, 0.0))
+			$Step.set(&"stream", Sounds.on("step", _under(move)))
+			_play(^"Step", randf_range(0.95, 1.05), randf_range(-2.0, 0.0))
+
+
+## What the feet, or the wall under them, are on.
+func _under(move: MoveData) -> Surfaces.Kind:
+	var way := Vector3.DOWN * 0.6
+	if move.state == MovementMotor.StateId.WALL_RUN:
+		way = -_player.abilities.data.wall_normal * 1.0
+	var from := _player.global_position + Vector3.UP * 0.3
+	var hit := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, from + way, MovementMotor.WORLD_MASK))
+	return Surfaces.kind_at(hit.collider) if hit else Surfaces.Kind.CONCRETE
 
 
 ## The player is an AudioStreamPlayer for you and a 3D one for others.

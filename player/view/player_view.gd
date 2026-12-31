@@ -38,6 +38,7 @@ func _ready() -> void:
 	top_level = true
 	_camera.fov = base_view()
 	_wide = _camera.fov
+	Sounds.sort(self)
 	await _player.ready
 	if not is_remote:
 		_feel_what_happens()

@@ -30,6 +30,7 @@ static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
 	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
 		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to)
+	WorldSounds.bullet(muzzle, shot)
 	if shot.damage > 0.0:
 		BloodEffects.spray(parent, shot.to, shot.to - shot.from, shot.damage, shot.headshot)
 	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS):
