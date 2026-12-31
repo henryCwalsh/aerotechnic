@@ -18,7 +18,7 @@ func _heads() -> void:
 		await _range(10.0)
 		_step(NONE, FIRE, -atan(setup[2] / 10.0), atan((setup[1] - 1.65) / 10.0))
 		_check("a shot at %s" % setup[0], _shots[0].headshot == setup[3]
-				and absf(_shots[0].damage - (22.5 if setup[3] else 18.0)) < 0.1, "%.1f damage" % _shots[0].damage)
+				and absf(_shots[0].damage - (1.0 if setup[3] else 0.5)) < 0.1, "%.1f damage" % _shots[0].damage)
 	await _range(10.0)
 	var ticks := 0
 	while _dummy().health.is_alive() and ticks < 200:
@@ -50,22 +50,22 @@ func _rifle() -> void:
 	_check("full magazine does not reload", _player.weapons.data.reload_ticks == 0, _player.weapons.data.reload_ticks)
 
 	# Damage, kills and distance. Aim pulls against recoil like a good player would.
-	for setup: Array in [[10.0, 18.0], [24.0, 18.0], [38.5, 13.5], [60.0, 9.0]]:
+	for setup: Array in [[10.0, 0.5], [24.0, 0.5], [38.5, 0.5], [60.0, 0.5]]:
 		await _range(setup[0])
 		_step(NONE, FIRE, 0.0, atan(-0.5 / float(setup[0])))
-		_check("damage at %.0f m" % setup[0], absf(_shots[0].damage - float(setup[1])) < 0.4, _shots[0].damage)
+		_check("damage at %.0f m" % setup[0], absf(_shots[0].damage - float(setup[1])) < 0.01, _shots[0].damage)
 	await _range(10.0)
 	ticks = 0
 	while _dummy().health.is_alive() and ticks < 200:
 		_step(NONE, FIRE, -_player.weapons.data.recoil.x, _steady_pitch())
 		ticks += 1
-	_check("6 hits kill, in about half a second", _shots.size() == 6 and _shots[5].killed and ticks == 31,
+	_check("10 hits kill, in under a second", _shots.size() == 10 and _shots[9].killed and ticks == 55,
 			"%d shots, %.2f s" % [_shots.size(), ticks / 60.0])
 
 	await _range(10.0, [_box(Vector3(0, 0, -5), Vector3(4, 4, 0.5))])
 	_step(NONE, FIRE)
 	_check("walls stop bullets", _shots[0].hit_something and _shots[0].damage == 0.0
-			and _dummy().health.current == 100.0, _shots[0].to)
+			and _dummy().health.current == 5.0, _shots[0].to)
 
 	# Recoil climbs, then settles. Spread depends on what you are doing.
 	await _range(10.0)
@@ -135,11 +135,11 @@ func _rifle() -> void:
 	await _range(10.0)
 	_steps(30, FORWARD, FIRE)
 	_player.health.died.connect(_player.respawn, CONNECT_DEFERRED)
-	_player.health.apply_damage(60.0)
+	_player.health.apply_damage(3.0)
 	var hurt := _player.health.current
-	_player.health.apply_damage(60.0)
+	_player.health.apply_damage(3.0)
 	await process_frame
-	_check("player dies at 0 and respawns full", hurt == 40.0 and _player.health.current == 100.0
+	_check("player dies at 0 and respawns full", hurt == 2.0 and _player.health.current == 5.0
 			and _player.global_position.is_equal_approx(Vector3(0, 0.02, 0)) and _player.weapons.data.ammo == 24,
 			_player.global_position)
 
@@ -147,18 +147,18 @@ func _rifle() -> void:
 func _dummies() -> void:
 	await _range(8.0)
 	var dummy := _dummy()
-	dummy.health.apply_damage(50.0)
+	dummy.health.apply_damage(2.5)
 	for i: int in 181:
 		dummy.simulate_tick()
-	_check("dummy heals after 3 s", dummy.health.current == 100.0, dummy.health.current)
-	dummy.health.apply_damage(500.0)
+	_check("dummy heals after 3 s", dummy.health.current == 5.0, dummy.health.current)
+	dummy.health.apply_damage(25.0)
 	await physics_frame
 	await physics_frame
 	_step(NONE, FIRE)
 	_check("dead dummy cannot be hit", not dummy.visible and _shots[-1].damage == 0.0, dummy.visible)
 	for i: int in 90:
 		dummy.simulate_tick()
-	_check("dummy respawns after 1.5 s", dummy.visible and dummy.health.current == 100.0, dummy.health.current)
+	_check("dummy respawns after 1.5 s", dummy.visible and dummy.health.current == 5.0, dummy.health.current)
 
 	dummy.strafes = true
 	var low := 99.0
@@ -201,7 +201,7 @@ func _dummies() -> void:
 			_step(NONE, FIRE, atan2(-look.x, -look.z) - recoil.x,
 					atan2(look.y, Vector2(look.x, look.z).length()) - recoil.y)
 			ticks += 1
-		_check("perfect tracking kills the strafer at %.0f m" % distance, ticks < 80,
+		_check("perfect tracking kills the strafer at %.0f m" % distance, ticks < 110,
 				"%d shots, %.2f s" % [_shots.size(), ticks / 60.0])
 
 	await _load_map("res://world/arena.tscn", Vector3(16.5, 0.02, 30))
@@ -210,7 +210,7 @@ func _dummies() -> void:
 	_player.weapons.fired.connect(func(shot: ShotResult) -> void: _shots.append(shot))
 	_shots.clear()
 	_step(NONE, FIRE)
-	_check("stationary dummy can be shot from the lane entrance", _shots[0].damage >= 18.0, _shots[0].damage)
+	_check("stationary dummy can be shot from the lane entrance", _shots[0].damage >= 0.5, _shots[0].damage)
 
 
 # --- Helpers ---

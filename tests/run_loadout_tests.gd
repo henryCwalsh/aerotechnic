@@ -37,7 +37,7 @@ func _height(aim: float, distance: float) -> float:
 
 
 func _slug() -> void:
-	for case: Array in [[5.0, 1.0, 65.0], [40.0, 1.0, 65.0], [90.0, 1.0, 65.0], [5.0, 1.62, 100.0], [40.0, 1.62, 100.0]]:
+	for case: Array in [[5.0, 1.0, 2.5], [40.0, 1.0, 2.5], [90.0, 1.0, 2.5], [5.0, 1.62, 5.0], [40.0, 1.62, 5.0]]:
 		await _range(case[0])
 		_play(JUNKRAT, [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SNIPER])
 		var volleys: Array = []
@@ -45,8 +45,8 @@ func _slug() -> void:
 		_data().push_used = true
 		_steps(12, NONE, AIM)
 		_step(NONE, AIM | FIRE, 0.0, _height(case[1], case[0]))
-		_check("scoped at %d m, aimed %.2f m high -> %d damage" % case, volleys.size() == 1 and volleys[0].size() == 1
-				and absf(100.0 - _dummy().health.current - float(case[2])) < 0.001 and _data().ammo == 5, 100.0 - _dummy().health.current)
+		_check("scoped at %d m, aimed %.2f m high -> %.1f ticks" % case, volleys.size() == 1 and volleys[0].size() == 1
+				and absf(5.0 - _dummy().health.current - float(case[2])) < 0.001 and _data().ammo == 5, 5.0 - _dummy().health.current)
 	_check("a head shot kills", not _dummy().health.is_alive(), _dummy().health.current)
 	_steps(60, NONE)
 	var pellets := [0]
@@ -69,13 +69,13 @@ func _iron() -> void:
 	for aim: int in [0, AIM]:
 		var total := 0.0
 		for i: int in 6:
-			_dummy().health.reset(100.0)
+			_dummy().health.reset(5.0)
 			_data().ammo = 6
 			_steps(70 + i, NONE, aim)
 			_step(NONE, FIRE | aim, 0.0, _height(1.0, 8.0))
-			total += 100.0 - _dummy().health.current
+			total += 5.0 - _dummy().health.current
 		totals.append(total / 6.0)
-	_check("aiming puts more pellets in the middle", totals[1] > totals[0] * 1.2, "%.0f from the hip, %.0f aimed" % totals)
+	_check("aiming puts more pellets in the middle", totals[1] > totals[0] * 1.2, "%.1f from the hip, %.1f aimed" % totals)
 	_check("still a shotgun when aiming", _data().aim == 1.0 and volleys[-1].size() == 14, volleys[-1].size())
 	var view: PlayerView = _player.get_node(^"PlayerView")
 	for i: int in 3:
@@ -113,7 +113,7 @@ func _classes() -> void:
 	_play(FALCON, [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.GUN])
 	_step(NONE, GRAPPLE)
 	_steps(20, NONE)
-	_check("anyone can stab with the katana", _dummy().health.current < 100.0 and _player.abilities.data.harpoon == AbilityData.Harpoon.STOWED, _dummy().health.current)
+	_check("anyone can stab with the katana", _dummy().health.current < 5.0 and _player.abilities.data.harpoon == AbilityData.Harpoon.STOWED, _dummy().health.current)
 	_step(NONE, SWAP)
 	_steps(25, NONE)
 	_check("swap goes to the other weapon", _data().kit == WeaponHolder.Kit.GUN, _player.weapons.kit_name())
@@ -222,43 +222,67 @@ func _numbers() -> void:
 	HealthComponent.take_hits()
 	_step(NONE, FIRE, 0.0, _height(1.0, 8.0))
 	var hits: Array = HealthComponent.take_hits()
-	_check("a body shot is one white number", hits.size() == 1 and hits[0][2] == 18 and not hits[0][3], hits)
+	_check("a body shot is one white number", hits.size() == 1 and hits[0][2] == 0.5 and not hits[0][3], hits)
 	_steps(40, NONE)
 	_step(NONE, FIRE, 0.0, _height(1.62, 8.0))
 	hits = HealthComponent.take_hits()
-	_check("a head shot is a gold one", hits.size() == 1 and hits[0][2] == 23 and hits[0][3], hits)
+	_check("a head shot is a gold one", hits.size() == 1 and hits[0][2] == 1.0 and hits[0][3], hits)
 	_play(RIFLE, [WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.GUN])
-	_dummy().health.reset(100.0)
+	_dummy().health.reset(5.0)
 	_step(NONE, FIRE, 0.0, _height(1.0, 8.0))
 	hits = HealthComponent.take_hits()
-	_check("all pellets add up to one number", hits.size() == 1 and absf(hits[0][2] - (100.0 - _dummy().health.current)) < 0.6, hits)
+	_check("all pellets add up to one number", hits.size() == 1 and absf(hits[0][2] - (5.0 - _dummy().health.current)) < 0.01, hits)
 	_step(NONE, FIRE, 0.0, 1.2)
-	_player.health.apply_damage(10.0)
+	_player.health.apply_damage(0.5)
 	_check("nothing for a miss, or for being hurt", HealthComponent.take_hits().is_empty(), "")
 
 
 func _health() -> void:
+	await _range(8.0)
+	var body := _dummy().health
+	var left := []
+	for amount: float in [0.01, 0.6, 0.8]:
+		body.apply_damage(amount)
+		left.append(body.current)
+	_check("every hit takes whole or half ticks", left == [4.5, 4.0, 3.0], left)
+	# Pellets count together, and the one that ends it is marked.
+	var pellets: Array[ShotResult] = []
+	HealthComponent.start_volley()
+	for i: int in 14:
+		var pellet := ShotResult.new()
+		pellet.victim = _dummy()
+		pellet.damage = body.apply_damage(4.0 / 14.0)
+		pellets.append(pellet)
+	_check("pellets wait for each other", body.current == 3.0, body.current)
+	HealthComponent.end_volley(pellets)
+	_check("and then kill once", body.current == 0.0 and pellets[-1].killed and not pellets[0].killed, body.current)
+	HealthComponent.take_deaths()
+	HealthComponent.take_hits()
+	_check("shown as people write it", [0.5, 1.0, 2.5, 0.0].map(DamageStyle.in_words) == ["½", "1", "2½", "0"], "")
+	var old := ConfigFile.new()
+	old.set_value("build", "avatar/pound_damage", 40.0)
+	_check("builds from before keep their ground pound", AvatarBuild.load_from(old, "build").numbers[&"avatar/pound_damage"] == 2.0, "")
 	_clear()
 	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
 	root.add_child(_world)
 	_player = _world.get_node(^"TestRig/Player")
 	var bar: HealthBar = _world.get_node(^"TestRig/HudLayer/HealthBar")
 	await process_frame
-	_player.health.apply_damage(60.0)
+	_player.health.apply_damage(3.0)
 	bar._process(0.03)
 	var early := bar._shown
 	for i: int in 60:
 		bar._process(0.03)
-	_check("drains smoothly", early > 0.5 and early < 1.0 and absf(bar._shown - 0.4) < 0.01, "%.2f, then %.2f" % [early, bar._shown])
-	_check("white above 25", bar._redness < 0.01, bar._redness)
-	_player.health.apply_damage(20.0)
+	_check("drains smoothly", early > 2.0 and early < 5.0 and absf(bar._shown - 2.0) < 0.01, "%.2f, then %.2f" % [early, bar._shown])
+	_check("white with 2 ticks", bar._redness < 0.01, bar._redness)
+	_player.health.apply_damage(1.0)
 	for i: int in 60:
 		bar._process(0.03)
-	_check("soft red below", bar._redness > 0.95, bar._redness)
+	_check("soft red with 1", bar._redness > 0.95, bar._redness)
 	_player.respawn()
 	for i: int in 60:
 		bar._process(0.03)
-	_check("full and white again", bar._shown > 0.99 and bar._redness < 0.05, bar._shown)
+	_check("full and white again", bar._shown > 4.99 and bar._redness < 0.05, bar._shown)
 
 
 func _settings() -> void:
@@ -297,20 +321,20 @@ func _settings() -> void:
 
 
 func _siphon() -> void:
-	for case: Array in [[20.0, 75.0], [74.0, 75.0], [75.0, 75.0], [90.0, 90.0], [100.0, 100.0]]:
+	for case: Array in [[1.0, 4.0], [3.5, 4.0], [4.0, 4.0], [4.5, 4.5], [5.0, 5.0]]:
 		await _range(8.0)
 		_play(RIFLE)
-		_dummy().health.reset(100.0)
+		_dummy().health.reset(5.0)
 		_player.health.current = case[0]
 		_step(NONE, FIRE, 0.0, _height(1.0, 8.0))
 		var after_hit := _player.health.current
 		_steps(40, NONE)
-		_dummy().health.current = 1.0
+		_dummy().health.current = 0.05
 		_step(NONE, FIRE, 0.0, _height(1.0, 8.0))
-		_check("a kill at %d health leaves %d, a hit changes nothing" % case, after_hit == case[0]
+		_check("a kill at %.1f ticks leaves %.1f, a hit changes nothing" % case, after_hit == case[0]
 				and not _dummy().health.is_alive() and _player.health.current == case[1], [after_hit, _player.health.current])
-	_player.health.current = 20.0
-	_player.health.apply_damage(1000.0)
+	_player.health.current = 1.0
+	_player.health.apply_damage(50.0)
 	_check("dying gives nothing", _player.health.current == 0.0, _player.health.current)
 
 
@@ -320,19 +344,19 @@ func _tally() -> void:
 	var numbers: Variant = load("res://ui/damage_numbers.gd").new()
 	numbers.player = _player
 	var shown := func() -> Array: return numbers._numbers.map(func(one: Variant) -> Array: return [one.amount, one.headshot])
-	numbers.show_damage(18, false, Vector3.ZERO, 7)
+	numbers.show_damage(0.5, false, Vector3.ZERO, 7)
 	numbers._process(0.4)
-	numbers.show_damage(23, true, Vector3.ONE, 7)
+	numbers.show_damage(1.0, true, Vector3.ONE, 7)
 	numbers._process(0.4)
-	numbers.show_damage(18, false, Vector3.ONE, 7)
-	_check("quick hits add up", shown.call() == [[59, false]], shown.call())
-	numbers.show_damage(18, false, Vector3.ONE, 8)
-	_check("each enemy has a number", shown.call() == [[59, false], [18, false]], shown.call())
+	numbers.show_damage(0.5, false, Vector3.ONE, 7)
+	_check("quick hits add up", shown.call() == [[2.0, false]], shown.call())
+	numbers.show_damage(0.5, false, Vector3.ONE, 8)
+	_check("each enemy has a number", shown.call() == [[2.0, false], [0.5, false]], shown.call())
 	numbers._process(0.55)
-	numbers.show_damage(23, true, Vector3.ONE, 7)
-	_check("a new one after half a second", shown.call() == [[59, false], [18, false], [23, true]], shown.call())
+	numbers.show_damage(1.0, true, Vector3.ONE, 7)
+	_check("a new one after half a second", shown.call() == [[2.0, false], [0.5, false], [1.0, true]], shown.call())
 	numbers._process(0.5)
-	_check("old ones go", shown.call() == [[23, true]], shown.call())
+	_check("old ones go", shown.call() == [[1.0, true]], shown.call())
 	numbers.free()
 
 
@@ -381,12 +405,12 @@ func _visuals() -> void:
 	var numbers: Variant = load("res://ui/damage_numbers.gd").new()
 	numbers.player = _player
 	GameSettings.slide(GameSettings.DAMAGE_WINDOW, 2.0)
-	numbers.show_damage(18, false, Vector3.ZERO, 7)
+	numbers.show_damage(0.5, false, Vector3.ZERO, 7)
 	numbers._process(1.9)
-	numbers.show_damage(18, false, Vector3.ZERO, 7)
-	_check("adds up for as long as picked", numbers._numbers.size() == 1 and numbers._numbers[0].amount == 36, numbers._numbers.size())
+	numbers.show_damage(0.5, false, Vector3.ZERO, 7)
+	_check("adds up for as long as picked", numbers._numbers.size() == 1 and numbers._numbers[0].amount == 1.0, numbers._numbers.size())
 	GameSettings.turn(GameSettings.DAMAGE_ADDS, false)
-	numbers.show_damage(18, false, Vector3.ZERO, 7)
+	numbers.show_damage(0.5, false, Vector3.ZERO, 7)
 	_check("or every hit alone", numbers._numbers.size() == 2, numbers._numbers.size())
 	numbers.free()
 	GameSettings._config = null
@@ -396,21 +420,21 @@ func _feed() -> void:
 	await _range(8.0)
 	HealthComponent.take_deaths()
 	_play(RIFLE)
-	_dummy().health.current = 1.0
+	_dummy().health.current = 0.05
 	_step(NONE, FIRE, 0.0, _height(1.62, 8.0))
 	var deaths := HealthComponent.take_deaths()
 	_check("a death is noted once, with the head", deaths.size() == 1 and deaths[0][1] == _dummy().health and _dummy().health.killed_by_head, deaths.size())
 	HealthComponent.acting = _player.health
-	_dummy().health.reset(100.0)
-	_dummy().health.apply_damage(200.0)
+	_dummy().health.reset(5.0)
+	_dummy().health.apply_damage(10.0)
 	_check("with the weapon in hand", _dummy().health.killed_with == &"gun" and not _dummy().health.killed_by_head, _dummy().health.killed_with)
 	HealthComponent.cause = &"satchel"
-	_dummy().health.reset(100.0)
-	_dummy().health.apply_damage(200.0)
+	_dummy().health.reset(5.0)
+	_dummy().health.apply_damage(10.0)
 	HealthComponent.cause = &""
 	_check("or what really did it", _dummy().health.killed_with == &"satchel", _dummy().health.killed_with)
 	HealthComponent.acting = null
-	_player.health.apply_damage(1000.0)
+	_player.health.apply_damage(50.0)
 	_check("a fall has no weapon", _player.health.killed_with == &"", _player.health.killed_with)
 	HealthComponent.take_deaths()
 	var feed: Variant = load("res://ui/kill_feed.gd").new()
@@ -433,7 +457,7 @@ func _camera() -> void:
 	var camera: Node = _world.get_node(^"TestRig/KillCamera")
 	var target: TargetDummy = get_nodes_in_group(&"dummies").filter(func(one: Node) -> bool: return one is TargetDummy)[0]
 	# Setting, health of the target, whether it is aimed at, and whether it plays.
-	for case: Array in [[0, 5.0, true, false], [1, 100.0, true, false], [1, 5.0, true, true], [2, 100.0, true, true], [2, 5.0, true, true], [2, 100.0, false, true], [3, 5.0, true, false]]:
+	for case: Array in [[0, 0.25, true, false], [1, 5.0, true, false], [1, 0.25, true, true], [2, 5.0, true, true], [2, 0.25, true, true], [2, 5.0, false, true], [3, 5.0, true, false]]:
 		GameSettings.choose(GameSettings.BULLET_CAMERA, case[0])
 		target._respawn()
 		target.health.current = case[1]
@@ -446,7 +470,7 @@ func _camera() -> void:
 		_step(NONE, FIRE, 0.0, _player.input.pitch)
 		for i: int in 6:
 			await process_frame
-		var title := "setting %d, health %d, %s" % [case[0], case[1], "aimed at" if case[2] else "past them"]
+		var title := "setting %d, health %.2f, %s" % [case[0], case[1], "aimed at" if case[2] else "past them"]
 		_check("%s: %s" % [title, "plays" if case[3] else "nothing"], camera.is_playing() == case[3], [camera.is_playing(), target.health.current])
 		var waited := 0
 		while camera.is_playing() and waited < 2000:
@@ -458,7 +482,7 @@ func _camera() -> void:
 	GameSettings.choose(GameSettings.BULLET_CAMERA, 0)
 
 
-## The third weapon: always there, 50 health for each hit, and two looks.
+## The third weapon: always there, 2.5 ticks of health for each hit, and two looks.
 func _pen() -> void:
 	const TAKE: int = InputCommand.Action.TAKE_PEN
 	await _range(4.0)
@@ -469,23 +493,23 @@ func _pen() -> void:
 	_step(NONE, InputCommand.Action.LAST_KIT)
 	_steps(25, NONE)
 	_check("the wheel gets to it", _data().kit == WeaponHolder.Kit.PEN, weapons.kit_name())
-	_player.health.current = 20.0
+	_player.health.current = 1.0
 	_step(NONE, FIRE)
 	_steps(tuning.works_at() - 2, NONE)
-	_check("nothing before the end of the hit", _player.health.current == 20.0 and _data().pen_tick > 0, [_player.health.current, _data().pen_tick])
+	_check("nothing before the end of the hit", _player.health.current == 1.0 and _data().pen_tick > 0, [_player.health.current, _data().pen_tick])
 	_step(NONE)
-	_check("then 50 health", _player.health.current == 70.0 and _data().pen_cooldown_ticks > 0, _player.health.current)
+	_check("then half of all health", _player.health.current == 3.5 and _data().pen_cooldown_ticks > 0, _player.health.current)
 	_steps(Ticks.from_seconds(tuning.cooldown) - 5, NONE, FIRE)
-	_check("not again before it has recharged", _player.health.current == 70.0, _player.health.current)
+	_check("not again before it has recharged", _player.health.current == 3.5, _player.health.current)
 	_steps(tuning.works_at() + 10, NONE, FIRE)
-	_check("never above full health", _player.health.current == 100.0, _player.health.current)
+	_check("never above full health", _player.health.current == 5.0, _player.health.current)
 	_steps(Ticks.from_seconds(tuning.cooldown + 1.0), NONE)
-	_player.health.current = 20.0
+	_player.health.current = 1.0
 	_step(NONE, FIRE)
 	_steps(30, NONE)
 	_step(NONE, SWAP)
 	_steps(90, NONE)
-	_check("putting it away early gives nothing and costs nothing", _player.health.current == 20.0 and _data().pen_cooldown_ticks == 0 and _data().kit == WeaponHolder.Kit.GUN,
+	_check("putting it away early gives nothing and costs nothing", _player.health.current == 1.0 and _data().pen_cooldown_ticks == 0 and _data().kit == WeaponHolder.Kit.GUN,
 			[_player.health.current, _data().pen_cooldown_ticks, weapons.kit_name()])
 	_step(NONE, TAKE)
 	_steps(25, NONE)
@@ -493,7 +517,7 @@ func _pen() -> void:
 	_steps(10, NONE)
 	_check("a right click twirls it", _data().flip_tick > 5 and _data().pen_tick == 0, _data().flip_tick)
 	_steps(Ticks.from_seconds(tuning.flip_time), NONE)
-	_check("and it hurts nobody", _data().flip_tick == 0 and _dummy().health.current == 100.0, _dummy().health.current)
+	_check("and it hurts nobody", _data().flip_tick == 0 and _dummy().health.current == 5.0, _dummy().health.current)
 
 	# What is drawn.
 	var view: Node3D = _player.get_node(^"PlayerView/Camera3D/WeaponView/Pen")

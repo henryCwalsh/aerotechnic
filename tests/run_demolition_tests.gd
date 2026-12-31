@@ -107,7 +107,7 @@ func _satchel() -> void:
 			_steps(50, NONE)
 		_step(NONE, SATCHEL)
 		var health := _dummy().health.current
-		_check("blast behind a wall does nothing" if wall else "a satchel on an enemy hurts it", (health < 100.0) != wall, health)
+		_check("blast behind a wall does nothing" if wall else "a satchel on an enemy hurts it", (health < 5.0) != wall, health)
 
 
 func _reach() -> void:
@@ -247,14 +247,15 @@ func _speed_cap() -> void:
 
 
 func _shotgun() -> void:
-	for case: Array in [[3.0, 70.0, 99.7], [12.0, 10.0, 60.0], [25.0, 0.0, 10.0]]:
+	for case: Array in [[3.0, 3.5, 4.5], [12.0, 0.5, 3.0], [25.0, 0.0, 0.5]]:
 		await _range(case[0])
 		_use(CLASS)
 		var volleys: Array = []
 		_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void: volleys.append(shots))
 		_step(NONE, FIRE, 0.0, -0.1 if case[0] < 5.0 else -0.04)
-		var dealt := 100.0 - _dummy().health.current
-		_check("%d m: damage" % case[0], volleys.size() == 1 and (volleys[0] as Array).size() == 14 and dealt >= case[1] and dealt <= case[2], dealt)
+		var dealt := 5.0 - _dummy().health.current
+		_check("%d m: damage" % case[0], volleys.size() == 1 and (volleys[0] as Array).size() == 14 and dealt >= case[1] and dealt <= case[2]
+				and is_zero_approx(fposmod(dealt, 0.5)), dealt)
 	# [distance, height aimed at, kills every time]. The pattern fits in the head up to about 1.5 m.
 	for case: Array in [[1.0, 1.62, true], [1.4, 1.62, true], [1.4, 1.2, false], [2.5, 1.62, false], [4.0, 1.62, false]]:
 		var kills := 0

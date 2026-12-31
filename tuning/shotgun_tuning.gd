@@ -1,7 +1,8 @@
 class_name ShotgunTuning
 extends RifleTuning
 ## Shotgun values. Edit shotgun.tres in the inspector, not this file.
-## Damage values are per pellet. The spread group is not used: the pattern below
+## Damage values are per pellet, in ticks of health. The pellets that hit someone
+## are added up and rounded to half ticks together. The spread group is not used: the pattern below
 ## is the same size however you move.
 
 @export_group("Pellets")
@@ -27,13 +28,18 @@ extends RifleTuning
 @export var push_down_lift: float = 14.6
 
 
+## Everything one blast can do up close, for the loadout screen.
+var full_blast: float:
+	get: return HealthComponent.in_steps(damage * pellets)
+
+
 func _init() -> void:
-	damage = 6.0
+	damage = 4.0 / 14.0  # 4 ticks if all 14 hit.
 	falloff_start = 7.0
 	falloff_end = 22.0
-	damage_at_falloff_end = 1.5
+	damage_at_falloff_end = 1.0 / 14.0  # 1 tick if all 14 hit.
 	max_range = 60.0
-	headshot_multiplier = 1.2  # Kills with one blast if all 14 pellets hit the head within falloff_start.
+	headshot_multiplier = 1.25  # Kills with one blast if all 14 pellets hit the head within falloff_start.
 	shots_per_second = 1.25
 	magazine_size = 6
 	reload_time = 2.0

@@ -2,7 +2,7 @@ class_name DummyTuning
 extends Resource
 ## Shared by all target dummies.
 
-@export var max_health: float = 100.0
+@export var max_health: float = 5.0
 @export var respawn_time: float = 1.5
 ## Heals fully after this long without a hit, so every test starts fresh.
 @export var heal_delay: float = 3.0

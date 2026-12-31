@@ -198,7 +198,7 @@ func _aim() -> void:
 				if i % 5 == 0:
 					await physics_frame
 				shooter.simulate_tick()
-				_player.health.current = 100.0
+				_player.health.current = 5.0
 				if shooter._ammo < last_ammo:
 					shots += 1
 				last_ammo = shooter._ammo
@@ -253,12 +253,12 @@ func _escape() -> void:
 			_drive(chaser, FORWARD if gap > 1.5 else NONE, buttons, atan2(-to_gunner.x, -to_gunner.z))
 			var look := chaser.global_position + Vector3.UP - gunner.motor.eye_position()
 			var recoil := gunner.weapons.data.recoil
-			var escape := FIRE | (BLINK if gap < 3.0 and gunner.health.current < 100.0 else 0)
+			var escape := FIRE | (BLINK if gap < 3.0 and gunner.health.current < 5.0 else 0)
 			_drive(gunner, Vector2(0, -1), escape, atan2(-look.x, -look.z) - recoil.x,
 					atan2(look.y, Vector2(look.x, look.z).length()) - recoil.y)
 			ticks += 1
 		var winner := "sword" if not gunner.health.is_alive() else "gun"
-		_check("%.0f m chase with full kits ends" % distance, ticks < 480, "%s wins in %.2f s, gunner %d hp, sword %d hp" % [
+		_check("%.0f m chase with full kits ends" % distance, ticks < 480, "%s wins in %.2f s, gunner %.1f ticks, sword %.1f ticks" % [
 				winner, ticks / 60.0, gunner.health.current, chaser.health.current])
 
 

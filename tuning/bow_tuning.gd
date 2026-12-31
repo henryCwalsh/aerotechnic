@@ -14,9 +14,10 @@ extends Resource
 @export_range(0.0, 1.0) var draw_speed_multiplier: float = 0.75
 
 @export_group("Arrow")
-@export var damage_weak: float = 20.0
+## Ticks of health, of which everyone has 5.
+@export var damage_weak: float = 1.0
 ## Two full-power arrows kill.
-@export var damage_full: float = 60.0
+@export var damage_full: float = 3.0
 @export var speed_weak: float = 30.0
 @export var speed_full: float = 80.0
 @export var gravity: float = 10.0

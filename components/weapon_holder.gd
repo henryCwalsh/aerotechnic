@@ -26,7 +26,7 @@ signal grenade_bounced(at: Vector3)
 ## Only in a joined game: the host says your shot or projectile hurt someone.
 signal hit_confirmed(killed: bool, headshot: bool)
 ## All the harm one attack did to one enemy, wherever it was worked out.
-signal damage_dealt(amount: int, headshot: bool, place: Vector3, victim: int)
+signal damage_dealt(amount: float, headshot: bool, place: Vector3, victim: int)
 
 ## The number is sent over the network, so add new ones at the end.
 enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, SNIPER_SHOTGUN, PEN }

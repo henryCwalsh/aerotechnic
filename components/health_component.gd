@@ -2,12 +2,17 @@ class_name HealthComponent
 extends Node
 ## Health for anything that can be shot. Must be a direct child named "Health"
 ## of the physics body, so attacks can find it.
+## Counted in ticks, the pieces of the health bar. Every hit takes whole or half
+## ticks, however the damage was worked out.
 
 signal damaged(amount: float)
 signal died
 
-var maximum: float = 100.0
-var current: float = 100.0
+## The smallest step.
+const STEP: float = 0.5
+
+var maximum: float = 5.0
+var current: float = 5.0
 ## Set for players, whose sword can block bullets. Null for dummies.
 var guard: WeaponHolder
 ## False when another computer decides what hurts, as in a joined game.
@@ -39,6 +44,10 @@ static var _deaths: Array[Array] = []
 ## Harm done to others since take_hits(), as [attacker, victim, amount, headshot].
 static var _hits: Array[Array] = []
 const MOST_HITS: int = 128
+## What each body took from the shotgun blast that is being worked out, as
+## [amount, part of it to the head, returning, bullet]. See start_volley.
+static var _volley: Dictionary[HealthComponent, Array] = {}
+static var _in_volley: bool = false
 ## Where the damage numbers come from, above the feet.
 const NUMBER_HEIGHT: float = 1.5
 
@@ -86,10 +95,53 @@ func follow(value: float) -> void:
 		damaged.emit(lost)
 
 
-## Returns the damage actually dealt.
+## The nearest whole or half tick, but at least half a tick for any harm.
+static func in_steps(amount: float) -> float:
+	return maxf(STEP, snappedf(amount, STEP)) if amount > 0.0 else 0.0
+
+
+## Until end_volley, pellets are only added up. Each one is worth less than half
+## a tick, so they count together as one hit.
+static func start_volley() -> void:
+	_volley.clear()
+	_in_volley = true
+
+
+## Hurts everyone the pellets hit, and marks the last pellet that hit someone
+## who died of it.
+static func end_volley(shots: Array[ShotResult]) -> void:
+	_in_volley = false
+	for health: HealthComponent in _volley:
+		var sum: Array = _volley[health]
+		returning = sum[2]
+		bullet = sum[3]
+		health._take(in_steps(sum[0]), sum[1] >= sum[0] * 0.5)
+		if health.is_alive():
+			continue
+		for i: int in range(shots.size() - 1, -1, -1):
+			if shots[i].damage > 0.0 and shots[i].victim == health.get_parent():
+				shots[i].killed = true
+				break
+	returning = null
+	bullet = []
+	_volley.clear()
+
+
+## Returns the damage actually dealt, in ticks.
 func apply_damage(amount: float, headshot: bool = false) -> float:
 	if not authority or not is_alive() or amount <= 0.0 or is_spared():
 		return 0.0
+	if _in_volley:
+		var sum: Array = _volley.get_or_add(self, [0.0, 0.0, null, []])
+		sum[0] += amount
+		sum[1] += amount if headshot else 0.0
+		sum[2] = returning
+		sum[3] = bullet
+		return amount
+	return _take(in_steps(amount), headshot)
+
+
+func _take(amount: float, headshot: bool) -> float:
 	var dealt := minf(amount, current)
 	current -= dealt
 	_remember(minf(amount, maximum), headshot)
@@ -155,5 +207,5 @@ static func take_hits() -> Array[Array]:
 	for pair: Array in sums:
 		var sum: Array = sums[pair]
 		var place := (pair[1].get_parent() as Node3D).global_position + Vector3.UP * NUMBER_HEIGHT
-		found.append([pair[0], pair[1], maxi(1, roundi(sum[0])), sum[1] >= sum[0] * 0.5, place])
+		found.append([pair[0], pair[1], sum[0], sum[1] >= sum[0] * 0.5, place])
 	return found

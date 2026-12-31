@@ -1,7 +1,8 @@
 class_name SniperTuning
 extends RifleTuning
 ## Sniper rifle values. Edit sniper.tres in the inspector, not this file.
-## Every hit does the same damage, however far away and wherever it lands.
+## Every hit does the same damage, however far away. Two to the body or one to
+## the head kill.
 
 @export_group("Scope")
 ## Vertical field of view through the scope. 18 is about 5 times closer.
@@ -11,10 +12,10 @@ extends RifleTuning
 
 
 func _init() -> void:
-	damage = 100.0
-	damage_at_falloff_end = 100.0
+	damage = 3.0
+	damage_at_falloff_end = 3.0
 	max_range = 300.0
-	headshot_multiplier = 1.0  # 100 already takes all health.
+	headshot_multiplier = 5.0 / 3.0  # All 5 ticks.
 	shots_per_second = 0.9  # The time to work the bolt.
 	magazine_size = 5
 	reload_time = 2.6

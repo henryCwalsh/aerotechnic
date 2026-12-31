@@ -376,7 +376,7 @@ func _presets() -> void:
 	_become(AvatarPresets.make("Katana"))
 	_step(FORWARD, Act.DASH)
 	_hold(20, FORWARD)
-	_check("Katana: the dash cuts", _dummy().get_node(^"Health").current < 100.0, _dummy().get_node(^"Health").current)
+	_check("Katana: the dash cuts", _dummy().get_node(^"Health").current < 5.0, _dummy().get_node(^"Health").current)
 
 
 # --- Weapons ---
@@ -435,14 +435,14 @@ func _weapons() -> void:
 	_hold(25, NONE)
 	_step(NONE, Act.GRAPPLE)
 	_hold(20, NONE)
-	_check("the grapple key stabs up close", _count("grapple_fired") == 0 and _dummy().get_node(^"Health").current <= 50.0, _dummy().get_node(^"Health").current)
+	_check("the grapple key stabs up close", _count("grapple_fired") == 0 and _dummy().get_node(^"Health").current <= 2.5, _dummy().get_node(^"Health").current)
 	await _range(3.0)
 	_become(AvatarBuild.new())
 	_step(NONE, Act.TAKE_SWORD)
 	_hold(25, NONE)
 	_step(FORWARD, Act.DASH)
 	_hold(16, FORWARD)
-	_check("a dash with the katana cuts", _dummy().get_node(^"Health").current == 70.0, _dummy().get_node(^"Health").current)
+	_check("a dash with the katana cuts", _dummy().get_node(^"Health").current == 3.5, _dummy().get_node(^"Health").current)
 
 
 # --- Chains ---

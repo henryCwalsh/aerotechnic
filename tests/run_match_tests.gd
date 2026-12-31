@@ -80,7 +80,7 @@ func _stop() -> void:
 
 func _free() -> void:
 	await _host(Mode.FREE_FOR_ALL, 0, 2)
-	_check("no teams", _net.team_of(1) == 0 and _hit(1, 2, 10.0) == 10.0, _net.team_of(1))
+	_check("no teams", _net.team_of(1) == 0 and _hit(1, 2, 0.5) == 0.5, _net.team_of(1))
 	for i: int in 24:
 		_hit(2, 3)
 		await _wait(2)
@@ -146,8 +146,8 @@ func _teams() -> void:
 	_check("even teams", sides.count(1) == 2 and sides.count(2) == 2, sides)
 	var friend: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == _net.team_of(1))[0]
 	var enemy: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) != _net.team_of(1))[0]
-	_check("friends cannot be hurt", _hit(1, friend) == 0.0 and _who(friend).health.current == 100.0, _who(friend).health.current)
-	_check("you can still hurt yourself", _hit(1, 1, 5.0) == 5.0, "")
+	_check("friends cannot be hurt", _hit(1, friend) == 0.0 and _who(friend).health.current == 5.0, _who(friend).health.current)
+	_check("you can still hurt yourself", _hit(1, 1, 0.5) == 0.5, "")
 	# The sword does not even aim at friends.
 	var me := _who(1)
 	me.weapons.data.kit = WeaponHolder.Kit.SWORD
@@ -171,7 +171,7 @@ func _teams() -> void:
 	_net.match_._set_acting(1)
 	PoundState._blast(me.motor, 1.0)
 	_net.match_._set_acting(0)
-	_check("a ground pound spares friends", _who(friend).health.current == 100.0 and _who(enemy).health.current < 100.0 and hurt[0],
+	_check("a ground pound spares friends", _who(friend).health.current == 5.0 and _who(enemy).health.current < 5.0 and hurt[0],
 			[_who(friend).health.current, _who(enemy).health.current])
 	me.set_class(Classes.LOADOUTS[0])
 	await _wait(40)

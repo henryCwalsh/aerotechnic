@@ -92,7 +92,7 @@ const SLIDERS: Array[Array] = [
 	[&"avatar", &"pound_speed", "Ground pound", "Fall speed", 20.0, 80.0, 2.0, 42.0],
 	[&"avatar", &"pound_windup", "Ground pound", "Hang time", 0.0, 0.5, 0.05, 0.1],
 	[&"avatar", &"pound_radius", "Ground pound", "Blast size", 1.0, 8.0, 0.5, 5.0],
-	[&"avatar", &"pound_damage", "Ground pound", "Damage", 0.0, 60.0, 5.0, 45.0],
+	[&"avatar", &"pound_damage", "Ground pound", "Damage in ticks", 0.0, 3.0, 0.5, 2.0],
 	[&"avatar", &"pound_lift", "Ground pound", "Throws people up", 0.0, 16.0, 1.0, 8.0],
 	[&"avatar", &"pound_bounce", "Ground pound", "Bounce", 0.0, 1.5, 0.05, 0.6],
 	[&"avatar", &"pound_bounce_most", "Ground pound", "Highest bounce", 2.0, 25.0, 1.0, 9.0],
@@ -264,6 +264,9 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 			build.switches[line[0]] = saved
 	for line: Array in SLIDERS:
 		var saved: Variant = config.get_value(section, key_of(line), line[7])
+		if line[1] == &"pound_damage" and (saved is float or saved is int) and saved > line[5]:
+			# Builds from when health was out of 100.
+			saved = snappedf(saved / 20.0, line[6])
 		if saved is float or saved is int:
 			build.set_number(line, saved)
 	return build

@@ -5,7 +5,8 @@ extends Control
 
 const ROUND: float = 3.4
 ## When it hits, how much and whether it is the head. The last one kills.
-const HITS: Array[Array] = [[0.35, 18, false], [0.6, 18, false], [0.85, 23, true], [1.3, 18, false], [1.55, 23, true]]
+const HITS: Array[Array] = [[0.35, 0.5, false], [0.5, 0.5, false], [0.65, 0.5, false], [0.8, 0.5, false],
+		[0.95, 1.0, true], [1.4, 1.0, true], [1.55, 1.0, true]]
 ## How far the bullets can stray, in pixels, at rest and right after a shot.
 const SPREAD: Vector2 = Vector2(6, 12)
 const PELLET_SPREAD: float = 46.0

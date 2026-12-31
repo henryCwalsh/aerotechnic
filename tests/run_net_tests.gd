@@ -276,7 +276,7 @@ func _guns() -> void:
 	await _wait(0.4)
 	var there := await _ask(id)
 	var shots: int = _bench.seen.get("%d:fired" % id, 0)
-	_check("client rifle hurts the host", _who(1).health.current < 100.0, "%d shots, health %.0f" % [shots, _who(1).health.current])
+	_check("client rifle hurts the host", _who(1).health.current < 5.0, "%d shots, health %.1f" % [shots, _who(1).health.current])
 	_check("the client hears about each hit", there.hits >= shots - 1 and there.hits > 0, "%d of %d" % [there.hits, shots])
 	_check("the client sees the host's health", is_equal_approx(there.shown[1].health, _who(1).health.current), there.shown[1].health)
 	_check("own shots are shown once", there.seen.get("%d:fired" % id, 0) == shots, there.seen)
@@ -287,13 +287,13 @@ func _guns() -> void:
 	_bench.order({"aim": id})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("host rifle hurts the client", there.shown[id].health < 100.0 and there.hurt > 0,
-			"health %.0f, hurt %d times" % [there.shown[id].health, there.hurt])
+	_check("host rifle hurts the client", there.shown[id].health < 5.0 and there.hurt > 0,
+			"health %.1f, hurt %d times" % [there.shown[id].health, there.hurt])
 	_check("the client sees the host shoot", there.seen.get("1:fired", 0) == _bench.seen.get("1:fired", -1), there.seen.get("1:fired", 0))
 
 	# A kill, the score and coming back.
 	await _set_up({1: far, id: near}, {1: GUN, id: GUN})
-	_who(1).health.current = 15.0
+	_who(1).health.current = 0.75
 	var deaths: int = _net.roster[1].deaths
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
 	await _wait(0.6)
@@ -301,21 +301,21 @@ func _guns() -> void:
 	there = await _ask(id)
 	_check("a kill counts", _net.roster[id].kills >= 1 and _net.roster[1].deaths == deaths + 1 and there.kills == 1,
 			"%s, seen by client %d" % [_net.roster, there.kills])
-	_check("the victim is back at once, somewhere else", _who(1).health.current == 100.0
+	_check("the victim is back at once, somewhere else", _who(1).health.current == 5.0
 			and _who(1).global_position.distance_to(far) > 5.0, "%s %.0f" % [_who(1).global_position, _who(1).health.current])
-	_check("the client sees that too", there.shown[1].health == 100.0 and there.roster[id].kills == _net.roster[id].kills, there.roster)
+	_check("the client sees that too", there.shown[1].health == 5.0 and there.roster[id].kills == _net.roster[id].kills, there.roster)
 
 	# The client dies and must return on its own screen as well.
 	await _set_up({1: near, id: far}, {1: GUN, id: GUN})
-	_who(id).health.apply_damage(200.0)
+	_who(id).health.apply_damage(10.0)
 	await _wait(0.2)
 	there = await _ask(id)
-	_check("a dead client is back at once", there.shown[id].health == 100.0
+	_check("a dead client is back at once", there.shown[id].health == 5.0
 			and (there.places[id] as Vector3).distance_to(far) > 5.0, there.places[id])
 	_bench.order.rpc_id(id, {"yaw": 0.0, "move": FORWARD})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("and can move after coming back", there.shown[id].health == 100.0
+	_check("and can move after coming back", there.shown[id].health == 5.0
 			and (there.places[id] as Vector3).distance_to(_who(id).global_position) < 1.5, there.places[id])
 
 	# Bow and launcher. The bow fires on release.
@@ -333,7 +333,7 @@ func _guns() -> void:
 	_bench.order.rpc_id(id, {})
 	await _wait(1.0)
 	there = await _ask(id)
-	_check("client grenades hit", there.hits > 0, "health %.0f, %d hits" % [_who(1).health.current, there.hits])
+	_check("client grenades hit", there.hits > 0, "health %.1f, %d hits" % [_who(1).health.current, there.hits])
 	_check("explosions show for both", there.seen.get("%d:projectile_hit" % id, 0) > 0 and _bench.seen.get("%d:projectile_hit" % id, 0) > 0, there.seen)
 
 	# Blink and hover.
@@ -373,14 +373,14 @@ func _lean() -> void:
 	_bench.order.rpc_id(id, {"yaw": -PI / 2, "hold": RIGHT})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("a client hits the host's leaning head", there.heads >= 2 and _who(1).health.current < 60.0,
-			"%d heads, health %.0f" % [there.heads, _who(1).health.current])
+	_check("a client hits the host's leaning head", there.heads >= 2 and _who(1).health.current < 3.0,
+			"%d heads, health %.1f" % [there.heads, _who(1).health.current])
 	_bench.order({"at": head.call(id), "hold": AIM | RIGHT | FIRE, "steady": true})
 	await _wait(0.4)
 	_bench.order({})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("the host hits a client's leaning head", there.shown[id].health < 60.0, there.shown[id].health)
+	_check("the host hits a client's leaning head", there.shown[id].health < 3.0, there.shown[id].health)
 	await _finish()
 
 
@@ -395,7 +395,7 @@ func _sword() -> void:
 	await _wait(0.6)
 	var there := await _ask(id)
 	_check("client sword hits once per swing", there.hits == _bench.seen.get("%d:melee_hit" % id, 0) and there.hits > 0
-			and there.hits <= there.seen.get("%d:swung" % id, 0), "%d hits, health %.0f" % [there.hits, _who(1).health.current])
+			and there.hits <= there.seen.get("%d:swung" % id, 0), "%d hits, health %.1f" % [there.hits, _who(1).health.current])
 
 	# A client stabs the host: 50 from the front, dead from behind.
 	for facing: float in [PI * 0.5, -PI * 0.5]:
@@ -408,9 +408,9 @@ func _sword() -> void:
 		await _wait(0.7)
 		there = await _ask(id)
 		var behind := facing < 0.0
-		_check("a client's stab from %s" % ("behind kills" if behind else "the front does 50"), there.seen.get("%d:stabbed" % id, 0) == 1
-				and _net.roster[id].kills - before == int(behind) and (behind or _who(1).health.current == 50.0),
-				"%d kills, health %.0f, %d corrections" % [_net.roster[id].kills - before, _who(1).health.current, there.corrections])
+		_check("a client's stab from %s" % ("behind kills" if behind else "the front does 2.5 ticks"), there.seen.get("%d:stabbed" % id, 0) == 1
+				and _net.roster[id].kills - before == int(behind) and (behind or _who(1).health.current == 2.5),
+				"%d kills, health %.1f, %d corrections" % [_net.roster[id].kills - before, _who(1).health.current, there.corrections])
 		_bench.order.rpc_id(id, {})
 
 	# A client dashes through the host.
@@ -420,17 +420,17 @@ func _sword() -> void:
 	_bench.order.rpc_id(id, {"aim": 1, "tap": DASH})
 	await _wait(0.8)
 	there = await _ask(id)
-	_check("a client dashes through the host and cuts once", _who(1).health.current == 70.0 and there.hits == 1
+	_check("a client dashes through the host and cuts once", _who(1).health.current == 3.5 and there.hits == 1
 			and there.seen.get("%d:dash_cut" % id, 0) == 1 and _who(id).global_position.x > _who(1).global_position.x + 0.7 and there.corrections <= 1,
-			"health %.0f, %d hits, %d corrections, %.2f m past" % [_who(1).health.current, there.hits, there.corrections,
+			"health %.1f, %d hits, %d corrections, %.2f m past" % [_who(1).health.current, there.hits, there.corrections,
 			_who(id).global_position.x - _who(1).global_position.x])
 	# And the host through the client, who must not be shoved.
 	await _set_up({1: _lane, id: _lane + Vector3(2.2, 0, 0)}, {1: SWORD, id: SWORD})
 	_bench.order({"yaw": -PI * 0.5, "tap": DASH})
 	await _wait(0.8)
 	there = await _ask(id)
-	_check("the host dashes through a client", _who(id).health.current == 70.0 and there.corrections <= 1
-			and _who(1).global_position.x > _who(id).global_position.x + 0.7, "health %.0f, %d corrections" % [_who(id).health.current, there.corrections])
+	_check("the host dashes through a client", _who(id).health.current == 3.5 and there.corrections <= 1
+			and _who(1).global_position.x > _who(id).global_position.x + 0.7, "health %.1f, %d corrections" % [_who(id).health.current, there.corrections])
 	_bench.order({})
 	_bench.order.rpc_id(id, {})
 
@@ -451,18 +451,18 @@ func _sword() -> void:
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("the host's block stops the client's bullets", _who(1).health.current == 100.0
+	_check("the host's block stops the client's bullets", _who(1).health.current == 5.0
 			and there.seen.get("1:bullet_blocked", 0) > 0 and there.shown[1].blocking,
-			"health %.0f, %d blocked" % [_who(1).health.current, there.seen.get("1:bullet_blocked", 0)])
+			"health %.1f, %d blocked" % [_who(1).health.current, there.seen.get("1:bullet_blocked", 0)])
 	await _set_up({1: _lane, id: _lane + Vector3(12, 0, 0)}, {1: GUN, id: SWORD})
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK})
 	await _wait(0.4)
 	_bench.order({"aim": id, "hold": FIRE, "steady": true})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("the client's block stops the host's bullets", _who(id).health.current == 100.0
+	_check("the client's block stops the host's bullets", _who(id).health.current == 5.0
 			and there.seen.get("%d:bullet_blocked" % id, 0) > 0,
-			"health %.0f, client saw %d" % [_who(id).health.current, there.seen.get("%d:bullet_blocked" % id, 0)])
+			"health %.1f, client saw %d" % [_who(id).health.current, there.seen.get("%d:bullet_blocked" % id, 0)])
 
 	# Bullets come back too, and count for whoever blocked them.
 	for blocker: int in [1, id]:
@@ -471,7 +471,7 @@ func _sword() -> void:
 		_bench.order.rpc_id(blocker, {"aim": shooter, "hold": BLOCK})
 		await _wait(0.4)
 		var kills: int = _net.roster[blocker].kills
-		_who(shooter).health.current = 40.0
+		_who(shooter).health.current = 2.0
 		_bench.order.rpc_id(shooter, {"aim": blocker, "hold": FIRE, "steady": true})
 		await _wait(0.45)
 		_bench.order.rpc_id(shooter, {})
@@ -479,7 +479,7 @@ func _sword() -> void:
 		there = await _ask(id)
 		var marks: int = there.hits if blocker == id else _bench.hits
 		_check("%s sends bullets back and gets the kill" % ["host" if blocker == 1 else "client"],
-				_net.roster[blocker].kills == kills + 1 and marks >= 2 and _who(blocker).health.current == 100.0
+				_net.roster[blocker].kills == kills + 1 and marks >= 2 and _who(blocker).health.current == 5.0
 				and there.seen.get("%d:bullet_returned" % blocker, 0) == _bench.seen.get("%d:bullet_returned" % blocker, -1),
 				"%d marks, %s" % [marks, _net.roster])
 
@@ -498,7 +498,7 @@ func _sword() -> void:
 			there = await _ask(id)
 			var marks: int = there.hits if blocker == id else _bench.seen.get("1:projectile_hit", 0)
 			_check("%s blocks an %s and it hits the shooter" % ["host" if blocker == 1 else "client", name],
-					_who(blocker).health.current == 100.0 and _who(shooter).health.current < 100.0 and marks > 0,
+					_who(blocker).health.current == 5.0 and _who(shooter).health.current < 5.0 and marks > 0,
 					"blocker %.0f, shooter %.0f, %d marks" % [_who(blocker).health.current, _who(shooter).health.current, marks])
 
 	# Dash, and a grapple onto an enemy: ids differ between computers.
@@ -657,8 +657,8 @@ func _pound_online(id: int) -> void:
 		return
 	await _wait(0.6)
 	var there := await _ask(id)
-	_check("a client's ground pound hurts the host", _who(1).health.current < 100.0 and there.hits >= 1
-			and there.seen.get("%d:pounded" % id, 0) >= 1, "health %.0f, %d hits, %s" % [_who(1).health.current, there.hits, there.seen])
+	_check("a client's ground pound hurts the host", _who(1).health.current < 5.0 and there.hits >= 1
+			and there.seen.get("%d:pounded" % id, 0) >= 1, "health %.1f, %d hits, %s" % [_who(1).health.current, there.hits, there.seen])
 
 
 ## Uneven Wi-Fi: 20 to 50 ms each way and 5% of packets lost.
@@ -679,7 +679,7 @@ func _falcon() -> void:
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("one shot from a client kills the host", _net.roster[id].kills == 1 and there.hits == 1, "%d kills, %d hits" % [_net.roster[id].kills, there.hits])
+	_check("one shot from a client takes 3 ticks from the host", _who(1).health.current == 2.0 and there.hits == 1, "health %.1f, %d hits" % [_who(1).health.current, there.hits])
 	_check("shooting is predicted", there.corrections == 0, "%d corrections" % there.corrections)
 
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: FALCON})
@@ -734,7 +734,7 @@ func _shotgun() -> void:
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("client blast hurts the host", _who(1).health.current < 100.0 or _net.roster[id].kills > 0, _who(1).health.current)
+	_check("client blast hurts the host", _who(1).health.current < 5.0 or _net.roster[id].kills > 0, _who(1).health.current)
 	_check("one blast, one hit marker", there.hits == 1 and there.seen.get("%d:volley_fired" % id, 0) == 1, "%d hits, %s" % [there.hits, there.seen])
 
 	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
@@ -770,14 +770,14 @@ func _shotgun() -> void:
 	_check("client satchel launch without corrections", peak > 1.5 and there.corrections == 0, "%.1f m up, %d corrections" % [peak, there.corrections])
 	_check("both see one explosion", there.seen.get("%d:satchel_exploded" % id, 0) == 1
 			and _bench.seen.get("%d:satchel_exploded" % id, 0) == 1, there.seen)
-	_check("the thrower is not hurt", _who(id).health.current == 100.0, _who(id).health.current)
+	_check("the thrower is not hurt", _who(id).health.current == 5.0, _who(id).health.current)
 
 	# A satchel at the host's feet, then one of the host's at the client's.
 	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
 	peak = await _satchel_at(id, 1)
 	there = await _ask(id)
-	_check("client satchel hurts and throws the host", _who(1).health.current < 100.0 and peak > 0.5 and there.hits == 1,
-			"health %.0f, %.1f m up, %d hits" % [_who(1).health.current, peak, there.hits])
+	_check("client satchel hurts and throws the host", _who(1).health.current < 5.0 and peak > 0.5 and there.hits == 1,
+			"health %.1f, %.1f m up, %d hits" % [_who(1).health.current, peak, there.hits])
 	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
 	peak = await _satchel_at(1, id)
 	there = await _ask(id)
@@ -785,7 +785,7 @@ func _shotgun() -> void:
 	_check("and both agree where they landed", (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, there.places)
 
 	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
-	_who(1).health.current = 5.0
+	_who(1).health.current = 0.25
 	var kills: int = _net.roster[id].kills
 	await _satchel_at(id, 1)
 	_check("a satchel kill counts", _net.roster[id].kills == kills + 1, _net.roster)
@@ -800,9 +800,9 @@ func _shotgun() -> void:
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.1)
 	var paid := _who(1).stamina.maximum() - _who(1).stamina.current
-	_check("a block stops a blast and lasts", _who(1).health.current == 100.0 and _who(1).weapons.data.blocking and paid > 5.0 and paid < 40.0,
-			"%.0f stamina, health %.0f" % [paid, _who(1).health.current])
-	_check("pellets come back", _who(id).health.current < 100.0, _who(id).health.current)
+	_check("a block stops a blast and lasts", _who(1).health.current == 5.0 and _who(1).weapons.data.blocking and paid > 5.0 and paid < 40.0,
+			"%.0f stamina, health %.1f" % [paid, _who(1).health.current])
+	_check("pellets come back", _who(id).health.current < 5.0, _who(id).health.current)
 
 	# Changing class while a satchel is out.
 	await _set_up({1: close, id: near}, {1: GUN, id: JUNKRAT})
@@ -826,13 +826,13 @@ func _pen() -> void:
 	_bench.order.rpc_id(id, {"tap": InputCommand.Action.TAKE_PEN})
 	await _wait(0.8)
 	_check("the host sees the butterfly knife", _who(id).weapons.data.kit == WeaponHolder.Kit.PEN and _who(id).build.butterfly, _who(id).weapons.kit_name())
-	_who(id).health.current = 30.0
+	_who(id).health.current = 1.5
 	_bench.order.rpc_id(id, {"tap": FIRE})
 	await _wait(0.5)
 	_check("the host sees the hit", _who(id).weapons.data.pen_tick > 5, _who(id).weapons.data.pen_tick)
 	await _wait(1.6)
 	var there := await _ask(id)
-	_check("50 health on both computers", _who(id).health.current == 80.0 and there.shown[id].health == 80.0, [_who(id).health.current, there.shown[id].health])
+	_check("half of all health on both computers", _who(id).health.current == 4.0 and there.shown[id].health == 4.0, [_who(id).health.current, there.shown[id].health])
 	_check("and nothing had to be corrected", there.corrections <= 1, there.corrections)
 
 	# The other way around: the joined player watches the host.
@@ -870,7 +870,7 @@ func _loadout() -> void:
 	# The push shot into the sky first, then through the scope at the host.
 	await _set_up({1: close, id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
 	var dealt: Array = []
-	_who(id).weapons.damage_dealt.connect(func(amount: int, headshot: bool, _place: Vector3, _victim: int) -> void: dealt.append([amount, headshot]))
+	_who(id).weapons.damage_dealt.connect(func(amount: float, headshot: bool, _place: Vector3, _victim: int) -> void: dealt.append([amount, headshot]))
 	_bench.order.rpc_id(id, {"yaw": PI, "pitch": -1.3, "hold": BLOCK})
 	await _wait(0.2)
 	_bench.order.rpc_id(id, {"aim": 1})
@@ -882,20 +882,20 @@ func _loadout() -> void:
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("a scoped shot takes 65 from the host", absf(_who(1).health.current - 35.0) < 0.01 and dealt == [[65, false]], "%.1f left, %s" % [_who(1).health.current, dealt])
-	_check("the shooter hears the number, and only they", there.seen.get("%d:damage_dealt" % id, 0) == 1 and there.numbers == [[65, false]], [there.seen, there.numbers])
+	_check("a scoped shot takes 2.5 ticks from the host", absf(_who(1).health.current - 2.5) < 0.01 and dealt == [[2.5, false]], "%.1f left, %s" % [_who(1).health.current, dealt])
+	_check("the shooter hears the number, and only they", there.seen.get("%d:damage_dealt" % id, 0) == 1 and there.numbers == [[2.5, false]], [there.seen, there.numbers])
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true, "height": 1.62})
 	await _wait(0.6)
-	_who(1).health.current = 100.0
-	_who(id).health.current = 30.0
+	_who(1).health.current = 5.0
+	_who(id).health.current = 1.5
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE, "steady": true, "height": 1.62})
 	await _wait(0.2)
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("the kill fills them up to 75, on both computers", _who(id).health.current == 75.0 and there.shown[id].health == 75.0
-			and _who(1).health.current == 100.0, [_who(id).health.current, there.shown[id].health])
-	_check("one to the head kills", _net.roster[id].kills == 1 and there.numbers[-1] == [100, true], [_net.roster[id].kills, there.numbers])
+	_check("the kill fills them up to 4 ticks, on both computers", _who(id).health.current == 4.0 and there.shown[id].health == 4.0
+			and _who(1).health.current == 5.0, [_who(id).health.current, there.shown[id].health])
+	_check("one to the head kills", _net.roster[id].kills == 1 and there.numbers[-1] == [5.0, true], [_net.roster[id].kills, there.numbers])
 	_check("all of it predicted", there.corrections <= 1, "%d corrections" % there.corrections)
 
 	# The same shot again, now for the win.
@@ -952,7 +952,7 @@ func _bad() -> void:
 	await _wait(1.5)
 	await _set_up({1: _lane + Vector3(14, 0, 0), id: _lane}, {1: GUN, id: GUN})
 	# The host runs side to side. The client aims at what it sees, with no lead.
-	_who(1).health.current = 1000.0  # Dying would move them.
+	_who(1).health.current = 50.0  # Dying would move them.
 	_bench.order({"yaw": PI / 2, "strafe": 40})
 	await _wait(0.5)
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
@@ -985,7 +985,7 @@ func _far() -> void:
 	_bench.bad_connection.rpc_id(id, Vector2(0.06, 0.09), 0.02)
 	await _wait(2.0)
 	await _set_up({1: _lane + Vector3(14, 0, 0), id: _lane}, {1: GUN, id: GUN})
-	_who(1).health.current = 1000.0
+	_who(1).health.current = 50.0
 	_bench.order({"yaw": PI / 2, "strafe": 40})
 	await _wait(0.8)
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
@@ -1186,7 +1186,7 @@ func _match() -> void:
 		_bench.order.rpc_id(ann, {})
 		await _wait(0.4)
 		there = await _ask(ann)
-		_check("bullets %s" % ("hurt an enemy" if case[1] else "spare a friend"), (there.hits > 0) == case[1] and (_who(case[0]).health.current < 100.0 or _net.roster[case[0]].deaths > 0) == case[1],
+		_check("bullets %s" % ("hurt an enemy" if case[1] else "spare a friend"), (there.hits > 0) == case[1] and (_who(case[0]).health.current < 5.0 or _net.roster[case[0]].deaths > 0) == case[1],
 				"%d hits, %s" % [there.hits, _who(case[0]).health.current])
 	# Dying is seen where it happens.
 	_check("others see a death", int(there.seen.get("%d:died" % enemy, 0)) == _net.roster[enemy].deaths, there.seen)
@@ -1259,7 +1259,7 @@ func _drop() -> void:
 	_bench.bad_connection.rpc_id(ann, Vector2.ZERO, 0.0)
 	await _wait(1.5)
 	after = await _ask(ann)
-	_check("and back afterwards", _who(ann).health.current == 100.0 and after.shown[ann].health == 100.0, _who(ann).health.current)
+	_check("and back afterwards", _who(ann).health.current == 5.0 and after.shown[ann].health == 5.0, _who(ann).health.current)
 
 	# Out for so long that the host gives up on them.
 	_bench.bad_connection.rpc_id(ann, Vector2.ZERO, 1.0)

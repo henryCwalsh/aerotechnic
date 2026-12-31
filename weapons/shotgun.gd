@@ -102,11 +102,13 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 ## What comes out of one shell.
 func _blast(holder: WeaponHolder, aim: Basis, random: RandomNumberGenerator) -> Array[ShotResult]:
 	var volley: Array[ShotResult] = []
+	HealthComponent.start_volley()
 	for offset: Vector2 in pattern(random, spread(holder.data, holder.motor)):
 		var direction := aim * Vector3(offset.x, offset.y, -1.0).normalized()
 		volley.append(Hitscan.fire(
 				holder.body, holder.motor.eye_position(), direction, tuning.max_range, damage_at,
 				0, _pellet_tuning().pellet_block_cost, tuning.headshot_multiplier))
+	HealthComponent.end_volley(volley)
 	return volley
 
 

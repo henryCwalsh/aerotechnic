@@ -25,7 +25,8 @@ var _count: int = 0
 class Number:
 	extends RefCounted
 	var victim: int
-	var amount: int = 0
+	## In ticks of health.
+	var amount: float = 0.0
 	var headshot: bool
 	## Where it is drawn, and where the enemy was last hit.
 	var place: Vector3
@@ -43,7 +44,7 @@ func _ready() -> void:
 	player.weapons.damage_dealt.connect(show_damage)
 
 
-func show_damage(amount: int, headshot: bool, place: Vector3, victim: int) -> void:
+func show_damage(amount: float, headshot: bool, place: Vector3, victim: int) -> void:
 	var within := GameSettings.value(GameSettings.DAMAGE_WINDOW) if GameSettings.is_on(GameSettings.DAMAGE_ADDS) else -1.0
 	var at := _numbers.find_custom(func(one: Number) -> bool: return one.victim == victim and one.since_hit <= within)
 	var number := _numbers[at] if at >= 0 else Number.new()

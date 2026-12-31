@@ -53,8 +53,8 @@ extends Resource
 @export var pound_windup: float = 0.1
 @export var pound_cooldown: float = 0.6
 @export var pound_radius: float = 5.0
-## At the center, for a fall of pound_full_height. Less from lower down.
-@export var pound_damage: float = 45.0
+## Ticks of health at the center, for a fall of pound_full_height. Less from lower down.
+@export var pound_damage: float = 2.0
 @export var pound_full_height: float = 10.0
 ## How fast enemies are thrown up.
 @export var pound_lift: float = 8.0

@@ -181,19 +181,19 @@ func _power() -> void:
 		_drop_from(case[1])
 		_step(NONE, POUND)
 		_until("Ground", 60, NONE)
-		hurt.append(100.0 - _dummy().get_node(^"Health").current)
-	_check("hurts people nearby", hurt[0] > 25.0 and hurt[0] < 45.0, hurt)
+		hurt.append(5.0 - _dummy().get_node(^"Health").current)
+	_check("hurts people nearby", hurt[0] >= 1.0 and hurt[0] <= 2.0, hurt)
 	_check("less from lower down, and less further away", hurt[1] < hurt[0] and hurt[1] > 0.0 and hurt[2] < hurt[0] and hurt[2] > 0.0, hurt)
 	_check("not out of reach", hurt[3] == 0.0, hurt[3])
 	_check("most right underneath", hurt[4] >= hurt[0], hurt[4])
-	_check("never yourself", _player.health.current == 100.0, _player.health.current)
+	_check("never yourself", _player.health.current == 5.0, _player.health.current)
 	var wall: Array[GrayboxBlock] = [_box(Vector3(0, 0, -1.2), Vector3(10, 4, 0.3))]
 	await _range(2.5, wall)
 	_become()
 	_drop_from(12.0)
 	_step(NONE, POUND)
 	_until("Ground", 60, NONE)
-	_check("walls block it", _dummy().get_node(^"Health").current == 100.0, _dummy().get_node(^"Health").current)
+	_check("walls block it", _dummy().get_node(^"Health").current == 5.0, _dummy().get_node(^"Health").current)
 
 	await _open_world()
 	var other := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
@@ -208,7 +208,7 @@ func _power() -> void:
 	_drop_from(12.0)
 	_step(NONE, POUND)
 	_until("Ground", 60, NONE)
-	_check("throws other players up", other.motor.data.velocity.y > 7.0 and other.motor.data.velocity.x > 2.0 and other.health.current < 100.0, other.motor.data.velocity)
+	_check("throws other players up", other.motor.data.velocity.y > 7.0 and other.motor.data.velocity.x > 2.0 and other.health.current < 5.0, other.motor.data.velocity)
 
 
 func _glide() -> void:

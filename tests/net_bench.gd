@@ -46,7 +46,7 @@ func _process(_delta: float) -> void:
 				hits += 1
 				kills += 1 if hit.killed else 0)
 			player.health.damaged.connect(func(_amount: float) -> void: hurt += 1)
-			player.weapons.damage_dealt.connect(func(amount: int, headshot: bool, _place: Vector3, _victim: int) -> void: numbers.append([amount, headshot]))
+			player.weapons.damage_dealt.connect(func(amount: float, headshot: bool, _place: Vector3, _victim: int) -> void: numbers.append([amount, headshot]))
 		for part: Object in [player.weapons, player.abilities, player.health]:
 			for one: Dictionary in part.get_script().get_script_signal_list():
 				var key := "%d:%s" % [id, one.name]

@@ -6,18 +6,19 @@ class_name Loadouts
 
 ## Kit, name, one line about it, model, how far the model is rolled in degrees
 ## to lie on its side, its tuning file, and three facts as [title, text]. A
-## StringName is a value of the tuning file instead.
+## StringName is a value of the tuning file instead, and with a true after it
+## that is damage in ticks of health.
 const WEAPONS: Array[Dictionary] = [
 	{"kit": WeaponHolder.Kit.GUN, "name": "Rifle", "about": "Steady at medium range", "model": "res://models/rifle.tscn", "roll": 0.0,
-		"tuning": "rifle", "facts": [["Damage", &"damage"], ["Range", "Medium"], ["Rounds", &"magazine_size"]]},
+		"tuning": "rifle", "facts": [["A hit", &"damage", true], ["Range", "Medium"], ["Rounds", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SHOTGUN, "name": "Shotgun", "about": "Right click fires a push shot, then aims down the iron sight for a tighter blast",
-		"model": "res://models/shotgun.tscn", "roll": 0.0, "tuning": "shotgun", "facts": [["Pellets", &"pellets"], ["Each", &"damage"], ["Shells", &"magazine_size"]]},
+		"model": "res://models/shotgun.tscn", "roll": 0.0, "tuning": "shotgun", "facts": [["Up close", &"full_blast", true], ["Pellets", &"pellets"], ["Shells", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SNIPER_SHOTGUN, "name": "Sniper shotgun", "about": "Right click fires a push shot, then opens the scope for one exact bullet",
-		"model": "res://models/shotgun.tscn", "roll": 0.0, "tuning": "sniper_shotgun", "facts": [["Scoped", &"slug_damage"], ["Scoped head", &"slug_head_damage"], ["Shells", &"magazine_size"]]},
-	{"kit": WeaponHolder.Kit.SNIPER, "name": "Sniper rifle", "about": "One hit, one kill", "model": "res://models/sniper.tscn", "roll": 0.0,
-		"tuning": "sniper", "facts": [["Damage", &"damage"], ["Range", "Any"], ["Rounds", &"magazine_size"]]},
+		"model": "res://models/shotgun.tscn", "roll": 0.0, "tuning": "sniper_shotgun", "facts": [["Scoped", &"slug_damage", true], ["Scoped head", "Kills"], ["Shells", &"magazine_size"]]},
+	{"kit": WeaponHolder.Kit.SNIPER, "name": "Sniper rifle", "about": "One shot to the head kills, two to the body", "model": "res://models/sniper.tscn", "roll": 0.0,
+		"tuning": "sniper", "facts": [["A hit", &"damage", true], ["Range", "Any"], ["Rounds", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SWORD, "name": "Katana", "about": "Slash, block bullets, and stab from behind", "model": "res://models/katana.tscn", "roll": -90.0,
-		"tuning": "sword", "facts": [["Slash", &"damage"], ["Stab", &"stab_damage"], ["Backstab", "Kills"]]},
+		"tuning": "sword", "facts": [["Slash", &"damage", true], ["Stab", &"stab_damage", true], ["Backstab", "Kills"]]},
 ]
 const COUNT: int = 2
 const SECTION: String = "loadouts"
@@ -36,7 +37,10 @@ static func info_of(kit: int) -> Dictionary:
 static func fact(weapon: Dictionary, line: Array) -> String:
 	if line[1] is String:
 		return line[1]
-	return str(roundi((load("res://tuning/%s.tres" % weapon.tuning) as Resource).get(line[1])))
+	var number: float = (load("res://tuning/%s.tres" % weapon.tuning) as Resource).get(line[1])
+	if line.size() > 2:
+		return "%s %s" % [DamageStyle.in_words(number), "tick" if number <= 1.0 else "ticks"]
+	return str(roundi(number))
 
 
 ## Two different weapons that are really on offer.

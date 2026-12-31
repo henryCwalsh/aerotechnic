@@ -21,7 +21,7 @@ func _sword() -> void:
 	_step(NONE, ATTACK)
 	_check("blade hits after the 0.1 s windup", early == 0 and _hits.size() == 1, "%d, then %d" % [early, _hits.size()])
 	_steps(22, NONE, ATTACK)
-	_check("one hit per swing, 40 damage", _hits.size() == 1 and _dummy().health.current == 60.0, _dummy().health.current)
+	_check("one hit per swing, 2 ticks", _hits.size() == 1 and _dummy().health.current == 3.0, _dummy().health.current)
 	var ticks := 29
 	while _dummy().health.is_alive() and ticks < 200:
 		_step(NONE, ATTACK)
@@ -123,8 +123,8 @@ func _arms() -> void:
 
 ## [distance, how far the dummy is turned, damage]. At 0 it looks away from the player.
 func _stab() -> void:
-	for case: Array in [[2.0, 0.0, 100.0], [2.0, 50.0, 100.0], [2.0, -50.0, 100.0], [2.0, 70.0, 50.0], [2.0, 90.0, 50.0],
-			[2.0, 180.0, 50.0], [2.9, 180.0, 50.0], [1.0, 180.0, 50.0], [3.2, 0.0, 0.0]]:
+	for case: Array in [[2.0, 0.0, 5.0], [2.0, 50.0, 5.0], [2.0, -50.0, 5.0], [2.0, 70.0, 2.5], [2.0, 90.0, 2.5],
+			[2.0, 180.0, 2.5], [2.9, 180.0, 2.5], [1.0, 180.0, 2.5], [3.2, 0.0, 0.0]]:
 		await _sword_range(case[0])
 		_dummy().rotation_degrees.y = case[1]
 		_step(NONE, GRAPPLE)
@@ -133,9 +133,9 @@ func _stab() -> void:
 		while _hits.is_empty() and ticks < 40:
 			_step(NONE)
 			ticks += 1
-		var dealt := 100.0 - _dummy().health.current
-		_check("stab at %.1f m, turned %d -> %d damage" % case, dealt == case[2] and hooked == (case[2] == 0.0)
-				and _hits.size() == int(dealt > 0.0), "%d damage after %d ticks, grapple %s" % [dealt, ticks, hooked])
+		var dealt := 5.0 - _dummy().health.current
+		_check("stab at %.1f m, turned %d -> %.1f ticks" % case, dealt == case[2] and hooked == (case[2] == 0.0)
+				and _hits.size() == int(dealt > 0.0), "%.1f ticks after %d ticks, grapple %s" % [dealt, ticks, hooked])
 	await _sword_range(2.0)
 	_dummy().rotation_degrees.y = 180.0
 	_step(NONE, GRAPPLE)
@@ -151,7 +151,7 @@ func _stab() -> void:
 	_steps(4, NONE)
 	_step(NONE, GRAPPLE)
 	_steps(30, NONE)
-	_check("pressed during a slash, follows it", _hits.size() == 2 and _hits[1].stab and _dummy().health.current == 10.0, _hits.size())
+	_check("pressed during a slash, follows it", _hits.size() == 2 and _hits[1].stab and _dummy().health.current == 0.5, _hits.size())
 
 	await _sword_range(2.2, [_box(Vector3(0, 0, -1.2), Vector3(4, 3, 0.2))])
 	_step(NONE, GRAPPLE)
@@ -179,7 +179,7 @@ func _dash_cut() -> void:
 			slowest = minf(slowest, _player.motor.data.velocity.length())
 			_step(NONE)
 		_check("from %.1f m: one cut of 30, without slowing down" % distance, _hits.size() == 1 and _hits[0].dash
-				and _dummy().health.current == 70.0 and slowest > 10.9, "%d hits, health %.0f, slowest %.1f" % [_hits.size(), _dummy().health.current, slowest])
+				and _dummy().health.current == 3.5 and slowest > 10.9, "%d hits, health %.1f, slowest %.1f" % [_hits.size(), _dummy().health.current, slowest])
 		_steps(40, NONE)
 		var gap := _player.global_position.distance_to(_dummy().global_position)
 		_check("ends up clear of them, and on the floor", gap > 0.7 and not _player.abilities.data.passing and absf(_player.global_position.y) < 0.05,
@@ -221,7 +221,7 @@ func _dash_cut() -> void:
 	_step(NONE, DASH, PI)
 	for i: int in 30:
 		_step(NONE, 0, PI)
-	_check("a blink goes through and does not hurt", _player.global_position.z < -5.0 and _dummy().health.current == 100.0, _player.global_position.z)
+	_check("a blink goes through and does not hurt", _player.global_position.z < -5.0 and _dummy().health.current == 5.0, _player.global_position.z)
 
 	# Both are players: the one dashed through must not be shoved.
 	await _sword_range(30.0)
@@ -238,8 +238,8 @@ func _dash_cut() -> void:
 		_drive(other, NONE, 0, 0.0)
 		await physics_frame
 		lowest = minf(lowest, other.global_position.y)
-	_check("a player is cut and stays where they were", other.health.current == 70.0 and MovementMotor.flatten(other.global_position - stood).length() < 0.02
-			and lowest > -0.05 and _player.global_position.distance_to(other.global_position) > 0.7, "health %.0f, moved %.3f, gap %.2f" % [
+	_check("a player is cut and stays where they were", other.health.current == 3.5 and MovementMotor.flatten(other.global_position - stood).length() < 0.02
+			and lowest > -0.05 and _player.global_position.distance_to(other.global_position) > 0.7, "health %.1f, moved %.3f, gap %.2f" % [
 			other.health.current, other.global_position.distance_to(stood), _player.global_position.distance_to(other.global_position)])
 
 
@@ -256,7 +256,7 @@ func _reach() -> void:
 			for i: int in 30:
 				_step(NONE, InputCommand.Action.FIRE, yaw)
 			near += int(shown)
-			if shown != (_dummy().health.current < 100.0):
+			if shown != (_dummy().health.current < 5.0):
 				wrong.append("%.2f m, %.1f" % [1.0 + step * 0.25, yaw])
 	_check("the crosshair shows exactly what a slash reaches", wrong.is_empty() and near > 5 and near < 43, "%d of 48 in reach %s" % [near, wrong])
 
@@ -269,14 +269,14 @@ func _block() -> void:
 	_steps(59, NONE, BLOCK)
 	_check("holding costs 10 stamina a second", absf(stamina.current - 90.0) < 0.2, stamina.current)
 	var shot := _bullet(0.0)
-	_check("front bullet stopped for 5 stamina", shot.blocked and _player.health.current == 100.0
+	_check("front bullet stopped for 5 stamina", shot.blocked and _player.health.current == 5.0
 			and absf(stamina.current - 85.0) < 0.2, stamina.current)
 	for setup: Array in [[50.0, true], [-50.0, true], [70.0, false], [-70.0, false], [180.0, false]]:
 		await _sword_range(20.0)
 		_step(NONE, BLOCK)
 		shot = _bullet(setup[0])
 		_check("bullet from %d degrees -> %s" % [setup[0], "blocked" if setup[1] else "hurts"],
-				shot.blocked == bool(setup[1]) and (_player.health.current == 100.0) == bool(setup[1]), _player.health.current)
+				shot.blocked == bool(setup[1]) and (_player.health.current == 5.0) == bool(setup[1]), _player.health.current)
 
 	# Bullets go back to whoever fired them, less precisely the further they fly.
 	var hits_at: Dictionary[int, int] = {}
@@ -288,12 +288,12 @@ func _block() -> void:
 		for i: int in 20:
 			_player.stamina.reset()
 			_step(NONE, BLOCK)
-			_dummy().health.reset(100.0)
+			_dummy().health.reset(5.0)
 			var chest := _player.global_position + Vector3(i * 0.01 - 0.1, 1.2, 0)
 			var from := _dummy().global_position + Vector3(0, 1.2, 0)
-			Hitscan.fire(_dummy(), from, (chest - from).normalized(), 200.0, func(_d: float) -> float: return 18.0)
-			hits_at[distance] += int(_dummy().health.current == 82.0)
-		_check("every blocked bullet flies back from %d m" % distance, returned.size() == 20 and _player.health.current == 100.0, returned.size())
+			Hitscan.fire(_dummy(), from, (chest - from).normalized(), 200.0, func(_d: float) -> float: return 0.5)
+			hits_at[distance] += int(_dummy().health.current == 4.5)
+		_check("every blocked bullet flies back from %d m" % distance, returned.size() == 20 and _player.health.current == 5.0, returned.size())
 	_check("returned bullets hit up close, rarely from afar", hits_at[5] == 20 and hits_at[40] < 12, hits_at)
 
 	# Real rifle fire rate against a held block.
@@ -302,7 +302,7 @@ func _block() -> void:
 	_player.weapons.block_broken.connect(func() -> void: breaks.append(_player.current_tick))
 	var ticks := 0
 	var stopped := 0
-	while _player.health.current == 100.0 and ticks < 300:
+	while _player.health.current == 5.0 and ticks < 300:
 		_step(NONE, BLOCK)
 		if ticks % 6 == 0:
 			stopped += int(_bullet(0.0).blocked)
@@ -339,7 +339,7 @@ func _block() -> void:
 		_player.weapons.data = weapon.copy()
 		_player.stamina.current = saved.x
 		_player.stamina.regen_delay_ticks = int(saved.y)
-		_dummy().health.reset(100.0)
+		_dummy().health.reset(5.0)
 		_steps(20, FORWARD, BLOCK)
 		_steps(50, NONE, ATTACK)
 		_steps(40, Vector2(1, 0), BLOCK)
@@ -352,10 +352,10 @@ func _shooter() -> void:
 	var shooter := await _add_shooter(Vector3(0, 0.01, 12))
 	_dummy().queue_free()
 	var first := -1
-	for i: int in 180:
+	for i: int in 420:
 		shooter.simulate_tick()
 		_step(NONE)
-		if first < 0 and _player.health.current < 100.0:
+		if first < 0 and _player.health.current < 5.0:
 			first = i
 		if not _player.health.is_alive():
 			break
@@ -365,14 +365,14 @@ func _shooter() -> void:
 	for i: int in 100:
 		shooter.simulate_tick()
 		_step(NONE, BLOCK, PI)
-	_check("blocking towards it takes no damage", _player.health.current == 100.0 and _player.stamina.current < 90.0,
+	_check("blocking towards it takes no damage", _player.health.current == 5.0 and _player.stamina.current < 90.0,
 			"%.0f stamina left" % _player.stamina.current)
 	shooter.toggle()
 	var stamina := _player.stamina.current
 	for i: int in 200:
 		shooter.simulate_tick()
 		_step(NONE)
-	_check("can be switched off", _player.health.current == 100.0 and _player.stamina.current > stamina, _player.health.current)
+	_check("can be switched off", _player.health.current == 5.0 and _player.stamina.current > stamina, _player.health.current)
 	shooter.toggle()
 
 	# Out of range, and behind a wall.
@@ -385,7 +385,7 @@ func _shooter() -> void:
 		for i: int in 200:
 			shooter.simulate_tick()
 			_step(NONE)
-		_check("does not shoot when %s" % setup[0], _player.health.current == 100.0, _player.health.current)
+		_check("does not shoot when %s" % setup[0], _player.health.current == 5.0, _player.health.current)
 
 	await _load_map("res://world/arena.tscn", Vector3(0, 0.02, 29))
 	var placed := _world.get_node(^"ArenaTargets/Shooting") as ShootingDummy
@@ -401,12 +401,13 @@ func _shooter() -> void:
 func _balance() -> void:
 	for setup: Array in [
 			["30 m open ground, no block", 30.0, false, false, false, 1.0],
-			["30 m open ground, block held", 30.0, true, false, false, 1.0],
+			# A rifle needs 10 hits, so a block now lasts all the way.
+			["30 m open ground, block held", 30.0, true, false, true, 1.0],
 			["12 m, just as the reload starts", 12.0, false, true, true, 1.0],
 			["the same against a head hunter", 12.0, false, true, true, 1.62],
 			["6 m against a head hunter, block held", 6.0, true, false, true, 1.62],
 			["30 m, no block, speed shot running", 30.0, false, false, false, 1.0, true],
-			["30 m, block held, speed shot running", 30.0, true, false, false, 1.0, true]]:
+			["30 m, block held, speed shot running", 30.0, true, false, true, 1.0, true]]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200))], Vector3(0, 0.02, 0))
 		var gunner := _player
 		var charger := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
@@ -440,7 +441,7 @@ func _balance() -> void:
 			ticks += 1
 		var sword_won := not gunner.health.is_alive()
 		_check("%s -> %s wins" % [setup[0], "sword" if setup[4] else "gun"], sword_won == bool(setup[4]) and ticks < 480,
-				"%.2f s, %.1f m apart, gunner %d hp, sword %d hp" % [ticks / 60.0,
+				"%.2f s, %.1f m apart, gunner %.1f ticks, sword %.1f ticks" % [ticks / 60.0,
 				gunner.global_position.distance_to(charger.global_position), gunner.health.current, charger.health.current])
 
 
@@ -464,8 +465,8 @@ func _add_shooter(at: Vector3) -> ShootingDummy:
 	return shooter
 
 
-## One 18 damage bullet from 10 m away, at an angle from straight ahead.
+## One half tick bullet from 10 m away, at an angle from straight ahead.
 func _bullet(degrees: float) -> ShotResult:
 	var chest := _player.global_position + Vector3.UP * 1.2
 	var from := chest + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(degrees)) * 10.0
-	return Hitscan.fire(_dummy(), from, (chest - from).normalized(), 50.0, func(_distance: float) -> float: return 18.0)
+	return Hitscan.fire(_dummy(), from, (chest - from).normalized(), 50.0, func(_distance: float) -> float: return 0.5)

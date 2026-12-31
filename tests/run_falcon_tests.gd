@@ -280,7 +280,7 @@ func _loadout() -> void:
 	_check("and only has the rifle besides it", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER, _player.weapons.kit_name())
 	_steps(20, NONE, AIM)
 	_step(NONE, AIM | FIRE, 0.0, -0.02)
-	_check("the same 100 damage", _shots.size() == 1 and _shots[0].damage == 100.0, _shots.size())
+	_check("the same 3 ticks", _shots.size() == 1 and _shots[0].damage == 3.0, _shots.size())
 
 
 func _chaos() -> void:

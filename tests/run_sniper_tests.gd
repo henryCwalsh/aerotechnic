@@ -32,8 +32,10 @@ func _damage() -> void:
 			var pitch := atan2(height - _player.motor.eye_position().y, distance)
 			_step(NONE, AIM, 0.0, pitch)
 			_step(NONE, AIM | FIRE, 0.0, pitch)
-			_check("%d m, %.1f m up: 100 damage kills" % [distance, height], _shots.size() == 1 and _shots[0].damage == 100.0 and _shots[0].killed,
-					"%d shots, %.0f" % [_shots.size(), _shots[0].damage if _shots else 0.0])
+			var head := height > 1.5
+			_check("%d m, %.1f m up: %s" % [distance, height, "kills" if head else "3 ticks"], _shots.size() == 1
+					and _shots[0].damage == (5.0 if head else 3.0) and _shots[0].killed == head,
+					"%d shots, %.1f" % [_shots.size(), _shots[0].damage if _shots else 0.0])
 
 
 func _bolt() -> void:

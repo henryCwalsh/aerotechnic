@@ -3,16 +3,17 @@ extends Resource
 ## Rifle values. Edit rifle.tres in the inspector, not this file.
 ## Angles are degrees, times are seconds, distances are meters.
 
+## In ticks of health, of which everyone has 5. A hit always takes whole or half
+## ticks, and at least half a tick.
 @export_group("Damage")
-@export var damage: float = 18.0
+@export var damage: float = 0.5
 ## Full damage up to here, then it falls off.
 @export var falloff_start: float = 25.0
 @export var falloff_end: float = 50.0
-@export var damage_at_falloff_end: float = 9.0
+@export var damage_at_falloff_end: float = 0.5
 @export var max_range: float = 120.0
-## Kept low on purpose, so aiming well helps without beating the sword. A kill
-## takes 6 hits, or 5 if at least 3 of them are to the head.
-@export_range(1.0, 3.0) var headshot_multiplier: float = 1.25
+## A kill takes 10 hits to the body or 5 to the head.
+@export_range(1.0, 3.0) var headshot_multiplier: float = 2.0
 
 @export_group("Fire and reload")
 ## Rounds to whole ticks: 60 divided by this. 10, 12 and 15 are exact.

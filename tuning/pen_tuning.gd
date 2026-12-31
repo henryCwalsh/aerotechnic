@@ -3,8 +3,8 @@ extends Resource
 ## The third weapon, which everyone carries. Edit pen.tres in the inspector,
 ## not this file.
 
-## Health one hit gives back. It never goes above full health.
-@export_range(0.0, 100.0, 5.0) var heal: float = 50.0
+## Ticks of health one hit gives back. It never goes above full health.
+@export_range(0.0, 5.0, 0.5) var heal: float = 2.5
 ## Seconds until the next hit, counted from when the last one worked.
 @export var cooldown: float = 8.0
 @export_group("One hit, in seconds")

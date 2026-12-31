@@ -245,7 +245,7 @@ func _build_pen_choice() -> void:
 		GameSettings.choose(GameSettings.PEN_STYLE, (GameSettings.choice(GameSettings.PEN_STYLE) + 1) % (words[1] as Array).size())
 		show_state.call())
 	show_state.call()
-	_text(_general, "Everyone carries it on 3. A hit gives you health back.", 14).modulate.a = 0.7
+	_text(_general, "Everyone carries it on 3. A hit gives you half your health back.", 14).modulate.a = 0.7
 
 
 func _refresh() -> void:
