@@ -151,9 +151,10 @@ func hold(_at: Vector3) -> void:
 	show()
 
 
-func release(way: Vector3) -> void:
+func release(way: Vector3) -> FallenBody:
 	_fallen = FallenBody.drop(_body, _elbows[0], _elbows[1], way, COLOR, _weapon())
 	hide()
+	return _fallen
 
 
 func let_go() -> void:
