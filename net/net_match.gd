@@ -8,6 +8,9 @@ extends Node
 ## saw them before it checks a hit.
 
 signal respawned
+## You killed someone with a bullet. body is whoever it hit, at is where they
+## stood, and won is true if that decided the match.
+signal bullet_kill(body: RemoteBody, from: Vector3, to: Vector3, at: Vector3, won: bool)
 
 const PLAYER: PackedScene = preload("res://player/player.tscn")
 const FALL_LIMIT: float = -20.0
@@ -57,17 +60,18 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"],
 	[&"abilities", &"air_jumped"], [&"abilities", &"charge_jumped"], [&"abilities", &"slide_jumped"],
 	[&"abilities", &"power_slid"], [&"abilities", &"pound_started"], [&"abilities", &"pounded"],
-	[&"abilities", &"pound_bounced"], [&"health", &"died"],
+	[&"abilities", &"pound_bounced"], [&"health", &"died"], [&"weapons", &"damage_dealt"],
 	[&"weapons", &"core_taken"], [&"weapons", &"core_lost"], [&"weapons", &"core_thrown"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
+const DAMAGE_DEALT: int = 41
 
 ## What others need to draw a player, as [component data, variables].
 const SHOWN: Array[Array] = [
 	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"lean", &"look_yaw",
 		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
 	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
-		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"carry_ticks"]],
+		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"pen_tick", &"flip_tick", &"carry_ticks"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
 		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal",
@@ -180,6 +184,7 @@ func end() -> void:
 		store.clear()
 	HealthComponent.acting = null
 	HealthComponent.peace = false
+	HealthComponent.take_hits()
 	_build_due = false
 	tick = 0
 	_clock = 0
@@ -249,8 +254,8 @@ func _register(id: int, player: Player) -> void:
 		player.weapons.core_thrown.connect(rules.core.on_thrown.bind(id))
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
-			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null) -> void:
-				_on_event(id, i, [a, b, c].filter(func(value: Variant) -> bool: return value != null)))
+			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> void:
+				_on_event(id, i, [a, b, c, d].filter(func(value: Variant) -> bool: return value != null)))
 	elif id == local_id:
 		player.weapons.core_thrown.connect(rules.core.guess_throw)
 
@@ -422,6 +427,7 @@ func _host_tick() -> void:
 	_set_acting(local_id)
 	local.simulate_tick(local.input.sample(local.current_tick))
 	_set_acting(0)
+	_tell_damage()
 	rules.host_tick(players)
 	_tell_rules()
 	for id: int in players:
@@ -434,6 +440,14 @@ func _host_tick() -> void:
 	_bring_back()
 	_send_snapshots()
 	tick_usec = Time.get_ticks_usec() - started
+
+
+## Each attacker hears how much harm they did, and nobody else.
+func _tell_damage() -> void:
+	for hit: Array in HealthComponent.take_hits():
+		for id: int in players:
+			if players[id].health == hit[0]:
+				players[id].weapons.damage_dealt.emit(hit[2], hit[3], hit[4], NetState.peer_of.get(hit[1].get_parent().get_instance_id(), 0))
 
 
 func _set_acting(id: int) -> void:
@@ -548,7 +562,29 @@ func _on_died(id: int) -> void:
 	for other: int in players:
 		if players[other].weapons.returning_bullet:
 			killer = other
-	Net.count_kill.call_deferred(killer, id)
+	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head)
+
+
+## Host only. Tells the killer, and nobody else, what their bullet did.
+func show_bullet_kill(killer: int, victim: int, won: bool) -> void:
+	if not players.has(killer) or not players.has(victim) or killer == victim:
+		return
+	var health := players[victim].health
+	if health.killed_by_bullet.is_empty():
+		return
+	var from := health.killed_by_bullet[0]
+	var to := health.killed_by_bullet[1]
+	if killer == local_id:
+		_hear_bullet_kill(victim, from, to, health.died_at, won, Net.round_number)
+	else:
+		_hear_bullet_kill.rpc_id(killer, victim, from, to, health.died_at, won, Net.round_number)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _hear_bullet_kill(victim: int, from: Vector3, to: Vector3, at: Vector3, won: bool, number: int) -> void:
+	if not running or number != Net.round_number or victim == local_id or not players.has(victim):
+		return
+	bullet_kill.emit(players[victim].get_node(^"Body") as RemoteBody, from, to, at, won)
 
 
 ## Core Run: everyone goes home and waits for the core to come down.
@@ -614,7 +650,7 @@ func _send_snapshots() -> void:
 		var news := _outbox.filter(func(one: Array) -> bool:
 			if one[0] == id:
 				return not one[3]
-			return one[1] != HIT_CONFIRMED)
+			return one[1] != HIT_CONFIRMED and one[1] != DAMAGE_DEALT)
 		if not news.is_empty():
 			_receive_events.rpc_id(id, var_to_bytes([tick, news, Net.round_number]))
 	_outbox.clear()

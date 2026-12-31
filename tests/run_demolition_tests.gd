@@ -19,7 +19,7 @@ func _data() -> AbilityData:
 
 func _flat() -> void:
 	await _flat_world()
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 
 
 func _satchel() -> void:
@@ -97,7 +97,7 @@ func _satchel() -> void:
 		if wall:
 			extra.append(_box(Vector3(0, 0, -6.0), Vector3(6, 4, 0.3)))
 		await _range(8.0, extra)
-		_player.set_class(load(CLASS))
+		_use(CLASS)
 		if wall:
 			_player.abilities.data.satchel_stage = Satchel.Stage.STUCK
 			_player.abilities.data.satchel_ticks = 20
@@ -107,7 +107,7 @@ func _satchel() -> void:
 			_steps(50, NONE)
 		_step(NONE, SATCHEL)
 		var health := _dummy().health.current
-		_check("blast behind a wall does nothing" if wall else "a satchel on an enemy hurts it", (health < 100.0) != wall, health)
+		_check("blast behind a wall does nothing" if wall else "a satchel on an enemy hurts it", (health < 5.0) != wall, health)
 
 
 func _reach() -> void:
@@ -155,7 +155,7 @@ func _launch() -> void:
 func _wall_kick() -> void:
 	for case: Array in [["straight on", Vector2(0, 1), 0.0], ["at an angle", Vector2(0, 1), 0.8]]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -8), Vector3(100, 12, 1))], Vector3(0, 0.02, 0))
-		_player.set_class(load(CLASS))
+		_use(CLASS)
 		var kicks := [0]
 		_player.abilities.wall_kicked.connect(func(_normal: Vector3) -> void: kicks[0] += 1)
 		for i: int in (40 if case[2] == 0.0 else 55):
@@ -173,7 +173,7 @@ func _wall_kick() -> void:
 
 	# Jumping at one wall must not climb it.
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -4), Vector3(100, 60, 1))], Vector3(0, 0.02, 0))
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 	var kicks := [0]
 	_player.abilities.wall_kicked.connect(func(_normal: Vector3) -> void: kicks[0] += 1)
 	_steps(10, FORWARD)
@@ -190,7 +190,7 @@ func _wall_kick() -> void:
 		_step(FORWARD, JUMP if i % 2 == 0 and _player.motor.data.grounded else 0)
 	_check("one fast hit is one kick, so a wall cannot be climbed", kicks[0] == 1, kicks[0])
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -4), Vector3(100, 60, 1))], Vector3(0, 0.02, 0))
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 	_steps(60, FORWARD)
 	_check("walking into a wall does not kick", _state("Ground"), _player.motor.state_name())
 
@@ -200,7 +200,7 @@ func _kick_limit() -> void:
 	for held: int in [0, JUMP]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(20, 1, 900)), _box(Vector3(4.5, 0, 0), Vector3(1, 60, 900)),
 				_box(Vector3(-4.5, 0, 0), Vector3(1, 60, 900))], Vector3(0, 0.02, 400))
-		_player.set_class(load(CLASS))
+		_use(CLASS)
 		var kicks := [0]
 		var hops := [0]
 		_player.abilities.wall_kicked.connect(func(_normal: Vector3) -> void: kicks[0] += 1)
@@ -224,7 +224,7 @@ func _speed_cap() -> void:
 	for feel: int in BlastMovementTuning.SpeedFeel.size():
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(20, 1, 900)), _box(Vector3(4.5, 0, 0), Vector3(1, 60, 900)),
 				_box(Vector3(-4.5, 0, 0), Vector3(1, 60, 900))], Vector3(0, 0.02, 400))
-		_player.set_class(load(CLASS))
+		_use(CLASS)
 		var tuning := BlastMovementTuning.new()
 		tuning.speed_feel = feel as BlastMovementTuning.SpeedFeel
 		tuning.kick_count = 1000  # The cap must hold without help from the limit.
@@ -247,21 +247,22 @@ func _speed_cap() -> void:
 
 
 func _shotgun() -> void:
-	for case: Array in [[3.0, 70.0, 99.7], [12.0, 10.0, 60.0], [25.0, 0.0, 10.0]]:
+	for case: Array in [[3.0, 3.5, 4.5], [12.0, 0.5, 3.0], [25.0, 0.0, 0.5]]:
 		await _range(case[0])
-		_player.set_class(load(CLASS))
+		_use(CLASS)
 		var volleys: Array = []
 		_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void: volleys.append(shots))
 		_step(NONE, FIRE, 0.0, -0.1 if case[0] < 5.0 else -0.04)
-		var dealt := 100.0 - _dummy().health.current
-		_check("%d m: damage" % case[0], volleys.size() == 1 and (volleys[0] as Array).size() == 14 and dealt >= case[1] and dealt <= case[2], dealt)
+		var dealt := 5.0 - _dummy().health.current
+		_check("%d m: damage" % case[0], volleys.size() == 1 and (volleys[0] as Array).size() == 14 and dealt >= case[1] and dealt <= case[2]
+				and is_zero_approx(fposmod(dealt, 0.5)), dealt)
 	# [distance, height aimed at, kills every time]. The pattern fits in the head up to about 1.5 m.
 	for case: Array in [[1.0, 1.62, true], [1.4, 1.62, true], [1.4, 1.2, false], [2.5, 1.62, false], [4.0, 1.62, false]]:
 		var kills := 0
 		var full := 0
 		for i: int in 12:
 			await _range(case[0])
-			_player.set_class(load(CLASS))
+			_use(CLASS)
 			_steps(3 + i, NONE)
 			var heads := [0]
 			_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void:
@@ -271,7 +272,7 @@ func _shotgun() -> void:
 			full += int(heads[0] == 14)
 		_check("%.1f m, aimed %.2f m high -> one-shot %s" % case, kills == full and kills == (12 if case[2] else 0), "%d of 12, all pellets in the head %d" % [kills, full])
 	await _range(25.0)
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 	_step(NONE, FIRE)
 	var kick := rad_to_deg(_player.weapons.data.recoil.y)
 	_check("kicks up 5 degrees", absf(kick - 5.0) < 0.4, kick)
@@ -282,8 +283,8 @@ func _shotgun() -> void:
 	_check("six shells at 1.25 a second, then reloads", _player.weapons.data.ammo == 0 and absf(ticks - 5 * 48) <= 3, "%d ticks" % ticks)
 	_steps(125, NONE)
 	_check("loaded again", _player.weapons.data.ammo == 6, _player.weapons.data.ammo)
-	_player.set_class(load("res://classes/original.tres"))
-	_check("the original class gets its rifle back", _player.weapons.rifle is not Shotgun and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
+	_use("res://classes/original.tres")
+	_check("the original class gets its rifle back", _player.weapons.holds_rifle() and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
 
 
 func _push() -> void:
@@ -316,7 +317,7 @@ func _push() -> void:
 	_check("aiming straight down rises over 4.5 m", top > 4.5 and top < 5.0, "%.2f m" % top)
 
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -4), Vector3(10, 4.5, 1))], Vector3(0, 0.02, 0))
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 	_steps(5, NONE)
 	_step(FORWARD, BLOCK, 0.0, deg_to_rad(-89.0))
 	for i: int in 90:
@@ -324,14 +325,14 @@ func _push() -> void:
 	_check("clears a 4.5 m wall", _player.global_position.z < -5.0, _player.global_position)
 
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200))], Vector3(0, 0.02, 0))
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 	_steps(5, NONE)
 	top = 0.0
 	for i: int in 300:
 		_step(NONE, BLOCK, 0.0, deg_to_rad(-89.0))
 		top = maxf(top, _player.global_position.y)
 	_check("holding it cannot fly up and away", top < 7.0, "%.2f m" % top)
-	_player.set_class(load("res://classes/original.tres"))
+	_use("res://classes/original.tres")
 	_steps(60, NONE)
 	_step(NONE, BLOCK)
 	_check("the rifle has no push", _state("Ground") and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
@@ -361,7 +362,7 @@ func _scope() -> void:
 	_steps(200, NONE)
 	_step(NONE, InputCommand.Action.SWAP_KIT)
 	_steps(60, NONE)
-	_check("swapping guns, or reloading the sniper rifle, does not bring it back", weapon.data.kit == WeaponHolder.Kit.GUN and weapon.data.push_used, weapon.kit_name())
+	_check("swapping guns, or reloading the sniper rifle, does not bring it back", weapon.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN and weapon.data.push_used, weapon.kit_name())
 
 	_step(NONE, InputCommand.Action.RELOAD)
 	_steps(60, NONE)
@@ -410,5 +411,5 @@ func _chaos() -> void:
 	for map: Array in [["res://world/arena.tscn", Vector2(26, 32), 9.0], ["res://world/movement_test_room.tscn", Vector2(40, 40), 7.0]]:
 		for test_seed: int in 5:
 			await _load_map(map[0], Vector3(0, 0.02, 29))
-			_player.set_class(load(CLASS))
+			_use(CLASS)
 			_chaos_run(map, test_seed, [JUMP, SATCHEL], [CROUCH, FIRE, BLOCK, InputCommand.Action.SWAP_KIT, InputCommand.Action.DASH])

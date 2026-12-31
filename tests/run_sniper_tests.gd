@@ -15,7 +15,7 @@ func _groups() -> Dictionary[String, Callable]:
 
 func _sniper_range(distance: float) -> void:
 	await _range(distance)
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 	_step(NONE, SWAP)
 	_steps(30, NONE)
 
@@ -32,8 +32,10 @@ func _damage() -> void:
 			var pitch := atan2(height - _player.motor.eye_position().y, distance)
 			_step(NONE, AIM, 0.0, pitch)
 			_step(NONE, AIM | FIRE, 0.0, pitch)
-			_check("%d m, %.1f m up: 100 damage kills" % [distance, height], _shots.size() == 1 and _shots[0].damage == 100.0 and _shots[0].killed,
-					"%d shots, %.0f" % [_shots.size(), _shots[0].damage if _shots else 0.0])
+			var head := height > 1.5
+			_check("%d m, %.1f m up: %s" % [distance, height, "kills" if head else "3 ticks"], _shots.size() == 1
+					and _shots[0].damage == (5.0 if head else 3.0) and _shots[0].killed == head,
+					"%d shots, %.1f" % [_shots.size(), _shots[0].damage if _shots else 0.0])
 
 
 func _bolt() -> void:
@@ -84,7 +86,7 @@ func _swapping() -> void:
 	_check("one round gone", _data().ammo == 4, _data().ammo)
 	_step(NONE, SWAP)
 	_steps(25, NONE)
-	_check("the shotgun is full", _data().kit == WeaponHolder.Kit.GUN and _data().ammo == 6, _data().ammo)
+	_check("the shotgun is full", _data().kit == WeaponHolder.Kit.SNIPER_SHOTGUN and _data().ammo == 6, _data().ammo)
 	_step(NONE, FIRE, 0.0, 0.5)
 	_step(NONE, SWAP)
 	_steps(25, NONE)
@@ -104,4 +106,4 @@ func _swapping() -> void:
 	_check("swapping does not skip the bolt", _shots.size() == shots, _shots.size() - shots)
 	_player.respawn()
 	_steps(5, NONE)
-	_check("both are full after respawning", _data().ammo + _data().stowed_ammo == 11, [_data().ammo, _data().stowed_ammo])
+	_check("both are full after respawning", _player.weapons.ammo_of(WeaponHolder.Kit.SNIPER) == 5 and _player.weapons.ammo_of(WeaponHolder.Kit.SNIPER_SHOTGUN) == 6, _data().stored_ammo)

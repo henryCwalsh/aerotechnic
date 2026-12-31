@@ -13,7 +13,8 @@ const SWITCHES: Array[Array] = [
 	[&"sword", "Weapons", "Katana", "Slash, block, stab, and cut people you dash through"],
 	[&"bow", "Weapons", "Bow", "Hold to draw. Two full shots kill"],
 	[&"launcher", "Weapons", "Grenade launcher", "Bouncing grenades"],
-	[&"second_shotgun", "Weapons", "Shotgun", "With the push shot and the scope"],
+	[&"shotgun", "Weapons", "Shotgun", "With the push shot and an iron sight"],
+	[&"sniper_shotgun", "Weapons", "Sniper shotgun", "With the push shot and a scope"],
 	[&"sniper", "Weapons", "Sniper rifle", "One hit, one kill"],
 	[&"dash", "Bursts", "Dash", "A quick burst any way, through people"],
 	[&"blink", "Bursts", "Blink", "Teleport a short way"],
@@ -91,7 +92,7 @@ const SLIDERS: Array[Array] = [
 	[&"avatar", &"pound_speed", "Ground pound", "Fall speed", 20.0, 80.0, 2.0, 42.0],
 	[&"avatar", &"pound_windup", "Ground pound", "Hang time", 0.0, 0.5, 0.05, 0.1],
 	[&"avatar", &"pound_radius", "Ground pound", "Blast size", 1.0, 8.0, 0.5, 5.0],
-	[&"avatar", &"pound_damage", "Ground pound", "Damage", 0.0, 60.0, 5.0, 45.0],
+	[&"avatar", &"pound_damage", "Ground pound", "Damage in ticks", 0.0, 3.0, 0.5, 2.0],
 	[&"avatar", &"pound_lift", "Ground pound", "Throws people up", 0.0, 16.0, 1.0, 8.0],
 	[&"avatar", &"pound_bounce", "Ground pound", "Bounce", 0.0, 1.5, 0.05, 0.6],
 	[&"avatar", &"pound_bounce_most", "Ground pound", "Highest bounce", 2.0, 25.0, 1.0, 9.0],
@@ -148,6 +149,12 @@ static var _test_settings: ConfigFile = ConfigFile.new()
 var switches: Dictionary[StringName, bool] = {}
 ## "file/property" to number, for every line in SLIDERS.
 var numbers: Dictionary[StringName, float] = {}
+## The two weapons from the loadout screen. They win over the weapons in
+## switches, which only count when this is empty. Kept by Loadouts.
+var kits: Array[int] = []
+## The third weapon is the butterfly knife and not the plain pen. Follows
+## GameSettings.PEN_STYLE, and is only in here so that the others see it too.
+var butterfly: bool = false
 
 
 func _init() -> void:
@@ -168,7 +175,11 @@ func copy() -> AvatarBuild:
 
 ## Whether something from the network can be a build at all.
 static func is_wire(wire: Variant) -> bool:
-	return wire is PackedFloat32Array and (wire as PackedFloat32Array).size() == SWITCHES.size() + SLIDERS.size()
+	return wire is PackedFloat32Array and (wire as PackedFloat32Array).size() == _wire_size()
+
+
+static func _wire_size() -> int:
+	return SWITCHES.size() + SLIDERS.size() + Loadouts.COUNT + 1
 
 
 func is_same(other: AvatarBuild) -> bool:
@@ -180,6 +191,7 @@ func mobility() -> MobilityClass:
 	var made := Classes.LOADOUTS[Classes.AVATAR].duplicate() as MobilityClass
 	for property: StringName in switches:
 		made.set(property, switches[property])
+	made.kits = kits.duplicate()
 	return made
 
 
@@ -193,25 +205,35 @@ func tuned(file: StringName, plain: Resource) -> Resource:
 	return made
 
 
-## Everything in the order of the lists: 1 or 0 for switches, then the numbers.
+## Everything in the order of the lists: 1 or 0 for switches, then the numbers,
+## then the weapons and the look of the pen.
 func to_wire() -> PackedFloat32Array:
 	var wire := PackedFloat32Array()
 	for line: Array in SWITCHES:
 		wire.append(1.0 if switches[line[0]] else 0.0)
 	for line: Array in SLIDERS:
 		wire.append(numbers[key_of(line)])
+	for i: int in Loadouts.COUNT:
+		wire.append(kits[i] if i < kits.size() else -1)
+	wire.append(1.0 if butterfly else 0.0)
 	return wire
 
 
 ## Nothing in it is trusted: numbers are kept within their sliders.
 static func from_wire(wire: PackedFloat32Array) -> AvatarBuild:
 	var build := AvatarBuild.new()
-	if wire.size() != SWITCHES.size() + SLIDERS.size():
+	if wire.size() != _wire_size():
 		return build
 	for i: int in SWITCHES.size():
 		build.switches[SWITCHES[i][0]] = wire[i] > 0.5
 	for i: int in SLIDERS.size():
 		build.set_number(SLIDERS[i], wire[SWITCHES.size() + i])
+	var picked: Array[int] = []
+	for number: float in wire.slice(-Loadouts.COUNT - 1, -1):
+		picked.append(int(number) if is_finite(number) else -1)
+	if Loadouts.is_valid(picked):
+		build.kits = picked
+	build.butterfly = wire[-1] > 0.5
 	return build
 
 
@@ -233,11 +255,18 @@ func save_to(config: ConfigFile, section: String) -> void:
 static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	var build := AvatarBuild.new()
 	for line: Array in SWITCHES:
-		var saved: Variant = config.get_value(section, line[0], build.switches[line[0]])
+		var usual: bool = build.switches[line[0]]
+		if line[0] == &"shotgun" or line[0] == &"sniper_shotgun":
+			# Builds from when there was only one shotgun.
+			usual = config.get_value(section, "second_shotgun", usual) == true
+		var saved: Variant = config.get_value(section, line[0], usual)
 		if saved is bool:
 			build.switches[line[0]] = saved
 	for line: Array in SLIDERS:
 		var saved: Variant = config.get_value(section, key_of(line), line[7])
+		if line[1] == &"pound_damage" and (saved is float or saved is int) and saved > line[5]:
+			# Builds from when health was out of 100.
+			saved = snappedf(saved / 20.0, line[6])
 		if saved is float or saved is int:
 			build.set_number(line, saved)
 	return build

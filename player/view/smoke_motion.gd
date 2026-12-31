@@ -70,7 +70,8 @@ func update(player: Player, delta: float) -> void:
 		time = works + (Ticks.from_seconds(tuning.speed_shot_time) - data.speed_shot_ticks + fraction) * Ticks.DELTA
 	# The arms only show with these weapons.
 	var weapon := player.weapons.data
-	var arms := weapon.kit == WeaponHolder.Kit.SWORD or player.weapons.is_unarmed() or player.abilities.mobility.free_moves and player.weapons.holds_gun()
+	var arms := (weapon.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] or player.weapons.is_unarmed()
+			or player.abilities.moves_with_any_weapon() and player.weapons.holds_gun())
 	active = time >= 0.0 and time < done + BACK_TIME and arms
 	if not active:
 		hand = 0.0

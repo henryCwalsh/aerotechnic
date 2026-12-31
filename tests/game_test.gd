@@ -209,6 +209,15 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 			problem if problem else "fastest %.1f, over the top %d, %s" % [fastest, over, seen])
 
 
+## Changes class with its first weapon already up. The original class keeps what
+## is in hand.
+func _use(path: String) -> void:
+	_player.set_class(load(path))
+	if not _player.abilities.mobility.kits.is_empty():
+		_player.weapons.start_with_first()
+	_player.weapons.data.swap_ticks = 0
+
+
 ## Presses jump once a ledge ahead is within reach, like a player would.
 func _climb(yaw: float = 0.0) -> int:
 	var facing := Basis(Vector3.UP, yaw) * Vector3.FORWARD

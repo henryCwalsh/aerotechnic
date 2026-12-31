@@ -1,5 +1,5 @@
 class_name AvatarKeys
-## Which key does what for an Avatar. Players can change them on the Avatar
+## Which key does what. Players can change them on the abilities
 ## screen; the choice is kept in AvatarBuild.FILE on this computer.
 
 ## Action, label and the keys it starts with. Mouse buttons are negative.
@@ -17,13 +17,10 @@ const ALL: Array[Array] = [
 	[&"avatar_next_weapon", "Next weapon", [-MOUSE_BUTTON_WHEEL_DOWN]],
 	[&"avatar_last_weapon", "Previous weapon", [-MOUSE_BUTTON_WHEEL_UP]],
 	[&"avatar_swap", "Last used weapon", [KEY_QUOTELEFT, -MOUSE_BUTTON_XBUTTON2]],
-	[&"avatar_rifle", "Rifle", [KEY_1]],
-	[&"avatar_katana", "Katana", [KEY_2]],
-	[&"avatar_bow", "Bow", [KEY_3]],
-	[&"avatar_launcher", "Grenade launcher", [KEY_4]],
-	[&"avatar_shotgun", "Shotgun", [KEY_5]],
-	[&"avatar_sniper", "Sniper rifle", [KEY_6]],
-	[&"avatar_builder", "Avatar screen", [KEY_B]],
+	[&"avatar_weapon_1", "First weapon", [KEY_1]],
+	[&"avatar_weapon_2", "Second weapon", [KEY_2]],
+	[&"avatar_weapon_3", "Pen", [KEY_3]],
+	[&"avatar_builder", "Abilities", [KEY_B]],
 ]
 const SECTION: String = "keys"
 ## Moving, shooting and the menus keep theirs.

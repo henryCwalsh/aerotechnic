@@ -1,6 +1,6 @@
 class_name RifleStance
 ## Aiming down the sight and leaning around corners. The rifle and the
-## sniper rifle aim, and the shotgun once its push shot is used. Only the rifle
+## sniper rifle aim, and the shotguns once their push shot is used. Only the rifle
 ## leans.
 ## Keeps no state of its own; see WeaponData.aim and MoveData.lean.
 
@@ -15,7 +15,7 @@ static func update(holder: WeaponHolder, command: InputCommand) -> void:
 	var with_rifle := holder.holds_rifle()
 	var with_shotgun := holder.holds_shotgun()
 	Shotgun.read_click(holder, command, with_shotgun and data.swap_ticks == 0 and data.carry_ticks == 0)
-	var can_aim := with_rifle or data.kit == WeaponHolder.Kit.SNIPER or (with_shotgun and Shotgun.can_scope(data))
+	var can_aim := with_rifle or data.kit == WeaponHolder.Kit.SNIPER or (with_shotgun and Shotgun.can_aim(data))
 	var ready := can_aim and data.swap_ticks == 0 and data.carry_ticks == 0
 	var busy := move.state in [MovementMotor.StateId.MANTLE, MovementMotor.StateId.DASH]
 	var aims := ready and not busy and data.reload_ticks == 0 and command.is_held(InputCommand.Action.BLOCK)

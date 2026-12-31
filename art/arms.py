@@ -24,6 +24,10 @@ CUFF = -36.0
 # For the sniper rifle the right hand is the one on the bolt knob; on the pistol
 # grip it is the rifle's.
 GRIPS = ("katana", "rifle", "sniper")
+# The left hand has nothing to do with these.
+RIGHT_GRIPS = ("pen", "butterfly")
+# Where the open knife's handles hang, see player/view/pen_view.gd.
+KNIFE_PARTS = {"Handle": (0, 0.0083, 0.048), "Swinging": (0, -0.0083, 0.048)}
 MIRROR = np.diag([-1.0, 1, 1, 1])
 # Blender axes to Godot axes.
 GODOT = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1.0]])
@@ -273,7 +277,12 @@ def make_arm(side, parts, w, side_value, light, shapes):
 def weapon_parts(name):
     with bpy.data.libraries.load(os.path.join(ROOT, "art", name + ".blend")) as (source, wanted):
         wanted.objects = source.objects
-    return [o for o in wanted.objects if o.type == "MESH" and o.name != "Case"]
+    parts = [o for o in wanted.objects if o.type == "MESH" and o.name != "Case"]
+    if name == "butterfly":
+        parts = [o for o in parts if o.name.split(".")[0] in KNIFE_PARTS]
+        for o in parts:
+            o.data.transform(Matrix.Translation(KNIFE_PARTS[o.name.split(".")[0]]))
+    return parts
 
 
 # --- Textures. All repeat without a seam. ---
@@ -344,11 +353,11 @@ def main():
     probe = lambda reach: np.clip(H.hand(verts + normals * reach, rest) / reach, 0, 1)
     light = np.where(verts[:, 1] > -30, 0.25 + 0.75 * probe(7.0), 1.0)
     links = neighbours(faces, len(verts))
-    weapons = {name: weapon_parts(name) for name in GRIPS}
+    weapons = {name: weapon_parts(name) for name in GRIPS + RIGHT_GRIPS}
     out = []
     for side in ("right", "left"):
         shapes = {}
-        for name in GRIPS:
+        for name in GRIPS + (RIGHT_GRIPS if side == "right" else ()):
             m, pose, solids = grips.solve(name, side, weapons[name])
             bones = H.bones(pose)
             write_pose(name, side, m, rest, bones)

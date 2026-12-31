@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "gun_oil"
+render_priority = -1
+transparency = 1
+albedo_color = Color(0.93, 0.5, 0.06, 0.78)
+metallic_specular = 0.7
+roughness = 0.12
+emission_enabled = true
+emission = Color(0.85, 0.36, 0.02, 1)
+emission_energy_multiplier = 0.35
+use_z_clip_scale = true
+z_clip_scale = 0.3

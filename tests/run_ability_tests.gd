@@ -153,7 +153,7 @@ func _grapple() -> void:
 			"%.2f s for 18 m, %.1f m apart, %.1f m/s" % [ticks / 60.0, gap, _speed()])
 	for i: int in 20:
 		_step(NONE, ATTACK)
-	_check("and the sword lands", _dummy().health.current < 100.0, _dummy().health.current)
+	_check("and the sword lands", _dummy().health.current < 5.0, _dummy().health.current)
 
 	await _range(10.0, [_box(Vector3(0, 0, -5), Vector3(6, 4, 0.5))])
 	_draw_sword()
@@ -173,7 +173,7 @@ func _grapple() -> void:
 	_draw_sword()
 	_hook()
 	_steps(8, NONE)
-	_dummy().health.apply_damage(500.0)
+	_dummy().health.apply_damage(25.0)
 	_steps(2, NONE)
 	_check("lets go when the enemy dies", not _state("Grapple"), _player.motor.state_name())
 	await _range(18.0)
@@ -409,7 +409,7 @@ func _chase() -> void:
 		elif not gunner.health.is_alive():
 			winner = "sword"
 		_check("%s -> %s" % [setup[0], setup[4]], winner == setup[4],
-				"%s wins in %.2f s, gunner %d hp, sword %d hp" % [winner, ticks / 60.0, gunner.health.current, chaser.health.current])
+				"%s wins in %.2f s, gunner %.1f ticks, sword %.1f ticks" % [winner, ticks / 60.0, gunner.health.current, chaser.health.current])
 
 
 func _speed_shot() -> void:

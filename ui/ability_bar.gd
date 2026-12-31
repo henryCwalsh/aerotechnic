@@ -1,7 +1,9 @@
 class_name AbilityBar
 extends Control
-## The abilities of the weapon in your hands: icon, button and how far each has
-## recharged. Only reads the simulation.
+## The abilities of the weapon in your hands and how far each has recharged,
+## drawn like the health bar, with only the button to press above it. The
+## settings tab can hide the buttons. Only reads the simulation.
+## The pen is not on it: everyone always has it.
 ## To add an ability, add a line in read() and an icon in ICONS.
 
 ## Icons as line strips in a square from -1 to 1. Down is positive.
@@ -24,6 +26,8 @@ const ICONS: Dictionary[String, Array] = {
 	"Scope": [[Vector2(-0.6, 0), Vector2(-0.42, -0.42), Vector2(0, -0.6), Vector2(0.42, -0.42), Vector2(0.6, 0), Vector2(0.42, 0.42),
 		Vector2(0, 0.6), Vector2(-0.42, 0.42), Vector2(-0.6, 0)], [Vector2(-0.85, 0), Vector2(-0.25, 0)], [Vector2(0.25, 0), Vector2(0.85, 0)],
 		[Vector2(0, -0.85), Vector2(0, -0.25)], [Vector2(0, 0.25), Vector2(0, 0.85)]],
+	"Aim": [[Vector2(-0.75, -0.55), Vector2(-0.75, 0.55), Vector2(0.75, 0.55), Vector2(0.75, -0.55), Vector2(0.3, -0.55), Vector2(0.3, 0.1),
+		Vector2(-0.3, 0.1), Vector2(-0.3, -0.55), Vector2(-0.75, -0.55)], [Vector2(0, -0.45), Vector2(0, -0.2)]],
 	"Satchel": [[Vector2(-0.7, -0.15), Vector2(0.7, -0.15), Vector2(0.7, 0.65), Vector2(-0.7, 0.65), Vector2(-0.7, -0.15)],
 		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
 	"Speed shot": [[Vector2(-1, 0.45), Vector2(0.5, 0.05), Vector2(0.64, 0.55), Vector2(-0.86, 0.95), Vector2(-1, 0.45)],
@@ -35,14 +39,23 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.8, 0.45), Vector2(-0.45, 0.75), Vector2(0.45, 0.75), Vector2(0.8, 0.45)]],
 	"Air jump": [[Vector2(-0.45, -0.25), Vector2(0, -0.7), Vector2(0.45, -0.25)], [Vector2(0, -0.65), Vector2(0, 0.25)],
 		[Vector2(-0.7, 0.6), Vector2(-0.25, 0.6)], [Vector2(0.25, 0.6), Vector2(0.7, 0.6)]],
-	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
+	"Rifle": [[Vector2(-0.85, 0.25), Vector2(-0.8, -0.1), Vector2(0.9, -0.1)], [Vector2(-0.3, -0.05), Vector2(-0.42, 0.45)],
+		[Vector2(0.05, 0.0), Vector2(0.15, 0.55)], [Vector2(-0.25, -0.38), Vector2(0.15, -0.38)]],
+	"Katana": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
 	"Sniper": [[Vector2(-0.85, 0.4), Vector2(-0.4, 0.1), Vector2(0.9, -0.15)], [Vector2(-0.3, 0.2), Vector2(-0.4, 0.55)],
 		[Vector2(-0.35, -0.25), Vector2(0.2, -0.36)], [Vector2(0.1, 0.05), Vector2(0.12, 0.35)]],
 	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
+	"Sniper shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
+		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)], [Vector2(-0.4, -0.42), Vector2(0.25, -0.55)]],
+}
+## The tile for swapping to a weapon.
+const WEAPON_NAMES: Dictionary[int, String] = {
+	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SWORD: "Katana", WeaponHolder.Kit.SNIPER: "Sniper",
+	WeaponHolder.Kit.SHOTGUN: "Shotgun", WeaponHolder.Kit.SNIPER_SHOTGUN: "Sniper shotgun",
 }
 ## Not while carrying the core.
-const NEEDS_WEAPON: Array[String] = ["Stab", "Backstab", "Block", "Push shot", "Scope"]
+const NEEDS_WEAPON: Array[String] = ["Stab", "Backstab", "Block", "Push shot", "Scope", "Aim"]
 const BUTTON_NAMES: Dictionary[int, String] = {
 	MOUSE_BUTTON_LEFT: "Left click", MOUSE_BUTTON_RIGHT: "Right click", MOUSE_BUTTON_MIDDLE: "Middle click",
 	MOUSE_BUTTON_WHEEL_UP: "Wheel up", MOUSE_BUTTON_WHEEL_DOWN: "Wheel down",
@@ -53,18 +66,14 @@ const KEY_NAMES: Dictionary[int, String] = {
 	KEY_QUOTELEFT: "`", KEY_MINUS: "-", KEY_EQUAL: "=", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_SEMICOLON: ";",
 	KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/", KEY_BACKSLASH: "\\",
 }
-const TILE: float = 58.0
-const GAP: float = 26.0
-## An Avatar can have more than fit nicely. From this many they get smaller.
-const MANY: int = 8
-const MANY_SCALE: float = 0.84
+const TILE: Vector2 = Vector2(62, 34)
+## Above the bottom of the screen, clear of the health bar.
+const LIFT: float = 66.0
+const GAP: float = 13.0
+const FRAME: float = 3.0
+const ICON: float = 14.0
+const LINE: float = 2.2
 const FLASH_TIME: float = 0.3
-## Only waits longer than this show a number. For shorter ones the fill is enough.
-const NUMBER_FROM: float = 3.0
-const READY: Color = Color(1, 1, 1)
-const CHARGING: Color = Color(0.6, 0.88, 1.0)
-const ACTIVE: Color = Color(1.0, 0.92, 0.2)
-const EMPTY: Color = Color(0.95, 0.4, 0.3)
 
 @export var player: Player
 
@@ -86,7 +95,7 @@ class Status:
 	var active: bool
 	## 0 for abilities that run on fuel or stamina.
 	var seconds_left: float
-	## Shown in the corner if there can be more than one.
+	## How many are left, if there can be more than one.
 	var count: String = ""
 	## How many of them there can be, and how far the next one has recharged.
 	var most: int = 0
@@ -125,32 +134,39 @@ func _read_kit() -> Array[Status]:
 	var mobility := abilities.mobility
 	if mobility.free_moves:
 		return _read_free()
+	var moves := mobility.moves
+	if moves == MobilityClass.Moves.BY_WEAPON:
+		match weapon.kit:
+			WeaponHolder.Kit.GUN: moves = MobilityClass.Moves.GUN
+			WeaponHolder.Kit.SWORD: moves = MobilityClass.Moves.SWORD
+			WeaponHolder.Kit.SNIPER: moves = MobilityClass.Moves.SNIPER
+	var with_sword := weapon.kit == WeaponHolder.Kit.SWORD
 	if player.weapons.holds_shotgun():
 		list.append(_push_shot())
-	elif weapon.kit == WeaponHolder.Kit.GUN:
-		list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
-		list.append(_hover())
-	elif weapon.kit == WeaponHolder.Kit.SNIPER:
-		if mobility.updraft:
-			var updraft := _on_cooldown("Updraft", &"dash", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
-			updraft.ready = updraft.ready and player.motor.data.grounded
-			list.append(updraft)
-		if mobility.grapple:
-			list.append(_grapple())
-	elif weapon.kit == WeaponHolder.Kit.SWORD:
+	if moves == MobilityClass.Moves.GUN:
+		if mobility.blink:
+			list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
+		if mobility.hover:
+			list.append(_hover())
+	elif moves == MobilityClass.Moves.SNIPER and mobility.updraft:
+		var updraft := _on_cooldown("Updraft", &"dash", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
+		updraft.ready = updraft.ready and player.motor.data.grounded
+		list.append(updraft)
+	elif moves == MobilityClass.Moves.SWORD:
 		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 				state == MovementMotor.StateId.DASH))
-		if _shows_stab():
-			list.append(_stabbing(&"grapple"))
-		elif mobility.grapple:
-			list.append(_grapple())
-		if mobility.speed_shot:
-			list.append(_speed_shot())
+	if with_sword and _shows_stab():
+		list.append(_stabbing(&"grapple"))
+	elif mobility.grapple and moves in [MobilityClass.Moves.SWORD, MobilityClass.Moves.SNIPER]:
+		list.append(_grapple())
+	if mobility.speed_shot and moves == MobilityClass.Moves.SWORD:
+		list.append(_speed_shot())
+	if with_sword:
 		list.append(_block())
 	if mobility.satchels:
 		list.append(_satchel())
-		list.append(Status.new(("Sniper" if mobility.sniper else "Sword") if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
-				1.0, weapon.swap_ticks == 0, false))
+	if mobility.kits.size() > 1 and weapon.previous_kit != WeaponHolder.Kit.PEN:
+		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"swap_kit_satchel", 1.0, weapon.swap_ticks == 0, false))
 	return list
 
 
@@ -198,6 +214,10 @@ func _read_free() -> Array[Status]:
 		list.append(jump)
 	if mobility.hover:
 		list.append(_hover())
+	if mobility.kits.size() > 1 and player.weapons.data.previous_kit != WeaponHolder.Kit.PEN:
+		var weapon := player.weapons.data
+		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"avatar_swap" if mobility.updraft else &"avatar_updraft",
+				1.0, weapon.swap_ticks == 0, false))
 	return list
 
 
@@ -209,7 +229,8 @@ static func _with_key(status: Status, action: StringName) -> Status:
 func _push_shot() -> Status:
 	var weapon := player.weapons.data
 	if weapon.push_used:
-		return Status.new("Scope", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
+		var scoped := weapon.kit == WeaponHolder.Kit.SNIPER_SHOTGUN
+		return Status.new("Scope" if scoped else "Aim", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
 	var pump := maxi(1, roundi(Ticks.RATE / player.weapons.gun().tuning.shots_per_second))
 	var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
 	return Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,
@@ -300,7 +321,7 @@ static func event_name(event: InputEvent) -> String:
 func _physics_process(_delta: float) -> void:
 	_stab = ""
 	var weapons := player.weapons
-	if weapons.data == null or not player.is_node_ready() or player.abilities.data == null or not player.abilities.has_sword_moves():
+	if weapons.data == null or not player.is_node_ready() or player.abilities.data == null or not player.abilities.sword_ready():
 		return
 	var target := weapons.sword.stab_target(weapons, player.input.yaw, player.input.pitch)
 	if target:
@@ -324,86 +345,110 @@ func _draw() -> void:
 		return
 	var list := read()
 	# The same size on screen at every resolution.
-	var zoom := size.y / 900.0
-	if list.size() >= MANY:
-		zoom *= MANY_SCALE
-	draw_set_transform(Vector2(size.x * 0.5, size.y), 0.0, Vector2.ONE * zoom)
-	var left := -(list.size() * TILE + (list.size() - 1) * GAP) * 0.5
+	draw_set_transform(Vector2(size.x * 0.5, size.y), 0.0, Vector2.ONE * size.y / 900.0)
+	var left := -(list.size() * TILE.x + (list.size() - 1) * GAP) * 0.5
 	for i: int in list.size():
-		_draw_ability(list[i], Vector2(left + i * (TILE + GAP), -TILE - 62.0))
+		_draw_ability(list[i], Vector2(left + i * (TILE.x + GAP), -TILE.y - LIFT))
 
 
+## Works like the health bar: white as far as it is charged, on black. All white
+## means ready. The icon is dark where the white is behind it.
 func _draw_ability(status: Status, corner: Vector2) -> void:
-	var tile := Rect2(corner, Vector2.ONE * TILE)
-	var color := READY
-	if status.active:
-		color = ACTIVE
-	elif not status.ready:
-		color = CHARGING if status.seconds_left > 0.0 else EMPTY if status.flashes else READY
-	var full := status.share >= 1.0
+	var tile := Rect2(corner, TILE)
 	var share := status.share
-	var total := 0.0
 	if status.seconds_left > 0.0:
 		# The simulation moves in steps. Frames in between keep it smooth.
-		total = status.seconds_left / maxf(1.0 - share, 0.001)
+		var total := status.seconds_left / maxf(1.0 - share, 0.001)
 		share = minf(1.0, share + Engine.get_physics_interpolation_fraction() * Ticks.DELTA / total)
-	draw_style_box(_box(Color(0.06, 0.07, 0.09, 0.68), Color(color, 0.95 if status.ready else 0.45)), tile)
-	if not full:
-		# Rises from the bottom as it recharges, or falls as it is used up.
-		var fill := tile.grow(-3.0)
-		var height := fill.size.y * share
-		fill.position.y += fill.size.y - height
-		fill.size.y = height
-		draw_rect(fill, Color(color, 0.3))
+	var usable := status.ready or status.active
+	var tired := not usable and status.seconds_left <= 0.0 and status.flashes
+	var color := HealthBar.LOW if tired else HealthBar.FULL
+	draw_colored_polygon(slanted(tile, 0.0, 1.0, FRAME), HealthBar.BACK)
+	var charged := slanted(tile, 0.0, share)
+	if share > 0.01:
+		draw_colored_polygon(charged, Color(color, 1.0 if usable else 0.26))
 	var middle := tile.get_center()
-	var icon_color := Color(color, 1.0 if status.ready else 0.35)
 	for strip: Array in ICONS[status.name]:
 		var points := PackedVector2Array()
 		for point: Vector2 in strip:
-			points.append(middle + point * TILE * 0.27)
-		draw_polyline(points, icon_color, 3.0, true)
-	if status.count:
-		_text(status.count, Vector2(tile.end.x - 9.0, tile.position.y + 18.0), 16, Color.WHITE)
+			points.append(middle + point * ICON)
+		if not usable or share <= 0.01:
+			draw_polyline(points, Color(color, 0.6), LINE, true)
+			continue
+		for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(points, charged):
+			draw_polyline(part, HealthBar.BACK, LINE, true)
+		for part: PackedVector2Array in Geometry2D.clip_polyline_with_polygon(points, charged):
+			draw_polyline(part, color, LINE, true)
+	_outline(slanted(tile, 0.0, 1.0, FRAME), Color(color, 0.22), 1.2)
+	if status.active:
+		_outline(slanted(tile, 0.0, 1.0, FRAME + 3.0), Color.WHITE, 1.8)
 	for i: int in status.most:
 		_draw_charge(tile, i, status)
-	if total > NUMBER_FROM:
-		_text(str(ceili(status.seconds_left)), middle + Vector2(0, 9), 25, Color.WHITE)
 	var flash: float = _flashes.get(status.name, 0.0) / FLASH_TIME
 	if flash > 0.0:
-		draw_style_box(_box(Color(1, 1, 1, 0.5 * flash * flash), Color(1, 1, 1, flash)), tile.grow(4.0 * (1.0 - flash)))
-
-	_text(status.name, Vector2(middle.x, corner.y - 8.0), 14, Color(1, 1, 1, 0.9))
-	var key := key_name(status.action)
-	var width := maxf(26.0, get_theme_default_font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0)
-	var cap := Rect2(middle.x - width * 0.5, tile.end.y + 8.0, width, 24.0)
-	draw_style_box(_box(Color(0.92, 0.93, 0.95, 0.92), Color(0.5, 0.52, 0.56)), cap)
-	_text(key, cap.get_center() + Vector2(0, 5), 14, Color(0.08, 0.09, 0.1), false)
+		_outline(slanted(tile, 0.0, 1.0, FRAME + 7.0 * (1.0 - flash)), Color(1, 1, 1, flash), 1.8)
+	if GameSettings.is_on(GameSettings.ABILITY_KEYS):
+		_key(status.action, Vector2(middle.x + _lean(TILE.y), corner.y - 11.0))
 
 
-## A short bar for each one you can hold. The next to come back fills up.
+## A short piece below the tile for each one you can hold. The next to come back
+## fills up.
 func _draw_charge(tile: Rect2, index: int, status: Status) -> void:
 	var held := int(status.count)
-	var width := (tile.size.x - 12.0 - (status.most - 1) * 3.0) / status.most
-	var slot := Rect2(tile.position.x + 6.0 + index * (width + 3.0), tile.end.y - 10.0, width, 4.0)
-	draw_rect(slot, Color(1, 1, 1, 0.22))
-	slot.size.x *= 1.0 if index < held else status.next if index == held else 0.0
-	draw_rect(slot, Color.WHITE if index < held else CHARGING)
+	var width := (tile.size.x - (status.most - 1) * 4.0) / status.most
+	var slot := Rect2(tile.position.x + index * (width + 4.0) - _lean(TILE.y + 14.0), tile.end.y + 7.0, width, 3.5)
+	draw_colored_polygon(slanted(slot, 0.0, 1.0, 1.5), HealthBar.BACK)
+	var share := 1.0 if index < held else status.next if index == held else 0.0
+	if share > 0.01:
+		draw_colored_polygon(slanted(slot, 0.0, share), Color(1, 1, 1, 1.0 if index < held else 0.45))
 
 
-## Centered on at.x, with at.y on the baseline.
-func _text(text: String, at: Vector2, font_size: int, color: Color, outlined: bool = true) -> void:
+## Half of how far something this high leans, at the angle of the health bar.
+static func _lean(height: float) -> float:
+	return height * HealthBar.SLANT / HealthBar.BAR.y * 0.5
+
+
+## A slanted piece of a box between two shares, or a little around it.
+static func slanted(box: Rect2, from: float, to: float, more: float = 0.0) -> PackedVector2Array:
+	var top := box.position.y - more
+	var bottom := box.end.y + more
+	var left := box.position.x + box.size.x * from - more * 1.3
+	var right := box.position.x + box.size.x * to + more * 1.3
+	var lean := _lean(bottom - top)
+	return PackedVector2Array([Vector2(left - lean, bottom), Vector2(right - lean, bottom),
+			Vector2(right + lean, top), Vector2(left + lean, top)])
+
+
+func _outline(corners: PackedVector2Array, color: Color, width: float) -> void:
+	corners.append(corners[0])
+	draw_polyline(corners, color, width, true)
+
+
+## Centered on at.x, with at.y on the baseline. The usual mouse buttons are a
+## small mouse with that button filled in.
+func _key(action: StringName, at: Vector2) -> void:
+	var text := key_name(action)
+	var button := [BUTTON_NAMES[MOUSE_BUTTON_LEFT], BUTTON_NAMES[MOUSE_BUTTON_RIGHT]].find(text)
+	if button >= 0:
+		_mouse(at + Vector2(0.0, -4.5), button)
+		return
 	var font := get_theme_default_font()
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var start := at - Vector2(width * 0.5, 0)
-	if outlined:
-		draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.75))
-	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	var start := at - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5, 0)
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.6))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.9))
 
 
-static func _box(fill: Color, border: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = border
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(7)
-	return box
+func _mouse(middle: Vector2, button: int) -> void:
+	var shape := StyleBoxFlat.new()
+	shape.set_corner_radius_all(5)
+	shape.bg_color = Color(0, 0, 0, 0.6)
+	draw_style_box(shape, Rect2(middle - Vector2(6.0, 8.0), Vector2(12.0, 16.0)))
+	shape.bg_color = Color.TRANSPARENT
+	shape.border_color = Color(1, 1, 1, 0.9)
+	shape.set_border_width_all(1)
+	draw_style_box(shape, Rect2(middle - Vector2(5.0, 7.0), Vector2(10.0, 14.0)))
+	var filled := StyleBoxFlat.new()
+	filled.bg_color = Color(1, 1, 1, 0.9)
+	filled.corner_radius_top_left = 5 if button == 0 else 0
+	filled.corner_radius_top_right = 5 if button == 1 else 0
+	draw_style_box(filled, Rect2(middle + Vector2(-5.0 if button == 0 else 0.0, -7.0), Vector2(5.0, 7.0)))

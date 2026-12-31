@@ -4,11 +4,12 @@ extends Resource
 ## Speeds are m/s, times are seconds, distances are meters.
 
 @export_group("Damage")
-## Grenade that touches an enemy. Three of these kill.
-@export var direct_damage: float = 40.0
+## Ticks of health, of which everyone has 5. Three grenades that touch
+## an enemy kill.
+@export var direct_damage: float = 2.0
 ## Blast at the center, for everyone who was not hit directly.
-@export var blast_damage: float = 30.0
-@export var blast_damage_at_edge: float = 8.0
+@export var blast_damage: float = 1.5
+@export var blast_damage_at_edge: float = 0.5
 @export var blast_radius: float = 2.5
 ## Share of the blast you take from your own grenades.
 @export_range(0.0, 1.0) var self_damage_share: float = 0.5

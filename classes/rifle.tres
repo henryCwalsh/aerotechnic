@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MobilityClass" format=3]
+
+[ext_resource type="Script" path="res://classes/mobility_class.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Rifle"
+summary = "Rifle and shotgun. Blink and hover."
+moves = 2
+kits = Array[int]([0, 5])
+wall_run = false
+grapple = false
+speed_shot = false

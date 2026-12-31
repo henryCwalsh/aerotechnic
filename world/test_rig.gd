@@ -4,15 +4,9 @@ extends Node3D
 
 const TEST_ROOM: String = "res://world/movement_test_room.tscn"
 
-## Tries the next BlastMovementTuning.SpeedFeel. Reloading tuning keeps it.
-const FEEL_KEY: Key = KEY_B
-
 const FALL_LIMIT: float = -20.0
 
 @export var player: Player
-
-## -1 follows the tuning file.
-var _feel: int = -1
 
 
 ## Before the menus are ready, because they may want the mouse free.
@@ -23,7 +17,9 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	player.add_to_group(&"local_player")
 	if not AvatarBuild.is_test():
-		player.use_build(AvatarBuild.load_saved())
+		var build := AvatarBuild.load_saved()
+		build.kits = Loadouts.saved()
+		player.use_build(build)
 	if Net.is_online():
 		Net.match_.begin(player)
 		return
@@ -32,8 +28,18 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	_follow_pen_style()
 	if not Net.is_online() and player.global_position.y < FALL_LIMIT:
 		player.respawn()
+
+
+## The build carries it, so in a game with others they see the same.
+func _follow_pen_style() -> void:
+	var butterfly := GameSettings.choice(GameSettings.PEN_STYLE) == GameSettings.PenStyle.BUTTERFLY
+	if player.build.butterfly != butterfly:
+		var build := player.build.copy()
+		build.butterfly = butterfly
+		player.use_build(build)
 
 
 func _notification(what: int) -> void:
@@ -62,10 +68,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
-	elif event is InputEventKey and event.is_pressed() and not player.is_avatar() and not event.is_echo():
-		if (event as InputEventKey).physical_keycode == FEEL_KEY:
-			_feel = (player.abilities.blast_tuning.speed_feel + 1) % BlastMovementTuning.SpeedFeel.size()
-			_load_blast_tuning()
 
 
 func _toggle_fullscreen() -> void:
@@ -83,24 +85,19 @@ func _reload_tuning() -> void:
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))
 	player.weapons.shotgun_tuning = _saved("shotgun")
-	if player.weapons.rifle is Shotgun:
-		player.weapons.rifle.tuning = player.weapons.shotgun_tuning
 	player.weapons.shotgun.tuning = player.weapons.shotgun_tuning
+	player.weapons.sniper_shotgun_tuning = _saved("sniper_shotgun")
+	player.weapons.sniper_shotgun.tuning = player.weapons.sniper_shotgun_tuning
 	player.weapons.sniper_tuning = _saved("sniper")
 	player.weapons.sniper.tuning = player.weapons.sniper_tuning
+	player.weapons.pen_tuning = _saved("pen")
+	player.weapons.pen.tuning = player.weapons.pen_tuning
 	player.abilities.updraft_tuning = _saved("updraft")
 	player.abilities.avatar_tuning = _saved("avatar")
-	_load_blast_tuning()
-	print("Tuning reloaded")
-
-
-## A fresh copy, so a trial speed feel never leaks into a game with others.
-func _load_blast_tuning() -> void:
 	player.before_new_tuning()
 	player.abilities.blast_tuning = _saved("blast_movement")
-	if _feel >= 0:
-		player.abilities.blast_tuning.speed_feel = _feel as BlastMovementTuning.SpeedFeel
 	player.after_new_tuning()
+	print("Tuning reloaded")
 
 
 func _saved(tuning_name: String) -> Resource:

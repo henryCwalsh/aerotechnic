@@ -4,7 +4,7 @@ class_name NetState
 
 ## What signals may carry over the network.
 static var event_types: Array[Script] = [ShotResult, MeleeHit, ProjectileHit]
-const COMMAND_SIZE: int = 28
+const COMMAND_SIZE: int = 32
 
 ## Players have different instance ids on every computer, so ids are sent as peer ids.
 static var peer_of: Dictionary[int, int] = {}
@@ -94,7 +94,7 @@ static func write_command(to: StreamPeerBuffer, command: InputCommand, view_tick
 	to.put_float(command.pitch)
 	to.put_float(command.move.x)
 	to.put_float(command.move.y)
-	to.put_u32(command.buttons)
+	to.put_u64(command.buttons)
 	to.put_float(view_tick)
 
 
@@ -105,7 +105,7 @@ static func read_command(from: StreamPeerBuffer) -> Array:
 	command.yaw = from.get_float()
 	command.pitch = clampf(from.get_float(), -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
 	command.move = Vector2(from.get_float(), from.get_float())
-	command.buttons = from.get_u32()
+	command.buttons = from.get_u64()
 	var view_tick := from.get_float()
 	if not (is_finite(command.yaw) and is_finite(command.pitch) and command.move.is_finite() and is_finite(view_tick)):
 		return []
@@ -140,7 +140,8 @@ static func _to_wire(name: StringName, value: Variant) -> Variant:
 			return (value as Array).map(func(id: int) -> int: return peer_of.get(id, 0))
 		&"projectiles":
 			return (value as Array).map(func(one: ProjectileData) -> Array: return pack(one))
-	return value
+	# Or what is remembered would change along with the player.
+	return (value as PackedInt32Array).duplicate() if value is PackedInt32Array else value
 
 
 static func _from_wire(into: Object, name: StringName, value: Variant) -> void:
@@ -153,4 +154,4 @@ static func _from_wire(into: Object, name: StringName, value: Variant) -> void:
 			(into.get(name) as Array).assign((value as Array).map(
 					func(one: Array) -> ProjectileData: return unpack(one, ProjectileData.new())))
 		_:
-			into.set(name, value)
+			into.set(name, (value as PackedInt32Array).duplicate() if value is PackedInt32Array else value)

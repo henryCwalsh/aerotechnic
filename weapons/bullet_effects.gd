@@ -1,7 +1,10 @@
 class_name BulletEffects
 ## Tracers, impacts and explosions, shared by every weapon. Visual only.
 
-const TRACER_TIME: float = 0.07
+const TRACER_TIME: float = 0.16
+## Faint on purpose.
+const TRACER_STRENGTH: float = 0.34
+const TRACER_WIDTH: float = 0.009
 ## A tracer starts this far out, where the flash ends.
 const TRACER_GAP: float = 0.7
 const IMPACT_TIME: float = 0.32
@@ -14,23 +17,23 @@ const MOST_MARKS: int = 60
 
 ## Every effect of a kind shares one mesh and one material. Making new ones for
 ## each bullet costs time in the middle of a fight.
-static var _tracer: Mesh = _shape(BoxMesh.new(), preload("res://weapons/effects/tracer.gdshader"))
-static var _impact: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/impact.gdshader"))
-static var _mark: Mesh = _shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
-static var _fireball: Mesh = _shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
-static var _gust: Mesh = _shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
-static var _ring: Mesh = _shape(_flat(), preload("res://weapons/effects/ring.gdshader"))
+static var _tracer: Mesh = shape(BoxMesh.new(), preload("res://weapons/effects/tracer.gdshader"))
+static var _impact: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/impact.gdshader"))
+static var _mark: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/bullet_mark.gdshader"))
+static var _fireball: Mesh = shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
+static var _gust: Mesh = shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
+static var _ring: Mesh = shape(_flat(), preload("res://weapons/effects/ring.gdshader"))
 static var _marks: Array[MeshInstance3D] = []
 
 
 static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
-	if length > 0.5:
-		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to, length)
+	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
+		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to)
 	# Marks on your own body would sit right in front of the camera.
 	var camera := parent.get_viewport().get_camera_3d()
 	var in_your_face := camera != null and camera.global_position.distance_to(shot.to) < 1.0
-	if shot.hit_something and not in_your_face:
+	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS) and not in_your_face:
 		_show_impact(parent, muzzle, shot)
 
 
@@ -95,14 +98,25 @@ static func shockwave(parent: Node3D, center: Vector3, radius: float, strength: 
 		fly.chain().tween_callback(puff.queue_free)
 
 
-static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3, length: float) -> void:
-	var tracer := _add(parent, _tracer)
+## A faint line that stays until its owner takes it away.
+static func new_trail(parent: Node3D) -> MeshInstance3D:
+	var trail := _add(parent, _tracer)
+	trail.set_instance_shader_parameter(&"strength", TRACER_STRENGTH)
+	return trail
+
+
+static func stretch_trail(trail: MeshInstance3D, from: Vector3, to: Vector3) -> void:
 	var steep := absf((to - from).normalized().y) > 0.99
-	tracer.look_at_from_position((from + to) * 0.5, to, Vector3.RIGHT if steep else Vector3.UP)
-	tracer.scale = Vector3(0.012, 0.012, length)
+	trail.look_at_from_position((from + to) * 0.5, to, Vector3.RIGHT if steep else Vector3.UP)
+	trail.scale = Vector3(TRACER_WIDTH, TRACER_WIDTH, from.distance_to(to))
+
+
+static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
+	var tracer := new_trail(parent)
+	stretch_trail(tracer, from, to)
 	var fade := tracer.create_tween()
-	fade.tween_method(_set_value.bind(tracer, &"strength"), 1.0, 0.0, TRACER_TIME) \
-			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fade.tween_method(_set_value.bind(tracer, &"strength"), TRACER_STRENGTH, 0.0, TRACER_TIME) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	fade.tween_callback(tracer.queue_free)
 
 
@@ -167,7 +181,8 @@ static func _flat() -> PlaneMesh:
 	return plane
 
 
-static func _shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:
+## A mesh that is drawn with one of the effect shaders.
+static func shape(mesh: PrimitiveMesh, shader: Shader) -> Mesh:
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	mesh.material = material

@@ -83,6 +83,8 @@ func _blow_wind(delta: float) -> void:
 
 func _pose_shotgun(delta: float) -> void:
 	_shotgun.visible = ($"../WeaponView" as WeaponView).holds_shotgun() and not _view.in_scope()
+	if _shotgun.visible:
+		Loadouts.fit(_pump.get_parent(), _player.weapons.data.kit)
 	_since_shot += delta
 	# Comes back slower than the rifle does, which is most of what makes it heavy.
 	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-7.0 * delta))
@@ -97,8 +99,10 @@ func _pose_shotgun(delta: float) -> void:
 	_reload_pumped = _reload.pump > 0.0
 	_trigger.position.z = 0.004 * clampf(1.0 - _since_shot * 6.0, 0.0, 1.0)
 	_throw_shell(pumping, delta)
-	_shotgun.position = Vector3(0.0, 0.03 * _recoil - 0.02 * pull, 0.2 * _recoil)
-	_shotgun.rotation = Vector3(deg_to_rad(16.0 * _recoil), 0.0, deg_to_rad(-9.0 * pull))
+	# Down the sight it kicks back into the shoulder instead of up into the eye.
+	var loose := 1.0 - _view.aim
+	_shotgun.position = Vector3(0.0, 0.03 * _recoil * loose - 0.02 * pull, lerpf(0.05, 0.2, loose) * _recoil)
+	_shotgun.rotation = Vector3(deg_to_rad(lerpf(2.0, 16.0, loose) * _recoil), 0.0, deg_to_rad(-9.0 * pull))
 
 
 ## The empty shell leaves the port when the pump is all the way back.
@@ -209,7 +213,8 @@ func _shake(roll_degrees: float, widen: float) -> void:
 
 
 func _widen(degrees: float) -> void:
-	_camera.fov = minf(_camera.fov + degrees, _view.tuning.field_of_view + _view.tuning.speed_fov_bonus + 12.0)
+	if GameSettings.is_on(GameSettings.SPEED_VIEW):
+		_camera.fov = minf(_camera.fov + degrees, _view.base_view() + _view.tuning.speed_fov_bonus + 12.0)
 
 
 func _show_blast(center: Vector3) -> void:

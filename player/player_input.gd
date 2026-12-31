@@ -1,7 +1,7 @@
 class_name PlayerInput
 extends Node
 ## Turns keyboard and mouse into one InputCommand per tick.
-## Weapons have no keys of their own: they come with the class, see Classes.
+## BINDINGS are for the classes, which only the tests still play.
 
 const BINDINGS: Dictionary[StringName, int] = {
 	&"jump": InputCommand.Action.JUMP,
@@ -17,13 +17,12 @@ const BINDINGS: Dictionary[StringName, int] = {
 }
 const WHEEL_ACTIONS: int = InputCommand.Action.NEXT_KIT | InputCommand.Action.LAST_KIT
 ## Classes with satchels: the Q key and the back button on the mouse throw
-## one and set it off, and F swaps between the shotgun and the sniper rifle.
+## one and set it off.
 const SATCHEL_BINDINGS: Dictionary[StringName, int] = {
 	&"swap_kit": InputCommand.Action.SATCHEL,
 	&"satchel": InputCommand.Action.SATCHEL,
-	&"swap_kit_satchel": InputCommand.Action.SWAP_KIT,
 }
-## The Avatar has a key for everything. See AvatarKeys for which.
+## Every move has a key of its own. See AvatarKeys for which.
 const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"jump": InputCommand.Action.JUMP,
 	&"crouch": InputCommand.Action.CROUCH,
@@ -43,12 +42,6 @@ const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"avatar_next_weapon": InputCommand.Action.NEXT_KIT,
 	&"avatar_last_weapon": InputCommand.Action.LAST_KIT,
 	&"avatar_swap": InputCommand.Action.SWAP_KIT,
-	&"avatar_rifle": InputCommand.Action.TAKE_GUN,
-	&"avatar_katana": InputCommand.Action.TAKE_SWORD,
-	&"avatar_bow": InputCommand.Action.TAKE_BOW,
-	&"avatar_launcher": InputCommand.Action.TAKE_LAUNCHER,
-	&"avatar_shotgun": InputCommand.Action.TAKE_SHOTGUN,
-	&"avatar_sniper": InputCommand.Action.TAKE_SNIPER,
 }
 const MAX_PITCH: float = deg_to_rad(89.0)
 
@@ -62,6 +55,13 @@ var _tapped_again: int = 0
 var _last_buttons: int = 0
 ## Held buttons that do nothing until let go.
 var _ignored: int = 0
+## True while something else is on the screen, like the final kill.
+var is_still: bool = false:
+	set(value):
+		is_still = value
+		_tapped = 0
+		_tapped_again = 0
+		_ignored = ~0
 
 
 func _ready() -> void:
@@ -71,10 +71,10 @@ func _ready() -> void:
 	back.button_index = MOUSE_BUTTON_XBUTTON1
 	_add_action(&"satchel", back)
 	_add_action(&"swap_kit_satchel", _key(KEY_F))
-	# Only the rifle leans, and Q and E do nothing else while holding it.
+	# Only the rifle leans, and only in classes without a move on Q and E.
 	_add_action(&"lean_left", _key(KEY_Q))
 	_add_action(&"lean_right", _key(KEY_E))
-	# Only with the katana, which does not lean.
+	# Only the Katana class, which does not lean.
 	_add_action(&"speed_shot", _key(KEY_Q))
 	AvatarKeys.set_up()
 
@@ -82,13 +82,44 @@ func _ready() -> void:
 func use_keys_of(mobility: MobilityClass) -> void:
 	if mobility.free_moves:
 		bindings = AVATAR_BINDINGS.duplicate()
+		_add_spare_keys(mobility)
 		return
 	bindings = BINDINGS.duplicate()
+	if mobility.kits.size() > 1:
+		bindings[&"swap_kit_satchel"] = InputCommand.Action.SWAP_KIT
+	if mobility.moves not in [MobilityClass.Moves.BY_WEAPON, MobilityClass.Moves.GUN]:
+		bindings.erase(&"lean_left")  # These have a move on the same keys.
+		bindings.erase(&"lean_right")
 	if mobility.satchels:
 		bindings.merge(SATCHEL_BINDINGS, true)
-		bindings.erase(&"lean_left")  # Same key as the satchel, and there is no rifle.
-		bindings.erase(&"lean_right")
 		bindings.erase(&"speed_shot")
+
+
+## Number keys for the weapons, and keys of moves that are switched off do
+## what they did in the classes: Shift dashes, blinks or launches, F swaps
+## weapons, and Q and E lean.
+func _add_spare_keys(mobility: MobilityClass) -> void:
+	for i: int in mini(2, mobility.kits.size()):
+		bindings[StringName("avatar_weapon_%d" % (i + 1))] = WeaponHolder.TAKE_ACTIONS.find_key(mobility.kits[i])
+	if not mobility.kits.is_empty():
+		bindings[&"avatar_weapon_3"] = InputCommand.Action.TAKE_PEN
+	if not mobility.sprint:
+		if mobility.dash:
+			bindings[&"avatar_sprint"] = InputCommand.Action.DASH
+		elif mobility.blink:
+			bindings[&"avatar_sprint"] = InputCommand.Action.BLINK
+		elif mobility.updraft:
+			bindings[&"avatar_sprint"] = InputCommand.Action.UPDRAFT
+	if not mobility.updraft:
+		bindings[&"avatar_updraft"] = InputCommand.Action.SWAP_KIT
+	if not mobility.dash:
+		if mobility.satchels:
+			bindings[&"avatar_dash"] = InputCommand.Action.SATCHEL
+		elif mobility.speed_shot:
+			bindings[&"avatar_dash"] = InputCommand.Action.SPEED_SHOT
+		elif not mobility.grapple:
+			bindings[&"avatar_dash"] = InputCommand.Action.LEAN_LEFT
+			bindings[&"avatar_grapple"] |= InputCommand.Action.LEAN_RIGHT  # Still stabs.
 
 
 static func _key(code: Key) -> InputEventKey:
@@ -105,7 +136,7 @@ static func _add_action(action: StringName, event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or is_still:
 		return
 	var motion := event as InputEventMouseMotion
 	if motion:
@@ -149,7 +180,7 @@ func sample(tick: int) -> InputCommand:
 	for action: StringName in bindings:
 		if Input.is_action_pressed(action):
 			held |= bindings[action]
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not is_still:
 		_ignored &= held
 		command.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 		# Two notches of the wheel can come closer together than two ticks. A tick

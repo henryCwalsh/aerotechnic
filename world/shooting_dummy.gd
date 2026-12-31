@@ -100,8 +100,8 @@ func _weapon() -> Node3D:
 
 func _status() -> String:
 	if not enabled:
-		return super() + "\noff"
-	return super() + "\nreloading" if _reload_ticks > 0 else super()
+		return "off"
+	return "reloading" if _reload_ticks > 0 else ""
 
 
 ## Moves the aim towards the target. True once it is close enough to shoot.

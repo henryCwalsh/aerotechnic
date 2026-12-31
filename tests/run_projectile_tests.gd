@@ -25,7 +25,7 @@ func _bow() -> void:
 	_check("holding does not shoot", _hits.is_empty() and _player.weapons.data.projectiles.is_empty(), _player.weapons.data.draw_ticks)
 	_step(NONE)
 	_steps(30, NONE)
-	_check("full draw does 60", _hits.size() == 1 and is_equal_approx(_hits[0].damage, 60.0), _damages())
+	_check("full draw does 3 ticks", _hits.size() == 1 and is_equal_approx(_hits[0].damage, 3.0), _damages())
 
 	await _armed_range(10.0, TAKE_BOW)
 	_steps(5, NONE, FIRE)
@@ -33,7 +33,7 @@ func _bow() -> void:
 	_check("a tap shoots nothing", _hits.is_empty() and _player.weapons.data.draw_ticks == 0, _hits.size())
 	_steps(20, NONE, FIRE)
 	_steps(40, NONE)
-	_check("half a draw is weaker", _hits.size() == 1 and _hits[0].damage > 25.0 and _hits[0].damage < 50.0, _damages())
+	_check("half a draw is weaker", _hits.size() == 1 and _hits[0].damage > 1.0 and _hits[0].damage < 3.0, _damages())
 
 	await _armed_range(10.0, TAKE_BOW)
 	_steps(50, NONE, FIRE)
@@ -49,7 +49,7 @@ func _bow() -> void:
 	await _armed_range(10.0, TAKE_BOW, [_box(Vector3(0, 0, -5), Vector3(4, 4, 0.5))])
 	_steps(50, NONE, FIRE)
 	_steps(30, NONE)
-	_check("walls stop arrows", _hits.size() == 1 and _hits[0].hit_world and _dummy().health.current == 100.0, _hits.size())
+	_check("walls stop arrows", _hits.size() == 1 and _hits[0].hit_world and _dummy().health.current == 5.0, _hits.size())
 
 	await _armed_range(40.0, TAKE_BOW)
 	_steps(50, NONE, FIRE)
@@ -74,7 +74,7 @@ func _launcher() -> void:
 	await _armed_range(8.0, TAKE_LAUNCHER)
 	_step(NONE, FIRE)
 	_steps(40, NONE)
-	_check("direct hit does 40", _hits.size() == 1 and is_equal_approx(_hits[0].damage, 40.0), _damages())
+	_check("direct hit does 2 ticks", _hits.size() == 1 and is_equal_approx(_hits[0].damage, 2.0), _damages())
 
 	await _armed_range(60.0, TAKE_LAUNCHER)
 	var bounces: Array[Vector3] = []
@@ -102,7 +102,7 @@ func _launcher() -> void:
 	for i: int in 110:
 		_step(NONE)
 	var left := _player.health.current
-	_check("your own grenade hurts a little", left < 100.0 and left >= 85.0, left)
+	_check("your own grenade hurts a little", left < 5.0 and left >= 4.0, left)
 
 	for wall: bool in [false, true]:
 		var extra: Array[GrayboxBlock] = []
@@ -112,8 +112,8 @@ func _launcher() -> void:
 		_place_grenade(Vector3(0, 0.3, -8.4), 2)
 		_steps(4, NONE)
 		var health := _dummy().health.current
-		_check("cover stops the blast" if wall else "blast hurts nearby", health == 100.0 if wall
-				else health < 95.0 and health >= 70.0, health)
+		_check("cover stops the blast" if wall else "blast hurts nearby", health == 5.0 if wall
+				else health < 5.0 and health >= 3.5, health)
 
 
 func _new_kits() -> void:
@@ -144,7 +144,7 @@ func _new_kits() -> void:
 			_drive(_player, NONE, hold, 0.0, _pitch_to(other, button))
 			_drive(other, NONE, BLOCK, PI)
 		_check("block sends the %s's shot back" % _player.weapons.kit_name(), _hits.is_empty()
-				and other.health.current == 100.0 and _player.health.current < 100.0,
+				and other.health.current == 5.0 and _player.health.current < 5.0,
 				"blocker %.0f, shooter %.0f" % [other.health.current, _player.health.current])
 
 	# A block that breaks still sends the last one back. From behind it does nothing.
@@ -158,7 +158,7 @@ func _new_kits() -> void:
 		var safe := other if tired else _player
 		var hit := _player if tired else other
 		_check("a breaking block still deflects" if tired else "no deflecting from behind",
-				safe.health.current == 100.0 and hit.health.current < 100.0,
+				safe.health.current == 5.0 and hit.health.current < 5.0,
 				"shooter %.0f, blocker %.0f" % [_player.health.current, other.health.current])
 
 
@@ -189,7 +189,7 @@ func _new_balance() -> void:
 				_shoot_at(sword, kit)
 				ticks += 1
 			_check("%s against a sword running in from %d m has a winner" % [_player.weapons.kit_name(), distance], ticks < 600,
-					"%s, %.2f s, shooter %d hp, sword %d hp" % ["sword wins" if sword.health.is_alive() else "shooter wins",
+					"%s, %.2f s, shooter %.1f ticks, sword %.1f ticks" % ["sword wins" if sword.health.is_alive() else "shooter wins",
 					ticks / 60.0, _player.health.current, sword.health.current])
 
 

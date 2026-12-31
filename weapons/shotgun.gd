@@ -5,12 +5,12 @@ extends Rifle
 
 
 ## NONE also covers a button that was already down when a reload ended: that
-## should not fire by surprise. SPENT fired, and must be let go before it scopes.
+## should not fire by surprise. SPENT fired, and must be let go before it aims.
 enum Click { NONE, PUSH, SPENT }
 
 
 ## The first click of the block button after a reload fires a normal shell that
-## also pushes you backwards. Later clicks scope in, see RifleStance.
+## also pushes you backwards. Later clicks aim down the sight, see RifleStance.
 func tick(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
 	var reloading := data.reload_ticks > 0
@@ -36,7 +36,7 @@ static func read_click(holder: WeaponHolder, command: InputCommand, in_hand: boo
 		data.push_click = Click.PUSH
 
 
-static func can_scope(data: WeaponData) -> bool:
+static func can_aim(data: WeaponData) -> bool:
 	return data.push_used and data.push_click == Click.NONE
 
 
@@ -75,7 +75,7 @@ func _pellet_tuning() -> ShotgunTuning:
 
 
 ## The pattern does not change with movement, so the crosshair stays put. Only
-## the scope makes it tighter.
+## aiming makes it tighter.
 func spread(data: WeaponData, _motor: MovementMotor) -> float:
 	return _pellet_tuning().pellet_spread * lerpf(1.0, tuning.aim_spread_multiplier, data.aim)
 
@@ -92,17 +92,24 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	random.seed = hash(Vector2i(command.tick, data.total_shots))
 	var pitch := clampf(command.pitch + data.recoil.y, -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
 	var aim := Basis.from_euler(Vector3(pitch, command.yaw + data.recoil.x, 0.0))
-	var volley: Array[ShotResult] = []
-	for offset: Vector2 in pattern(random, spread(data, holder.motor)):
-		var direction := aim * Vector3(offset.x, offset.y, -1.0).normalized()
-		volley.append(Hitscan.fire(
-				holder.body, holder.motor.eye_position(), direction, tuning.max_range, damage_at,
-				0, _pellet_tuning().pellet_block_cost, tuning.headshot_multiplier))
-
+	var volley := _blast(holder, aim, random)
 	data.recoil += Vector2(
 			deg_to_rad(tuning.recoil_side) * random.randf_range(-1.0, 1.0), deg_to_rad(tuning.recoil_up))
 	data.recoil.y = minf(data.recoil.y, deg_to_rad(tuning.recoil_max_up))
 	holder.volley_fired.emit(volley)
+
+
+## What comes out of one shell.
+func _blast(holder: WeaponHolder, aim: Basis, random: RandomNumberGenerator) -> Array[ShotResult]:
+	var volley: Array[ShotResult] = []
+	HealthComponent.start_volley()
+	for offset: Vector2 in pattern(random, spread(holder.data, holder.motor)):
+		var direction := aim * Vector3(offset.x, offset.y, -1.0).normalized()
+		volley.append(Hitscan.fire(
+				holder.body, holder.motor.eye_position(), direction, tuning.max_range, damage_at,
+				0, _pellet_tuning().pellet_block_cost, tuning.headshot_multiplier))
+	HealthComponent.end_volley(volley)
+	return volley
 
 
 ## Where each pellet goes, as sideways and upward slopes from the aim.

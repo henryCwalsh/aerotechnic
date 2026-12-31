@@ -112,7 +112,9 @@ static func _explode(holder: AbilityHolder, command: InputCommand) -> void:
 			continue
 		var falloff := clampf(inverse_lerp(tuning.blast_full_damage_radius, tuning.blast_radius,
 				_distance_to(center, target)), 0.0, 1.0)
+		HealthComponent.cause = &"satchel"
 		hurt = health.apply_damage(lerpf(tuning.blast_damage, tuning.blast_damage_at_edge, falloff)) > 0.0 or hurt
+		HealthComponent.cause = &""
 		killed = killed or not health.is_alive()
 	holder.satchel_exploded.emit(center, hurt, killed)
 

@@ -49,7 +49,8 @@ func sample(tick: int) -> InputCommand:
 				orders.hold |= [InputCommand.Action.TAKE_GUN, InputCommand.Action.TAKE_SWORD,
 						InputCommand.Action.TAKE_BOW, InputCommand.Action.TAKE_LAUNCHER,
 						InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT, InputCommand.Action.CLASS_FALCON,
-						InputCommand.Action.TAKE_SNIPER][_random.randi() % 8]
+						InputCommand.Action.TAKE_SNIPER, InputCommand.Action.CLASS_RIFLE, InputCommand.Action.CLASS_KATANA,
+						InputCommand.Action.SWAP_KIT][_random.randi() % 11]
 	var target := Vector3.INF
 	if orders.has("aim"):
 		var enemy: Player = player.get_node(^"/root/Net").match_.players.get(int(orders.aim))

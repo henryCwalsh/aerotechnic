@@ -25,12 +25,17 @@ signal projectile_hit(hit: ProjectileHit)
 signal grenade_bounced(at: Vector3)
 ## Only in a joined game: the host says your shot or projectile hurt someone.
 signal hit_confirmed(killed: bool, headshot: bool)
+## All the harm one attack did to one enemy, wherever it was worked out.
+signal damage_dealt(amount: float, headshot: bool, place: Vector3, victim: int)
 signal core_taken
 signal core_lost
 signal core_thrown(from: Vector3, velocity: Vector3)
 
 ## The number is sent over the network, so add new ones at the end.
-enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN }
+enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, SNIPER_SHOTGUN, PEN }
+
+## Every gun with ammo of its own. See WeaponData.stored_ammo.
+const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN, Kit.SNIPER_SHOTGUN]
 
 ## Counting further would only fill the network.
 const MOST_CARRY_TICKS: int = 60
@@ -41,6 +46,8 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 	InputCommand.Action.TAKE_LAUNCHER: Kit.LAUNCHER,
 	InputCommand.Action.TAKE_SNIPER: Kit.SNIPER,
 	InputCommand.Action.TAKE_SHOTGUN: Kit.SHOTGUN,
+	InputCommand.Action.TAKE_SNIPER_SHOTGUN: Kit.SNIPER_SHOTGUN,
+	InputCommand.Action.TAKE_PEN: Kit.PEN,
 }
 
 @export var rifle_tuning: RifleTuning
@@ -48,19 +55,20 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var bow_tuning: BowTuning
 @export var launcher_tuning: LauncherTuning
 @export var shotgun_tuning: ShotgunTuning
+@export var sniper_shotgun_tuning: SniperShotgunTuning
 @export var sniper_tuning: SniperTuning
+@export var pen_tuning: PenTuning
 @export var core_tuning: CoreTuning = preload("res://tuning/core.tres")
 
 var data: WeaponData
-## The gun kit's weapon. Some classes carry a Shotgun here.
 var rifle: Rifle
-## A second gun with its own ammo, see gun().
 var sniper: Rifle
-## A third, for classes that carry it besides the rifle.
 var shotgun: Shotgun
+var sniper_shotgun: SniperShotgun
 var sword: Sword
 var bow: Bow
 var launcher: Launcher
+var pen: Pen
 var stamina: StaminaComponent
 var body: CharacterBody3D
 var motor: MovementMotor
@@ -85,9 +93,11 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
 	rifle = Rifle.new(rifle_tuning)
 	sniper = Rifle.new(sniper_tuning)
 	shotgun = Shotgun.new(shotgun_tuning)
+	sniper_shotgun = SniperShotgun.new(sniper_shotgun_tuning)
 	sword = Sword.new(sword_tuning)
 	bow = Bow.new(bow_tuning)
 	launcher = Launcher.new(launcher_tuning)
+	pen = Pen.new(pen_tuning)
 	_player_tuning = player_tuning
 	reset()
 
@@ -97,10 +107,11 @@ func simulate(command: InputCommand) -> void:
 	data.previous_buttons = command.buttons
 	_keep_countered_recoil(command)
 	gun().cool_down(data)
-	data.stowed_cooldown_ticks = maxi(0, data.stowed_cooldown_ticks - 1)
-	data.shotgun_cooldown_ticks = maxi(0, data.shotgun_cooldown_ticks - 1)
+	for i: int in GUNS.size():
+		data.stored_cooldown[i] = maxi(0, data.stored_cooldown[i] - 1)
 	bow.cool_down(data)
 	launcher.cool_down(data)
+	pen.cool_down(data)
 	RifleStance.update(self, command)
 	Projectiles.simulate(self)
 	_carry_core(command)
@@ -119,6 +130,8 @@ func simulate(command: InputCommand) -> void:
 		sword.tick(self, command)
 	elif data.kit == Kit.BOW:
 		bow.tick(self, command)
+	elif data.kit == Kit.PEN:
+		pen.tick(self, command)
 	else:
 		launcher.tick(self, command)
 	motor.data.speed_scale = 1.0
@@ -145,6 +158,7 @@ func take_core() -> void:
 	data.carry_ticks = 1
 	sword.put_away(data)
 	bow.put_away(data)
+	pen.put_away(data)
 	data.reload_ticks = 0
 	core_taken.emit()
 
@@ -191,23 +205,29 @@ func _keep_countered_recoil(command: InputCommand) -> void:
 
 ## The gun that WeaponData's ammo, reload and recoil belong to right now.
 func gun() -> Rifle:
-	match data.kit:
+	return gun_of(data.kit)
+
+
+## The rifle for a kit that is not a gun.
+func gun_of(kit: int) -> Rifle:
+	match kit:
 		Kit.SNIPER: return sniper
 		Kit.SHOTGUN: return shotgun
+		Kit.SNIPER_SHOTGUN: return sniper_shotgun
 	return rifle
 
 
 func holds_gun() -> bool:
-	return data.kit in [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN]
+	return data.kit in GUNS
 
 
-## Either in place of the rifle or besides it.
+## Either of the two.
 func holds_shotgun() -> bool:
-	return holds_gun() and gun() is Shotgun
+	return data.kit in [Kit.SHOTGUN, Kit.SNIPER_SHOTGUN]
 
 
 func holds_rifle() -> bool:
-	return data.kit == Kit.GUN and rifle is not Shotgun
+	return data.kit == Kit.GUN
 
 
 func was_pressed(action: InputCommand.Action) -> bool:
@@ -231,8 +251,10 @@ func return_bullet(shot: ShotResult, max_range: float, damage_at: Callable, retu
 	var up := Vector3.RIGHT if absf(back.y) > 0.99 else Vector3.UP
 	var direction := Hitscan.spread_direction(Basis.looking_at(back, up), sword.tuning.bullet_return_spread, random)
 	returning_bullet = true
+	HealthComponent.returning = HealthComponent.of(body)
 	var returned := Hitscan.fire(body, shot.to, direction, max_range, damage_at, returns, cost_share)
 	returning_bullet = false
+	HealthComponent.returning = null
 	bullet_returned.emit(returned)
 
 
@@ -276,14 +298,29 @@ func reset() -> void:
 		data.loadout = old.loadout
 		data.next_projectile_id = old.next_projectile_id
 	data.grenades = launcher.tuning.magazine_size
-	_fill_guns()
+	fill_guns()
 
 
-func _fill_guns() -> void:
+## Every gun loaded and ready to fire.
+func fill_guns() -> void:
 	data.ammo = gun().tuning.magazine_size
-	# See _change_kit(): the rifle's place is where the others are swapped with.
-	data.stowed_ammo = (rifle if data.kit == Kit.SNIPER else sniper).tuning.magazine_size
-	data.shotgun_ammo = (rifle if data.kit == Kit.SHOTGUN else shotgun).tuning.magazine_size
+	data.fire_cooldown_ticks = 0
+	data.fire_buffer_ticks = 0
+	data.reload_ticks = 0
+	data.recoil = Vector2.ZERO
+	data.recoil_kept = Vector2.ZERO
+	data.shot_spread = 0.0
+	data.push_used = false
+	data.push_click = Shotgun.Click.NONE
+	for i: int in GUNS.size():
+		data.stored_ammo[i] = gun_of(GUNS[i]).tuning.magazine_size
+		data.stored_cooldown[i] = 0
+		data.stored_push[i] = 0
+
+
+## Rounds left in any gun, in hand or not.
+func ammo_of(kit: int) -> int:
+	return data.ammo if _place_of(kit) == _place_of(data.kit) else data.stored_ammo[_place_of(kit)]
 
 
 func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_bow: BowTuning,
@@ -292,40 +329,32 @@ func set_tuning(new_rifle: RifleTuning, new_sword: SwordTuning, new_bow: BowTuni
 	launcher.tuning = new_launcher
 	data.grenades = mini(data.grenades, new_launcher.magazine_size)
 	rifle_tuning = new_rifle
-	if rifle is not Shotgun:
-		rifle.tuning = new_rifle
+	rifle.tuning = new_rifle
 	sword.tuning = new_sword
 	_player_tuning = new_player
 	data.ammo = mini(data.ammo, gun().tuning.magazine_size)
 
 
+## In the order they are listed in, or of the number keys. There is always at
+## least one weapon. Whoever picked their weapons always has the pen as well.
 func allow_kits(mobility: MobilityClass) -> void:
 	can_swap_again = mobility.free_moves
-	if mobility.free_moves:
-		_allow_any(mobility)
-		return
-	_second_kit = Kit.SNIPER if mobility.sniper else Kit.SWORD
-	_allowed_kits = [_second_kit]
-	if mobility.gun:
-		_allowed_kits.push_front(Kit.GUN)
-	if mobility.bow:
-		_allowed_kits.append(Kit.BOW)
-	if mobility.launcher:
-		_allowed_kits.append(Kit.LAUNCHER)
-	_put_away_others()
-
-
-## In the order of the number keys. There is always at least one weapon.
-func _allow_any(mobility: MobilityClass) -> void:
-	_allowed_kits.clear()
-	for choice: Array in [[mobility.gun, Kit.GUN], [mobility.sword, Kit.SWORD], [mobility.bow, Kit.BOW],
-			[mobility.launcher, Kit.LAUNCHER], [mobility.second_shotgun, Kit.SHOTGUN], [mobility.sniper, Kit.SNIPER]]:
-		if choice[0]:
-			_allowed_kits.append(choice[1])
+	_allowed_kits.assign(mobility.kits)
+	if _allowed_kits.is_empty():
+		for choice: Array in [[mobility.gun, Kit.GUN], [mobility.sword, Kit.SWORD], [mobility.bow, Kit.BOW],
+				[mobility.launcher, Kit.LAUNCHER], [mobility.shotgun, Kit.SHOTGUN], [mobility.sniper, Kit.SNIPER],
+				[mobility.sniper_shotgun, Kit.SNIPER_SHOTGUN]]:
+			if choice[0]:
+				_allowed_kits.append(choice[1])
 	if _allowed_kits.is_empty():
 		_allowed_kits.append(Kit.SWORD)
+	if not mobility.kits.is_empty():
+		_allowed_kits.append(Kit.PEN)
 	_second_kit = _allowed_kits[1 % _allowed_kits.size()]
-	_put_away_others()
+	if data.kit not in _allowed_kits:
+		_change_kit(_allowed_kits[0])
+	if data.previous_kit not in _allowed_kits:
+		data.previous_kit = _second_kit
 	if data.previous_kit == data.kit:
 		data.previous_kit = _allowed_kits[0]  # Or the swap key would do nothing.
 
@@ -334,41 +363,10 @@ func allowed_kits() -> Array[int]:
 	return _allowed_kits
 
 
-func _put_away_others() -> void:
-	if data.kit not in _allowed_kits:
-		_change_kit(_allowed_kits[0])
-	if data.previous_kit not in _allowed_kits:
-		data.previous_kit = _second_kit
-
-
 ## A class starts with its first weapon, and gets it out before it can shoot.
 func start_with_first() -> void:
 	_change_kit(_allowed_kits[0])
 	data.previous_kit = _second_kit
-
-
-## Puts a loaded shotgun or rifle in the gun kit. Does nothing if it is there.
-func carry_shotgun(wanted: bool) -> void:
-	if wanted == (rifle is Shotgun):
-		if wanted:
-			rifle.tuning = shotgun_tuning
-		return
-	set_gun(wanted)
-	_fill_guns()
-	data.stowed_cooldown_ticks = 0
-	data.reload_ticks = 0
-	data.fire_cooldown_ticks = 0
-	data.recoil = Vector2.ZERO
-	data.recoil_kept = Vector2.ZERO
-	data.shot_spread = 0.0
-	data.push_used = false
-	data.push_click = Shotgun.Click.NONE
-
-
-## Only the weapon itself, without touching its state.
-func set_gun(is_shotgun: bool) -> void:
-	if is_shotgun != (rifle is Shotgun):
-		rifle = Shotgun.new(shotgun_tuning) if is_shotgun else Rifle.new(rifle_tuning)
 
 
 func kit_name() -> String:
@@ -398,33 +396,30 @@ func _change_past(kit: int) -> void:
 
 
 func _change_kit(kit: int) -> void:
-	# Each gun keeps its own ammo, and the wait after its last shot. What is put
-	# away changes places with the rifle first, and then with what is taken out.
-	if data.kit != kit:
-		_trade_places(data.kit)
-		_trade_places(kit)
+	_store_gun(_place_of(data.kit), _place_of(kit))
 	data.previous_kit = data.kit
 	data.kit = kit
 	data.swap_ticks = Ticks.from_seconds(_player_tuning.kit_swap_time)
 	sword.put_away(data)
 	bow.put_away(data)
+	pen.put_away(data)
 	data.reload_ticks = 0  # Swapping away cancels a reload.
 	kit_swapped.emit(data.kit)
 
 
-func _trade_places(kit: int) -> void:
-	var ammo := data.ammo
-	var cooldown := data.fire_cooldown_ticks
-	if kit == Kit.SNIPER:
-		data.ammo = data.stowed_ammo
-		data.stowed_ammo = ammo
-		data.fire_cooldown_ticks = data.stowed_cooldown_ticks
-		data.stowed_cooldown_ticks = cooldown
-	elif kit == Kit.SHOTGUN:
-		data.ammo = data.shotgun_ammo
-		data.shotgun_ammo = ammo
-		data.fire_cooldown_ticks = data.shotgun_cooldown_ticks
-		data.shotgun_cooldown_ticks = cooldown
-	else:
+## Where a gun's ammo is kept. Weapons without any leave the rifle's in place.
+static func _place_of(kit: int) -> int:
+	return maxi(0, GUNS.find(kit))
+
+
+## Each gun keeps its own ammo, the wait after its last shot and its push shot.
+func _store_gun(old: int, new: int) -> void:
+	if old == new:
 		return
+	data.stored_ammo[old] = data.ammo
+	data.stored_cooldown[old] = data.fire_cooldown_ticks
+	data.stored_push[old] = 1 if data.push_used else 0
+	data.ammo = data.stored_ammo[new]
+	data.fire_cooldown_ticks = data.stored_cooldown[new]
+	data.push_used = data.stored_push[new] == 1
 	data.fire_buffer_ticks = 0

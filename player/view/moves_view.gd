@@ -117,11 +117,12 @@ func _shake_everyone(center: Vector3) -> void:
 
 ## Opens the view over a few frames, because all at once looks like a cut.
 func _widen(degrees: float) -> void:
-	_widening = maxf(_widening, degrees)
+	if GameSettings.is_on(GameSettings.SPEED_VIEW):
+		_widening = maxf(_widening, degrees)
 
 
 func _keep_widening(delta: float) -> void:
 	var step := minf(_widening, WIDEN_SPEED * delta)
 	_widening -= step
 	if step > 0.0:
-		_camera.fov = minf(_camera.fov + step, _view.tuning.field_of_view + _view.tuning.speed_fov_bonus + 12.0)
+		_camera.fov = minf(_camera.fov + step, _view.base_view() + _view.tuning.speed_fov_bonus + 12.0)

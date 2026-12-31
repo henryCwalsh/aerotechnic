@@ -1,6 +1,6 @@
 class_name RemoteBody
 extends Node3D
-## The body of another player, with their name and health.
+## The body of another player, with their name above it.
 ## Only reads the simulation and never changes it.
 
 const FLASH_TIME: float = 0.15
@@ -10,6 +10,10 @@ var id: int = 0
 
 var _flash: float = 0.0
 var _label: Label3D
+var _fallen: FallenBody
+## Held up for the final kill, and how far from where they were last drawn.
+var _held: bool = false
+var _shift: Vector3 = Vector3.ZERO
 var _body: BodyModel = BodyModel.new()
 
 @onready var _player: Player = get_parent()
@@ -36,16 +40,52 @@ func _ready() -> void:
 
 ## The player is back somewhere else at once. The body stays.
 func _fall() -> void:
+	if _held:
+		return
 	var move := _player.motor.data
 	# Where they were when it happened. The host may show them a little behind.
 	global_position = move.position
+	_drop(move.velocity)
+
+
+func _drop(velocity: Vector3) -> void:
 	var weapon: Node3D = null
-	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model"]:
+	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model", ^"Pen/Model/Plain", ^"Pen/Model/Butterfly"]:
 		var one := _player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(place) as Node3D
 		if one.is_visible_in_tree():
 			weapon = one
-	FallenBody.drop(_body, _arms.right_elbow, _arms.left_elbow, move.velocity, Net.color_of(id), weapon,
-			Vector3.UP if _player.weapons.data.kit == WeaponHolder.Kit.SWORD else Vector3.FORWARD)
+	_fallen = FallenBody.drop(_body, _arms.right_elbow + _shift, _arms.left_elbow + _shift, velocity, Net.color_of(id), weapon,
+			Vector3.UP if _player.weapons.data.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] else Vector3.FORWARD)
+
+
+## For the final kill: stands where the bullet found them, until release().
+## Call after stopping this node and the view, see KillCamera.
+func hold(at: Vector3) -> void:
+	_held = true
+	if is_instance_valid(_fallen) and _fallen.is_fresh():
+		_fallen.free()  # Fell already, on the host.
+	var view := _player.get_node(^"PlayerView") as Node3D
+	_shift = at - global_position
+	global_position = at
+	view.global_position += _shift
+	show()
+	view.show()
+	_label.hide()
+	_flash = 0.0
+	_body.paint(Net.color_of(id), 0.0)
+
+
+## Falls now.
+func release(way: Vector3) -> void:
+	_drop(way)
+	hide()
+	(_player.get_node(^"PlayerView") as Node3D).hide()
+
+
+func let_go() -> void:
+	_held = false
+	_shift = Vector3.ZERO
+	_label.show()
 
 
 func _process(delta: float) -> void:
@@ -77,7 +117,7 @@ func _process(delta: float) -> void:
 	_arms.shoulders = [joints[2] - _arms.global_position, joints[3] - _arms.global_position]
 	_body.reach(_arms.right_elbow, _arms.left_elbow)
 	_label.position = Vector3(0, _body.height + 0.25, 0)
-	_label.text = "%s\n%d" % [Net.name_of(id), ceili(_player.health.current)]
+	_label.text = Net.name_of(id)
 	_flash = maxf(0.0, _flash - delta)
 	color = Net.color_of(id)
 	_label.modulate = color.lightened(0.55) if Net.team_of(id) else Color.WHITE

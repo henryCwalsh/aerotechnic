@@ -22,6 +22,10 @@ func _ready() -> void:
 	net.news.connect(func(text: String) -> void: news.append(text))
 
 
+## What the damage numbers would show, as [amount, headshot].
+var numbers: Array = []
+
+
 func _process(_delta: float) -> void:
 	var game: NetMatch = net.match_
 	for id: int in game.players:
@@ -42,10 +46,11 @@ func _process(_delta: float) -> void:
 				hits += 1
 				kills += 1 if hit.killed else 0)
 			player.health.damaged.connect(func(_amount: float) -> void: hurt += 1)
+			player.weapons.damage_dealt.connect(func(amount: float, headshot: bool, _place: Vector3, _victim: int) -> void: numbers.append([amount, headshot]))
 		for part: Object in [player.weapons, player.abilities, player.health]:
 			for one: Dictionary in part.get_script().get_script_signal_list():
 				var key := "%d:%s" % [id, one.name]
-				part.connect(one.name, func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
+				part.connect(one.name, func(_a: Variant = null, _b: Variant = null, _c: Variant = null, _d: Variant = null) -> void:
 					seen[key] = seen.get(key, 0) + 1)
 
 
@@ -67,6 +72,7 @@ func order(orders: Dictionary) -> void:
 @rpc("authority", "call_local", "reliable")
 func clear_counts() -> void:
 	hits = 0
+	numbers.clear()
 	kills = 0
 	hurt = 0
 	heads = 0
@@ -85,6 +91,10 @@ func change_build(changes: Dictionary) -> void:
 		for line: Array in AvatarBuild.SLIDERS:
 			if AvatarBuild.key_of(line) == key:
 				build.set_number(line, changes[key])
+	if changes.has(&"kits"):
+		build.kits.assign(changes[&"kits"])
+	if changes.has(&"butterfly"):  # The rig passes it on.
+		GameSettings.choose(GameSettings.PEN_STYLE, 1 if changes[&"butterfly"] else 0)
 	net.match_.local.use_build(build)
 
 
@@ -144,15 +154,15 @@ func describe() -> Dictionary:
 		var player := game.players[id]
 		places[id] = player.motor.data.position
 		shown[id] = {"kit": player.weapons.data.kit, "loadout": player.weapons.data.loadout,
-				"shotgun": player.weapons.rifle is Shotgun, "ammo": player.weapons.data.ammo,
+				"shotgun": player.weapons.holds_shotgun(), "ammo": player.weapons.data.ammo,
 				"satchel": player.abilities.data.satchel_stage, "health": player.health.current,
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0,
-				"moves": fingerprint(player), "stowed": player.weapons.data.stowed_ammo,
-				"aim": player.weapons.data.aim, "lean": player.motor.data.lean}
+				"moves": fingerprint(player), "stowed": player.weapons.ammo_of(WeaponHolder.Kit.GUN),
+				"aim": player.weapons.data.aim, "lean": player.motor.data.lean, "pen_tick": player.weapons.data.pen_tick}
 	var core: Object = game.rules.core
 	return {"core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
-			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "seen": seen,
+			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "numbers": numbers, "final": game.local.get_node(^"../KillCamera").is_playing(), "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),
 			"tick": game.local.current_tick, "view_delay": game.tick - game._view_tick}

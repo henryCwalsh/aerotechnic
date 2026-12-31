@@ -82,7 +82,7 @@ func _stop() -> void:
 
 func _free() -> void:
 	await _host(Mode.FREE_FOR_ALL, 0, 2)
-	_check("no teams", _net.team_of(1) == 0 and _hit(1, 2, 10.0) == 10.0, _net.team_of(1))
+	_check("no teams", _net.team_of(1) == 0 and _hit(1, 2, 0.5) == 0.5, _net.team_of(1))
 	for i: int in 24:
 		_hit(2, 3)
 		await _wait(2)
@@ -92,10 +92,54 @@ func _free() -> void:
 	_check("a fall is no point for anyone", _net.roster[1].deaths == 1 and _net.roster[1].score == 0 and _net.roster[2].score == 24, _net.roster[1])
 	_hit(2, 1)
 	await _wait(3)
+	_check("a win without a bullet has no final kill camera", not _camera().is_playing(), "")
 	_check("25 kills win", _rules.over and _rules.winner == "P2", _rules.winner)
 	_check("nobody is hurt after the match", _hit(1, 2) == 0.0, _who(2).health.current)
 	await _stop()
+	await _final_kill()
 	_check("peace ends with the match", not HealthComponent.peace and HealthComponent.acting == null, HealthComponent.peace)
+
+
+func _camera() -> Node:
+	return _net.match_.local.get_node(^"../KillCamera")
+
+
+## The same, with a bullet.
+func _shoot(attacker: int, victim: int) -> void:
+	var at := _who(victim).global_position
+	HealthComponent.bullet = [at + Vector3(0, 1.5, 12), at + Vector3(0, 1.2, 0.4)]
+	_hit(attacker, victim)
+	HealthComponent.bullet = []
+
+
+func _final_kill() -> void:
+	for killer: int in [2, 1]:
+		await _host(Mode.FREE_FOR_ALL, 0, 2)
+		_net.roster[killer].kills = 23
+		_net.roster[killer].score = 23
+		_shoot(killer, 3)
+		await _wait(3)
+		# See also "camera" in run_loadout_tests.gd.
+		_check("kill 24 of player %d has no camera" % killer, not _camera().is_playing() and not _rules.over, _net.roster[killer])
+		_shoot(killer, 3)
+		var died: Vector3 = _who(3).health.died_at
+		await _wait(3)
+		_check("the last bullet of player %d wins" % killer, _rules.over, _net.roster[killer])
+		if killer != 1:
+			_check("only the killer sees the final kill", not _camera().is_playing(), "")
+			await _stop()
+			continue
+		var body: Node3D = _who(3).get_node(^"Body")
+		var hud: CanvasLayer = _camera().hud
+		_check("the killer rides along", _camera().is_playing() and root.get_camera_3d() == _camera()._camera and not hud.visible, "")
+		_check("the victim still stands there", body.visible and body.global_position.distance_to(died) < 0.01, body.global_position - died)
+		var tick: int = _net.match_.tick
+		await _wait(60)
+		_check("the game itself goes on", _net.match_.tick >= tick + 55 and body.global_position.distance_to(died) < 0.01, _net.match_.tick - tick)
+		await _wait(180)
+		_check("then everything is back", not _camera().is_playing() and hud.visible and root.get_camera_3d() != _camera()._camera
+				and not _who(1).input.is_still and body.process_mode == Node.PROCESS_MODE_INHERIT and not body._held, "")
+		await _stop()
 
 
 func _teams() -> void:
@@ -104,8 +148,8 @@ func _teams() -> void:
 	_check("even teams", sides.count(1) == 2 and sides.count(2) == 2, sides)
 	var friend: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == _net.team_of(1))[0]
 	var enemy: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) != _net.team_of(1))[0]
-	_check("friends cannot be hurt", _hit(1, friend) == 0.0 and _who(friend).health.current == 100.0, _who(friend).health.current)
-	_check("you can still hurt yourself", _hit(1, 1, 5.0) == 5.0, "")
+	_check("friends cannot be hurt", _hit(1, friend) == 0.0 and _who(friend).health.current == 5.0, _who(friend).health.current)
+	_check("you can still hurt yourself", _hit(1, 1, 0.5) == 0.5, "")
 	# The sword does not even aim at friends.
 	var me := _who(1)
 	me.weapons.data.kit = WeaponHolder.Kit.SWORD
@@ -129,7 +173,7 @@ func _teams() -> void:
 	_net.match_._set_acting(1)
 	PoundState._blast(me.motor, 1.0)
 	_net.match_._set_acting(0)
-	_check("a ground pound spares friends", _who(friend).health.current == 100.0 and _who(enemy).health.current < 100.0 and hurt[0],
+	_check("a ground pound spares friends", _who(friend).health.current == 5.0 and _who(enemy).health.current < 5.0 and hurt[0],
 			[_who(friend).health.current, _who(enemy).health.current])
 	me.set_class(Classes.LOADOUTS[0])
 	await _wait(40)
@@ -293,14 +337,14 @@ func _core() -> void:
 	_check("but the moves stay", _who(enemy).abilities.has_sword_moves() and _who(enemy).abilities.can_grapple(), "")
 
 	# Knocked loose.
-	_hit(1, enemy, 25.0)
+	_hit(1, enemy, 1.5)
 	await _wait(130)
-	_hit(1, enemy, 25.0)
+	_hit(1, enemy, 1.5)
 	await _wait(3)
-	_check("50 damage over a long time is not enough", core.holder == enemy, core.holder)
-	_hit(1, enemy, 22.0)
+	_check("3 ticks of damage over a long time is not enough", core.holder == enemy, core.holder)
+	_hit(1, enemy, 1.0)
 	await _wait(2)
-	_check("45 damage in 2 seconds is", core.stage == Stage.LOOSE and not _who(enemy).weapons.has_core() and _who(enemy).health.is_alive(), _who(enemy).health.current)
+	_check("half the health bar in 2 seconds is", core.stage == Stage.LOOSE and not _who(enemy).weapons.has_core() and _who(enemy).health.is_alive(), _who(enemy).health.current)
 	_put(1, far)
 	await _wait(40)
 	_check("it falls to the ground", core.stage == Stage.LOOSE and core.position.y < _who(enemy).motor.data.position.y + 0.7, core.position)

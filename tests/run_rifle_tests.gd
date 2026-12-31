@@ -42,7 +42,6 @@ func _aim_down() -> void:
 	_steps(30, NONE, AIM)
 	_check("the sword blocks with the same button", _data().aim == 0.0 and _data().blocking, _data().aim)
 	_player.set_class(load("res://classes/new_class.tres"))
-	_step(NONE, SWAP)
 	_steps(60, NONE)
 	_steps(30, NONE, AIM | RIGHT)
 	_check("the shotgun does not lean, or aim before its push shot", _data().aim == 0.0 and _move().lean == 0.0, _data().aim)
@@ -106,7 +105,7 @@ func _lean_hits() -> void:
 	_check("nothing beside a player who stands straight", _shoot_at(head + Vector3(0.12, 0, 0)).damage == 0.0, "")
 	_steps(12, NONE, RIGHT)
 	var hit := _shoot_at(head + Vector3(0.12, 0, 0))
-	_check("the leaning head can be hit", hit.headshot and hit.damage > 20.0, hit.damage)
+	_check("the leaning head can be hit", hit.headshot and hit.damage == 1.0, hit.damage)
 	hit = _shoot_at(Vector3(0.44, 1.22, 0))
 	_check("the shoulder counts as the body", hit.damage > 0.0 and not hit.headshot, hit.damage)
 	hit = _shoot_at(Vector3(0, 1.62, 0))
@@ -192,7 +191,7 @@ func _aim_balance() -> void:
 			ticks += 1
 		var sword_won := not gunner.health.is_alive()
 		_check("%.0f m, aiming at the head -> %s wins" % [setup[0], "sword" if setup[2] else "gun"], sword_won == bool(setup[2]) and ticks < 480,
-				"%.2f s, gunner %d hp, sword %d hp" % [ticks / 60.0, gunner.health.current, charger.health.current])
+				"%.2f s, gunner %.1f ticks, sword %.1f ticks" % [ticks / 60.0, gunner.health.current, charger.health.current])
 
 
 # --- Helpers ---
@@ -211,7 +210,7 @@ func _spread() -> float:
 
 ## One bullet from the dummy, 8 m in front of the player.
 func _shoot_at(target: Vector3) -> ShotResult:
-	_player.health.current = 100.0
+	_player.health.current = 5.0
 	var from := Vector3(target.x, target.y, -7.0)
 	return Hitscan.fire(_dummy(), from, (target - from).normalized(), 50.0,
-			func(_distance: float) -> float: return 18.0, 0, 1.0, 1.25)
+			func(_distance: float) -> float: return 0.5, 0, 1.0, 2.0)

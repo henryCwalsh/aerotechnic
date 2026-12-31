@@ -1,7 +1,7 @@
 class_name AvatarScreen
 extends Control
-## Where an Avatar is put together: what it can do, how that feels and which
-## keys do it. The switches, sliders and keys come from AvatarBuild and
+## The abilities screen, opened with B: what you can do, how that feels and
+## which keys do it. The weapons are picked on the loadout screen. The switches, sliders and keys come from AvatarBuild and
 ## AvatarKeys. Every change works at once and is saved on closing.
 
 ## The screen is laid out in this size and grows or shrinks with the window.
@@ -10,7 +10,7 @@ const MARGIN: float = 40.0
 const DIM: Color = Color(0.03, 0.04, 0.06, 0.97)
 const ACCENT: Color = Color(1.0, 0.92, 0.2)
 const WARNING: Color = Color(1.0, 0.62, 0.35)
-const PAGES: Array[String] = ["Weapons and moves", "Fine tuning", "Keys"]
+const PAGES: Array[String] = ["Abilities", "Fine tuning", "Keys"]
 const SLOTS: int = 3
 const NOTE_TIME: float = 4.0
 ## A slider that is being dragged takes effect this often, in seconds.
@@ -24,9 +24,9 @@ const NEEDS: Dictionary[StringName, StringName] = {
 
 @export var player: Player
 @export var menu: MultiplayerMenu
-@export var class_screen: ClassScreen
+@export var loadout_screen: LoadoutScreen
 
-## Opens by itself the first time somebody chooses the Avatar. Kept here
+## Opens by itself the first time somebody plays. Kept here
 ## because the choice can load the map again.
 static var _offered: bool = false
 
@@ -48,10 +48,9 @@ var _waiting: StringName = &""
 var _apply_in: float = 0.0
 ## While the controls are being set from the build, not by the player.
 var _filling: bool = false
-var _was_avatar: bool = false
 
 
-## Called when the Avatar card is chosen.
+## Called when weapons were picked.
 static func offer() -> void:
 	if not AvatarBuild.has_saved():
 		_offered = true
@@ -70,10 +69,7 @@ func _draw() -> void:
 
 
 func _process(delta: float) -> void:
-	if player.is_avatar() != _was_avatar:
-		_was_avatar = player.is_avatar()
-		menu.show_avatar_key(_was_avatar)
-	if _offered and Net.started and _was_avatar and _is_free():
+	if _offered and Net.started and player.is_avatar() and _is_free():
 		open()
 	if not visible:
 		return
@@ -103,8 +99,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			open()
 			get_viewport().set_input_as_handled()
 		return
-	if key and key.pressed and key.physical_keycode in [KEY_TAB, KEY_M]:
-		_put_away()  # The screen that belongs to the key opens instead.
+	if key and key.pressed and key.physical_keycode == KEY_M:
+		put_away()  # The menu opens instead.
 		return
 	if event.is_action_pressed(&"avatar_builder") or (key and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE):
 		close()
@@ -119,12 +115,16 @@ func open() -> void:
 	show()
 
 
+func go_to_weapons() -> void:
+	loadout_screen.open()
+
+
 func close() -> void:
-	_put_away()
+	put_away()
 	player.input.capture_mouse()
 
 
-func _put_away() -> void:
+func put_away() -> void:
 	_stop_waiting()
 	if _apply_in > 0.0:
 		_apply()
@@ -134,7 +134,7 @@ func _put_away() -> void:
 
 ## No other screen is open.
 func _is_free() -> bool:
-	return not visible and not class_screen.visible and not menu.is_open()
+	return not visible and not loadout_screen.visible and not menu.is_open()
 
 
 # --- Changing the build ---
@@ -146,10 +146,6 @@ func _apply() -> void:
 
 func toggle(property: StringName) -> void:
 	var on := not build.switches[property]
-	if not on and _group_of(property) == WEAPONS and _weapons_on() <= 1:
-		_say("You need at least one weapon.", WARNING)
-		_fill()
-		return
 	build.switches[property] = on
 	_apply()
 	_fill()
@@ -163,10 +159,10 @@ func set_number(line: Array, number: float) -> void:
 
 
 func use_preset(title: String) -> void:
-	_use(AvatarPresets.make(title), "%s it is." % title)
+	_use(AvatarPresets.make(title), "%s abilities. Your weapons stay." % title)
 
 
-## Every move on or off. Weapons stay.
+## Every move on or off.
 func switch_moves(on: bool) -> void:
 	for line: Array in AvatarBuild.SWITCHES:
 		if line[1] != WEAPONS:
@@ -186,6 +182,8 @@ func load_slot(number: int) -> void:
 
 
 func _use(new_build: AvatarBuild, note: String) -> void:
+	new_build.kits = build.kits.duplicate()
+	new_build.butterfly = build.butterfly
 	build = new_build
 	_apply()
 	_fill()
@@ -194,17 +192,6 @@ func _use(new_build: AvatarBuild, note: String) -> void:
 
 static func _slot(number: int) -> String:
 	return "slot%d" % number
-
-
-static func _group_of(property: StringName) -> String:
-	for line: Array in AvatarBuild.SWITCHES:
-		if line[0] == property:
-			return line[1]
-	return ""
-
-
-func _weapons_on() -> int:
-	return AvatarBuild.SWITCHES.filter(func(line: Array) -> bool: return line[1] == WEAPONS and build.switches[line[0]]).size()
 
 
 # --- Keys ---
@@ -237,14 +224,12 @@ func _take_key(code: int) -> void:
 		else:
 			_say("%s is also %s, so it will do both." % [AbilityBar.key_name(action),
 					" and ".join(others.map(_label_of))], WARNING)
-	menu.show_avatar_key(player.is_avatar())
 
 
 func reset_keys() -> void:
 	_stop_waiting()
 	AvatarKeys.reset_all()
 	_fill_keys()
-	menu.show_avatar_key(player.is_avatar())
 	_say("All keys are back to how they started.")
 
 
@@ -341,7 +326,7 @@ func _build_screen() -> void:
 	rows.size = STAGE - Vector2(MARGIN * 2.0, 52)
 
 	var top := _line(rows, 10)
-	_text(top, "Your Avatar", 32).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_text(top, "Abilities", 32).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for i: int in PAGES.size():
 		var button := _button(top, PAGES[i], _show_page.bind(i), 18)
 		button.custom_minimum_size = Vector2(200, 44)
@@ -349,6 +334,7 @@ func _build_screen() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
+	_button(top, "Weapons", go_to_weapons, 18).custom_minimum_size = Vector2(130, 44)
 	_button(top, "Done", close, 18).custom_minimum_size = Vector2(110, 44)
 
 	var presets := _line(rows, 8)
@@ -388,6 +374,8 @@ func _moves_page() -> Control:
 	var column: VBoxContainer = null
 	var group := ""
 	for line: Array in AvatarBuild.SWITCHES:
+		if line[1] == WEAPONS:
+			continue
 		if line[1] != group:
 			group = line[1]
 			column = VBoxContainer.new()

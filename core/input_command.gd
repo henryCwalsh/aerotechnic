@@ -36,6 +36,10 @@ enum Action {
 	TAKE_SHOTGUN = 1 << 26,
 	NEXT_KIT = 1 << 27,
 	LAST_KIT = 1 << 28,
+	CLASS_RIFLE = 1 << 29,
+	CLASS_KATANA = 1 << 30,
+	TAKE_SNIPER_SHOTGUN = 1 << 31,
+	TAKE_PEN = 1 << 32,
 }
 
 var tick: int = 0

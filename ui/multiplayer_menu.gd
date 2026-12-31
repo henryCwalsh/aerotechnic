@@ -1,11 +1,11 @@
 class_name MultiplayerMenu
 extends Control
 ## The start screen: join a game nearby or online, host one or play alone.
-## Later it opens with M or Esc.
+## Later it opens with M or Esc. A second tab holds the settings.
 
 const WIDTH: float = 420.0
 
-@export var class_screen: ClassScreen
+@export var loadout_screen: LoadoutScreen
 
 var _name: LineEdit
 var _address: LineEdit
@@ -25,11 +25,17 @@ var _pickers: Array[Array] = []
 var _title: Label
 var _back: ColorRect
 var _play: Button
+var _tabs: Array[Button] = []
+var _settings: VBoxContainer
+var _in_settings: bool = false
+## The two sections of the settings.
+var _general: VBoxContainer
+var _visuals: VisualsPage
+var _sections: Array[Button] = []
 
 
 func _ready() -> void:
 	_hint = Label.new()
-	show_avatar_key(false)
 	_hint.modulate.a = 0.6
 	add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
@@ -62,18 +68,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Only an Avatar has a screen of its own.
-func show_avatar_key(on: bool) -> void:
-	_hint.text = "M  Play with others     Tab  Change class"
-	if on:
-		_hint.text += "     %s  Avatar screen" % AbilityBar.key_name(&"avatar_builder")
-	if _hint.is_inside_tree():
-		_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
-
-
 func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_panel.show()
+	_in_settings = false
 	_hint.hide()
 	# Automatic tests should not call out on the network.
 	if not Net.is_online() and DisplayServer.get_name() != "headless":
@@ -102,11 +100,11 @@ func hide_panel() -> void:
 		Net.finder.stop()
 
 
-## Runs an answer to the start screen, after choosing a class if there is none.
+## Runs an answer to the start screen, after picking weapons if that was not done yet.
 func _begin(action: Callable) -> void:
-	if Classes.chosen < 0:
+	if not Classes.picked:
 		hide_panel()
-		class_screen.open_before(action)
+		loadout_screen.open_before(action)
 	else:
 		action.call()
 
@@ -135,6 +133,13 @@ func _build() -> void:
 	var rows := _column(_panel)
 	rows.custom_minimum_size.x = WIDTH
 	_title = _text(rows, "", 26)
+	var tabs := HBoxContainer.new()
+	rows.add_child(tabs)
+	for title: String in ["Play", "Settings"]:
+		var tab := _button(tabs, title, show_settings.bind(title == "Settings"))
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_tabs.append(tab)
+	_build_settings(rows)
 
 	_alone = _column(rows)
 	_text(_alone, "Your name")
@@ -179,9 +184,77 @@ func _build() -> void:
 	_status.modulate = Color(1.0, 0.85, 0.4)
 
 
+func show_settings(on: bool) -> void:
+	if on and not _in_settings:
+		# As tall as the other tab, so the tabs stay under the mouse.
+		_settings.custom_minimum_size.y = (_alone if _alone.visible else _together).size.y
+	_in_settings = on
+	_refresh()
+
+
+func show_section(visuals: bool) -> void:
+	_visuals.visible = visuals
+	_general.visible = not visuals
+	for i: int in _sections.size():
+		_sections[i].modulate.a = 1.0 if (i == 1) == visuals else 0.5
+
+
+## General has one button for each switch, with its state on the right.
+func _build_settings(parent: Node) -> void:
+	_settings = _column(parent)
+	var line := HBoxContainer.new()
+	_settings.add_child(line)
+	for title: String in ["General", "Visuals"]:
+		_sections.append(_button(line, title, show_section.bind(title == "Visuals")))
+	_general = _column(_settings)
+	_visuals = VisualsPage.new()
+	_settings.add_child(_visuals)
+	show_section(false)
+	for setting: StringName in [GameSettings.DEBUG_MENU, GameSettings.ABILITY_KEYS]:
+		var words: Array = GameSettings.SWITCHES[setting]
+		var button := _button(_general, words[0], Callable())
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var state := _text(button, "")
+		state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var show_state := func() -> void:
+			state.text = "On" if GameSettings.is_on(setting) else "Off"
+			state.modulate.a = 1.0 if GameSettings.is_on(setting) else 0.5
+		button.pressed.connect(func() -> void:
+			GameSettings.turn(setting, not GameSettings.is_on(setting))
+			show_state.call())
+		# Its own key may have changed it since.
+		_general.visibility_changed.connect(show_state)
+		show_state.call()
+		_text(_general, words[1], 14).modulate.a = 0.7
+	_build_pen_choice()
+
+
+## Each press goes on to the other look of the third weapon.
+func _build_pen_choice() -> void:
+	var words: Array = GameSettings.CHOICES[GameSettings.PEN_STYLE]
+	var button := _button(_general, words[0], Callable())
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var state := _text(button, "")
+	state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var show_state := func() -> void: state.text = words[1][GameSettings.choice(GameSettings.PEN_STYLE)]
+	button.pressed.connect(func() -> void:
+		GameSettings.choose(GameSettings.PEN_STYLE, (GameSettings.choice(GameSettings.PEN_STYLE) + 1) % (words[1] as Array).size())
+		show_state.call())
+	show_state.call()
+	_text(_general, "Everyone carries it on 3. A hit gives you half your health back.", 14).modulate.a = 0.7
+
+
 func _refresh() -> void:
-	_alone.visible = not Net.is_online() and not Net.rejoining
-	_together.visible = not _alone.visible
+	var alone := not Net.is_online() and not Net.rejoining
+	_settings.visible = _in_settings
+	_alone.visible = alone and not _in_settings
+	_together.visible = not alone and not _in_settings
+	for i: int in _tabs.size():
+		_tabs[i].modulate.a = 1.0 if (i == 1) == _in_settings else 0.5
 	_show_hint()
 	_title.text = "Multiplayer" if Net.started else "AEROTECHNIC"
 	_title.add_theme_font_size_override(&"font_size", 26 if Net.started else 44)
@@ -251,7 +324,7 @@ func _about_door(local: String) -> String:
 
 ## The line at the top while playing.
 func _show_hint() -> void:
-	_hint.text = "M  Play with others     Tab  Change class"
+	_hint.text = "M  Menu     Tab  Weapons     %s  Abilities" % AbilityBar.key_name(&"avatar_builder")
 	if Net.is_host():
 		match Net.door.status:
 			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"
@@ -260,6 +333,7 @@ func _show_hint() -> void:
 			_: _hint.text = ""
 	elif Net.is_online():
 		_hint.text = ""
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 	_hint.visible = Net.started and not _panel.visible and not _hint.text.is_empty()
 
 
@@ -320,6 +394,15 @@ func _field(parent: Node, text: String, example: String) -> LineEdit:
 
 
 func _button(parent: Node, text: String, action: Callable) -> Button:
+	var button := new_button(text, 8)
+	if action.is_valid():
+		button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+
+## In the look of this menu.
+static func new_button(text: String, inside: int) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
@@ -327,8 +410,6 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 		var back := StyleBoxFlat.new()
 		back.bg_color = Color(state[1], state[1] * 1.15, state[1] * 1.4)
 		back.set_corner_radius_all(5)
-		back.set_content_margin_all(8)
+		back.set_content_margin_all(inside)
 		button.add_theme_stylebox_override(state[0], back)
-	button.pressed.connect(action)
-	parent.add_child(button)
 	return button

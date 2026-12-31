@@ -14,6 +14,9 @@ const EYE_RELIEF: float = 0.21
 ## The back of the shotgun's scope, see SCOPE_Z in art/shotgun.py.
 const SHOTGUN_SCOPE: Vector3 = Vector3(0.0, 0.140, 0.062)
 const SCOPE_RELIEF: float = 0.055
+## The shotgun's rear notch, see SIGHT_Z there, and how far from the eye it is.
+const SHOTGUN_SIGHT: Vector3 = Vector3(0.0, 0.1095, 0.013)
+const SHOTGUN_RELIEF: float = 0.16
 ## Where empty cases leave the rifle.
 const PORT: Vector3 = Vector3(0.024, 0.069, -0.087)
 const RIGHT_GRIP: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
@@ -41,6 +44,7 @@ var _draw_shown: float = 0.0
 @onready var _gun: Node3D = $Gun
 @onready var _sword: SwordView = $Sword
 @onready var sniper: SniperView = $Sniper
+@onready var pen: PenView = $Pen
 @onready var _magazine: Node3D = $Gun/Model/Magazine
 @onready var _bolt: Node3D = $Gun/Model/Bolt
 @onready var _trigger: Node3D = $Gun/Model/Trigger
@@ -94,9 +98,10 @@ func _process(delta: float) -> void:
 	smoke.update(_player, delta)
 	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
+	pen.pose(in_hand and data.kit == WeaponHolder.Kit.PEN, delta)
 	core.sway(_player, motion, delta)
-	# A cut keeps its exact path.
-	var share := 1.0 - _sword.left_arm_busy
+	# A cut keeps its exact path, and the pen stays at the mouth.
+	var share := (1.0 - _sword.left_arm_busy) * (1.0 - 0.8 * pen.raised)
 	position += motion.offset * share
 	rotation += motion.turn * share
 	position += CoreMotion.DOWN * core.away
@@ -113,7 +118,7 @@ func holds_shotgun() -> bool:
 
 
 func has_scope() -> bool:
-	return sniper.shown or holds_shotgun()
+	return sniper.shown or holds_shotgun() and _player.weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN
 
 
 ## Brings the sight in front of the eye. Fully up, the rifle points exactly where
@@ -122,8 +127,10 @@ func _look_through_sight(share: float) -> void:
 	var at := Vector3(0.0, 0.0, -EYE_RELIEF) - SIGHT
 	if sniper.shown:
 		at = SniperView.AT_EYE
-	elif holds_shotgun():
+	elif has_scope():
 		at = Vector3(0.0, 0.0, -SCOPE_RELIEF) - SHOTGUN_SCOPE
+	elif holds_shotgun():
+		at = Vector3(0.0, 0.0, -SHOTGUN_RELIEF) - SHOTGUN_SIGHT
 	at += motion.offset * Vector3(0.12, 0.12, 0.3) + Vector3(0.0, 0.0015, 0.022) * _kick
 	# A little sideways and tilted on the way up, like a shoulder coming in.
 	var between := sin(share * PI)

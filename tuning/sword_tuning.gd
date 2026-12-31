@@ -2,8 +2,10 @@ class_name SwordTuning
 extends Resource
 ## Sword and block values. Edit sword.tres in the inspector, not this file.
 
+## All damage is in ticks of health, of which everyone has 5.
 @export_group("Light attack")
-@export var damage: float = 40.0
+## Three swings kill.
+@export var damage: float = 2.0
 ## Time from the start of one swing to the start of the next.
 @export var swing_time: float = 0.5
 ## Delay before the blade can hit.
@@ -17,16 +19,16 @@ extends Resource
 
 @export_group("Dash cut")
 ## Dashing through someone cuts them, once per dash. Blocks do not stop it.
-@export var dash_damage: float = 30.0
+@export var dash_damage: float = 1.5
 ## Width of the path that cuts. 0.8 is just your own body.
 @export var dash_cut_width: float = 0.8
 
 @export_group("Stab")
 ## E with an enemy this close in front of you stabs. Further away it is the grapple.
 @export var stab_start_reach: float = 2.6
-@export var stab_damage: float = 50.0
+@export var stab_damage: float = 2.5
 ## From behind it kills. More than anyone's health, whatever is left of it.
-@export var backstab_damage: float = 1000.0
+@export var backstab_damage: float = 100.0
 ## How wide "behind" is, centered on their back. 120 is
 ## the back third.
 @export_range(0.0, 360.0) var backstab_arc_degrees: float = 120.0

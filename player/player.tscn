@@ -65,6 +65,7 @@
 [ext_resource type="Resource" path="res://classes/original.tres" id="60"]
 [ext_resource type="Resource" path="res://tuning/blast_movement.tres" id="61"]
 [ext_resource type="Resource" path="res://tuning/shotgun.tres" id="62"]
+[ext_resource type="Resource" path="res://tuning/sniper_shotgun.tres" id="sniper_shotgun"]
 [ext_resource type="Script" path="res://player/view/demolition_view.gd" id="63"]
 [ext_resource type="AudioStream" path="res://audio/shotgun.wav" id="64"]
 [ext_resource type="AudioStream" path="res://audio/shotgun_pump.wav" id="65"]
@@ -94,11 +95,22 @@
 [ext_resource type="AudioStream" path="res://audio/sniper_bolt_open.wav" id="83"]
 [ext_resource type="AudioStream" path="res://audio/sniper_bolt_close.wav" id="84"]
 [ext_resource type="Resource" path="res://models/arm_poses/sniper_right.tres" id="sniper_right"]
+[ext_resource type="Resource" path="res://models/arm_poses/pen_right.tres" id="pen_right"]
+[ext_resource type="Resource" path="res://models/arm_poses/butterfly_right.tres" id="butterfly_right"]
 [ext_resource type="Resource" path="res://models/arm_poses/sniper_left.tres" id="sniper_left"]
 [ext_resource type="Script" path="res://player/view/foot_sounds.gd" id="foot_sounds"]
 [ext_resource type="AudioStream" path="res://audio/step.wav" id="step"]
 [ext_resource type="AudioStream" path="res://audio/land.wav" id="land"]
 [ext_resource type="AudioStream" path="res://audio/slide.wav" id="slide"]
+[ext_resource type="Resource" path="res://tuning/pen.tres" id="pen_tuning"]
+[ext_resource type="PackedScene" path="res://models/pen.tscn" id="pen"]
+[ext_resource type="PackedScene" path="res://models/butterfly.tscn" id="butterfly"]
+[ext_resource type="Script" path="res://player/view/pen_view.gd" id="pen_view"]
+[ext_resource type="AudioStream" path="res://audio/pen_inhale.wav" id="pen_inhale"]
+[ext_resource type="AudioStream" path="res://audio/pen_exhale.wav" id="pen_exhale"]
+[ext_resource type="AudioStream" path="res://audio/knife_flip.wav" id="knife_flip"]
+[ext_resource type="AudioStream" path="res://audio/knife_open.wav" id="knife_open"]
+[ext_resource type="AudioStream" path="res://audio/pen_toss.wav" id="pen_toss"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -227,6 +239,8 @@ sword_tuning = ExtResource("17")
 bow_tuning = ExtResource("37")
 launcher_tuning = ExtResource("38")
 shotgun_tuning = ExtResource("62")
+sniper_shotgun_tuning = ExtResource("sniper_shotgun")
+pen_tuning = ExtResource("pen_tuning")
 sniper_tuning = ExtResource("80")
 
 [node name="Abilities" type="Node" parent="."]
@@ -309,6 +323,42 @@ script = ExtResource("46")
 [node name="Model" parent="PlayerView/Camera3D/WeaponView/Sword" instance=ExtResource("36")]
 position = Vector3(0, 0.08, 0)
 rotation_degrees = Vector3(0, -48, 0)
+
+[node name="Pen" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+script = ExtResource("pen_view")
+
+[node name="Model" type="Node3D" parent="PlayerView/Camera3D/WeaponView/Pen"]
+
+[node name="Plain" parent="PlayerView/Camera3D/WeaponView/Pen/Model" instance=ExtResource("pen")]
+
+[node name="Butterfly" parent="PlayerView/Camera3D/WeaponView/Pen/Model" instance=ExtResource("butterfly")]
+visible = false
+
+[node name="Inhale" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Pen"]
+stream = ExtResource("pen_inhale")
+volume_db = -9.0
+max_polyphony = 1
+
+[node name="Exhale" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Pen"]
+stream = ExtResource("pen_exhale")
+volume_db = -10.0
+max_polyphony = 1
+
+[node name="Flip" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Pen"]
+stream = ExtResource("knife_flip")
+volume_db = -11.0
+max_polyphony = 1
+
+[node name="Open" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Pen"]
+stream = ExtResource("knife_open")
+volume_db = -12.0
+max_polyphony = 1
+
+[node name="Toss" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Pen"]
+stream = ExtResource("pen_toss")
+volume_db = -14.0
+max_polyphony = 1
 
 [node name="Bow" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false
@@ -480,7 +530,9 @@ script = ExtResource("arm_view")
 right_poses = {
 &"katana": ExtResource("katana_right"),
 &"rifle": ExtResource("rifle_right"),
-&"sniper": ExtResource("sniper_right")
+&"sniper": ExtResource("sniper_right"),
+&"pen": ExtResource("pen_right"),
+&"butterfly": ExtResource("butterfly_right")
 }
 left_poses = {
 &"katana": ExtResource("katana_left"),

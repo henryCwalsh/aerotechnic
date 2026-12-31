@@ -1,6 +1,7 @@
 class_name DebugOverlay
 extends CanvasLayer
-## Live player values for testing. Only reads the simulation.
+## Live player values for testing, off until the settings tab or its key turns
+## it on. Only reads the simulation.
 ## To add a row, call _show() with a new name in _refresh().
 
 const EMPTY_COLOR: Color = Color(1, 1, 1, 0.35)
@@ -10,17 +11,25 @@ const EMPTY_COLOR: Color = Color(1, 1, 1, 0.35)
 var _values: Dictionary[String, Label] = {}
 var _top_speed: float = 0.0
 
+## Off the screen during the final kill.
+var covered: bool = false
+
 @onready var _rows: GridContainer = %Rows
 
 
+func _ready() -> void:
+	visible = GameSettings.is_on(GameSettings.DEBUG_MENU)
+
+
 func _process(_delta: float) -> void:
+	visible = GameSettings.is_on(GameSettings.DEBUG_MENU) and not covered
 	if visible:
 		_refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_debug"):
-		visible = not visible
+		GameSettings.turn(GameSettings.DEBUG_MENU, not GameSettings.is_on(GameSettings.DEBUG_MENU))
 	elif event.is_action_pressed(&"respawn"):
 		_top_speed = 0.0
 
@@ -38,7 +47,7 @@ func _refresh() -> void:
 	_show("Height", "%.1f m" % data.position.y)
 	_show("Class", player.abilities.mobility.display_name)
 	_show("Kit", player.weapons.kit_name())
-	_show("Health", "%d / %d" % [ceili(player.health.current), roundi(player.health.maximum)])
+	_show("Health", "%.1f / %d ticks" % [player.health.current, roundi(player.health.maximum)])
 	_show("Stamina", "%d / %d" % [ceili(player.stamina.current), roundi(player.stamina.maximum())])
 	_show("Block", _block())
 	_show("Ammo", _ammo())

@@ -32,7 +32,7 @@ var aim: float = 0.0
 
 func _ready() -> void:
 	top_level = true
-	_camera.fov = tuning.field_of_view
+	_camera.fov = base_view()
 	_wide = _camera.fov
 
 
@@ -64,14 +64,21 @@ func _process(delta: float) -> void:
 	var fast := clampf(inverse_lerp(tuning.run_speed_reference, tuning.fast_speed_reference, speed), 0.0, 1.0)
 	var dashing := motor.data.state == MovementMotor.StateId.DASH
 	_dash = lerpf(_dash, 1.0 if dashing else 0.0, 1.0 - exp(-(22.0 if dashing else 7.0) * delta))
-	var wanted := tuning.field_of_view + fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus \
-			+ _weapon.motion.sprint * tuning.sprint_fov_bonus + _weapon.motion.pound * tuning.pound_fov_bonus
+	var wanted := base_view()
+	if GameSettings.is_on(GameSettings.SPEED_VIEW):
+		wanted += fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus \
+				+ _weapon.motion.sprint * tuning.sprint_fov_bonus + _weapon.motion.pound * tuning.pound_fov_bonus
 	_wide = lerpf(_wide if aim > 0.0 else _camera.fov, wanted, blend)
 	_choose_sight()
 	_camera.fov = lerpf(_wide, _sight_view, aim)
 	# The mouse slows down as much as the picture grows.
-	var zoom := tan(deg_to_rad(_sight_view) * 0.5) / tan(deg_to_rad(tuning.field_of_view) * 0.5)
+	var zoom := tan(deg_to_rad(_sight_view) * 0.5) / tan(deg_to_rad(base_view()) * 0.5)
 	_player.input.mouse_degrees_per_count = tuning.mouse_degrees_per_count * lerpf(1.0, zoom * _sight_sensitivity, aim)
+
+
+## What the player picked in the settings, or else what the tuning file says.
+func base_view() -> float:
+	return GameSettings.value(GameSettings.FIELD_OF_VIEW) if GameSettings.has(GameSettings.FIELD_OF_VIEW) else tuning.field_of_view
 
 
 func _choose_sight() -> void:
@@ -83,9 +90,9 @@ func _choose_sight() -> void:
 	if weapons.data.kit == WeaponHolder.Kit.SNIPER:
 		_sight_view = weapons.sniper_tuning.scope_field_of_view
 		_sight_sensitivity = weapons.sniper_tuning.scope_sensitivity
-	elif weapons.holds_shotgun():
-		_sight_view = weapons.shotgun_tuning.scope_field_of_view
-		_sight_sensitivity = weapons.shotgun_tuning.scope_sensitivity
+	elif weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN:
+		_sight_view = weapons.sniper_shotgun_tuning.scope_field_of_view
+		_sight_sensitivity = weapons.sniper_shotgun_tuning.scope_sensitivity
 
 
 ## True when the eye is right behind the scope, so the gun itself is not seen.

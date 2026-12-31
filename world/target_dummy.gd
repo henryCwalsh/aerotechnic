@@ -14,6 +14,7 @@ var _direction: float = 1.0
 var _heal_ticks: int = 0
 var _respawn_ticks: int = 0
 var _flash: float = 0.0
+var _fallen: FallenBody
 var _elbows: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 @onready var health: HealthComponent = $Health
@@ -110,9 +111,9 @@ func _weapon() -> Node3D:
 	return null
 
 
-## Text shown above the head.
+## Text shown above the head. Never the health: hits show their own numbers.
 func _status() -> String:
-	return "%d" % ceili(health.current)
+	return ""
 
 
 ## Moves side to side along its own X axis, turning around at walls and players.
@@ -137,9 +138,26 @@ func _on_damaged(_amount: float) -> void:
 func _on_died() -> void:
 	_respawn_ticks = Ticks.from_seconds(tuning.respawn_time)
 	_heal_ticks = 0
-	FallenBody.drop(_body, _elbows[0], _elbows[1], velocity, COLOR, _weapon())
-	hide()
+	release(velocity)
 	_collider.disabled = true
+
+
+## The same three as RemoteBody, to try the final kill alone.
+func hold(_at: Vector3) -> void:
+	if is_instance_valid(_fallen) and _fallen.is_fresh():
+		_fallen.free()
+	_flash = 0.0
+	_body.paint(COLOR, 0.0)
+	show()
+
+
+func release(way: Vector3) -> void:
+	_fallen = FallenBody.drop(_body, _elbows[0], _elbows[1], way, COLOR, _weapon())
+	hide()
+
+
+func let_go() -> void:
+	pass
 
 
 func _respawn() -> void:

@@ -1,15 +1,19 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://ui/class_screen.gd" id="class_screen"]
 [ext_resource type="Script" path="res://ui/avatar_screen.gd" id="avatar_screen"]
+[ext_resource type="Script" path="res://ui/loadout_screen.gd" id="loadout_screen"]
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
 [ext_resource type="Script" path="res://ui/match_hud.gd" id="match_hud"]
+[ext_resource type="Script" path="res://ui/kill_feed.gd" id="kill_feed"]
+[ext_resource type="Script" path="res://player/view/kill_camera.gd" id="kill_camera"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://world/test_rig.gd" id="3"]
 [ext_resource type="PackedScene" path="res://ui/debug_overlay.tscn" id="4"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="5"]
 [ext_resource type="Script" path="res://ui/ability_bar.gd" id="ability_bar"]
 [ext_resource type="Script" path="res://ui/ammo_counter.gd" id="ammo_counter"]
+[ext_resource type="Script" path="res://ui/health_bar.gd" id="health_bar"]
+[ext_resource type="Script" path="res://ui/damage_numbers.gd" id="damage_numbers"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.5, 0.56, 0.64, 1)
@@ -54,12 +58,35 @@ player = NodePath("../Player")
 
 [node name="HudLayer" type="CanvasLayer" parent="."]
 
+[node name="KillCamera" type="Node3D" parent="." node_paths=PackedStringArray("player", "hud", "feed", "debug")]
+script = ExtResource("kill_camera")
+player = NodePath("../Player")
+hud = NodePath("../HudLayer")
+feed = NodePath("../HudLayer/KillFeed")
+debug = NodePath("../DebugOverlay")
+
 [node name="Hud" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("5")
+player = NodePath("../../Player")
+
+[node name="DamageNumbers" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("damage_numbers")
+player = NodePath("../../Player")
+
+[node name="HealthBar" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("health_bar")
 player = NodePath("../../Player")
 
 [node name="AbilityBar" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
@@ -85,27 +112,36 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("match_hud")
 
-[node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("class_screen")]
+[node name="KillFeed" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("kill_feed")
+player = NodePath("../../Player")
+
+[node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("loadout_screen")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("mp_menu")
-class_screen = NodePath("../ClassScreen")
+loadout_screen = NodePath("../LoadoutScreen")
 
-[node name="ClassScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu")]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-script = ExtResource("class_screen")
-player = NodePath("../../Player")
-menu = NodePath("../MultiplayerMenu")
-
-[node name="AvatarScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "class_screen")]
+[node name="AvatarScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "loadout_screen")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("avatar_screen")
 player = NodePath("../../Player")
 menu = NodePath("../MultiplayerMenu")
-class_screen = NodePath("../ClassScreen")
+loadout_screen = NodePath("../LoadoutScreen")
+
+[node name="LoadoutScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "abilities")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("loadout_screen")
+player = NodePath("../../Player")
+menu = NodePath("../MultiplayerMenu")
+abilities = NodePath("../AvatarScreen")
