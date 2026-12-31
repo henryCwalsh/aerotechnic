@@ -126,7 +126,7 @@ func settle(tight: float, let_go: float, alive: bool, delta: float) -> void:
 			loose += calm * (0.09 * sin(_time * (0.83 + 0.11 * i) + 1.9 * i) + 0.05 * sin(_time * (2.1 - 0.13 * i) + 0.7 * i))
 			var lifted := (_regrip - 0.07 * CLOSE_ORDER[i] * 10.0) / (REGRIP_TIME * 0.55)
 			if lifted > 0.0 and lifted < 1.0:
-				loose += 0.9 * calm * sin(lifted * PI)
+				loose += 0.6 * calm * sin(lifted * PI)
 		ease_off[i] = loose
 		var closing := 0.0
 		if _held < SETTLE_TIME * 2.0:
