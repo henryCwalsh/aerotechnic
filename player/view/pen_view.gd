@@ -8,10 +8,10 @@ extends Node3D
 ## Poses as [middle of the fist, where the mouthpiece points, the elbow], in
 ## camera space. The knuckles always face away from the elbow, so the wrist
 ## never breaks to the side.
-const REST: Array[Vector3] = [Vector3(0.165, -0.185, -0.41), Vector3(-0.20, 0.97, -0.06), Vector3(0.28, -0.50, -0.12)]
-const KNIFE_REST: Array[Vector3] = [Vector3(0.165, -0.200, -0.41), Vector3(-0.16, 0.98, -0.06), Vector3(0.28, -0.51, -0.12)]
+const REST: Array[Vector3] = [Vector3(0.165, -0.185, -0.41), Vector3(-0.20, 0.97, -0.06), Vector3(0.30, -0.44, -0.04)]
+const KNIFE_REST: Array[Vector3] = [Vector3(0.165, -0.200, -0.41), Vector3(-0.16, 0.98, -0.06), Vector3(0.30, -0.45, -0.04)]
 ## Held up to the eyes for a twirl.
-const KNIFE_SHOW: Array[Vector3] = [Vector3(0.125, -0.150, -0.41), Vector3(-0.10, 0.99, -0.02), Vector3(0.30, -0.45, -0.13)]
+const KNIFE_SHOW: Array[Vector3] = [Vector3(0.125, -0.150, -0.41), Vector3(-0.10, 0.99, -0.02), Vector3(0.32, -0.39, -0.05)]
 ## The way it points at the mouth, and the elbow then. Where the fist is follows from how long it is.
 const AT_MOUTH: Array[Vector3] = [Vector3(-0.30, 0.25, 0.92), Vector3(0.40, -0.41, -0.32)]
 const MOUTH: Vector3 = Vector3(0.005, -0.082, -0.085)

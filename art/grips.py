@@ -410,14 +410,15 @@ def bolt_knob(forearm, gun):
 
 
 # How far the pen and the knife lean out of the fist: the forearm meets a held
-# handle at a slant. player/view/pen_view.gd has the same number.
-PEN_SLANT = 32.0
+# handle at a slant. The wrist bends for the rest of the way. With more than this
+# the handle does not get close to the web of the thumb.
+PEN_SLANT = 20.0
 
 
 def pen_grip(weapon, middle, width, thumb_up=0.0):
     """A relaxed fist around something thin and straight that stands up out of it.
-    The knuckles point to +Y. The thumb lies on top of the fingers, or its pad
-    presses on the near side this far above the middle of the fist."""
+    The knuckles point to +Y. The thumb closes over the first fingers, or its
+    pad presses on the near side, this far above the middle of the fist."""
     s = math.radians(PEN_SLANT)
     forearm = (0, -math.cos(s), -math.sin(s))
     best = None
@@ -425,24 +426,27 @@ def pen_grip(weapon, middle, width, thumb_up=0.0):
         m = press_palm(weapon, aim((0, 0, 1), forearm, (0, 0, middle), width / 2 + 16, along, slants=(0, 60)), 1.4)
         pose = H.rest_pose()
         left = sum(fit(weapon, m, pose, f, splay) for f, splay in zip(H.FINGERS, (2, 0.5, -1.5, -4)))
+        # Deep in the hand, as with the katana.
+        left += 0.12 * max(0.0, clearance(weapon, H.bones(pose), m, "thumb_1")) ** 2
         if best is None or left < best[0]:
             best = (left, m, pose, along)
     print("FIT", [round(float(best[0]), 1), best[3]])
     _, m, pose, _ = best
     side = -m[:3, 2]
-    guess = np.array([0, 0, middle + 26]) + side * (width / 2 + 2) + m[:3, 1] * -5
-    facing = -side
-    if thumb_up:
-        out = side * 0.75 - m[:3, 1] * (1, 1, 0) * 0.66
-        out /= np.linalg.norm(out)
-        guess, facing = np.array([0, 0, middle + thumb_up]) + out * width / 2, -out
+    if not thumb_up:
+        guess = np.array([0, 0, middle + 26]) + side * (width / 2 + 2) + m[:3, 1] * -5
+        close_thumb(weapon, m, pose, [(guess, -side)] + over_fingers(m, pose))
+        return m, pose
+    out = side * 0.75 - m[:3, 1] * (1, 1, 0) * 0.66
+    out /= np.linalg.norm(out)
+    guess = np.array([0, 0, middle + thumb_up]) + out * width / 2
     best = None
     for start in ((0, 0, 0, 20, 25), (0, 0, 0, 10, 10), (20, 0, 0, 10, 15), (-20, 0, 0, 10, 15), (0, 20, 20, 15, 15), (0, -20, -20, 15, 15)):
-        left = reach(weapon, m, pose, "thumb", guess, facing, start, (14, 14, 14, 10, 10), THUMB_LIMITS, rounds=700)
+        left = reach(weapon, m, pose, "thumb", guess, -out, start, (14, 14, 14, 10, 10), THUMB_LIMITS, rounds=700)
         if best is None or left < best[0]:
             best = (left, pose["thumb"])
     left, pose["thumb"] = best
-    print("THUMB", round(float(left), 1), {k: [round(float(a)) for a in v] for k, v in pose.items()})
+    print("THUMB", round(float(left), 1), [round(float(a)) for a in pose["thumb"]])
     return m, pose
 
 
