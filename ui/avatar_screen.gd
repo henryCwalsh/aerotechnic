@@ -1,7 +1,7 @@
 class_name AvatarScreen
 extends Control
 ## The abilities screen, opened with B: what you can do, how that feels and
-## which keys do it. Up to four abilities go in slots, the heal is always there,
+## which keys do it. Up to four abilities go in slots, which start empty. The heal is always there,
 ## and passive moves are switched on and off beside them. The weapons are picked
 ## on the loadout screen. Everything shown comes from AvatarBuild and AvatarKeys.
 ## Every change works at once and is saved on closing.
@@ -12,16 +12,17 @@ const MARGIN: float = 40.0
 const DIM: Color = Color(0.03, 0.04, 0.06, 0.97)
 const ACCENT: Color = Color(1.0, 0.92, 0.2)
 const WARNING: Color = Color(1.0, 0.62, 0.35)
-const PAGES: Array[String] = ["Abilities", "Fine tuning", "Keys"]
+const PAGES: Array[String] = ["Abilities", "Fine tuning", "Keybinds"]
+## The groups in each column of the keybinds page.
+const KEY_COLUMNS: Array[Array] = [["Movement"], ["Abilities", "Fighting"], ["Weapons", "Screens"]]
 const SAVES: int = 3
 const NOTE_TIME: float = 4.0
 ## A slider that is being dragged takes effect this often, in seconds.
 const APPLY_EVERY: float = 0.2
 const WEAPONS: String = "Weapons"
-## The icon and the key of each ability.
-const ABILITY_LOOKS: Dictionary[StringName, Array] = {
-	&"dash": ["Dash", &"avatar_dash"], &"grapple": ["Grapple", &"avatar_grapple"], &"updraft": ["Updraft", &"avatar_updraft"],
-	&"satchels": ["Satchel", &"avatar_satchel"], &"blink": ["Blink", &"avatar_blink"], &"ground_pound": ["Pound", &"avatar_pound"],
+## The icon of each ability.
+const ABILITY_ICONS: Dictionary[StringName, String] = {
+	&"dash": "Dash", &"grapple": "Grapple", &"updraft": "Updraft", &"satchels": "Satchel", &"blink": "Blink", &"ground_pound": "Pound",
 }
 const HEAL_ICON: String = "Heal"
 const HEAL_KEY: StringName = &"avatar_speed_shot"
@@ -58,6 +59,7 @@ class Icon:
 ## Opens by itself the first time somebody plays. Kept here
 ## because the choice can load the map again.
 static var _offered: bool = false
+static var _asked: bool = false
 
 var build: AvatarBuild = AvatarBuild.new()
 var _stage: Control
@@ -74,6 +76,7 @@ var _groups: Dictionary[String, Control] = {}
 var _group_buttons: Dictionary[String, Button] = {}
 ## Slider key to {line, slider, number, reset, title}.
 var _rows: Dictionary[StringName, Dictionary] = {}
+var _key_labels: Dictionary[StringName, Label] = {}
 var _key_buttons: Dictionary[StringName, Button] = {}
 var _load_buttons: Array[Button] = []
 var _note: Label
@@ -86,10 +89,12 @@ var _apply_in: float = 0.0
 var _filling: bool = false
 
 
-## Called when weapons were picked.
+## Called when weapons were picked. Whoever has no abilities yet gets to pick
+## them, once each time the game runs.
 static func offer() -> void:
-	if not AvatarBuild.has_saved():
+	if not AvatarBuild.has_saved() or not _asked and AvatarBuild.load_saved().picked().is_empty():
 		_offered = true
+	_asked = true
 
 
 func _ready() -> void:
@@ -135,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			open()
 			get_viewport().set_input_as_handled()
 		return
-	if key and key.pressed and key.physical_keycode == KEY_M:
+	if event.is_action_pressed(&"open_menu"):
 		put_away()  # The menu opens instead.
 		return
 	if event.is_action_pressed(&"avatar_builder") or (key and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE):
@@ -271,14 +276,12 @@ func _take_key(code: int) -> void:
 	elif code == 0 or AvatarKeys.is_taken(code):
 		_say("%s is already used by the game. Try another." % AbilityBar.event_name(AvatarKeys._event(code)) if code else "That key does not work.", WARNING)
 	else:
-		AvatarKeys.save(action, [code])
+		var others := AvatarKeys.change(action, code)
 		_stop_waiting()
-		var others := AvatarKeys.shared_with(action)
-		if others.is_empty():
-			_say("%s is now %s." % [_label_of(action), AbilityBar.key_name(action)])
-		else:
-			_say("%s is also %s, so it will do both." % [AbilityBar.key_name(action),
-					" and ".join(others.map(_label_of))], WARNING)
+		var parts: Array[String] = ["%s is now %s." % [_label_of(action), AbilityBar.key_name(action)]]
+		for other: StringName in others:
+			parts.append("%s is now %s." % [_label_of(other), _keys_text(other)])
+		_say("  ".join(parts), WARNING if others.size() > 0 else Color.WHITE)
 
 
 func reset_keys() -> void:
@@ -326,14 +329,13 @@ func _fill_slots() -> void:
 		_slots[i].add_theme_stylebox_override(&"normal", _style(0.22 if ability else 0.1, chosen))
 		(_slots[i].get_meta(&"title") as Label).text = _name_of(ability) if ability else "Empty"
 		(_slots[i].get_meta(&"title") as Label).modulate.a = 1.0 if ability else 0.45
-		(_slots[i].get_meta(&"icon") as Icon).show_icon(ABILITY_LOOKS[ability][0] if ability else "", ACCENT if chosen else Color.WHITE)
-		(_slots[i].get_meta(&"key") as Label).text = AbilityBar.key_name(ABILITY_LOOKS[ability][1]) if ability else ""
+		(_slots[i].get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability] if ability else "", ACCENT if chosen else Color.WHITE)
 	for ability: StringName in _choices:
 		var place := build.slots.find(ability)
 		var card := _choices[ability]
 		card.add_theme_stylebox_override(&"normal", _style(0.2 if place >= 0 else 0.1, place >= 0))
 		(card.get_meta(&"title") as Label).modulate = ACCENT if place >= 0 else Color.WHITE
-		(card.get_meta(&"icon") as Icon).show_icon(ABILITY_LOOKS[ability][0], ACCENT if place >= 0 else Color.WHITE)
+		(card.get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability], ACCENT if place >= 0 else Color.WHITE)
 		(card.get_meta(&"key") as Label).text = "Ability %d" % (place + 1) if place >= 0 else ""
 
 
@@ -361,10 +363,19 @@ func _show_number(key: StringName) -> void:
 
 func _fill_keys() -> void:
 	_heal_key.text = AbilityBar.key_name(HEAL_KEY)
+	for i: int in _slots.size():
+		(_slots[i].get_meta(&"key") as Label).text = AbilityBar.key_name(AvatarKeys.of_slot(i))
+		var ability := build.slots[i]
+		_key_labels[AvatarKeys.of_slot(i)].text = "Ability %d" % (i + 1) + (":  %s" % _name_of(ability) if ability else "")
 	for action: StringName in _key_buttons:
 		var button := _key_buttons[action]
-		button.text = " or ".join(InputMap.action_get_events(action).map(AbilityBar.event_name))
+		button.text = _keys_text(action)
 		button.add_theme_color_override(&"font_color", Color.WHITE if AvatarKeys.shared_with(action).is_empty() else WARNING)
+
+
+static func _keys_text(action: StringName) -> String:
+	var events := InputMap.action_get_events(action)
+	return " or ".join(events.map(AbilityBar.event_name)) if events else "None"
 
 
 func _show_page(index: int) -> void:
@@ -468,7 +479,7 @@ func _moves_page() -> Control:
 	(heal.get_meta(&"title") as Label).text = "Heal"
 	(heal.get_meta(&"icon") as Icon).show_icon(HEAL_ICON, Color.WHITE)
 	_heal_key = heal.get_meta(&"key")
-	_text(left, "Click a slot, then the ability that goes in it. Click it again to take it out.", 16).modulate.a = 0.7
+	_text(left, "Pick up to four: click a slot, then an ability below. Click it again to take it out.", 16).modulate.a = 0.7
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
 	left.add_child(gap)
@@ -654,25 +665,34 @@ func _add_speed_choice(parent: Control) -> void:
 
 func _keys_page() -> Control:
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override(&"separation", 18)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", 70)
-	grid.add_theme_constant_override(&"v_separation", 10)
-	page.add_child(grid)
-	for line: Array in AvatarKeys.ALL:
-		var row := _line(grid, 10)
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_text(row, line[1], 18).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var button := _button(row, "", wait_for_key.bind(line[0]), 17)
-		button.custom_minimum_size = Vector2(280, 42)
-		_key_buttons[line[0]] = button
-	_button(_line(page, 8), "Reset all keys", reset_keys)
-	var about := _text(page, "Click a key to change it. Moving, jumping, crouching, shooting and reloading keep theirs. "
-			+ "In the air, jump again for a double jump, or keep holding it to hover or glide.", 16)
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.modulate.a = 0.7
+	page.add_theme_constant_override(&"separation", 14)
+	var columns := _line(page, 50)
+	for groups: Array in KEY_COLUMNS:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override(&"separation", 6)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.size_flags_stretch_ratio = 1.0
+		columns.add_child(column)
+		for group: String in groups:
+			_text(column, group, 20).modulate.a = 0.75
+			for line: Array in AvatarKeys.ALL:
+				if line[3] == group:
+					_add_key(column, line)
+	var bottom := _line(page, 16)
+	_button(bottom, "Reset all keys", reset_keys)
+	_text(bottom, "Click a key, then press the new one. If something else has it, the two change places.", 16).modulate.a = 0.7
 	return page
+
+
+func _add_key(parent: Control, line: Array) -> void:
+	var row := _line(parent, 10)
+	var label := _text(row, line[1], 17)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.clip_text = true
+	_key_labels[line[0]] = label
+	var button := _button(row, "", wait_for_key.bind(line[0]), 16)
+	button.custom_minimum_size = Vector2(210, 40)
+	_key_buttons[line[0]] = button
 
 
 func _line(parent: Node, gap: int) -> HBoxContainer:

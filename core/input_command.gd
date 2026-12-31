@@ -40,6 +40,7 @@ enum Action {
 	CLASS_KATANA = 1 << 30,
 	TAKE_SNIPER_SHOTGUN = 1 << 31,
 	TAKE_PEN = 1 << 32,
+	STAB = 1 << 33,
 }
 
 var tick: int = 0

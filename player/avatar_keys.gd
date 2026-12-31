@@ -1,32 +1,47 @@
 class_name AvatarKeys
-## Which key does what. Players can change them on the abilities
-## screen; the choice is kept in AvatarBuild.FILE on this computer.
+## Which key does what. Players can change them on the keybinds page of the
+## abilities screen; the choice is kept in AvatarBuild.FILE on this computer.
 
-## Action, label and the keys it starts with. Mouse buttons are negative.
+## Action, label, the keys it starts with and its group on the page. Mouse
+## buttons are negative.
 const ALL: Array[Array] = [
-	[&"avatar_sprint", "Sprint", [KEY_SHIFT]],
-	[&"avatar_dash", "Dash", [KEY_Q]],
-	[&"avatar_grapple", "Grapple, stab", [KEY_E]],
-	[&"avatar_updraft", "Updraft", [KEY_F]],
-	[&"avatar_pound", "Ground pound", [KEY_V]],
-	[&"avatar_blink", "Blink", [KEY_H, -MOUSE_BUTTON_MIDDLE]],
-	[&"avatar_satchel", "Satchel", [KEY_T, -MOUSE_BUTTON_XBUTTON1]],
-	[&"avatar_speed_shot", "Heal", [KEY_G]],  # Named after what it was, so that changed keys stay.
-	[&"avatar_lean_left", "Lean left", [KEY_Z]],
-	[&"avatar_lean_right", "Lean right", [KEY_X]],
-	[&"avatar_next_weapon", "Next weapon", [-MOUSE_BUTTON_WHEEL_DOWN]],
-	[&"avatar_last_weapon", "Previous weapon", [-MOUSE_BUTTON_WHEEL_UP]],
-	[&"avatar_swap", "Last used weapon", [KEY_QUOTELEFT, -MOUSE_BUTTON_XBUTTON2]],
-	[&"avatar_weapon_1", "First weapon", [KEY_1]],
-	[&"avatar_weapon_2", "Second weapon", [KEY_2]],
-	[&"avatar_weapon_3", "Pen", [KEY_3]],
-	[&"avatar_builder", "Abilities", [KEY_B]],
+	[&"move_forward", "Forward", [KEY_W], "Movement"],
+	[&"move_back", "Back", [KEY_S], "Movement"],
+	[&"move_left", "Left", [KEY_A], "Movement"],
+	[&"move_right", "Right", [KEY_D], "Movement"],
+	[&"jump", "Jump", [KEY_SPACE], "Movement"],
+	[&"crouch", "Crouch, slide", [KEY_CTRL, KEY_C], "Movement"],
+	[&"avatar_sprint", "Sprint", [KEY_SHIFT], "Movement"],
+	[&"avatar_lean_left", "Lean left", [KEY_Z], "Movement"],
+	[&"avatar_lean_right", "Lean right", [KEY_X], "Movement"],
+	[&"avatar_ability_1", "Ability 1", [KEY_Q], "Abilities"],
+	[&"avatar_ability_2", "Ability 2", [KEY_E], "Abilities"],
+	[&"avatar_ability_3", "Ability 3", [KEY_F], "Abilities"],
+	[&"avatar_ability_4", "Ability 4", [KEY_T], "Abilities"],
+	[&"avatar_speed_shot", "Heal", [KEY_G], "Abilities"],  # Named after what it was, so that changed keys stay.
+	[&"fire", "Fire, slash", [-MOUSE_BUTTON_LEFT], "Fighting"],
+	[&"block", "Aim, block, push shot", [-MOUSE_BUTTON_RIGHT], "Fighting"],
+	[&"reload", "Reload", [KEY_R], "Fighting"],
+	[&"avatar_stab", "Stab", [KEY_V], "Fighting"],
+	[&"avatar_weapon_1", "First weapon", [KEY_1], "Weapons"],
+	[&"avatar_weapon_2", "Second weapon", [KEY_2], "Weapons"],
+	[&"avatar_weapon_3", "Pen", [KEY_3], "Weapons"],
+	[&"avatar_next_weapon", "Next weapon", [-MOUSE_BUTTON_WHEEL_DOWN], "Weapons"],
+	[&"avatar_last_weapon", "Previous weapon", [-MOUSE_BUTTON_WHEEL_UP], "Weapons"],
+	[&"avatar_swap", "Last used weapon", [KEY_QUOTELEFT, -MOUSE_BUTTON_XBUTTON2], "Weapons"],
+	[&"open_menu", "Menu", [KEY_M], "Screens"],
+	[&"open_weapons", "Weapons, scores", [KEY_TAB], "Screens"],
+	[&"avatar_builder", "Abilities", [KEY_B], "Screens"],
+	[&"toggle_fullscreen", "Full screen", [KEY_F11], "Screens"],
+	[&"respawn", "Respawn, alone only", [KEY_BACKSPACE], "Screens"],
 ]
 const SECTION: String = "keys"
-## Moving, shooting and the menus keep theirs.
-const TAKEN: Array[int] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE, KEY_CTRL, KEY_C, KEY_R, KEY_TAB, KEY_M, KEY_ESCAPE, KEY_BACKSPACE,
-	-MOUSE_BUTTON_LEFT, -MOUSE_BUTTON_RIGHT]
+## Esc always leaves a screen, and the others are for testing the game.
+const TAKEN: Array[int] = [KEY_ESCAPE, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
 
+
+static func of_slot(slot: int) -> StringName:
+	return StringName("avatar_ability_%d" % (slot + 1))
 
 static func set_up() -> void:
 	var saved := AvatarBuild.settings()
@@ -49,6 +64,25 @@ static func save(action: StringName, codes: Array) -> void:
 	var saved := AvatarBuild.settings()
 	saved.set_value(SECTION, action, codes)
 	AvatarBuild.write_settings(saved)
+
+
+## Gives an action one new key. Whoever had it loses it, and gets the old key of
+## this action if that was their only one. Returns the actions that changed too.
+static func change(action: StringName, code: int) -> Array[StringName]:
+	var before := codes_of(action)
+	before.erase(code)
+	var others: Array[StringName] = []
+	for line: Array in ALL:
+		var codes := codes_of(line[0])
+		if line[0] == action or code not in codes:
+			continue
+		codes.erase(code)
+		if codes.is_empty() and not before.is_empty():
+			codes.append(before.pop_front())
+		save(line[0], codes)
+		others.append(line[0])
+	save(action, [code])
+	return others
 
 
 static func reset_all() -> void:
@@ -89,7 +123,7 @@ static func shared_with(action: StringName) -> Array[StringName]:
 
 
 static func is_taken(code: int) -> bool:
-	return code in TAKEN or (code >= KEY_F1 and code <= KEY_F12)
+	return code in TAKEN
 
 
 static func _event(code: int) -> InputEvent:

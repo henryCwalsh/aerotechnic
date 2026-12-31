@@ -184,7 +184,7 @@ func _read_free() -> Array[Status]:
 		if mobility.get(ability):
 			list.append(_ability(ability))
 	if with_sword and _shows_stab() and not mobility.grapple:
-		list.append(_stabbing(&"avatar_grapple"))
+		list.append(_stabbing(&"avatar_stab"))
 	if mobility.air_jump:
 		var most := abilities.avatar_tuning.air_jump_count
 		var left := maxi(0, most - data.air_jumps_used)
@@ -198,8 +198,7 @@ func _read_free() -> Array[Status]:
 		list.append(_hover())
 	if mobility.kits.size() > 1 and player.weapons.data.previous_kit != WeaponHolder.Kit.PEN:
 		var weapon := player.weapons.data
-		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"avatar_swap" if mobility.updraft else &"avatar_updraft",
-				1.0, weapon.swap_ticks == 0, false))
+		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"avatar_swap", 1.0, weapon.swap_ticks == 0, false))
 	return list
 
 
@@ -208,25 +207,26 @@ func _ability(ability: StringName) -> Status:
 	var abilities := player.abilities
 	var data := abilities.data
 	var state := player.motor.data.state
+	var key := AvatarKeys.of_slot(maxi(0, player.build.slots.find(ability)))
 	match ability:
 		&"dash":
-			return _on_cooldown("Dash", &"avatar_dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
+			return _on_cooldown("Dash", key, data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 					state == MovementMotor.StateId.DASH)
 		&"grapple":
 			if player.weapons.data.kit == WeaponHolder.Kit.SWORD and _shows_stab():
-				return _stabbing(&"avatar_grapple")
-			return _with_key(_grapple(), &"avatar_grapple")
+				return _stabbing(key)
+			return _with_key(_grapple(), key)
 		&"blink":
-			return _on_cooldown("Blink", &"avatar_blink", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false)
+			return _on_cooldown("Blink", key, data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false)
 		&"updraft":
-			var updraft := _on_cooldown("Updraft", &"avatar_updraft", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
+			var updraft := _on_cooldown("Updraft", key, data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
 			updraft.ready = updraft.ready and (player.motor.data.grounded or abilities.mobility.air_updraft)
 			updraft.flashes = false
 			return updraft
 		&"ground_pound":
-			return _on_cooldown("Pound", &"avatar_pound", data.pound_cooldown_ticks, abilities.avatar_tuning.pound_cooldown,
+			return _on_cooldown("Pound", key, data.pound_cooldown_ticks, abilities.avatar_tuning.pound_cooldown,
 					state == MovementMotor.StateId.POUND)
-	return _with_key(_satchel(), &"avatar_satchel")
+	return _with_key(_satchel(), key)
 
 
 static func _with_key(status: Status, action: StringName) -> Status:

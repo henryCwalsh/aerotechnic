@@ -1,6 +1,6 @@
 class_name LoadoutScreen
 extends Control
-## Pick two weapons. Opens before the first game, then with Tab, where it also
+## Pick two weapons. Opens before the first game, then with its key, where it also
 ## shows the scores in a game with others. Scrolls
 ## through 3D models that tilt a little with the mouse. What can be picked is
 ## listed in Loadouts.
@@ -79,7 +79,7 @@ func open() -> void:
 	_back.text = "Cancel" if Net.started else "Back"
 	_play.text = "Done" if Net.started else "Play"
 	_hint.text = "Scroll or use the arrow keys to change the weapon.  1 and 2 switch slots.  %s" % (
-			"Tab saves, Esc cancels." if Net.started else "Enter plays.")
+			"%s saves, Esc cancels." % AbilityBar.key_name(&"open_weapons") if Net.started else "Enter plays.")
 	_list_scores()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -153,22 +153,26 @@ func _place() -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key == null:
-		return
 	if not visible:
-		if key.pressed and not key.echo and key.physical_keycode == KEY_TAB and Net.started:
+		if event.is_action_pressed(&"open_weapons") and Net.started:
 			open()
 			get_viewport().set_input_as_handled()
+		return
+	var key := event as InputEventKey
+	if key == null:
 		return
 	if key.physical_keycode >= KEY_F1 and key.physical_keycode <= KEY_F12:
 		return
 	if Net.started and key.pressed and not key.echo:
-		if key.physical_keycode == KEY_M:
+		if key.is_action_pressed(&"open_menu"):
 			_leave()  # The menu opens instead.
 			return
 		if key.is_action_pressed(&"avatar_builder"):
 			show_abilities()
+			get_viewport().set_input_as_handled()
+			return
+		if key.is_action_pressed(&"open_weapons"):
+			confirm()
 			get_viewport().set_input_as_handled()
 			return
 	if key.pressed:
@@ -177,9 +181,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_RIGHT, KEY_D: scroll(1)
 			KEY_1: choose_slot(0)
 			KEY_2: choose_slot(1)
-			KEY_TAB:
-				if not key.echo and Net.started:
-					confirm()
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				if not key.echo:
 					confirm()

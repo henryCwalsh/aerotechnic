@@ -208,8 +208,7 @@ func _screen() -> void:
 	abilities.use_preset("Rifle")
 	abilities.close()
 	keys = _player.input.bindings
-	_check("free keys do what they did in the classes", keys[&"avatar_sprint"] == InputCommand.Action.BLINK and keys[&"avatar_updraft"] == InputCommand.Action.SWAP_KIT
-			and keys[&"avatar_dash"] == InputCommand.Action.LEAN_LEFT, "")
+	_check("the first slot's key does what is in it", keys[&"avatar_ability_1"] == InputCommand.Action.BLINK and not keys.has(&"avatar_ability_2"), keys)
 	var bar: Node = _world.get_node(^"TestRig/HudLayer/AbilityBar")
 	_check("the pen has no place on the abilities bar", bar.read().size() > 0 and bar.read().all(func(status: AbilityBar.Status) -> bool: return status.name not in ["Pen", "Butterfly"]), bar.read().size())
 	_check("the bar shows the other weapon, then the heal", bar.read()[-2].name == "Katana" and bar.read()[-1].name == "Heal", bar.read()[-2].name)

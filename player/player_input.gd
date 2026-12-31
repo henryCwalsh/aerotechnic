@@ -22,7 +22,7 @@ const SATCHEL_BINDINGS: Dictionary[StringName, int] = {
 	&"swap_kit": InputCommand.Action.SATCHEL,
 	&"satchel": InputCommand.Action.SATCHEL,
 }
-## Every move has a key of its own. See AvatarKeys for which.
+## Players can change all of these keys, see AvatarKeys.
 const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"jump": InputCommand.Action.JUMP,
 	&"crouch": InputCommand.Action.CROUCH,
@@ -30,18 +30,18 @@ const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"reload": InputCommand.Action.RELOAD,
 	&"block": InputCommand.Action.BLOCK,
 	&"avatar_sprint": InputCommand.Action.SPRINT,
-	&"avatar_dash": InputCommand.Action.DASH,
-	&"avatar_grapple": InputCommand.Action.GRAPPLE,
-	&"avatar_blink": InputCommand.Action.BLINK,
-	&"avatar_updraft": InputCommand.Action.UPDRAFT,
-	&"avatar_pound": InputCommand.Action.POUND,
-	&"avatar_satchel": InputCommand.Action.SATCHEL,
+	&"avatar_stab": InputCommand.Action.STAB,
 	&"avatar_speed_shot": InputCommand.Action.HEAL,
 	&"avatar_lean_left": InputCommand.Action.LEAN_LEFT,
 	&"avatar_lean_right": InputCommand.Action.LEAN_RIGHT,
 	&"avatar_next_weapon": InputCommand.Action.NEXT_KIT,
 	&"avatar_last_weapon": InputCommand.Action.LAST_KIT,
 	&"avatar_swap": InputCommand.Action.SWAP_KIT,
+}
+## What the key of a slot does, by the ability in it.
+const ABILITY_ACTIONS: Dictionary[StringName, int] = {
+	&"dash": InputCommand.Action.DASH, &"grapple": InputCommand.Action.GRAPPLE, &"updraft": InputCommand.Action.UPDRAFT,
+	&"satchels": InputCommand.Action.SATCHEL, &"blink": InputCommand.Action.BLINK, &"ground_pound": InputCommand.Action.POUND,
 }
 const MAX_PITCH: float = deg_to_rad(89.0)
 
@@ -81,7 +81,7 @@ func _ready() -> void:
 func use_keys_of(mobility: MobilityClass) -> void:
 	if mobility.free_moves:
 		bindings = AVATAR_BINDINGS.duplicate()
-		_add_spare_keys(mobility)
+		_add_picked_keys(mobility)
 		return
 	bindings = BINDINGS.duplicate()
 	if mobility.kits.size() > 1:
@@ -93,29 +93,16 @@ func use_keys_of(mobility: MobilityClass) -> void:
 		bindings.merge(SATCHEL_BINDINGS, true)
 
 
-## Number keys for the weapons, and keys of moves that are switched off do
-## what they did in the classes: Shift dashes, blinks or launches, F swaps
-## weapons, and Q and E lean.
-func _add_spare_keys(mobility: MobilityClass) -> void:
+## The keys of what was picked: abilities by slot, and weapons.
+func _add_picked_keys(mobility: MobilityClass) -> void:
+	var slots := (get_parent() as Player).build.slots
+	for i: int in slots.size():
+		if slots[i]:
+			bindings[AvatarKeys.of_slot(i)] = ABILITY_ACTIONS[slots[i]]
 	for i: int in mini(2, mobility.kits.size()):
 		bindings[StringName("avatar_weapon_%d" % (i + 1))] = WeaponHolder.TAKE_ACTIONS.find_key(mobility.kits[i])
 	if not mobility.kits.is_empty():
 		bindings[&"avatar_weapon_3"] = InputCommand.Action.TAKE_PEN
-	if not mobility.sprint:
-		if mobility.dash:
-			bindings[&"avatar_sprint"] = InputCommand.Action.DASH
-		elif mobility.blink:
-			bindings[&"avatar_sprint"] = InputCommand.Action.BLINK
-		elif mobility.updraft:
-			bindings[&"avatar_sprint"] = InputCommand.Action.UPDRAFT
-	if not mobility.updraft:
-		bindings[&"avatar_updraft"] = InputCommand.Action.SWAP_KIT
-	if not mobility.dash:
-		if mobility.satchels:
-			bindings[&"avatar_dash"] = InputCommand.Action.SATCHEL
-		elif not mobility.grapple:
-			bindings[&"avatar_dash"] = InputCommand.Action.LEAN_LEFT
-			bindings[&"avatar_grapple"] |= InputCommand.Action.LEAN_RIGHT  # Still stabs.
 
 
 static func _key(code: Key) -> InputEventKey:

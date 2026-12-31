@@ -1,7 +1,7 @@
 class_name AvatarPresets
 ## Ready-made builds for the Avatar screen. Each lists what is switched on, and
-## the sliders that differ from where they start. An empty one is what a new
-## player begins with. A "class" plays exactly like
+## the sliders that differ from where they start. Without a
+## list, all passive moves stay as a new player has them. A "class" plays exactly like
 ## the class of that name did, so its numbers come from the tuning files.
 ## The weapons in them only matter where no loadout was picked.
 
@@ -27,7 +27,7 @@ const ALL: Dictionary[String, Dictionary] = {
 		"class": true,
 		"on": [&"sniper", &"gun", &"grapple", &"fast_harpoon", &"updraft"],
 	},
-	"All-rounder": {},
+	"All-rounder": {"abilities": [&"dash", &"grapple", &"updraft", &"satchels"]},
 	"Bunny hopper": {
 		"on": [&"gun", &"sword", &"shotgun", &"dash", &"blink_any_way", &"sprint", &"power_slide", &"slide_jump", &"air_jump",
 			&"bunny_hop", &"auto_hop", &"air_strafe", &"wall_kick"],
@@ -72,5 +72,7 @@ static func make(title: String) -> AvatarBuild:
 				build.set_number(line, numbers[key])
 			elif preset.has("class"):
 				build.set_number(line, (load("res://tuning/%s.tres" % line[0]) as Resource).get(line[1]))
+	if preset.has("abilities"):
+		build.set_slots(preset.abilities)
 	build.limit()
 	return build

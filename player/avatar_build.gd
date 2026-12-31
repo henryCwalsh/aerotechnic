@@ -11,7 +11,7 @@ const FILE: String = "user://avatar.cfg"
 const ABILITY: String = "Abilities"
 ## How many abilities a player can have.
 const SLOTS: int = 4
-const SLOTS_KEY: String = "slots"
+const SLOTS_KEY: String = "abilities"
 
 ## MobilityClass property, group, label and what it does.
 const SWITCHES: Array[Array] = [
@@ -175,10 +175,11 @@ static func key_of(line: Array) -> StringName:
 	return StringName("%s/%s" % [line[0], line[1]])
 
 
-## What a new player begins with.
+## What a new player begins with: the passive moves, and four empty slots to
+## fill on the abilities screen.
 static func starting() -> AvatarBuild:
 	var build := AvatarBuild.new()
-	build.limit()
+	build.set_slots([])
 	return build
 
 
@@ -212,6 +213,16 @@ func limit() -> void:
 				switches[ability] = false
 			else:
 				slots[free] = ability
+
+
+## Exactly these abilities, in this order. Anything else in the list is left out.
+func set_slots(wanted: Array) -> void:
+	slots.fill(&"")
+	for i: int in mini(SLOTS, wanted.size()):
+		if wanted[i] is StringName and abilities().has(wanted[i]) and not slots.has(wanted[i]):
+			slots[i] = wanted[i]
+	for one: StringName in abilities():
+		switches[one] = slots.has(one)
 
 
 ## Puts an ability in a slot. One that is in another slot changes places, and
@@ -337,11 +348,8 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 		if saved is float or saved is int:
 			build.set_number(line, saved)
 	var order: Variant = config.get_value(section, SLOTS_KEY, [])
-	if order is Array:
-		for i: int in mini(SLOTS, (order as Array).size()):
-			if order[i] is StringName and abilities().has(order[i]):
-				build.slots[i] = order[i]
-	build.limit()  # Builds from before there were slots can have too many.
+	# Nobody gets abilities they did not pick, also not from before there were slots.
+	build.set_slots(order if order is Array else [])
 	return build
 
 

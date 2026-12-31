@@ -108,7 +108,7 @@ func simulate(command: InputCommand) -> void:
 	if mobility.satchels:
 		Satchel.simulate(self, command, (pressed & InputCommand.Action.SATCHEL) != 0)
 	if _motor.data.state != MovementMotor.StateId.MANTLE:
-		if pressed & InputCommand.Action.GRAPPLE and _try_stab(command):
+		if pressed & (InputCommand.Action.GRAPPLE | InputCommand.Action.STAB) and _try_stab(command):
 			pressed &= ~InputCommand.Action.GRAPPLE
 		if mobility.free_moves:
 			_simulate_free(command, pressed)
@@ -168,8 +168,8 @@ func _simulate_sword(command: InputCommand, pressed: int) -> void:
 		_dash(command)
 
 
-## Any class can stab with the katana in hand. Up close that comes before the
-## grapple, which has the same key.
+## Any class can stab with the katana in hand, with the key for it or with the
+## one of the grapple, which does so up close.
 func _try_stab(command: InputCommand) -> bool:
 	if not sword_ready() or not _weapons.sword.try_stab(_weapons, command):
 		return false

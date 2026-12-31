@@ -56,7 +56,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key and key.pressed and not key.echo and key.physical_keycode in [KEY_M, KEY_ESCAPE]:
+	if event.is_action_pressed(&"open_menu") or (key and key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE):
 		if _panel.visible:
 			close()
 		else:
@@ -267,8 +267,8 @@ func _refresh() -> void:
 		var typed := addresses[0] if not addresses.is_empty() else "this computer's address"
 		if Net.port != Net.PORT:
 			typed += ":%d" % Net.port
-		_info.text = "You are hosting. %d of %d players.\nOn your Wi-Fi: press M and pick your game, or type  %s\n%s" % [
-				Net.roster.size(), Net.MAX_PLAYERS, typed, _about_door(typed)]
+		_info.text = "You are hosting. %d of %d players.\nOn your Wi-Fi: press %s and pick your game, or type  %s\n%s" % [
+				Net.roster.size(), Net.MAX_PLAYERS, AbilityBar.key_name(&"open_menu"), typed, _about_door(typed)]
 	elif Net.is_online():
 		_info.text = "In a game with %d players." % Net.roster.size()
 	else:
@@ -324,12 +324,13 @@ func _about_door(local: String) -> String:
 
 ## The line at the top while playing.
 func _show_hint() -> void:
-	_hint.text = "M  Menu     Tab  Weapons     %s  Abilities" % AbilityBar.key_name(&"avatar_builder")
+	var menu := AbilityBar.key_name(&"open_menu")
+	_hint.text = "%s  Menu     %s  Weapons     %s  Abilities" % [menu, AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"avatar_builder")]
 	if Net.is_host():
 		match Net.door.status:
 			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"
-			NetDoor.Status.OPEN: _hint.text = "Friends can join online.  M  Copy the address" if Net.roster.size() < 2 else ""
-			NetDoor.Status.FAILED: _hint.text = "Friends online cannot join yet.  M  See why" if Net.roster.size() < 2 else ""
+			NetDoor.Status.OPEN: _hint.text = "Friends can join online.  %s  Copy the address" % menu if Net.roster.size() < 2 else ""
+			NetDoor.Status.FAILED: _hint.text = "Friends online cannot join yet.  %s  See why" % menu if Net.roster.size() < 2 else ""
 			_: _hint.text = ""
 	elif Net.is_online():
 		_hint.text = ""

@@ -8,6 +8,8 @@ const BOW: int = InputCommand.Action.TAKE_BOW
 const LAUNCHER: int = InputCommand.Action.TAKE_LAUNCHER
 const JUNKRAT: int = InputCommand.Action.CLASS_JUNKRAT
 const FALCON: int = InputCommand.Action.CLASS_FALCON
+## Not the one of the game, which may be running next to the tests.
+const FIND_PORT: int = 47791
 const AVATAR: int = InputCommand.Action.CLASS_AVATAR
 const SPRINT: int = InputCommand.Action.SPRINT
 const ORIGINAL: int = InputCommand.Action.CLASS_ORIGINAL
@@ -59,6 +61,7 @@ func _be_client(port: int, player_name: String, by_finding: bool) -> void:
 	_net.player_name = player_name
 	create_timer(110.0).timeout.connect(quit)
 	if by_finding:
+		NetFinder.port = FIND_PORT
 		_net.finder.look()
 		for i: int in 300:
 			await process_frame
@@ -84,6 +87,7 @@ func _be_client(port: int, player_name: String, by_finding: bool) -> void:
 func _start(port: int, names: Array[String], finding: bool = false) -> void:
 	_net.player_name = "Host"
 	_net.announce = finding
+	NetFinder.port = FIND_PORT
 	_net.host(port)
 	for player_name: String in names:
 		var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_%s.log" % [_net.port, player_name])
@@ -1377,6 +1381,7 @@ func _many() -> void:
 	await _start(47870, ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus"])
 	var ids: Array = _net.match_.players.keys()
 	for i: int in range(1, ids.size(), 2):
+		_bench.change_build.rpc_id(ids[i], {})
 		_bench.order.rpc_id(ids[i], {"tap": AVATAR})
 	await _wait(0.3)
 	for i: int in ids.size():

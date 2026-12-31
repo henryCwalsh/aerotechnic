@@ -23,7 +23,7 @@ func _begin() -> void:
 	Classes.picked = true
 	await _frames(12)
 	Classes.picked = false
-	_player.use_build(AvatarBuild.new())  # Every weapon.
+	_player.use_build(AvatarPresets.make("All-rounder"))  # Every weapon.
 	_screen.open()
 
 
@@ -46,10 +46,14 @@ func _on() -> Array:
 
 func _slots() -> void:
 	await _begin()
-	_screen.use_preset("All-rounder")
-	var build: AvatarBuild = _player.build
-	_check("a new player has four abilities and nearly every passive", build.slots == [&"dash", &"grapple", &"updraft", &"satchels"] and _on().size() == 4
+	var build := AvatarBuild.starting()
+	_player.use_build(build)
+	_screen.open()
+	_check("a new player has four empty slots and nearly every passive", build.slots == [&"", &"", &"", &""] and _on().is_empty()
 			and _screen._cards.keys().all(func(one: StringName) -> bool: return build.switches[one] != (one in [&"always_sprint", &"air_updraft"])), build.slots)
+	for ability: StringName in [&"dash", &"grapple", &"updraft", &"satchels"]:
+		_screen._choices[ability].pressed.emit()
+	_check("four clicks fill them in order", _player.build.slots == [&"dash", &"grapple", &"updraft", &"satchels"] and _on().size() == 4, _player.build.slots)
 	_screen._slots[1].pressed.emit()
 	_screen._choices[&"blink"].pressed.emit()
 	build = _player.build
@@ -75,9 +79,9 @@ func _slots() -> void:
 	var old := ConfigFile.new()
 	for line: Array in AvatarBuild.SWITCHES:
 		old.set_value("build", line[0], true)
-	_check("nor with a build from before", AvatarBuild.load_from(old, "build").picked().size() == 4, AvatarBuild.load_from(old, "build").slots)
-	old.set_value("build", "slots", [&"gun", 5, &"dash", &"dash", &"blink"])
-	_check("nonsense in the file does no harm", AvatarBuild.load_from(old, "build").picked().size() == 4 and AvatarBuild.load_from(old, "build").slots[2] == &"dash", AvatarBuild.load_from(old, "build").slots)
+	_check("a build from before starts with nothing picked", AvatarBuild.load_from(old, "build").picked().is_empty(), AvatarBuild.load_from(old, "build").slots)
+	old.set_value("build", AvatarBuild.SLOTS_KEY, [&"gun", 5, &"dash", &"dash", &"blink"])
+	_check("nonsense in the file does no harm", AvatarBuild.load_from(old, "build").slots == [&"", &"", &"dash", &""], AvatarBuild.load_from(old, "build").slots)
 
 
 func _switches() -> void:
@@ -135,29 +139,52 @@ func _presets() -> void:
 	_screen.save_slot(2)
 	_screen.use_preset("All-rounder")
 	_screen.load_slot(3)
-	_check("an empty slot does nothing", _player.build.is_same(AvatarBuild.starting()) and _screen._load_buttons[2].disabled, _screen._load_buttons[2].disabled)
+	_check("an empty slot does nothing", _player.build.is_same(AvatarPresets.make("All-rounder")) and _screen._load_buttons[2].disabled, _screen._load_buttons[2].disabled)
 	_screen.load_slot(2)
 	_check("a slot brings a build back", _player.build.is_same(AvatarPresets.make("Falcon")), _player.build.switches.values().count(true))
 
 
 func _keys() -> void:
 	await _begin()
-	_screen.wait_for_key(&"avatar_dash")
+	_check("every key is on the page", _screen._key_buttons.size() == AvatarKeys.ALL.size(), _screen._key_buttons.size())
+	_screen.wait_for_key(&"avatar_ability_1")
 	await _press(KEY_J)
 	await _press(KEY_J, false)
-	_check("a new key", AvatarKeys.codes_of(&"avatar_dash") == [KEY_J] and _screen.visible, AvatarKeys.codes_of(&"avatar_dash"))
-	_screen.wait_for_key(&"avatar_dash")
-	await _press(KEY_W)
-	_check("W stays for walking, and it keeps asking", AvatarKeys.codes_of(&"avatar_dash") == [KEY_J] and _screen._waiting == &"avatar_dash", _screen._note.text)
+	_check("a new key", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_J] and _screen.visible, AvatarKeys.codes_of(&"avatar_ability_1"))
+	_check("the slot shows it", (_screen._slots[0].get_meta(&"key") as Label).text == "J", (_screen._slots[0].get_meta(&"key") as Label).text)
+	_screen.wait_for_key(&"avatar_ability_1")
+	await _press(KEY_F1)
+	_check("a key of the game itself is refused, and it keeps asking", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_J] and _screen._waiting == &"avatar_ability_1", _screen._note.text)
 	await _press(KEY_ESCAPE)
 	_check("Esc only cancels", _screen._waiting == &"" and _screen.visible, _screen._note.text)
-	_screen.wait_for_key(&"avatar_dash")
+	_screen.wait_for_key(&"avatar_ability_1")
 	await _press(-MOUSE_BUTTON_WHEEL_UP)
-	_check("the wheel works, and double use is said", AvatarKeys.codes_of(&"avatar_dash") == [-MOUSE_BUTTON_WHEEL_UP]
-			and AvatarKeys.shared_with(&"avatar_dash") == [&"avatar_last_weapon"] and _screen._note.text.contains("Previous weapon"), _screen._note.text)
+	_check("the wheel works, and whoever had it gets the old key", AvatarKeys.codes_of(&"avatar_ability_1") == [-MOUSE_BUTTON_WHEEL_UP]
+			and AvatarKeys.codes_of(&"avatar_last_weapon") == [KEY_J] and _screen._note.text.contains("Previous weapon"), _screen._note.text)
+	_screen.wait_for_key(&"avatar_speed_shot")
+	await _press(KEY_C)
+	_check("one of two keys is just taken away", AvatarKeys.codes_of(&"crouch") == [KEY_CTRL] and AvatarKeys.codes_of(&"avatar_speed_shot") == [KEY_C], AvatarKeys.codes_of(&"crouch"))
+	_screen.wait_for_key(&"move_forward")
+	await _press(KEY_UP)
+	_check("walking keys can change", AvatarKeys.codes_of(&"move_forward") == [KEY_UP], AvatarKeys.codes_of(&"move_forward"))
+	AvatarKeys.set_up()
+	_check("changed keys are kept", AvatarKeys.codes_of(&"move_forward") == [KEY_UP] and AvatarKeys.codes_of(&"crouch") == [KEY_CTRL], "")
+	_screen.close()
+	Input.action_release(&"move_forward")
+	# What a key press gives the game. The mouse is never caught in tests.
+	for case: Array in [[&"avatar_ability_2", InputCommand.Action.GRAPPLE], [&"avatar_speed_shot", InputCommand.Action.HEAL], [&"avatar_stab", InputCommand.Action.STAB]]:
+		_check("%s does its thing" % case[0], _player.input.bindings[case[0]] == case[1], _player.input.bindings[case[0]])
+	_screen.open()
+	_screen.wait_for_key(&"open_menu")
+	await _press(KEY_N)
+	_screen.close()
+	await _press(KEY_N)
+	_check("the menu has its new key too", _screen.menu.is_open(), "")
+	_screen.menu.close()
 	_screen.reset_keys()
-	_check("reset", AvatarKeys.codes_of(&"avatar_dash") == [KEY_Q] and AvatarKeys.ALL.all(func(line: Array) -> bool:
-		return AvatarKeys.shared_with(line[0]).is_empty()), AvatarKeys.codes_of(&"avatar_dash"))
+	_check("reset", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_Q] and AvatarKeys.codes_of(&"crouch") == [KEY_CTRL, KEY_C] and AvatarKeys.ALL.all(func(line: Array) -> bool:
+		return AvatarKeys.shared_with(line[0]).is_empty()), AvatarKeys.codes_of(&"avatar_ability_1"))
+	_check("the start keys are those of the project", AvatarKeys.codes_of(&"move_forward") == [KEY_W], "")
 	_check("no key belongs to the game too", AvatarKeys.ALL.all(func(line: Array) -> bool:
 		return not (line[2] as Array).any(AvatarKeys.is_taken)), "")
 
@@ -195,6 +222,14 @@ func _opening() -> void:
 	weapons.confirm()
 	await _frames(20)
 	_check("but only then", not _screen.visible, _screen.visible)
+	_player.use_build(AvatarBuild.starting())
+	_player.build.save()
+	(_screen.get_script() as GDScript).set(&"_asked", false)  # By name, as the tests load before the game does.
+	weapons.open()
+	weapons.confirm()
+	await _frames(20)
+	_check("and the next time the game runs, if nothing was picked", _screen.visible, _screen.visible)
+	_screen.close()
 	Classes.picked = false
 
 
@@ -202,7 +237,7 @@ func _bar() -> void:
 	await _begin()
 	var bar: AbilityBar = _world.get_node(^"TestRig/HudLayer/AbilityBar")
 	var names := func() -> Array: return bar.read().map(func(status: AbilityBar.Status) -> String: return status.name)
-	_check("all recharging moves are shown", names.call().size() >= 8, names.call())
+	_check("all recharging moves are shown", names.call() == ["Dash", "Grapple", "Updraft", "Satchel", "Air jump", "Hover", "Heal"], names.call())
 	_check("each has an icon and a key", bar.read().all(func(status: AbilityBar.Status) -> bool:
 		return AbilityBar.ICONS.has(status.name) and AbilityBar.key_name(status.action) != "?"), "")
 	_screen.use_preset("Falcon")

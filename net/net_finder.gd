@@ -11,6 +11,9 @@ const ANSWER: String = "AEROTECHNIC!"
 const ASK_EVERY: float = 1.0
 const FORGET_AFTER: float = 3.5
 
+## Where hosts answer. Tests take another one, or they find a real game.
+static var port: int = PORT
+
 ## Address to {name, players, limit, port, protocol, what}.
 var games: Dictionary[String, Dictionary] = {}
 ## Fills in what a host says about its game.
@@ -27,7 +30,7 @@ func answer_as_host() -> bool:
 	stop()
 	_socket = PacketPeerUDP.new()
 	_hosting = true
-	if _socket.bind(PORT) != OK:
+	if _socket.bind(port) != OK:
 		stop()
 		return false
 	return true
@@ -72,7 +75,7 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = ASK_EVERY
 		for address: String in _everyone():
-			_socket.set_dest_address(address, PORT)
+			_socket.set_dest_address(address, port)
 			_socket.put_packet(QUESTION.to_utf8_buffer())
 	for address: String in _seen.keys():
 		_seen[address] -= delta

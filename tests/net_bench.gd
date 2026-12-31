@@ -85,6 +85,8 @@ func clear_counts() -> void:
 @rpc("authority", "call_local", "reliable")
 func change_build(changes: Dictionary) -> void:
 	var build: AvatarBuild = net.match_.local.build.copy()
+	if build.picked().is_empty():  # Like somebody who picked four.
+		build.set_slots([&"dash", &"grapple", &"updraft", &"satchels"])
 	for key: StringName in changes:
 		if build.switches.has(key):
 			build.switches[key] = changes[key]

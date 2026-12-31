@@ -195,7 +195,8 @@ func finish() -> void:
 
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if is_playing() and key and key.pressed and key.physical_keycode in [KEY_ESCAPE, KEY_M, KEY_TAB]:
+	if is_playing() and (event.is_action_pressed(&"open_menu") or event.is_action_pressed(&"open_weapons")
+			or key and key.pressed and key.physical_keycode == KEY_ESCAPE):
 		finish()
 		get_viewport().set_input_as_handled()
 
