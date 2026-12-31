@@ -1,0 +1,136 @@
+extends GameTest
+## Checks how the arms of other players are put together, in every pose of
+## body_pictures.gd. Works with any hands that keep their bones.
+## Groups: arms guns far fallen
+
+const Pictures: GDScript = preload("res://tests/body_pictures.gd")
+const SIDES: Array[int] = [1, -1]
+const GUNS: Array[String] = ["rifle", "rifle_run", "rifle_aim", "rifle_up", "rifle_down", "rifle_crouch",
+	"sniper", "sniper_run", "sniper_aim", "shotgun", "shotgun_run", "shotgun_down"]
+
+
+func _groups() -> Dictionary[String, Callable]:
+	return {"arms": _arms, "guns": _guns, "far": _far, "fallen": _fallen}
+
+
+## Someone else, after holding a pose for a while.
+func _show(pose: String) -> Player:
+	await _flat_world()
+	_player.free()
+	_player = Pictures.new_person(_world, 0, Pictures.POSES[pose], root.get_node(^"Net"))
+	for i: int in 50:
+		Pictures.hold(_player, Pictures.POSES[pose], i)
+		await physics_frame
+		await process_frame
+	return _player
+
+
+func _body(player: Player) -> BodyModel:
+	return player.find_children("*", "BodyModel", true, false)[0] as BodyModel if player.find_children("*", "BodyModel", true, false) \
+			else player.get_node(^"RemoteBody").get(&"_body") as BodyModel
+
+
+func _rig(of: Node, side: int) -> Skeleton3D:
+	return of.find_child("RightRig" if side > 0 else "LeftRig", true, false).get_child(0) as Skeleton3D
+
+
+func _arms() -> void:
+	for pose: String in Pictures.POSES:
+		var what: Dictionary = Pictures.POSES[pose]
+		if not what.has("kit") or what.get("dead"):
+			continue
+		var player := await _show(pose)
+		var body := _body(player)
+		var points := body.arms()
+		var upper := 0.0
+		var lower := 0.0
+		var wrist := 0.0
+		var apart := 0.0
+		for i: int in 2:
+			var from := body.shoulder(SIDES[i])
+			var rig := _rig(player, SIDES[i])
+			upper = maxf(upper, from.distance_to(points[i]) - BodyModel.UPPER_ARM - BodyModel.SHRUG)
+			lower = maxf(lower, absf(points[i].distance_to(points[i + 2]) - BodyModel.FOREARM))
+			wrist = maxf(wrist, rad_to_deg(rig.global_basis.z.angle_to(points[i] - points[i + 2])))
+			apart = maxf(apart, rig.global_position.distance_to(points[i + 2]))
+		_check("%s: arms keep their length" % pose, upper < 0.01 and lower < 0.015, "%.3f %.3f m off" % [upper, lower])
+		_check("%s: hands are on their arms and wrists bend no further than they can" % pose,
+				apart < 0.001 and wrist <= rad_to_deg(ArmView.MOST_BEND) + 1.0, "%.0f degrees" % wrist)
+
+
+## The gun may move with the body, but never within the hands.
+func _guns() -> void:
+	var first: Dictionary[int, Array] = {}
+	for pose: String in GUNS:
+		var player := await _show(pose)
+		var body := _body(player)
+		var kit: int = Pictures.POSES[pose].kit
+		var gun := player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(
+				{WeaponHolder.Kit.GUN: ^"Gun/Model", WeaponHolder.Kit.SHOTGUN: ^"Shotgun/Model", WeaponHolder.Kit.SNIPER: ^"Sniper/Model"}[kit]) as Node3D
+		var grips: Array = SIDES.map(func(side: int) -> Vector3: return gun.global_transform.affine_inverse() * _rig(player, side).global_position)
+		if not first.has(kit):
+			first[kit] = grips
+		var slip := maxf((grips[0] as Vector3).distance_to(first[kit][0]), (grips[1] as Vector3).distance_to(first[kit][1]))
+		_check("%s: both hands stay where they hold the gun" % pose, slip < 0.015, "%.3f m" % slip)
+		var stock: Vector3 = (load("res://player/view/remote_body.gd") as GDScript).get_script_constant_map()["STOCKS"][kit]
+		var gap := (gun.global_transform * stock).distance_to(body.pocket())
+		_check("%s: the stock is at the shoulder" % pose, gap < 0.09, "%.3f m" % gap)
+		if not pose.ends_with("up"):
+			var points := body.arms()
+			_check("%s: elbows hang below the shoulders" % pose,
+					maxf(points[0].y - body.shoulder(1).y, points[1].y - body.shoulder(-1).y) < 0.0, points[0].y - body.shoulder(1).y)
+
+
+func _far() -> void:
+	var own := (load("res://models/arms.tscn") as PackedScene).instantiate()
+	for side: int in SIDES:
+		var rig := _rig(own, side)
+		var near := rig.get_child(0) as MeshInstance3D
+		var far := rig.get_node_or_null(NodePath(near.name + "Far")) as MeshInstance3D
+		_check("%s has a cheap copy, hidden from your own view" % near.name, far != null and not far.visible, far)
+		if not far:
+			continue
+		var triangles := 0
+		for i: int in far.mesh.get_surface_count():
+			triangles += (far.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		_check("It is cheap", triangles < 4000 and far.mesh.get_surface_count() <= 2, triangles)
+		_check("It bends the same way", far.skin == near.skin and far.get_node(far.skeleton) == rig, far.skeleton)
+		var off := (far.get_aabb().position - near.get_aabb().position).length() + (far.get_aabb().end - near.get_aabb().end).length()
+		_check("It is as big as the real one", off < 0.02, off)
+	own.free()
+	var player := await _show("rifle")
+	var rig := _rig(player, 1)
+	var near := rig.get_child(0) as MeshInstance3D
+	var far := rig.get_child(1) as MeshInstance3D
+	_check("Others show one or the other, never both or none", far.visible and near.visibility_range_end > 0.0
+			and is_equal_approx(near.visibility_range_end, far.visibility_range_begin), near.visibility_range_end)
+	var sleeve := near.mesh.get_surface_count()
+	for i: int in near.mesh.get_surface_count():
+		if near.get_active_material(i).resource_name == "arm_sleeve":
+			sleeve = i
+	_check("Both sleeves have the player's colour", near.get_active_material(sleeve) == far.get_active_material(0), sleeve)
+
+
+func _fallen() -> void:
+	for pose: String in ["dead_rifle", "dead_katana", "dead_pen", "dead_core", "dead_air"]:
+		var player := await _show(pose)
+		player.health.current = 0.0
+		player.health.died.emit()
+		for i: int in 240:
+			await physics_frame
+			await process_frame
+		var body: Node = null
+		for one: Node in get_nodes_in_group(&"fallen"):
+			body = one if not one.is_queued_for_deletion() else body
+		var lowest := INF
+		var highest := -INF
+		var stretched := 0.0
+		var points := (body.get(&"_body") as BodyModel).arms()
+		for i: int in 2:
+			var hand := _rig(body, SIDES[i]).global_position
+			lowest = minf(lowest, hand.y)
+			highest = maxf(highest, hand.y)
+			stretched = maxf(stretched, absf(points[i].distance_to(hand) - BodyModel.FOREARM))
+		_check("%s: hands lie on the floor, not in it" % pose, lowest > 0.02 and highest < 0.30, "%.2f to %.2f m" % [lowest, highest])
+		_check("%s: arms are whole" % pose, stretched < 0.06, stretched)
+		body.free()

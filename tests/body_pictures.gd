@@ -3,8 +3,7 @@ extends SceneTree
 ## several sides and distances. Hidden:
 ##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 55 -Arguments "--fixed-fps 60 -s tests/body_pictures.gd -- C:/out/name.png 2 rifle,katana_run"
 ## One row for each pose. The second word is the distance in metres; "hands"
-## instead shows both hands from close up, and "hands_far" the same with the
-## cheap arms. Leave the poses out for all of them.
+## instead shows both hands from close up. Leave the poses out for all of them.
 
 const TILE: Vector2i = Vector2i(320, 400)
 const GAP: float = 6.0
@@ -68,11 +67,11 @@ func _go() -> void:
 	net.set(&"announce", false)
 	var world := _new_world()
 	for i: int in names.size():
-		_people.append(_new_person(world, i, POSES[names[i]], net))
+		_people.append(new_person(world, i, POSES[names[i]], net))
 	for i: int in 50:
 		for k: int in names.size():
 			if POSES[names[k]].has("kit"):
-				_hold(_people[k], POSES[names[k]], i)
+				hold(_people[k], POSES[names[k]], i)
 		await physics_frame
 		await process_frame
 	var fell := false
@@ -97,7 +96,13 @@ func _go() -> void:
 func _take(path: String, how: String, names: Array[String]) -> void:
 	var hands := how.begins_with("hands")
 	var sheet := Image.create_empty(TILE.x * SIDES.size(), TILE.y * names.size(), false, Image.FORMAT_RGB8)
+	var fallen := get_nodes_in_group(&"fallen")
 	for i: int in names.size():
+		# The others would stand in the way.
+		for one: Node3D in _people:
+			one.visible = one == _people[i]
+		for one: Node3D in fallen:
+			one.visible = absf((one.get(&"_at") as PackedVector3Array)[0].x - _people[i].global_position.x) < GAP * 0.5
 		var middle := _people[i].global_position + Vector3.UP * 0.95
 		var body: Node3D = null
 		for one: Node in get_nodes_in_group(&"fallen"):
@@ -165,7 +170,7 @@ func _new_world() -> Node3D:
 	return world
 
 
-func _new_person(world: Node3D, i: int, pose: Dictionary, net: Node) -> Node3D:
+static func new_person(world: Node3D, i: int, pose: Dictionary, net: Node) -> Node3D:
 	var place := Vector3(i * GAP, 0.0, 0.0)
 	if not pose.has("kit"):
 		var dummy := (load("res://world/target_dummy.tscn") as PackedScene).instantiate() as Node3D
@@ -191,7 +196,7 @@ func _new_person(world: Node3D, i: int, pose: Dictionary, net: Node) -> Node3D:
 
 
 ## Writes the state that a player in this pose has. tick counts up.
-func _hold(player: Player, pose: Dictionary, tick: int) -> void:
+static func hold(player: Player, pose: Dictionary, tick: int) -> void:
 	var move := player.motor.data
 	var weapon := player.weapons.data
 	var ability := player.abilities.data

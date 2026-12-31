@@ -15,11 +15,11 @@ func _go() -> void:
 	net.set(&"announce", false)
 	var world := _new_world()
 	for i: int in HOW_MANY:
-		var one := _new_person(world, i, POSES["rifle"], net)
+		var one := new_person(world, i, POSES["rifle"], net)
 		_people.append(one)
 	for i: int in 40:
 		for one: Node3D in _people:
-			_hold(one as Player, POSES["rifle"], i)
+			hold(one as Player, POSES["rifle"], i)
 		await physics_frame
 		await process_frame
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
