@@ -29,7 +29,6 @@ var slot: int = 0
 var _page: Control
 var _back: Button
 var _play: Button
-var _hint: Label
 var _scores: GridContainer
 ## What the start screen wants done after the first choice.
 var _then: Callable
@@ -79,7 +78,6 @@ func open() -> void:
 	slot = 0
 	_back.text = "Cancel" if Net.started else "Back"
 	_play.text = "Done" if Net.started else "Play"
-	_hint.text = "Scroll  Change        1  2  Slot        %s" % ("Tab  Save        Esc  Cancel" if Net.started else "Enter  Play")
 	_list_scores()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -289,8 +287,6 @@ func _build() -> void:
 	var play := _play
 	play.pressed.connect(confirm)
 	MenuStyle.fill(play, true)
-	_hint = _place_text("", 14, 858.0)
-	_hint.modulate.a = 0.45
 	_scores = GridContainer.new()
 	_scores.columns = 4
 	_scores.mouse_filter = Control.MOUSE_FILTER_IGNORE
