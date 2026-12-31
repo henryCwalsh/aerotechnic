@@ -501,7 +501,7 @@ func _ability_bar() -> void:
 	var bar := _world.get_node(^"TestRig/HudLayer/AbilityBar") as AbilityBar
 	_step(NONE, InputCommand.Action.TAKE_GUN)
 	_steps(25, NONE)
-	_check("rifle shows blink, hover and the heal, ready", _bar_text(bar) == "Blink Shift 1.00 ready, Hover Space 1.00 ready, Heal G 1.00 ready", _bar_text(bar))
+	_check("rifle shows only blink, ready", _bar_text(bar) == "Blink Shift 1.00 ready", _bar_text(bar))
 	_step(NONE, DASH)
 	_steps(72, NONE)
 	var blink := bar.read()[0]
@@ -509,17 +509,22 @@ func _ability_bar() -> void:
 			and absf(blink.seconds_left - 0.8) < 0.05, "%.2f, %.2f s left" % [blink.share, blink.seconds_left])
 	_step(NONE, SWAP)
 	_steps(25, NONE)
-	_check("katana shows dash, grapple, block and the heal", _bar_text(bar)
-			== "Dash Shift 1.00 ready, Grapple E 1.00 ready, Block Right click 1.00 ready, Heal G 1.00 ready", _bar_text(bar))
+	_check("katana shows dash and grapple", _bar_text(bar)
+			== "Dash Shift 1.00 ready, Grapple E 1.00 ready", _bar_text(bar))
 	_step(NONE, DASH)
 	_check("dash lights up while dashing", bar.read()[0].active and not bar.read()[0].ready, _bar_text(bar))
 	_steps(240, NONE)
 	_check("dash is back after 4 s", bar.read()[0].ready and bar.read()[0].share == 1.0, _bar_text(bar))
-	_steps(60, NONE, InputCommand.Action.BLOCK)
-	var block := bar.read()[2]
-	_check("block drains while held", block.active and block.share < 0.95, "%.2f" % block.share)
 	_step(NONE, InputCommand.Action.TAKE_BOW)
-	_check("bow only has the heal to show", _bar_text(bar) == "Heal G 1.00 ready", _bar_text(bar))
+	_check("nothing for the bow", bar.read().is_empty(), _bar_text(bar))
+	var heal := bar.read_heal()
+	_check("the heal is ready, apart from the bar", heal.name == "Heal" and heal.ready and AbilityBar.key_name(heal.action) == "G", heal.name)
+	_steps(30, NONE)  # The bow has to be up first.
+	_step(NONE, InputCommand.Action.HEAL)
+	_steps(10, NONE)
+	_check("it lights up while smoking", bar.read_heal().active and not bar.read_heal().ready, bar.read_heal().share)
+	_steps(120, NONE)
+	_check("and then recharges", not bar.read_heal().ready and bar.read_heal().seconds_left > 5.0, bar.read_heal().seconds_left)
 
 
 func _bar_text(bar: AbilityBar) -> String:
