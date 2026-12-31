@@ -90,9 +90,6 @@ func _choose_sight() -> void:
 	if weapons.data.kit == WeaponHolder.Kit.SNIPER:
 		_sight_view = weapons.sniper_tuning.scope_field_of_view
 		_sight_sensitivity = weapons.sniper_tuning.scope_sensitivity
-	elif weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN:
-		_sight_view = weapons.sniper_shotgun_tuning.scope_field_of_view
-		_sight_sensitivity = weapons.sniper_shotgun_tuning.scope_sensitivity
 
 
 ## True when the eye is right behind the scope, so the gun itself is not seen.

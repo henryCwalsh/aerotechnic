@@ -11,7 +11,6 @@ sword = true
 bow = true
 launcher = true
 shotgun = true
-sniper_shotgun = true
 sniper = true
 dash = true
 satchels = true

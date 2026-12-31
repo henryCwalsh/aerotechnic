@@ -46,16 +46,14 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.35, -0.25), Vector2(0.2, -0.36)], [Vector2(0.1, 0.05), Vector2(0.12, 0.35)]],
 	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
-	"Sniper shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
-		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)], [Vector2(-0.4, -0.42), Vector2(0.25, -0.55)]],
 }
 ## The tile for swapping to a weapon.
 const WEAPON_NAMES: Dictionary[int, String] = {
 	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SWORD: "Katana", WeaponHolder.Kit.SNIPER: "Sniper",
-	WeaponHolder.Kit.SHOTGUN: "Shotgun", WeaponHolder.Kit.SNIPER_SHOTGUN: "Sniper shotgun",
+	WeaponHolder.Kit.SHOTGUN: "Shotgun",
 }
 ## Not while carrying the core.
-const NEEDS_WEAPON: Array[String] = ["Stab", "Backstab", "Block", "Push shot", "Scope", "Aim"]
+const NEEDS_WEAPON: Array[String] = ["Stab", "Backstab", "Block", "Push shot", "Aim"]
 const BUTTON_NAMES: Dictionary[int, String] = {
 	MOUSE_BUTTON_LEFT: "Left click", MOUSE_BUTTON_RIGHT: "Right click", MOUSE_BUTTON_MIDDLE: "Middle click",
 	MOUSE_BUTTON_WHEEL_UP: "Wheel up", MOUSE_BUTTON_WHEEL_DOWN: "Wheel down",
@@ -229,8 +227,7 @@ static func _with_key(status: Status, action: StringName) -> Status:
 func _push_shot() -> Status:
 	var weapon := player.weapons.data
 	if weapon.push_used:
-		var scoped := weapon.kit == WeaponHolder.Kit.SNIPER_SHOTGUN
-		return Status.new("Scope" if scoped else "Aim", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
+		return Status.new("Aim", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
 	var pump := maxi(1, roundi(Ticks.RATE / player.weapons.gun().tuning.shots_per_second))
 	var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
 	return Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,

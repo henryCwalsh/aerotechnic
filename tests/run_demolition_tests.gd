@@ -275,7 +275,7 @@ func _shotgun() -> void:
 	_use(CLASS)
 	_step(NONE, FIRE)
 	var kick := rad_to_deg(_player.weapons.data.recoil.y)
-	_check("kicks up 5 degrees", absf(kick - 5.0) < 0.4, kick)
+	_check("kicks up 10 degrees", absf(kick - 10.0) < 0.4, kick)
 	var ticks := 0
 	while _player.weapons.data.reload_ticks == 0 and ticks < 600:
 		_step(NONE, FIRE)
@@ -338,7 +338,7 @@ func _push() -> void:
 	_check("the rifle has no push", _state("Ground") and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
 
 
-## Right click: one push shot per reload, and the scope after it.
+## Right click: one push shot per reload, and the iron sight after it.
 func _scope() -> void:
 	await _flat()
 	var weapon := _player.weapons
@@ -346,12 +346,12 @@ func _scope() -> void:
 	weapon.push_fired.connect(func() -> void: pushes[0] += 1)
 	_step(NONE, BLOCK)
 	_steps(80, NONE, BLOCK)
-	_check("holding on after the push shot does not scope", pushes[0] == 1 and weapon.data.aim == 0.0 and weapon.data.ammo == 5, weapon.data.aim)
+	_check("holding on after the push shot does not aim", pushes[0] == 1 and weapon.data.aim == 0.0 and weapon.data.ammo == 5, weapon.data.aim)
 	_step(NONE)
 	var hip := weapon.gun().spread(weapon.data, _player.motor)
 	_steps(12, NONE, BLOCK)
-	_check("the next right click scopes in", pushes[0] == 1 and weapon.data.aim == 1.0 and weapon.data.ammo == 5, weapon.data.aim)
-	_check("the scope halves the spread", absf(weapon.gun().spread(weapon.data, _player.motor) - hip * 0.5) < 0.01, "%.2f -> %.2f degrees" % [hip, weapon.gun().spread(weapon.data, _player.motor)])
+	_check("the next right click aims", pushes[0] == 1 and weapon.data.aim == 1.0 and weapon.data.ammo == 5, weapon.data.aim)
+	_check("aiming halves the spread", absf(weapon.gun().spread(weapon.data, _player.motor) - hip * 0.5) < 0.01, "%.2f -> %.2f degrees" % [hip, weapon.gun().spread(weapon.data, _player.motor)])
 	_step(NONE, BLOCK | FIRE)
 	_check("and it shoots normally from there", pushes[0] == 1 and weapon.data.ammo == 4 and _state("Ground"), weapon.data.ammo)
 
@@ -362,7 +362,7 @@ func _scope() -> void:
 	_steps(200, NONE)
 	_step(NONE, InputCommand.Action.SWAP_KIT)
 	_steps(60, NONE)
-	_check("swapping guns, or reloading the sniper rifle, does not bring it back", weapon.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN and weapon.data.push_used, weapon.kit_name())
+	_check("swapping guns, or reloading the sniper rifle, does not bring it back", weapon.data.kit == WeaponHolder.Kit.SHOTGUN and weapon.data.push_used, weapon.kit_name())
 
 	_step(NONE, InputCommand.Action.RELOAD)
 	_steps(60, NONE)

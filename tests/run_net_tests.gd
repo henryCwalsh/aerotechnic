@@ -756,12 +756,12 @@ func _shotgun() -> void:
 	there = await _ask(id)
 	_check("push shot lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
 
-	# The same button scopes from then on.
+	# The same button aims from then on.
 	var shells := _who(id).weapons.data.ammo
 	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": BLOCK})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("then the client scopes in, and both see it", _who(id).weapons.data.aim == 1.0 and there.shown[id].aim == 1.0
+	_check("then the client aims, and both see it", _who(id).weapons.data.aim == 1.0 and there.shown[id].aim == 1.0
 			and _who(id).weapons.data.ammo == shells and there.corrections == 0, "aim %s and %s, %d shells, %d corrections" % [_who(id).weapons.data.aim, there.shown[id].aim, _who(id).weapons.data.ammo, there.corrections])
 
 	# A satchel under your own feet.
@@ -869,26 +869,22 @@ func _loadout() -> void:
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
 	var there := await _ask(id)
 	_check("starts with the rifle", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.PEN] and there.corrections == 0, _who(id).weapons.allowed_kits())
-	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]})
+	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD]})
 	await _wait(0.8)
 	there = await _ask(id)
-	_check("both computers use the picked weapons", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
-			and there.shown[id].kit == WeaponHolder.Kit.SNIPER_SHOTGUN and _who(id).weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN
-			and there.shown[id].ammo == 6 and there.corrections <= 1, "%s, %d corrections" % [there.shown[id], there.corrections])
+	_check("both computers use the picked weapons", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
+			and there.shown[id].kit == WeaponHolder.Kit.SNIPER and _who(id).weapons.data.kit == WeaponHolder.Kit.SNIPER
+			and there.shown[id].ammo == 5 and there.corrections <= 1, "%s, %d corrections" % [there.shown[id], there.corrections])
 	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.SWORD]})
 	await _wait(0.6)
 	_check("weapons that are not on offer are refused", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.PEN], _who(id).weapons.allowed_kits())
-	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]})
+	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD]})
 	await _wait(0.6)
 
-	# The push shot into the sky first, then through the scope at the host.
+	# Through the scope at the host.
 	await _set_up({1: close, id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
 	var dealt: Array = []
 	_who(id).weapons.damage_dealt.connect(func(amount: float, headshot: bool, _place: Vector3, _victim: int) -> void: dealt.append([amount, headshot]))
-	_bench.order.rpc_id(id, {"yaw": PI, "pitch": -1.3, "hold": BLOCK})
-	await _wait(0.2)
-	_bench.order.rpc_id(id, {"aim": 1})
-	await _wait(1.8)
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true})
 	await _wait(0.5)
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE, "steady": true})
@@ -896,8 +892,8 @@ func _loadout() -> void:
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("a scoped shot takes 2.5 ticks from the host", absf(_who(1).health.current - 2.5) < 0.01 and dealt == [[2.5, false]], "%.1f left, %s" % [_who(1).health.current, dealt])
-	_check("the shooter hears the number, and only they", there.seen.get("%d:damage_dealt" % id, 0) == 1 and there.numbers == [[2.5, false]], [there.seen, there.numbers])
+	_check("a scoped shot takes 3 ticks from the host", absf(_who(1).health.current - 2.0) < 0.01 and dealt == [[3.0, false]], "%.1f left, %s" % [_who(1).health.current, dealt])
+	_check("the shooter hears the number, and only they", there.seen.get("%d:damage_dealt" % id, 0) == 1 and there.numbers == [[3.0, false]], [there.seen, there.numbers])
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true, "height": 1.62})
 	await _wait(0.6)
 	_who(1).health.current = 5.0

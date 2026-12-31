@@ -40,10 +40,7 @@ enum Moves { BY_WEAPON, NONE, GUN, SWORD, SNIPER }
 @export var bow: bool = true
 @export var launcher: bool = true
 @export var sword: bool = false
-## The shotgun with an iron sight.
 @export var shotgun: bool = false
-## The one with a scope.
-@export var sniper_shotgun: bool = false
 @export var sniper: bool = false
 
 @export_group("Demolition")

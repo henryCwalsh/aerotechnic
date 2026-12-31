@@ -20,7 +20,7 @@ const ALL: Dictionary[String, Dictionary] = {
 	},
 	"Junkrat": {
 		"class": true,
-		"on": [&"sniper_shotgun", &"sniper", &"satchels", &"wall_kick"],
+		"on": [&"shotgun", &"sniper", &"satchels", &"wall_kick"],
 	},
 	"Falcon": {
 		"class": true,

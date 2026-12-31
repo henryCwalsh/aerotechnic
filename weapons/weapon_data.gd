@@ -16,10 +16,10 @@ var fire_cooldown_ticks: int = 0
 var reload_ticks: int = 0
 ## The same for the guns that are put away, in the order of WeaponHolder.GUNS.
 ## The place of the gun above is not used.
-var stored_ammo: PackedInt32Array = [0, 0, 0, 0]
-var stored_cooldown: PackedInt32Array = [0, 0, 0, 0]
+var stored_ammo: PackedInt32Array = [0, 0, 0]
+var stored_cooldown: PackedInt32Array = [0, 0, 0]
 ## 1 for shotguns whose push shot is used.
-var stored_push: PackedInt32Array = [0, 0, 0, 0]
+var stored_push: PackedInt32Array = [0, 0, 0]
 var ticks_since_shot: int = 1000
 var burst_shots: int = 0
 var total_shots: int = 0

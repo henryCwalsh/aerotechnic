@@ -5,7 +5,7 @@ extends GameTest
 
 const Act: Dictionary = InputCommand.Action
 const ARENA: Array = ["res://world/arena.tscn", Vector2(26, 32), 9.0]
-const WEAPONS: Array[int] = [Act.TAKE_GUN, Act.TAKE_SWORD, Act.TAKE_BOW, Act.TAKE_LAUNCHER, Act.TAKE_SHOTGUN, Act.TAKE_SNIPER, Act.TAKE_SNIPER_SHOTGUN]
+const WEAPONS: Array[int] = [Act.TAKE_GUN, Act.TAKE_SWORD, Act.TAKE_BOW, Act.TAKE_LAUNCHER, Act.TAKE_SHOTGUN, Act.TAKE_SNIPER]
 ## How each first move begins.
 const FIRST: Array[String] = ["run", "sprint", "slide", "jump", "hop", "air jump", "hover", "glide", "pound", "dash", "blink", "updraft",
 	"grapple", "wall run", "wall climb", "wall kick", "satchel", "speed shot", "charge"]
@@ -410,13 +410,13 @@ func _weapons() -> void:
 	random.seed = 4
 	var wrong := ""
 	for i: int in 60:
-		_step(NONE, (WEAPONS + ([Act.NEXT_KIT, Act.LAST_KIT, Act.SWAP_KIT] as Array[int]))[random.randi() % 10])
+		_step(NONE, (WEAPONS + ([Act.NEXT_KIT, Act.LAST_KIT, Act.SWAP_KIT] as Array[int]))[random.randi() % 9])
 		_hold(20 if i % 3 else 3, NONE)
 		if ammo.has(weapon.data.kit) and weapon.data.ammo != ammo[weapon.data.kit]:
 			wrong = "%s has %d, not %d" % [weapon.kit_name(), weapon.data.ammo, ammo[weapon.data.kit]]
 			break
 	_check("every gun keeps its ammo through 60 swaps", wrong.is_empty(), wrong if wrong else ammo)
-	for take: int in [Act.TAKE_GUN, Act.TAKE_SHOTGUN, Act.TAKE_SNIPER, Act.TAKE_SNIPER_SHOTGUN]:
+	for take: int in [Act.TAKE_GUN, Act.TAKE_SHOTGUN, Act.TAKE_SNIPER]:
 		_step(NONE, take)
 		_hold(25, NONE)
 		_step(NONE, Act.RELOAD)

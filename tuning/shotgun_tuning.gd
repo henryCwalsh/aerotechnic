@@ -43,9 +43,9 @@ func _init() -> void:
 	shots_per_second = 1.25
 	magazine_size = 6
 	reload_time = 2.0
-	recoil_up = 5.0
-	recoil_side = 0.8
-	recoil_max_up = 9.0
+	recoil_up = 10.0
+	recoil_side = 1.6
+	recoil_max_up = 18.0
 	recoil_recovery_delay = 0.12
 	recoil_recovery_speed = 16.0
 	recoil_recovery_rate = 0.0  # Settles at an even speed.

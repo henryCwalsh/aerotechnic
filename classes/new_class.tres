@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 display_name = "Junkrat"
-summary = "Sniper shotgun and sniper rifle. Satchels, wall kicks, bunny hops."
+summary = "Shotgun and sniper rifle. Satchels, wall kicks, bunny hops."
 moves = 1
-kits = Array[int]([6, 4])
+kits = Array[int]([5, 4])
 bunny_hop = false
 wall_run = false
 grapple = false
