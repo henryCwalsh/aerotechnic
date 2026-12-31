@@ -193,7 +193,7 @@ func _read_free() -> Array[Status]:
 		list.append(_on_cooldown("Blink", &"avatar_blink", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
 	if mobility.updraft:
 		var updraft := _on_cooldown("Updraft", &"avatar_updraft", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
-		updraft.ready = updraft.ready and (player.motor.data.grounded or mobility.air_updraft)
+		updraft.ready = updraft.ready and abilities.is_updraft_in_reach()
 		updraft.flashes = false
 		list.append(updraft)
 	if mobility.ground_pound:
