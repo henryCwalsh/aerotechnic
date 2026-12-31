@@ -38,6 +38,14 @@ func _surfaces() -> void:
 		Color(0.68, 0.45, 0.41): Surfaces.Kind.CONCRETE, Color(0.42, 0.52, 0.68): Surfaces.Kind.CONCRETE}
 	for color: Color in kinds:
 		_check("%s is the right stuff" % color, Surfaces.kind_of(color) == kinds[color], Surfaces.Kind.find_key(Surfaces.kind_of(color)))
+	# Fog would fill the whole square of a glow, also where nothing is drawn.
+	var foggy: Array[String] = []
+	for file: String in DirAccess.get_files_at("res://models"):
+		if file.ends_with(".gdshader"):
+			var code := FileAccess.get_file_as_string("res://models/" + file)
+			if "blend_premul_alpha" in code and "fog_disabled" not in code:
+				foggy.append(file)
+	_check("fog leaves the glowing effects alone", foggy.is_empty(), foggy)
 
 
 ## Every setting shows equally much.

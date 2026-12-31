@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, world_vertex_coords;
+render_mode unshaded, blend_premul_alpha, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled, world_vertex_coords;
 // Sparks of a burst. Every copy finds its own way from its number, so nothing
 // moves on the processor. They fly out around the Z of the node.
 

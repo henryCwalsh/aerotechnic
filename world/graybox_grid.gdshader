@@ -97,7 +97,7 @@ void fragment() {
 	// Large, soft changes, so that a long wall is not one flat colour.
 	color *= 1.0 + 0.11 * (broad - 0.5) + 0.07 * (middle - 0.5);
 	color *= 1.0 - grid;
-	rough += 0.35 * (middle - 0.5) + 0.12 * (fine - 0.5);
+	rough += 0.16 * (middle - 0.5) + 0.12 * (fine - 0.5);
 
 	if (half_size.x > 0.0) {
 		// Edges catch the light, one and a half centimetres wide.
