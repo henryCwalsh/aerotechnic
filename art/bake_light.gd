@@ -83,6 +83,7 @@ func _bake(title: String, fast: bool) -> void:
 	bounds = AABB(Vector3(bounds.position.x, -0.4, bounds.position.z), Vector3(bounds.size.x, 0.0, bounds.size.z))
 	bounds.size.y = _wall_height(map) + ABOVE
 	_find_rooms(bounds, made)
+	made.lamps.append_array(_mood.more_lamps)
 	_lamps = made.lamps if _mood.lamp_energy > 0.0 else PackedVector3Array()
 	_old = {}
 	for step: int in 2:

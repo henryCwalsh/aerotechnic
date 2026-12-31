@@ -2,129 +2,120 @@
 
     "C:/Program Files/Blender Foundation/Blender 5.3/5.3/python/bin/python.exe" art/maps/thornwick.py
 
-Writes models/maps/thornwick.glb, world/thornwick.tscn and world/thornwick_targets.tscn.
-The routes and their measures are those of Skyring (skyring.py), which plays well. Everything
-is described for the red end (+Z) and turned by 180 degrees for blue. Behind the walls stands
-thornwick_skyline.glb, from a script of its own."""
-import map_textures  # Its import tells the kit how big every texture is.
-from thornwick_parts import *
+Writes models/maps/thornwick.glb, world/thornwick.tscn and world/thornwick_targets.tscn. Behind
+the walls stands thornwick_skyline.glb, from a script of its own. Everything is described for the
+red end (+Z) and turned by 180 degrees for blue.
 
-X, Z, LOW = 30, 54, 12
-HOOP, DECK, EYRIE = (0, 11.6, 37), 3.9, 12.6
-DEEP = 3.0  # The outer walls are this thick
-RED = "cloth_red"
-BLUE_SWAP = {"cloth_red": "cloth_blue", "glow_red": "glow_blue"}
+The pitch is a long oval of grass, open to the sky. The castle runs around it as one ring of
+roofs, and that ring is how you travel. From above, the red half and a bit of the blue one:
 
+    x -30      -17        0         10   15    21   26  30
+      | walk|HALL |  jump     core        |  covered bridge  |  z -6   (blue's hall begins)
+      | bridge    |         ( 0 )         |     |BRIDGE|     |  z  0
+      |walk|HALL  |                       stairs|CLOCK   |g  |  z 10
+      |    |roof  |<jump  scoreboard      grass |TOWER   |a  |  z 18
+      |    |to    |                       bank  |tent|gar|l  |  z 24
+      |    |surf  |                   jump>|bridge|den  |l  |  z 29
+      |____|______|     jump\\  /jump       |tent |     |e   |  z 35
+      | gallery       ( O hoop )          tunnel out    |ry  |  z 38
+      |ramp   \\      jump/  \\jump        /        ramp  |
+      |        \\__ curved surf roof ___/                jump|  z 48
+      |            [ gatehouse front ]                       |  z 54
 
-class Yard(Map):
-    """A Map that also knows solids with any shape."""
+What each way is for, as an attacker of the red hoop:
+ 1 Pitch: straight up the grass, past the scoreboard, and up one of two slanted timber jumps.
+ 2 Great hall, inside: run through it, in or out by its windows; comes out behind the hoop,
+   at the two jumps back.
+ 3 The ring of roofs: from the top of your own clock tower onto the covered bridge, along the
+   roof of the hall and around the curved roof without a gap, then off it to score from behind.
+   A jump on the pitch joins it halfway.
+ 4 Hall beams and the walk behind the ridge: the quiet high ways.
+ 5 Tunnel: from the foot of the clock tower under the bank, out behind the hoop.
+ 6 Bank and tents: up the grass bank or over the rope bridges, and off the jump on the bank.
+ 7 Gallery: along the outer wall to the walk under the curved roof. The corner jump leads back.
+ 8 Lanterns over the grass, for hooks."""
+from thornwick_build import *
 
-    def hull(self, group, name, points):
-        """The solid around these points. Look only: draw it yourself."""
-        points = [vec(*p) for p in points]
-        foot = sum(points) / len(points)
-        self._pair(group, name, foot, 0, "hull", [("points", f"PackedVector3Array({', '.join(f'{v:.4g}' for p in points for v in p - foot)})")])
-        for i in (-1, -2):
-            self.out[i] = self.out[i].replace("shown = false\n", "")
-
-    def drum(self, group, name, p, r, h, sides=8, top=None, start=0.0):
-        """A round solid, or a cone. Its corners lie where lathe() puts them."""
-        ring = [math.radians(start + 360 * i / sides) for i in range(sides)]
-        top = r if top is None else top
-        p = vec(*p)
-        self.hull(group, name, [p + vec(math.sin(t) * r, 0, math.cos(t) * r) for t in ring] + ([p + vec(math.sin(t) * top, h, math.cos(t) * top) for t in ring] if top > 0.01 else [p + UP * h]))
-
-    def beam(self, group, name, a, b, w, h, mat="timber", bevel=0.02, up=(0, 1, 0), color=0.9):
-        """A beam at any angle, that you can also hit."""
-        a, b = vec(*a), vec(*b)
-        way = unit(b - a)
-        side = np.cross(way, np.array(up, float))
-        side = unit(side) if np.linalg.norm(side) > 1e-3 else vec(1, 0, 0)
-        over = np.cross(side, way)
-        self.hull(group, name, [end + side * w / 2 * i + over * h / 2 * j for end in (a, b) for i in (-1, 1) for j in (-1, 1)])
-        self.both(lambda m: m.beam(a, b, w, h, mat, np.multiply(color, shade(0.85)), bevel, up))
-
-    def roof(self, group, name, x0, x1, y, z0, z1, h, over=0.0):
-        """The solid of a roof with its ridge along X."""
-        self.hull(group, name, [(x, y, z) for x in (x0, x1) for z in (z0 - over, z1 + over)] + [(x, y + h, (z0 + z1) / 2) for x in (x0, x1)])
-
-    def save(self, *args, **more):
-        super().save(*args, **more)
-        path = os.path.join(ROOT, "world", self.name.lower() + ".tscn")
-        text = open(path).read()
-        open(path, "w", newline="\n").write(text.replace("\n\n[node", '\n[ext_resource type="Script" path="res://world/hull_block.gd" id="hull"]\n\n[node', 1))
-
-
-class Sandstone(Model):
-    """The kit's stone is grey. Thornwick is built of a warmer one."""
-
-    WARM = {"stone": (1.0, 0.92, 0.80), "stone_trim": (0.94, 0.86, 0.73), "stone_dark": (1.0, 0.93, 0.85), "flagstone": (1.0, 0.92, 0.80), "cobble": (1.0, 0.94, 0.84)}
-
-    def face(self, points, mat, color=1.0, **more):
-        warm = self.WARM.get(self.swap.get(mat, mat))
-        if warm:
-            color = np.multiply(color, warm)
-        super().face(points, mat, color, **more)
-
-
-m = Sandstone((30.0, 27.0))
-k = Yard("Thornwick", m, BLUE_SWAP)
-
-
-def put(p, ry=0.0, draw=None):
-    """Draws something without a solid at both ends."""
-    k._draw(p, ry, draw)
-
-
-def on(size, mat="stone", **more):
-    return lambda q, s: stonebox(q, s, mat, **more)
-
+HOOP = (0, 11.0, 37)
+SECOND, TOP = 7.6, 12.6  # The upper floors of the clock tower
+WALK = 6.6
+RISE = 13 / 9  # Of every roof you surf on: 55 degrees
 
 # --- The ground ---
 
-def ground(x, z):
-    """What lies at this spot of the red half."""
-    if abs(x) < 8 and z < 8:
-        return None  # The round in the middle
-    if x < -14 and 9 < z < 31:
-        return "flagstone"  # The library
-    if z < 18:
-        if abs(x) < 2:
-            return "flagstone"
-        return "grass" if -10 < x < 14 else "cobble"
-    if abs(x) < 12:
+A, B, ROUND = 14.0, 44.5, 2.4
+
+
+def edge(z):
+    """Half the width of the grass at z."""
+    return A * max(0.0, 1 - (min(abs(z), B) / B) ** ROUND) ** (1 / ROUND)
+
+
+def paving(x, z):
+    """What lies beside the grass at this spot of the red half."""
+    if x < -16.6 and 6 < z < 34:
+        return "flagstone"  # The hall
+    if 9 < z < 18.5 and 17 < x < 26:
         return "flagstone"
-    if 40 <= z < 47 and 18 <= abs(x) < 25:
-        return "grass"
+    if 18.5 <= z < 41 and 17 < x < 21.6:
+        return "flagstone"  # The tunnel
+    if 18.5 <= z < 36 and 21.6 < x < 26:
+        return "grass" if abs(x - 23.8) > 0.7 else "flagstone"
+    if x > 26 and 9 < z < 40 or z > 36 and abs(x) < 23:
+        return "flagstone"
     return "cobble"
 
 
 def draw_ground():
     k.add("Shell", "Floor", (0, -1, 0), (2 * X, 1, 2 * Z))
-    cells = {(x, z): ground(x + 0.5, z + 0.5) for x in range(-X, X) for z in range(Z)}
 
     def draw(q):
         for z in range(Z):
-            x = -X
-            while x < X:
-                what, end = cells[x, z], x + 1
-                while end < X and cells[end, z] == what and end % 6:
-                    end += 1
-                if what:
-                    q.quad((x, 0, z + 1), (end, 0, z + 1), (end, 0, z), (x, 0, z), what, shade(0.93))
-                x = end
-        for (x, z), what in cells.items():  # Kerbs where two kinds of ground meet
-            for dx, dz in ((1, 0), (0, 1)):
-                other = cells.get((x + dx, z + dz))
-                if what and other and what != other and "grass" in (what, other):
-                    if dx:
-                        bar(q, x + 0.9, x + 1.1, -0.01, 0.022, z + 0.01, z + 0.99, "stone_trim", shade(0.8), 0.01, "-y")
-                    else:
-                        bar(q, x + 0.01, x + 0.99, -0.01, 0.022, z + 0.9, z + 1.1, "stone_trim", shade(0.8), 0.01, "-y")
+            e0, e1 = edge(z), edge(z + 1)
+            tone = (0.98 if z // 4 % 2 else 0.80)
+            cuts = np.linspace(-1, 1, 7)
+            for a, b in zip(cuts, cuts[1:]):
+                if z >= 8:
+                    if max(e0, e1) > 0.01:
+                        q.face([(a * e1, 0, z + 1), (b * e1, 0, z + 1), (b * e0, 0, z), (a * e0, 0, z)], "grass", tone * shade(0.95))
+            for s in (-1, 1):
+                if z < 8:
+                    pts = [(s * 8, 0, z + 1), (s * e1, 0, z + 1), (s * e0, 0, z), (s * 8, 0, z)]
+                    q.face(pts, "grass", tone, flip=s < 0)
+                out = math.ceil(max(e0, e1) + 0.01)
+                q.face([(s * e1, 0, z + 1), (s * out, 0, z + 1), (s * out, 0, z), (s * e0, 0, z)], paving(s * (out - 0.5), z + 0.5), shade(0.93), flip=s < 0)
+                x = out
+                while x < X:
+                    what, end = paving(s * (x + 0.5), z + 0.5), x + 1
+                    while end < X and paving(s * (end + 0.5), z + 0.5) == what and end % 6:
+                        end += 1
+                    if not (s > 0 and 10 <= x and end <= 17 and 12 <= z < 37):  # Under the bank
+                        q.face([(s * x, 0, z + 1), (s * end, 0, z + 1), (s * end, 0, z), (s * x, 0, z)], what, shade(0.93), flip=s < 0)
+                    x = end
         compass(q)
-        lawn = [c for c, what in cells.items() if what == "grass"]
-        grass(q, 420, R, lambda r: vec(*lawn[int(r.integers(len(lawn)))]) + r.uniform(0.15, 0.85, 2))
-        for x, z in ((3.4, 10.5), (-4.6, 38.2), (4.6, 38.2), (16.5, 37), (-22, 36.5), (22, 6)):  # Drains
+        # The kerb around the grass, and the white line in it
+        zs = [z for z in np.linspace(0, 40, 41)] + [40.9, 41.7, 42.4, 43, 43.5, 43.9, 44.2, 44.4, B]
+        for s in (-1, 1):
+            for z0, z1 in zip(zs, zs[1:]):
+                a, b = vec(s * edge(z0), 0, z0), vec(s * edge(z1), 0, z1)
+                if s > 0 and a[0] > 9.3 and z1 > 11:
+                    continue
+                q.beam(a, b, 0.24, 0.044, "stone_trim", shade(0.85), 0.008)
+                c, d = (vec(p[0] - s * 0.7 * min(1, edge(p[2]) / 6), 0.004, p[2] * 0.985) for p in (a, b))
+                side = unit(np.cross(d - c, UP)) * 0.05
+                q.face([c + side, d + side, d - side, c - side], "cloth_cream", 0.9, flip=np.cross(d - c, -2 * side)[1] < 0)
+        ring = [vec(math.cos(t) * 7.4, 0.004, HOOP[2] - math.sin(t) * 7.4) for t in np.linspace(0.12, math.pi - 0.12, 25)]
+        for a, b in zip(ring, ring[1:]):  # The keeper's half circle
+            n = lambda p: unit(p - vec(0, 0.004, HOOP[2])) * 0.05
+            q.face([a - n(a), a + n(a), b + n(b), b - n(b)], "cloth_cream", 0.9, flip=np.cross(2 * n(a), b - a)[1] < 0)
+
+        def spot(r):
+            while True:
+                x, z = float(r.uniform(-A, A)), float(r.uniform(0.5, 43.5))
+                if abs(x) < edge(z) - 0.2 and math.hypot(x, z) > 9 and not (x > 9 and z > 11):
+                    return x, z
+        grass(q, 300, R, spot)
+        for x, z in ((-15.3, 8.0), (-15.3, 26.0), (16.4, 4.5), (24.5, 46.4), (-22, 46.4)):  # Drains
             bar(q, x - 0.35, x + 0.35, -0.01, 0.012, z - 0.35, z + 0.35, "iron", 0.8, skip="-y")
             for i in range(5):
                 bar(q, x - 0.27, x + 0.27, 0.012, 0.017, z - 0.26 + i * 0.12, z - 0.21 + i * 0.12, "void", skip="-y")
@@ -140,7 +131,7 @@ def compass(q):
         for r0, r1, mat, tone in ((0.0, 1.0, "stone_trim", 0.95), (1.0, 4.4, "flagstone", 0.92), (4.4, 4.8, "stone_dark", 0.9), (4.8, 6.0, "stone_trim", 0.86 + 0.1 * (i % 2)), (6.0, 6.45, "stone_dark", 0.85 + 0.12 * (i % 2))):
             q.face([at(r1, b), at(r1, a), at(r0, a), at(r0, b)] if r0 else [at(r1, b), at(r1, a), vec(0, 0, 0)], mat, tone)
         edge = lambda t: vec(math.cos(t), 0, math.sin(t)) * 8 / max(abs(math.cos(t)), abs(math.sin(t)))
-        q.face([edge(b), edge(a), at(6.45, a), at(6.45, b)], "cobble", 0.95)
+        q.face([edge(b), edge(a), at(6.45, a), at(6.45, b)], "grass", 0.95)
         for r0, r1 in ((6.02, 6.10), (6.35, 6.43), (4.42, 4.48)):  # Raised rings
             q.face([at(r1, b, 0.025), at(r1, a, 0.025), at(r0, a, 0.025), at(r0, b, 0.025)], "gold", 0.9)
             q.face([at(r1, b, 0), at(r1, a, 0), at(r1, a, 0.025), at(r1, b, 0.025)], "gold", 0.7)
@@ -176,115 +167,131 @@ def draw_walls():
     def look(q):
         for s in (-1, 1):
             for i in range(9):
-                z = 3 + 6 * i
-                with q.at(s * X, 0, z, ry=-90 * s):
+                with q.at(s * X, 0, 3 + 6 * i, ry=-90 * s):
                     bay(q, i, s)
         with q.at(0, 0, Z, ry=180):
             hall_front(q)
     k.both(look)
     for s, n in ((-1, "West"), (1, "East")):
         corner_tower(g, n, s)
+        gate_tower(g, n, s)
+    gate_gable(g)
 
 
 def bay(q, i, s):
-    """Six metres of the long walls. s is -1 for the wall with the rampart."""
-    z0, w = 6 * i, 6.0
-    stairs = s < 0 and 6 <= z0 < 36  # The rampart stands in front of this
-    low = EYRIE * (36 - z0) / 30 if stairs else 0.0
+    """Six metres of the long walls. s is -1 for the wall behind the great hall."""
+    hall, gallery = s < 0 and 1 <= i <= 5, s > 0 and 1 <= i <= 6
+    ramped, jump = s < 0 and i >= 6, s > 0 and i == 8
     q.quad((-3, 0, 0), (3, 0, 0), (3, LOW, 0), (-3, LOW, 0), "stone", shade(0.95))
-    bar(q, -3, 3, 0, 0.42, 0, 0.09, "stone_dark", shade(0.9), 0.03, "-z-y") if not stairs else None
-    if low < 4.6 and not stairs:
+    bar(q, -3, 3, 0, 0.42, 0, 0.09, "stone_dark", shade(0.9), 0.03, "-z-y")
+    if not hall:
         bar(q, -3, 3, 5.3, 5.52, 0, 0.11, "stone_trim", shade(0.92), 0.03, "-z")
-    for y in (10.95,):
-        bar(q, -3, 3, y + 0.35, y + 0.62, 0, 0.12, "stone_trim", shade(0.92), 0.03, "-z")
-        for x in np.arange(-2.7, 3, 0.6):
-            bar(q, x - 0.13, x + 0.13, y, y + 0.36, 0, 0.10, "stone_trim", shade(0.85), 0, "-z+y")
+    bar(q, -3, 3, 11.3, 11.57, 0, 0.12, "stone_trim", shade(0.92), 0.03, "-z")
+    for x in np.arange(-2.7, 3, 0.6):
+        bar(q, x - 0.13, x + 0.13, 10.95, 11.31, 0, 0.10, "stone_trim", shade(0.85), 0, "-z+y")
     bar(q, -3, 3, LOW - 0.14, LOW, 0, 0.12, "timber", 0.9, 0.02, "-z")
     q.face([(-3, LOW, 0.12), (3, LOW, 0.12), (3, LOW, 0), (-3, LOW, 0)], "timber")
-    # A pier between two bays
-    with q.at(-3 if s > 0 else 3, 0, 0):
-        y0 = max(0.42, low + 0.0)
-        bar(q, -0.42, 0.42, y0, 5.3, 0, 0.115, "stone_trim", shade(0.88), 0.03, "-z") if y0 < 4.9 else None
-        bar(q, -0.34, 0.34, max(5.52, y0), 10.95, 0, 0.105, "stone_trim", shade(0.88), 0.03, "-z") if y0 < 10.5 else None
-        if 10.6 - low > 5 and i % 2 == 0 and i:
-            with q.at(0, 10.5, 0.105):
-                banner(q, 1.05, 4.3, RED if i > 2 else "cloth_cream", out=0.015)
-    launch_here = s > 0 and 18 <= z0 < 30
-    if not stairs and not launch_here and i:
+    with q.at(-3 if s > 0 else 3, 0, 0):  # A pier between two bays
+        if not hall:
+            bar(q, -0.42, 0.42, 0.42, 5.3, 0, 0.115, "stone_trim", shade(0.88), 0.03, "-z")
+        bar(q, -0.34, 0.34, 5.52, 10.95, 0, 0.105, "stone_trim", shade(0.88), 0.03, "-z")
+        if i % 2 == 0 and i:
+            with q.at(0, 10.7, 0.105):
+                banner(q, 1.05, 3.4 if hall else 4.3, RED if i > 2 else "cloth_cream", out=0.015)
+    if i and not (ramped or jump):
+        tall = 2.75 if gallery else 4.0
         for x in (-1.32, 1.32):
             with q.at(x, 0.42, 0):
                 kind = (i * 2 + (x > 0) + (s > 0)) % 5
-                if kind == 0:
-                    window(q, 1.75, 4.0, "window_dark")
+                if hall:
+                    if not 17 < 3 + 6 * i + x < 23:  # The hearth
+                        blind_arch(q, 1.75, 4.4)
+                elif kind == 0:
+                    window(q, 1.75, tall, "window_dark")
                 elif kind == 3:
-                    window(q, 1.75, 4.0, "window_warm")
+                    window(q, 1.75, tall, "window_warm")
                 elif kind == 2 and x > 0:
                     with q.at(0, -0.42, 0):
-                        door(q, 1.75, 3.6)
-                    with q.at(0, 4.2, 0):
-                        wall_lantern(q)
+                        door(q, 1.6, tall + 0.1)
                 else:
-                    blind_arch(q, 1.75, 4.0)
-        with q.at(0, 3.2, 0):
+                    blind_arch(q, 1.75, tall)
+        with q.at(0, 2.6 if gallery else 3.2, 0):
             wall_lantern(q)
-    if low < 5.4 or not stairs:
-        for x in (-1.25, 1.25):
-            with q.at(x, 6.15, 0):
-                window(q, 1.5, 4.3, "window_warm" if (i + (x > 0)) % 3 == 0 else "window_dark")
-    elif low < 9.5:
-        for x in (-1.25, 1.25):
-            with q.at(x, 8.6 if low > 6.5 else 7.6, 0):
-                rose(q, 0.62, "window_warm", petals=6, depth=0.08)
-    if not stairs and (i * 3 + (s > 0)) % 4 == 1:
+    for x in (-1.25, 1.25):
+        with q.at(x, 7.5 if hall or s < 0 and i in (0, 6) else 6.15, 0):
+            window(q, 1.5, 3.1 if hall or s < 0 and i in (0, 6) else 4.3, "window_warm" if (i + (x > 0)) % 3 == 0 else "window_dark")
+    if (i * 3 + (s > 0)) % 4 == 1 and not hall and not gallery:
         with q.at(1.6, 0, 0):
-            ivy(q, 2.6, 8.5, 420, seed=i * 7 + s)
-    # The tiled top of the wall, and what stands on it
+            ivy(q, 2.6, 8.5, 330, seed=i * 7 + s)
+    if gallery and i % 3 == 1:
+        with q.at(-1.2, DECK, 0):
+            ivy(q, 2.4, 6.5, 240, seed=i * 7 + s)
+    # The tiled top of the wall
     tiled(q, (-3, LOW + 2.1, -1.2), (3, LOW + 2.1, -1.2), (3, LOW, 0.12), (-3, LOW, 0.12), "slate")
     tiled(q, (3, LOW + 2.1, -1.2), (-3, LOW + 2.1, -1.2), (-3, LOW, -DEEP), (3, LOW, -DEEP), "slate")
     q.quad((3, 4, -DEEP), (-3, 4, -DEEP), (-3, LOW, -DEEP), (3, LOW, -DEEP), "stone", 0.9)
     ridge(q, (-3, LOW + 2.1, -1.2), (3, LOW + 2.1, -1.2))
 
 
+GATE = TOWER_X - TOWER_W / 2  # Half the width between the towers of the gatehouse
+
+
 def hall_front(q):
-    """The wall behind the hoop: a great window over the deck. X runs to the west here."""
+    """The front of the gatehouse, behind the hoop. X runs to the west here."""
     q.quad((-17.5, 0, 0), (17.5, 0, 0), (17.5, LOW, 0), (-17.5, LOW, 0), "stone", 0.97)
-    with q.at(0, DECK + 0.8, 0):
-        window(q, 4.6, 6.4, "window_warm", 3, 0.11, border=0.3)
+    with q.at(0, 0, 0):  # The great gate is shut
+        door(q, 3.6, 4.4)
     for s in (-1, 1):
-        with q.at(s * 4.6, DECK + 1.1, 0):
-            window(q, 1.7, 5.2, "window_warm", 2)
-        with q.at(s * 6.4, DECK + 3.1, 0):
+        for x, y, tall in ((3.6, 0.9, 3.2), (3.6, 6.2, 4.4), (1.25, 6.2, 4.4)):
+            with q.at(s * x, y, 0):
+                window(q, 1.5, tall, "window_warm")
+        with q.at(s * 2.4, 3.3, 0):
             wall_lantern(q)
-        with q.at(s * 7.7, DECK + 7.3, 0):
-            banner(q, 1.6, 5.6, RED)
         for x, glass in ((10.6, "window_dark"), (13.4, "window_warm"), (16.0, "window_dark")):
             with q.at(s * x, 5.9, 0):
                 window(q, 1.6, 4.6, glass)
+            with q.at(s * x, 0.42, 0):
+                blind_arch(q, 1.7, 3.9)
         for x in (9.1, 12.0, 14.75, 17.35):
             bar(q, s * x - 0.24, s * x + 0.24, 0, 10.95, 0, 0.11, "stone_trim", shade(0.88), 0.03, "-z-y")
-        bar(q, min(s * 9.1, s * 17.5), max(s * 9.1, s * 17.5), 5.25, 5.47, 0, 0.12, "stone_trim", 0.93, 0.03, "-z")
-    top_course(q, 35)
-    wall_top(q, 35)
+        bar(q, min(s * 8.5, s * 17.5), max(s * 8.5, s * 17.5), 5.25, 5.47, 0, 0.12, "stone_trim", 0.93, 0.03, "-z")
+        with q.at(s * (17.5 + GATE) / 2, 0, 0):
+            top_course(q, 17.5 - GATE)
+            wall_top(q, 17.5 - GATE)
+    bar(q, -GATE, GATE, 5.25, 5.47, 0, 0.12, "stone_trim", 0.93, 0.03, "-z")
 
 
-def top_course(q, w):
-    """The row of corbels and the eaves of the yard walls."""
-    bar(q, -w / 2, w / 2, 11.3, 11.57, 0, 0.12, "stone_trim", 0.92, 0.03, "-z")
-    for i in range(round(w / 0.6)):
-        x = -w / 2 + 0.3 + i * w / round(w / 0.6)
-        bar(q, x - 0.13, x + 0.13, 10.95, 11.31, 0, 0.10, "stone_trim", shade(0.85), 0, "-z+y")
-    bar(q, -w / 2, w / 2, LOW - 0.14, LOW, 0, 0.12, "timber", 0.9, 0.02, "-z")
+def gate_gable(g):
+    """The tall wall between the towers: a round window over the hoop's head, and a gable."""
+    y1, tip = 19.4, 26.4
+    k.span(g, "Gable", -GATE, GATE, LOW, y1, Z, Z + 1.4)
+    k.hull(g, "GableTop", [(x, y, z) for z in (Z, Z + 1.4) for x, y in ((-GATE, y1), (GATE, y1), (0, tip))])
 
-
-def wall_top(q, w):
-    tiled(q, (-w / 2, LOW + 2.1, -1.2), (w / 2, LOW + 2.1, -1.2), (w / 2, LOW, 0.12), (-w / 2, LOW, 0.12))
-    tiled(q, (w / 2, LOW + 2.1, -1.2), (-w / 2, LOW + 2.1, -1.2), (-w / 2, LOW, -DEEP), (w / 2, LOW, -DEEP))
-    q.quad((w / 2, 4, -DEEP), (-w / 2, 4, -DEEP), (-w / 2, LOW, -DEEP), (w / 2, LOW, -DEEP), "stone", 0.9)
-    ridge(q, (-w / 2, LOW + 2.1, -1.2), (w / 2, LOW + 2.1, -1.2))
-
-
-# No deeper than a player is wide, so that nobody gets behind the line of the wall.
-NICHES, NICHE_W, NICHE_H, NICHE_D = (19.6, 23.4, 27.2), 1.7, 3.5, 0.4
+    def look(q):
+        for ry, deep in ((180, 0), (0, 1.4)):
+            with q.at(0, 0, Z + deep, ry=ry):
+                q.quad((-GATE, LOW, 0), (GATE, LOW, 0), (GATE, y1, 0), (-GATE, y1, 0), "stone")
+                q.face([(-GATE, y1, 0), (GATE, y1, 0), (0, tip, 0)], "stone")
+                bar(q, -GATE, GATE, LOW - 0.1, LOW + 0.15, 0, 0.1, "stone_trim", 0.93, 0.03, "-z")
+                with q.at(0, 15.7, 0):
+                    rose(q, 2.3)
+                for s in (-1, 1):
+                    with q.at(s * 4.1, 13.2, 0):
+                        window(q, 1.15, 4.4, "window_warm")
+                    q.beam((s * GATE, y1 + 0.02, 0.04), (0, tip, 0.04), 0.16, 0.34, "stone_trim", 0.93, 0.03, up=(s, 0, 0))
+                    with q.at(s * 2.2, 19.9, 0):
+                        window(q, 0.8, 1.9, "window_dark", 1, 0.08)
+                bar(q, -GATE, GATE, y1 - 0.15, y1 + 0.1, 0, 0.1, "stone_trim", 0.93, 0.03, "-z")
+                with q.at(0, 20.1, 0):
+                    window(q, 1.9, 3.7, "window_warm")
+        for s in (-1, 1):  # The slopes of the gable with leaves of stone
+            q.quad((s * GATE, y1, Z + 1.4), (s * GATE, y1, Z), (0, tip, Z), (0, tip, Z + 1.4), "stone_trim", 0.95, flip=s < 0)
+            for i in range(1, 9):
+                with q.at(s * GATE * (1 - i / 9), y1 + (tip - y1) * i / 9, Z + 0.7, basis=turn((0, 0, 1), -s * 52)):
+                    q.lathe([(0.09, 0), (0.07, 0.16), (0.17, 0.26), (0.12, 0.36), (0, 0.42)], "stone_trim", 0.9, 6, caps=False)
+        with q.at(0, tip - 0.1, Z + 0.7):
+            finial(q, 0.2)
+    k.both(look)
 
 
 def end_wall(g, s, side):
@@ -305,7 +312,7 @@ def end_wall(g, s, side):
         for i, (a, b) in enumerate(zip(curve, curve[1:])):
             k.hull(g, f"End{side}Arch{n}{i}", [(s * x + px, y, z) for px, y in (a, b, (b[0], NICHE_H + 0.02), (a[0], NICHE_H + 0.02)) for z in (Z, Z + NICHE_D)])
         k.span(g, f"End{side}Plinth{n}", s * x - 0.39, s * x + 0.39, 0, 0.2, Z - 0.22, Z + 0.38)
-        k.hull(g, f"End{side}Armour{n}", [(s * x + a, y, Z + 0.08 + b) for y, wide, deep in ((0.2, 0.2, 0.12), (1.3, 0.36, 0.16), (1.55, 0.33, 0.12), (1.92, 0.1, 0.1)) for a in (-wide, wide) for b in (-deep * 1.5, deep)])
+        k.hull(g, f"End{side}Armour{n}", [(s * x + a, y, Z + 0.08 + b) for y in (0, 1.95) for a in (-0.6, 0.6) for b in (-0.12, 0.27)])  # Leaves no room beside it: players got stuck there
 
     def look(q):
         with q.at(s * (17.5 + X) / 2, 0, Z, ry=180):
@@ -335,1082 +342,777 @@ def end_wall(g, s, side):
     k.both(look)
 
 
-def niche(q, spring, curve):
-    w, d = NICHE_W, NICHE_D
-    sheet(q, gothic(w, NICHE_H, steps=5), "stone_dark", 0.95, -d)
-    q.quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 0, -d), (-w / 2, 0, -d), "flagstone", 0.9)
-    path = [(w / 2, 0)] + curve + [(-w / 2, 0)]
-    for (ax, ay), (bx, by) in zip(path, path[1:]):
-        q.quad((ax, ay, -d), (ax, ay, 0), (bx, by, 0), (bx, by, -d), "stone_trim", shade(0.84))
-    for (ax, ay), (bx, by) in zip(curve, curve[1:]):
-        q.quad((bx, by, 0), (ax, ay, 0), (ax, NICHE_H, 0), (bx, NICHE_H, 0), "stone", 0.97)
-    molding(q, path, gothic(w + 0.4, NICHE_H + 0.27, steps=5), 0.10, "stone_trim", vary=0.14)
+# --- The goal: grass, a hoop on two curved arms, and four jumps that cross under it ---
 
-
-def corner_tower(g, n, s):
-    """A round stair tower in each corner of the yard."""
-    c = (s * (X + 0.7), 0, Z + 0.7)
-    r, h, sides = 2.3, 18.5, 12
-    k.drum(g, f"Tower{n}", c, r, h, sides)
-    k.drum(g, f"TowerTop{n}", (c[0], h, c[2]), r + 0.25, 1.1, sides)
-    k.drum(g, f"TowerRoof{n}", (c[0], h + 1.1, c[2]), r * 1.12, 8.5, sides, 0)
-
-    def look(q):
-        q.lathe([(r + 0.09, 0), (r + 0.09, 0.4), (r, 0.5), (r, h)], "stone", 1.0, sides, False, caps=False)
-        for y in (5.2, 11.4, 16.0):
-            q.lathe([(r, y), (r + 0.09, y + 0.05), (r + 0.09, y + 0.2), (r, y + 0.27)], "stone_trim", 0.93, sides, False, caps=False)
-        q.lathe([(r, h - 0.3), (r + 0.25, h), (r + 0.25, h + 1.1), (0, h + 1.1)], "stone_trim", 0.95, sides, False, caps=False)
-        for i in range(sides):
-            t = 360 * (i + 0.5) / sides
-            flat = r * math.cos(math.pi / sides)
-            with q.at(ry=t):
-                with q.at(0, 0, flat):
-                    if i % 2:
-                        for y in (2.2, 7.4, 13.0):
-                            with q.at(0, y, 0):
-                                window(q, 0.42, 1.5, "window_warm" if (i + int(y)) % 3 == 0 else "window_dark", 1, 0.07, border=0.12)
-                with q.at(0, h + 0.18, (r + 0.25) * math.cos(math.pi / sides)):
-                    sheet(q, gothic(0.6, 0.78, steps=4), "window_dark", z=FLUSH)
-                    molding(q, gothic(0.6, 0.78, steps=4), gothic(0.8, 0.9, steps=4), 0.05, "stone_trim")
-        with q.at(0, h + 1.1, 0):
-            spire(q, r + 0.15, 8.5, sides, start=0, vane=True)
-    put(c, 0, look)
-
-
-def stand(g, n, wall, at, w, h=5.0, rise=4.6):
-    """A timber gallery for those who watch, high on the wall and hung with cloth. Its front
-    goes on where the wall ends."""
-    ry = {"East": -90, "West": 90, "End": 180}[wall]
-    spin = yaw(ry)
-    base = {"East": vec(X, LOW, at), "West": vec(-X, LOW, at), "End": vec(at, LOW, Z)}[wall]
-    p = lambda x, y, z: base + spin @ vec(x, y, z)
-    k.hull(g, f"Stand{n}", [p(x, y, z) for x in (-w / 2, w / 2) for y in (0, h) for z in (0, -DEEP)])
-    k.hull(g, f"StandRoof{n}", [p(x, y, z) for x in (-w / 2 - 0.25, w / 2 + 0.25) for y, z in ((h, 0.12), (h, -DEEP - 0.1), (h + rise, -DEEP / 2))])
-
-    def look(q):
-        bays = round(w / 1.9)
-        fachwerk(q, w, 1.25, None, bays * 2, 0)
-        with q.at(0, 1.2, 0):
-            q.quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h - 1.2, 0), (-w / 2, h - 1.2, 0), "plaster", 0.93)
-            for i in range(bays):
-                x = -w / 2 + w * (i + 0.5) / bays
-                with q.at(x, 0.25, 0):
-                    window(q, w / bays * 0.62, h - 2.3, "window_warm" if R.random() < 0.4 else "window_dark", 2, 0.08, mat="timber", border=0.12)
-            for i in range(bays + 1):
-                x = min(w / 2 - 0.12, max(-w / 2 + 0.12, -w / 2 + w * i / bays))
-                bar(q, x - 0.12, x + 0.12, 0, h - 1.2, 0, 0.09, "timber", shade(0.85), 0.02, "-z", (0, 1, 0))
-        bar(q, -w / 2 - 0.05, w / 2 + 0.05, -0.12, 0.16, 0, 0.12, "timber", 0.95, 0.03, "-z", (1, 0, 0))
-        bar(q, -w / 2, w / 2, 1.1, 1.32, 0, 0.12, "timber", 0.95, 0.03, "-z", (1, 0, 0))
-        bar(q, -w / 2 - 0.2, w / 2 + 0.2, h - 0.25, h, 0, 0.12, "timber", 0.95, 0.03, "-z", (1, 0, 0))
-        with q.at(0, 1.1, 0.055):
-            drape(q, w - 0.3, 1.0, RED, bays)
-        for s in (-1, 1):
-            with q.at(s * w / 2, 0, -DEEP / 2, ry=90 * s):
-                fachwerk(q, DEEP, h, None, 2, 0.8)
-                with q.at(0, h, 0.25):
-                    sheet(q, [(-DEEP / 2 - 0.1, 0), (DEEP / 2 + 0.1, 0), (0, rise)], "plaster", 0.92)
-                    for t in (-1, 1):
-                        q.beam((t * (DEEP / 2 + 0.1), 0.0, 0.03), (0, rise - 0.05, 0.03), 0.1, 0.2, "timber", 0.9, 0.02, up=(t, 0, 0))
-                    bar(q, -DEEP / 2, DEEP / 2, 0, 0.18, 0, 0.06, "timber", 0.9, 0.01, "-z")
-                    bar(q, -0.09, 0.09, 0.1, rise - 0.5, 0, 0.05, "timber", 0.9, 0.01, "-z")
-                    bar(q, -0.8, 0.8, 1.7, 1.86, 0, 0.055, "timber", 0.9, 0.01, "-z")
-        W = w / 2 + 0.25
-        f, b, t = (h, 0.14), (h, -DEEP - 0.12), (h + rise, -DEEP / 2)
-        tiled(q, (-W, *t), (W, *t), (W, *f), (-W, *f), "shingle" if n.startswith("Side") else "slate")
-        tiled(q, (W, *t), (-W, *t), (-W, *b), (W, *b), "shingle" if n.startswith("Side") else "slate")
-        q.quad((-W, h, 0.14), (-W, h, -DEEP), (W, h, -DEEP), (W, h, 0.14), "timber", 0.7, flip=True)
-        q.quad((w / 2, -8, -DEEP), (-w / 2, -8, -DEEP), (-w / 2, h, -DEEP), (w / 2, h, -DEEP), "plaster", 0.85)
-        ridge(q, (-W, *t), (W, *t), "copper", 0.1)
-        for s in (-1, 1):
-            with q.at(s * (W - 0.1), h + rise - 0.05, -DEEP / 2):
-                finial(q, 0.14, vane=s > 0)
-        for i in range(max(1, round(w / 4))):  # Dormers
-            x = -w / 2 + w * (i + 0.5) / max(1, round(w / 4))
-            with q.at(x, h + rise * 0.30, -DEEP / 2 * 0.34):
-                dormer(q)
-    put(base, ry, look)
-
-
-def dormer(q, w=0.95, h=0.95):
-    """A small gable that looks out of a steep roof."""
-    bar(q, -w / 2, w / 2, -0.3, h, -1.2, 0, "plaster", 0.9, skip="-z-y+y")
-    with q.at(0, 0.05, 0):
-        casement(q, w * 0.55, h * 0.72)
-    for s in (-1, 1):
-        bar(q, s * w / 2 - 0.06, s * w / 2 + 0.06, -0.3, h, -0.06, 0.05, "timber", 0.9, 0.01, "-z")
-    q.face([(-w / 2, h, 0), (w / 2, h, 0), (0, h + 0.75, 0)], "plaster", 0.9)
-    for s in (-1, 1):
-        a, b, c, d = (0, h + 0.82, -1.4), (0, h + 0.82, 0.12), (s * (w / 2 + 0.14), h - 0.12, 0.12), (s * (w / 2 + 0.14), h - 0.12, -1.4)
-        tiled(q, *((b, a, d, c) if s > 0 else (a, b, c, d)), "slate", piece=9)
-        q.beam((s * (w / 2 + 0.1), h - 0.1, 0.09), (0, h + 0.76, 0.09), 0.05, 0.12, "timber", 0.95, up=(s, 0, 0.0))
-    ridge(q, (0, h + 0.82, 0.12), (0, h + 0.82, -1.3), "copper", 0.05)
-
-
-# --- The goal: a court around the hoop, between the towers of the gate ---
-
-def leg(g, n, x, z, w=1.0, h=DECK - 0.4, braces=True):
-    """A stone pier under a deck, with four wooden arms."""
-    k.two(g, n, (x, 0, z), (w, h, w), draw=lambda q, s: stonebox(q, s, cap=0.2, plinth=0.3, quoin=False, trim="stone_trim"))
-    if braces:
-        for i, (dx, dz) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
-            a, b = (x + dx * w / 2, h - 0.95, z + dz * w / 2), (x + dx * (w / 2 + 0.85), h - 0.06, z + dz * (w / 2 + 0.85))
-            k.beam(g, f"{n}Arm{i}", a, b, 0.18, 0.2)
-
-
-def ramp(g, n, p, size, ry, **more):
-    k.two(g, n, p, size, ry, True, draw=lambda q, s: steps(q, s, **more))
-
-
-def launch(n, p, ry, w, h, top=0.4, **more):
-    k.launch("Launch", n, p, ry, w, h, top, draw=lambda q, line, wide: kicker(q, line, wide, **more))
-
-
-def parapet(q, size, deep=0.045):
-    """A low wall with round openings that are closed at the back."""
-    w, h, d = size
-    q.box((w, h - 0.08, d), "stone", 0.97, skip="+y-y")
-    band(q, w, d, h - 0.15, 0.15, 0.05, bevel=0.03)
-    band(q, w, d, 0, 0.13, 0.045, bevel=0.03, skip="-y")
-
-    def side(wide, i):
-        if wide > 0.9:
-            n = round(wide / 0.95)
-            for j in range(n):
-                with q.at(-wide / 2 + wide * (j + 0.5) / n, 0.13 + (h - 0.28) / 2, 0):
-                    r = min(0.3, (h - 0.34) / 2)
-                    q.face([(x, y, FLUSH) for x, y in circle(r, n=12)], "stone_dark", 0.9)
-                    molding(q, circle(r - 0.05, n=12), circle(r + 0.03, n=12), deep, "stone_trim", closed=True)
-                    for t in range(4):
-                        with q.at(basis=turn((0, 0, 1), 45 + 90 * t)):
-                            bar(q, 0.03, r - 0.04, -0.03, 0.03, FLUSH, deep - 0.01, "stone_trim", bevel=0.01, skip="-z")
-    around(q, w, d, side)
+def slanted(n, x, y, z, way, w, h, top=0.4, **more):
+    """A launch ramp that throws you along way = (x, z)."""
+    launch(n, (x, y, z), math.degrees(math.atan2(-way[0], -way[1])), w, h, top, **more)
 
 
 def draw_goal():
     g, zh = "Goal", HOOP[2]
-    front, back = zh - 4.2, zh + 4.2
-    k.span(g, "FrontDeck", -11, 11, DECK - 0.4, DECK, 20, front, draw=lambda q, s: deck(q, s, "z"))
-    ramp(g, "WayUp", (0, 0, 15.3), (8, DECK, 9.4), 180, runner=(RED, 2.6))
-    ramp(g, "WayUpEast", (15.5, 0, 25), (5, DECK, 9), 90)
-    for i, (x, z) in enumerate(((-10, 21.2), (10, 21.2), (-10, front - 1), (10, front - 1), (-5.2, 25.5), (5.2, 25.5))):
-        leg(g, f"Leg{i}", x, z)
-    k.span(g, "RailWest", -11, -10.6, DECK, DECK + 1, 27, front, draw=lambda q, s: parapet(q, s))
-    k.span(g, "RailEast", 10.6, 11, DECK, DECK + 1, 28.4, front, draw=lambda q, s: parapet(q, s))
-    k.span(g, "CoverWest", -10.4, -8.4, DECK, DECK + 1.1, 24.6, 25.2, draw=lambda q, s: chest_row(q, s))
-    k.span(g, "CoverEast", 5.2, 8.2, DECK, DECK + 1.1, 20.2, 20.8, draw=lambda q, s: chest_row(q, s))
-    launch("Front", (0, DECK, front), 180, 6, 3, cloth=RED)
-    k.span(g, "BackDeck", -7, 7, DECK - 0.4, DECK, back, Z, draw=lambda q, s: deck(q, s, "x"))
-    for i, x in enumerate((-5.6, 0, 5.6)):
-        leg(g, f"BackLeg{i}", x, 48.5)
-    ramp(g, "BackWayEast", (12, 0, 51), (5.6, DECK, 10), 90)
-    ramp(g, "BackWayWest", (-12, 0, 51), (5.6, DECK, 10), -90)
-    launch("Back", (0, DECK, back), 0, 6, 3, cloth=RED)
     for s, n in ((-1, "West"), (1, "East")):
-        k.two(g, "Bastion" + n, (s * 9, 0, zh), (4, 5.2, 4), draw=bastion)
-        launch("Bastion" + n, (s * 11, 0, zh), 90 * s, 4, 3.4, 0.05)
-        gate_tower(g, n, s)
-    crown(g)
-    gallery(g)
+        slanted("Front" + n, s * 3.3, 0, 33.9, (-s * 0.55, 0.835), 4, 4, cloth=RED)
+        slanted("Back" + n, s * 3.2, 0, 39.6, (-s * 0.55, -0.835), 3.6, 3.4, cloth=RED)
+        arm = [(s * 5.3, 0.0, zh), (s * 5.2, 2.4, zh), (s * 4.7, 4.6, zh), (s * 3.75, 6.8, zh), (s * 2.35, 8.6, zh)]
+        for i, (a, b) in enumerate(zip(arm, arm[1:])):
+            k.beam(g, f"Arm{n}{i}", a, b, 0.34 - 0.04 * i, 0.4 - 0.04 * i, "iron", 0.04, (0, 0, 1), 1.0)
+        k.two(g, "ArmFoot" + n, (s * 5.3, 0, zh), (0.9, 0.55, 0.9), draw=lambda q, size: stonebox(q, size, cap=0.14, plinth=0.16, quoin=False))
 
-    def chains(q):  # They hold the hoop
-        for s in (-1, 1):
-            c = math.sqrt(0.5) * 3.2
-            chain(q, (s * 5.5, 17.5, 43.0), (s * c, HOOP[1] + c, zh), 0.25, 0.09)
-            chain(q, (s * 7.3, 5.3, zh), (s * c, HOOP[1] - c, zh), 0.15, 0.09)
-            with q.at(s * 7.3, 5.2, zh):
-                ring_bolt(q)
-            with q.at(s * 5.5, 17.5, 43.0, ry=-90 * s):
-                bar(q, -0.14, 0.14, -0.14, 0.14, 0, 0.05, "iron", bevel=0.015, skip="-z")
-    k.both(chains)
-    for i, x in enumerate((-2.6, -1.7, 1.75, 2.65)):  # The cellar under the court
-        r, h = 0.41 - 0.02 * (i % 2), 1.05 - 0.08 * (i % 2)
-        k.drum(g, f"Cask{i}", (x, 0, 20.5), r * 0.96, h, 12)
-        put((x, 0, 20.5), 0, lambda q: barrel(q, r, h))
-    put((0, 0, 20), 0, lambda q: door(q, 1.5, 2.8))
-    for x, z in ((-7.6, 23.4), (7.6, 23.4), (0, 24.5), (0, 29.5), (-7.6, 29.5), (7.6, 29.5), (0, 45.6), (-3, 51), (3, 51)):
-        put((x, DECK - 0.4, z), 0, hanging_lantern)
-    put((0, DECK, 24.6), 0, lambda q: rug(q, 6.4, 4.4))
-    put((0, DECK, 50.4), 0, lambda q: rug(q, 4.6, 3.4))
+        def gilt(q):
+            for a in arm[1:]:
+                with q.at(*a, basis=turn((0, 0, 1), s * 22)):
+                    q.lathe([(0.2, -0.07), (0.27, -0.04), (0.27, 0.04), (0.2, 0.07)], "gold", 1.0, 10)
+            with q.at(s * 2.35, 8.6, zh):
+                q.sphere(0.24, "gold")
+            q.tube(smooth([(s * 4.75, 4.6, zh), (s * 5.35, 5.6, zh), (s * 5.25, 6.5, zh), (s * 4.85, 6.3, zh)], 4), 0.045, "gold", sides=6)
+        k.both(gilt)
 
 
-def hanging_lantern(q):
-    chain(q, (0, -0.35, 0), (0, 0, 0), thick=0.03)
-    with q.at(0, -0.33, 0):
-        lantern(q)
+# --- The curved roof around the end, on two walks one above the other ---
+
+BAYS = 8
+WIDE = 2.6
+OVAL = 22.0  # So that it begins in line with the ridge of the hall
+START, END = 179.8, 35.0
 
 
-def ring_bolt(q):
-    q.lathe([(0.16, 0), (0.14, 0.04), (0.05, 0.06), (0.04, 0.1)], "iron", 1.0, 8)
+def bend(t, out=0.0):
+    """A point of the plan of the curved roof. out: metres away from the pitch."""
+    t = math.radians(t)
+    p = vec(OVAL * math.cos(t), 0, 34 + 14 * math.sin(t))
+    return p + unit(vec(14 * math.cos(t), 0, OVAL * math.sin(t))) * out
 
 
-def chest_row(q, size):
-    """Two or three chests of the same height beside each other."""
-    w, h, d = size
-    n = round(w / 1.0)
-    for i in range(n):
-        with q.at(-w / 2 + w * (i + 0.5) / n):
-            chest(q, (w / n - 0.015, h, d), (1, shade(0.88), shade(0.8)))
-
-
-def bastion(q, size):
-    w, h, d = size
-    stonebox(q, size, cap=0.3, plinth=0.45)
-    band(q, w, d, 2.3, 0.18, 0.05)
-    with q.at(0, h, 0):  # The top is a floor of flags
-        q.quad((-w / 2, 0.003, d / 2), (w / 2, 0.003, d / 2), (w / 2, 0.003, -d / 2), (-w / 2, 0.003, -d / 2), "flagstone", 0.95)
-
-    def side(wide, i):
-        if i in (0, 2):
-            for x in (-0.95, 0.95):
-                with q.at(x, 2.75, 0):
-                    window(q, 0.6, 1.7, "window_warm" if x > 0 else "window_dark", 1, 0.08, border=0.14)
-            with q.at(0, 4.6, 0):
-                banner(q, 0.85, 2.0, RED)
-            with q.at(0, 0.45, 0):
-                blind_arch(q, 1.1, 1.7, border=0.13)
+def reach(out, z, west):
+    """The angle where that line crosses z."""
+    low, high = (90.0, 180.0) if west else (0.0, 90.0)
+    for _ in range(40):
+        t = (low + high) / 2
+        if (bend(t, out)[2] > z) == west:
+            low = t
         else:
-            with q.at(0, 4.7, 0):
-                banner(q, 1.3, 1.25, RED)
-    around(q, w, d, side)
+            high = t
+    return low
 
 
-TOWER_X, TOWER_Z, TOWER_W, TOWER_H = 7.0, 43.8, 3.0, 21.0
+def rim_points(out):
+    a, b = reach(out, 40, True), reach(out, 40, False)
+    return [bend(a + (b - a) * i / BAYS, out) for i in range(BAYS + 1)]
 
 
-def gate_tower(g, n, s):
-    """One of the two towers of the gate: 36 m to its tip."""
-    p = (s * TOWER_X, 0, TOWER_Z)
-    k.two(g, "Gate" + n, p, (TOWER_W, TOWER_H, TOWER_W), draw=lambda q, size: tower_body(q, size))
-    k.two(g, "GateTop" + n, (p[0], TOWER_H, p[2]), (TOWER_W + 0.5, 1.0, TOWER_W + 0.5))
-    k.drum(g, "GateSpire" + n, (p[0], TOWER_H + 1, p[2]), TOWER_W * 0.5 * 1.16 * 1.05, 13, 8, 0, 22.5)
-
-    def top(q):
-        w = TOWER_W + 0.5
-        q.box((w, 1.0, w), "stone_trim", 0.95, 0.03, skip="-y")
-        with q.at(0, -0.02, 0):
-            q.quad((-w / 2, 0.02, w / 2), (-w / 2, 0.02, -w / 2), (w / 2, 0.02, -w / 2), (w / 2, 0.02, w / 2), "stone_trim", 0.7)
-
-        def side(wide, i):
-            for j in range(5):
-                x = -wide / 2 + wide * (j + 0.5) / 5
-                with q.at(x, 0.16, 0):
-                    blind_arch(q, 0.42, 0.7, "stone_dark", 0.05, 0.07, False)
-                bar(q, x - 0.1, x + 0.1, -0.42, 0, -0.25, -0.02, "stone_trim", shade(0.85), 0, "-z+y")
-        around(q, w, w, side)
-        for x in (-1, 1):
-            for z in (-1, 1):
-                with q.at(x * (w / 2 - 0.2), 1.0, z * (w / 2 - 0.2)):
-                    pinnacle(q, 0.42, 3.4)
-        with q.at(0, 1.0, 0):
-            spire(q, TOWER_W * 0.5 * 1.05, 13, 8, vane=True)
-            for ry in (0, 90, 180, 270):
-                with q.at(0, 2.2, 0, ry=ry):
-                    with q.at(0, 0, 1.12):
-                        dormer(q, 0.6, 0.7)
-    put((p[0], TOWER_H, p[2]), 0, top)
-    for i, (a, b) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
-        x, z = p[0] + a * (TOWER_W / 2 + 0.05), p[2] + b * (TOWER_W / 2 + 0.05)
-        k.hull(g, f"Pinnacle{n}{i}", [(x + u, TOWER_H + y, z + v) for y, w in ((1.0, 0.21), (2.4, 0.25), (4.35, 0.03)) for u in (-w, w) for v in (-w, w)])
-    for i, z in enumerate((-1, 1)):
-        put((p[0] + s * TOWER_W / 2, 14.7, p[2] + z * 0.75), 90 * s, lambda q: gargoyle(q, 0.85))
+def eaves_over(x):
+    """The underside of the curved roof."""
+    return 8.6 + (0.6 if x < 0 else -0.3) * min(1.0, abs(x) / 21.5)
 
 
-def tower_body(q, size):
-    w, h, d = size
-    q.box((w, h, d), "stone", 1.0, skip="+y-y")
-    band(q, w, d, 0, 0.6, 0.1, "stone_dark", 0.95, 0.05, "-y")
-    for y in (5.2, 10.2, 14.4, 19.6):
-        band(q, w, d, y, 0.24, 0.1)
-    quoins(q, w, d, 0.6, h, out=0.06)
-
-    def side(wide, i):
-        with q.at(0, 0.6, 0):
-            blind_arch(q, 1.3, 3.9)
-        for y, tall, glass in ((5.9, 3.7, "window_warm" if i % 2 else "window_dark"), (10.9, 3.1, "window_dark" if i % 2 else "window_warm"), (15.2, 3.9, "window_dark")):
-            with q.at(0, y, 0):
-                window(q, 1.25, tall, glass)
-    around(q, w, d, side)
-
-
-def crown(g):
-    """The wall between the towers with its round window, over an open arch."""
-    x1, y0, y1, half = TOWER_X - TOWER_W / 2, 13.0, 19.4, 0.5
-    z0, z1 = TOWER_Z - half, TOWER_Z + half
-    k.span(g, "Crown", -x1, x1, y0, y1, z0, z1)
-    tip = 26.4
-    k.hull(g, "CrownGable", [(x, y, z) for z in (z0, z1) for x, y in ((-x1, y1), (x1, y1), (0, tip))])
-    curve = arch(2 * x1, 9.2, 0.0, 10)  # A flat arch: nobody shall hit his head behind the hoop
-    curve = [(x, 9.2 + (y - 9.2) * (y0 - 9.2) / x1) for x, y in curve]
-    for i, (a, b) in enumerate(zip(curve, curve[1:])):
-        if (a[0] + b[0]) / 2 > 0.8 or (a[0] + b[0]) / 2 < -0.8:
-            k.hull(g, f"CrownArch{i}", [(x, y, z) for x, y in (a, b, (b[0], y0 + 0.02), (a[0], y0 + 0.02)) for z in (z0, z1)])
+def draw_bend():
+    g = "Bend"
+    line = [(*(bend(t)[[0]]), eaves_over(bend(t)[0]) + 4.6, bend(t)[2]) for t in np.linspace(START, END, 27)]
+    k.surf("Surf", "Bend", line, 3.2, 4.6, draw=slate_ridge(3.2, 4.6))
+    inner, outer = rim_points(-WIDE), rim_points(WIDE)
+    for i in range(BAYS):
+        a, b, c, d = inner[i], inner[i + 1], outer[i + 1], outer[i]
+        k.hull(g, f"Floor{i}", [p + UP * y for p in (a, b, c, d) for y in (DECK - 0.4, DECK)])
+    for i, p in enumerate(inner):
+        q0 = p + unit(bend(0) * 0 + (outer[i] - p)) * 0.3
+        k.drum(g, f"PierIn{i}", q0, 0.44, DECK - 0.4, 8)
+        put(tuple(q0), 0, lambda q: big_column(q, 0.44, DECK - 0.4))
+        high = eaves_over(p[0]) - DECK
+        k.drum(g, f"PostIn{i}", q0 + UP * DECK, 0.2, high, 8)
+        put(tuple(q0 + UP * DECK), 0, lambda q: big_column(q, 0.2, high))
+    for i, p in enumerate(outer):
+        q0 = p + unit(inner[i] - p) * 0.4
+        k.drum(g, f"PierOut{i}", q0, 0.44, DECK - 0.4, 8)
+        put(tuple(q0), 0, lambda q: big_column(q, 0.44, DECK - 0.4))
+        high = eaves_over(p[0]) - DECK
+        k.drum(g, f"PostOut{i}", q0 + UP * DECK, 0.2, high, 8)
+        put(tuple(q0 + UP * DECK), 0, lambda q: big_column(q, 0.2, high))
+    for i in range(BAYS):
+        a, b = inner[i], inner[i + 1]
+        way = unit(b - a)
+        off = np.cross(way, UP)
+        off = off if off @ (outer[i] - a) > 0 else -off
+        a, b = a + off * 0.3, b + off * 0.3
+        long = float(np.linalg.norm(b - a))
+        arch_wall(g, f"Arcade{i}", a[[0, 2]], b[[0, 2]], 0, DECK - 0.4, [opening(long / 2, long - 1.3, 3.15, pointed=0.6)], 0.4, ends="", foot=False)
+        if i in (1, 3, 4, 6):  # A rail in some of the bays, for cover
+            mid, ry = (a + b) / 2, math.degrees(math.atan2(-way[2], way[0]))
+            k.two(g, f"Rail{i}", (mid[0], DECK, mid[2]), (long - 0.5, 1.0, 0.3), ry, draw=parapet)
 
     def look(q):
-        for a, b in zip(curve, curve[1:]):
-            q.quad((*a, z1), (*b, z1), (*b, z0), (*a, z0), "stone_trim", shade(0.84))
-        for ry in (0, 180):
-            with q.at(0, 0, TOWER_Z, ry=ry):
-                with q.at(0, 0, half):
-                    for a, b in zip(curve, curve[1:]):
-                        q.quad((*b, 0), (*a, 0), (a[0], y0 + 0.5, 0), (b[0], y0 + 0.5, 0), "stone")
-                    q.quad((-x1, y0 + 0.5, 0), (x1, y0 + 0.5, 0), (x1, y1, 0), (-x1, y1, 0), "stone")
-                    q.face([(-x1, y1, 0), (x1, y1, 0), (0, tip, 0)], "stone")
-                    out = [(x * 1.0, y + 0.42) for x, y in curve]
-                    molding(q, curve, out, 0.11, "stone_trim", vary=0.14)
-                    with q.at(0, 16.75, 0):
-                        rose(q, 2.1)
-                    for s in (-1, 1):
-                        with q.at(s * 3.9, 14.3, 0):
-                            window(q, 1.15, 3.9, "window_warm")
-                        q.beam((s * x1, y1 + 0.02, 0.04), (0, tip, 0.04), 0.16, 0.34, "stone_trim", 0.93, 0.03, up=(s, 0, 0))
-                    bar(q, -x1, x1, y1 - 0.15, y1 + 0.1, 0, 0.1, "stone_trim", 0.93, 0.03, "-z")
-                    with q.at(0, 20.1, 0):
-                        window(q, 1.9, 3.7, "window_warm")
-                    for s in (-1, 1):
-                        with q.at(s * 2.2, 19.9, 0):
-                            window(q, 0.8, 1.9, "window_dark", 1, 0.08)
-        for s in (-1, 1):  # The slopes of the gable with leaves of stone
-            q.quad((s * x1, y1, z1), (s * x1, y1, z0), (0, tip, z0), (0, tip, z1), "stone_trim", 0.95, flip=s < 0)
-            for i in range(1, 9):
-                t = i / 9
-                x, y = s * x1 * (1 - t), y1 + (tip - y1) * t
-                with q.at(x, y, TOWER_Z, basis=turn((0, 0, 1), -s * 52)):
-                    q.lathe([(0.09, 0), (0.07, 0.16), (0.17, 0.26), (0.12, 0.36), (0, 0.42)], "stone_trim", 0.9, 6, caps=False)
-        with q.at(0, tip - 0.1, TOWER_Z):
-            finial(q, 0.2)
+        for i in range(BAYS):
+            a, b, c, d = inner[i], inner[i + 1], outer[i + 1], outer[i]
+            for u0, u1 in ((0.0, 0.12), (0.12, 0.88), (0.88, 1.0)):
+                p = [a + (d - a) * u0, a + (d - a) * u1, b + (c - b) * u1, b + (c - b) * u0]
+                q.face([v + UP * DECK for v in p], "flagstone" if u0 == 0.12 else "stone_trim", shade(0.92), flip=np.cross(p[1] - p[0], p[2] - p[0])[1] < 0)
+            p = [v + UP * (DECK - 0.4) for v in (a, b, c, d)]
+            q.face(p, "stone", 0.8, flip=np.cross(p[1] - p[0], p[2] - p[0])[1] > 0)
+            for u, v in ((a, b), (c, d)):
+                away = unit((u + v) / 2 - (a + b + c + d) / 4)
+                pts = [u + UP * (DECK - 0.4), v + UP * (DECK - 0.4), v + UP * DECK, u + UP * DECK]
+                q.face(pts, "stone_trim", 0.95, flip=np.cross(pts[1] - pts[0], pts[2] - pts[0]) @ away < 0)
+                q.beam(u + UP * (DECK - 0.08) + away * 0.03, v + UP * (DECK - 0.08) + away * 0.03, 0.08, 0.14, "stone_trim", shade(0.9), 0.02)
+            mid = (a + b + c + d) / 4
+            for y in (DECK - 0.4, eaves_over(mid[0])):
+                with q.at(mid[0], y, mid[2]):
+                    hanging_lantern(q)
     k.both(look)
 
 
-def gallery(g):
-    """A covered timber gallery on chains from the towers, over the way to the hoop."""
-    k.two(g, "Eave", (0, 14.6, 30), (7, 2, 2), draw=hanging_gallery)
-    k.hull(g, "EaveRoof", [(x, y, z) for x in (-3.75, 3.75) for y, z in ((16.6, 28.75), (16.6, 31.25), (19.0, 30))])
-
-    def chains(q):
-        for s in (-1, 1):
-            chain(q, (s * 5.6, 20.6, 42.3), (s * 3.3, 18.2, 30.4), 0.5, 0.13)
-            chain(q, (s * 6.6, 20.6, 42.3), (s * 3.5, 14.9, 31.05), 0.4, 0.10)
-    k.both(chains)
+def big_column(q, r, h):
+    """A round pier that is as thick as its solid all the way up."""
+    q.lathe([(r * 1.12, 0), (r * 1.12, 0.18), (r, 0.26), (r, h - 0.42), (r * 1.1, h - 0.36), (r * 1.02, h - 0.28), (r * 1.2, h - 0.08), (r * 1.2, h)], "stone_trim", shade(0.86), 8, False, caps=False)
 
 
-def hanging_gallery(q, size):
-    w, h, d = size
-    around(q, w, d, lambda wide, i: fachwerk(q, wide, h, None, 5 if i % 2 == 0 else 2, 1.0, beam=0.14))
-    q.box((w, 0.05, d), "planks", 0.8, skip="+y+x-x+z-z")
-    for x in np.linspace(-w / 2 + 0.3, w / 2 - 0.3, 6):
-        q.beam((x, -0.05, -d / 2), (x, -0.05, d / 2), 0.16, 0.1, "timber")
-    for ry in (0, 180):
-        with q.at(ry=ry):
-            with q.at(0, 0.02, d / 2 + 0.05):
-                drape(q, w, 0.75, RED, 5)
-            tiled(q, (-3.75, h + 2.4, 0), (3.75, h + 2.4, 0), (3.75, h, 1.27), (-3.75, h, 1.27), "shingle")
-            with q.at(w / 2 + 0.2, h, 0, ry=90):
-                q.face([(-1.2, 0, 0), (1.2, 0, 0), (0, 2.3, 0)], "plaster", 0.95)
+def draw_links():
+    """The decks where the curved roof, the hall and the gallery meet, and the ramps up to them."""
+    g = "Bend"
+    west, east = rim_points(-WIDE)[0][0], rim_points(-WIDE)[-1][0]
+    k.span(g, "DeckWest", -X, west, DECK - 0.4, DECK, 34, 40, draw=lambda q, s: deck(q, s, "z"))
+    k.span(g, "DeckEast", east, X, DECK - 0.4, DECK, 37, 40, draw=lambda q, s: deck(q, s, "x"))
+    ramp(g, "RampWest", (-28, 0, 44.25), (4, DECK, 8.5), 0)
+    ramp(g, "RampEast", (24.4, 0, 44.25), (3.8, DECK, 8.5), 0)
+    ramp(g, "RampWalk", (-28.5, DECK, 36.6), (3, WALK - DECK, 5.2), 0, arches=False)
+    for i, (x, z) in enumerate(((-24.6, 39.2), (west - 0.6, 36.6), (26.5, 39.4), (21.9, 39.4))):
+        leg(g, f"Leg{i}", x, z, 0.8, braces=False)
+    for x, z in ((-22, 36.6), (28, 38.5), (19.3, 38.5)):
+        put((x, DECK - 0.4, z), 0, hanging_lantern)
+    k.two(g, "ChestWest", (-19.4, DECK, 34.5), (2.4, 1.1, 0.7), draw=chest_row)
+    k.two(g, "ChestEast", (28.6, DECK, 38.9), (2.0, 1.1, 0.8), draw=chest_row)
+
+
+# --- The great hall ---
+
+RX, RY = -22.0, 13.8  # Its ridge
+HALL0, HALL1 = 6.0, 34.0
+FRONT, AISLE = -16.6, -27.0  # The line of the wall on the pitch, and of the pillars inside
+THICK = 0.4  # Of the roof, straight down
+
+
+def roof_y(x):
+    return RY - abs(x - RX) * RISE
+
+
+def draw_hall():
+    g = "Hall"
+    span = HALL1 - HALL0
+    bays = [HALL0 + 0.5 + 5.4 * i for i in range(6)]
+    mids = [(a + b) / 2 for a, b in zip(bays, bays[1:])]
+    holes = [opening(z - HALL0, w, top, sill) for z, w, top, sill in zip(mids, (2.6, 2.8, 3.0, 2.8, 2.6), (4.0, 5.2, 5.2, 5.2, 4.0), (0, 0.8, 0, 0.8, 0))]
+    arch_wall(g, "Front", (FRONT - 0.3, HALL0), (FRONT - 0.3, HALL1), 0, 5.6, holes, 0.6)
+    k.hull(g, "Plate", [(x, y, z) for z in (HALL0, HALL1) for x, y in ((FRONT, 5.6), (FRONT - 0.6, 5.6), (FRONT - 0.6, 6.4), (FRONT, 5.7))])
+    aisle = [opening(z - HALL0, 4.5, 5.3, pointed=0.6) for z in mids]
+    arch_wall(g, "Aisle", (AISLE - 0.15, HALL0 + 0.5), (AISLE - 0.15, HALL1 - 0.5), 0, WALK - 0.4, [{**o, "at": o["at"] - 0.5} for o in aisle], 0.5, foot=False, ends="")
+    for n, z, door_w, door_top in (("South", HALL0 + 0.25, 4.4, 4.4), ("North", HALL1 - 0.25, 3.8, 3.1)):
+        arch_wall(g, "End" + n, (-X, z), (FRONT - 0.6, z), 0, 5.6, [opening(1.55, 1.7, 2.9), opening(RX + X, door_w, door_top)], 0.5, ends="")
+        gable(g, n, z, WALK)
+    for n, x0, x1 in (("Front", FRONT + 0.25, RX), ("Back", AISLE, RX)):
+        k.hull(g, "Roof" + n, [(x, roof_y(x) - d, z) for x in (x0, x1) for d in (0, THICK) for z in (HALL0, HALL1)])
+    k.span(g, "Walk", -X, AISLE + 0.1, WALK - 0.4, WALK, HALL0, HALL1)
+    k.both(hall_roof)
+    k.span(g, "Loft", AISLE + 0.1, FRONT - 0.6, WALK - 0.4, WALK, HALL0 + 0.5, HALL0 + 5, draw=lambda q, s: deck(q, s, "z"))
+    for i, x in enumerate((-24.9, -19.1)):
+        oak_post(g, f"LoftPost{i}", (x, 0, HALL0 + 4.7), 0.36, WALK - 0.4, ((1.0, 0), (-1.0, 0)))
+    for i, (x0, x1) in enumerate(((-26.8, -23.9), (-20.1, -17.3))):
+        k.span(g, f"LoftRail{i}", x0, x1, WALK, WALK + 1, HALL0 + 4.7, HALL0 + 4.95, draw=lambda q, s: balusters(q, s))
+    for i, z in enumerate(bays[1:-1]):
+        truss(g, f"Truss{i}", z)
+    hall_things(g)
+
+
+def gable(g, n, z, sill):
+    """The upper part of an end of the hall, with an opening into the roof."""
+    under = lambda x: roof_y(x) - THICK
+    a, b, top, y0 = RX - 1.15, RX + 1.15, sill + 2.7, 5.6
+    west, east = AISLE - 0.1, FRONT - 0.0
+    pieces = [[(-X, y0), (west, y0), (west, WALK - 0.4), (-X, WALK - 0.4)], [(west, y0), (a, y0), (a, under(a)), (west, WALK - 0.4)], [(b, y0), (east, y0), (b, under(b))],
+              [(a, y0), (b, y0), (b, sill), (a, sill)], [(a, top), (b, top), (b, under(b)), (RX, under(RX)), (a, under(a))]]
+    for i, piece in enumerate(pieces):
+        k.hull(g, f"Gable{n}{i}", [(x, y, z + d) for x, y in piece for d in (-0.25, 0.25)])
+
+    def look(q):
+        for way in (0, 180):
+            flip = lambda pts: [(-px, py) for px, py in pts[::-1]] if way else pts
+            with q.at(0, 0, z, ry=way), q.at(0, 0, 0.25):
+                for piece in pieces:
+                    sheet(q, flip(piece), "stone", 0.97)
+                molding(q, flip([(b, sill), (b, top), (a, top), (a, sill)]), flip([(b + 0.2, sill), (b + 0.2, top + 0.2), (a - 0.2, top + 0.2), (a - 0.2, sill)]), 0.09, "stone_trim", vary=0.14)
+                c = -RX if way else RX
+                bar(q, c - 1.4, c + 1.4, sill - 0.16, sill, 0, 0.1, "stone_trim", 0.95, 0.03, "-z")
                 for s in (-1, 1):
-                    q.beam((s * 1.2, 0, 0.03), (0, 2.32, 0.03), 0.08, 0.16, "timber", up=(s, 0, 0))
-                bar(q, -1.1, 1.1, 0, 0.14, 0, 0.05, "timber", skip="-z")
-                bar(q, -0.07, 0.07, 0.1, 2.1, 0, 0.05, "timber", skip="-z")
-        q.quad((-3.75, h, 1.25), (3.75, h, 1.25), (3.75, h, 0), (-3.75, h, 0), "timber", 0.7, flip=True) if ry == 0 else q.quad((-3.75, h, 0), (3.75, h, 0), (3.75, h, -1.25), (-3.75, h, -1.25), "timber", 0.7, flip=True)
-    ridge(q, (-3.75, h + 2.4, 0), (3.75, h + 2.4, 0), "copper", 0.08)
-    for s in (-1, 1):
-        with q.at(s * 3.7, h + 2.35, 0):
-            finial(q, 0.12)
+                    with q.at(c + s * 2.5, 6.9, 0):
+                        window(q, 1.0, 2.5, "window_warm")
+                with q.at(c, 11.2, 0):
+                    rose(q, 0.62, petals=6, depth=0.08)
+        for p, r in (((b, sill), (b, top)), ((b, top), (a, top)), ((a, top), (a, sill)), ((a, sill), (b, sill))):
+            q.quad((*p, z - 0.25), (*p, z + 0.25), (*r, z + 0.25), (*r, z - 0.25), "stone_trim", shade(0.84))
+    k.both(look)
 
 
-# --- The works: a library below, a hall without a roof above it ---
+def hall_roof(q):
+    long, eave = HALL1 - HALL0, FRONT + 0.25
+    # Outside
+    tiled(q, (RX, RY, HALL1), (RX, RY, HALL0), (eave, roof_y(eave), HALL0), (eave, roof_y(eave), HALL1))
+    tiled(q, (RX, RY, HALL0), (RX, RY, HALL1), (AISLE, roof_y(AISLE), HALL1), (AISLE, roof_y(AISLE), HALL0))
+    ridge(q, (RX, RY, HALL0), (RX, RY, HALL1), "clay", 0.085)
+    with q.at((-X + AISLE) / 2, WALK, (HALL0 + HALL1) / 2):
+        w = AISLE + X
+        n = round(long / 1.6)
+        for i in range(n):  # The walk is laid with sheets of lead
+            z0, z1 = -long / 2 + long * i / n, -long / 2 + long * (i + 1) / n
+            q.quad((-w / 2, 0, z1), (w / 2, 0, z1), (w / 2, 0, z0), (-w / 2, 0, z0), "slate", shade(0.7, 0.85))
+            bar(q, -w / 2, w / 2, 0, 0.02, z1 - 0.04, z1 + 0.04, "iron", 0.9, skip="-y")
+        q.quad((-w / 2, -0.4, long / 2), (-w / 2, -0.4, -long / 2), (w / 2, -0.4, -long / 2), (w / 2, -0.4, long / 2), "planks", 0.7)
+        for s in (-1, 1):
+            q.quad((-w / 2, -0.4, s * long / 2), (w / 2, -0.4, s * long / 2), (w / 2, 0, s * long / 2), (-w / 2, 0, s * long / 2), "stone_trim", 0.95, flip=s < 0)
+    # Inside: boards on rafters
+    for x0 in (eave, AISLE):
+        a, b = vec(x0, roof_y(x0) - THICK, 0), vec(RX, RY - THICK, 0)
+        n = unit(np.cross(vec(0, 0, 1), b - a))
+        n = n if n[1] < 0 else -n
+        pts = [a + vec(0, 0, HALL0), a + vec(0, 0, HALL1), b + vec(0, 0, HALL1), b + vec(0, 0, HALL0)]
+        q.face(pts, "planks", 0.62, grain=(0, 0, 1), flip=np.cross(pts[1] - pts[0], pts[2] - pts[0]) @ n < 0)
+        for z in np.arange(HALL0 + 0.95, HALL1 - 0.3, 0.9):
+            q.beam(a + n * 0.05 + vec(0, 0, z) + (b - a) * 0.09, b + n * 0.05 + vec(0, 0, z), 0.12, 0.1, "timber", shade(0.75), up=tuple(n), skip="+y-y")
+        for z, s in ((HALL0, -1), (HALL1, 1)):  # The verges
+            p = [a + UP * THICK, a, b, b + UP * THICK]
+            q.face([v + vec(0, 0, z) for v in p], "timber", 0.9, flip=np.cross(p[1] - p[0], p[2] - p[0])[2] * s < 0)
+    y = roof_y(eave)
+    q.quad((eave, y - THICK, HALL1), (eave, y - THICK, HALL0), (eave, y, HALL0), (eave, y, HALL1), "timber", 0.9)
+    q.tube([(eave + 0.03, y - 0.12, HALL0), (eave + 0.03, y - 0.12, HALL1)], 0.075, "copper", 0.85, 6)
+    bar(q, FRONT - 0.6, FRONT - 0.0, 5.52, 5.66, HALL0, HALL1, "timber", 0.9)
+    q.quad((FRONT - 0.6, 5.6, HALL0 + 0.5), (FRONT - 0.6, 5.6, HALL1 - 0.5), (FRONT - 0.6, 6.4, HALL1 - 0.5), (FRONT - 0.6, 6.4, HALL0 + 0.5), "timber", 0.8)
+    for i in range(6):  # Outside, between the windows
+        z = HALL0 + 0.5 + 5.4 * i
+        with q.at(FRONT, 0, z, ry=90):
+            if 0 < i < 5:
+                bar(q, -0.4, 0.4, 0, 5.1, 0, 0.05, "stone_trim", shade(0.88), 0.03, "-z-y")
+                with q.at(0, 5.0, 0.05):
+                    banner(q, 1.0, 3.0, RED if i % 2 else "cloth_cream", out=0.005)
+    for z in (HALL0 + 5.9, HALL1 - 5.9):
+        with q.at(FRONT, 2.6, z + 1.0, ry=90):
+            wall_lantern(q)
 
-def draw_works():
-    g = "Works"
-    k.span(g, "Floor", -26, -14, DECK - 0.4, DECK, 9, 31, draw=lambda q, s: deck(q, s, "z"))
-    k.span(g, "Bridge", -14, -11, DECK - 0.4, DECK, 22, 26, draw=lambda q, s: deck(q, s, "x"))
-    ramp(g, "StairsUp", (-23, 0, 5), (6, DECK, 8), 180)
-    ramp(g, "StairsBack", (-17, 0, 35), (4, DECK, 8), 0)
-    wall = lambda q, s: library_wall(q, s)
-    k.span(g, "InnerLow", -14.4, -14, 0, DECK - 0.4, 9, 15, draw=wall)
-    k.span(g, "InnerFar", -14.4, -14, 0, DECK - 0.4, 19, 24, draw=wall)
-    k.span(g, "WindowLow", -14.4, -14, DECK, DECK + 1, 15.2, 18.6, draw=parapet)
-    k.span(g, "WindowLowB", -14.4, -14, DECK, DECK + 1, 20.6, 21, draw=parapet)
-    k.span(g, "WindowPostB", -14.4, -14, DECK, DECK + 3, 18.6, 20.6, draw=window_wall)
-    k.span(g, "Divider", -21, -18.4, 0, DECK - 0.4, 14.6, 15, draw=lambda q, s: bookcase(q, *s, sides=(1, -1)))
-    k.span(g, "DividerB", -26, -22.8, 0, DECK - 0.4, 22, 22.4, draw=lambda q, s: bookcase(q, *s, sides=(1, -1)))
-    k.span(g, "ShelfLow", -26, -25.65, 0, DECK - 0.4, 9.6, 14.4)
-    k.span(g, "ShelfFar", -26, -25.65, 0, DECK - 0.4, 15.6, 21.4)
-    for z, w in ((12.0, 4.8), (18.5, 5.8)):
-        put((-25.825, 0, z), 90, lambda q: bookcase(q, w, DECK - 0.4, 0.35))
-    for i, z in enumerate((11.0, 17.0, 20.0, 25.0, 28.4)):
-        k.span(g, f"Beam{i}", -26, -14, DECK - 0.68, DECK - 0.4, z - 0.15, z + 0.15, draw=lambda q, s: q.box(s, "timber", 0.95, 0.03, (1, 0, 0), skip="+y"))
-    k.two(g, "CrateA", (-17, 0, 20.5), (2.4, 1.3, 2), draw=lambda q, s: reading_table(q, s))
-    k.two(g, "CrateB", (-23.5, 0, 26.5), (2, 2, 2), draw=lambda q, s: cargo(q, s, 4))
-    k.two(g, "CrateC", (-18.5, DECK, 14), (2.4, 1.3, 2.4), draw=lambda q, s: cargo(q, s, 8))
-    k.two(g, "CrateD", (-22, DECK, 22.5), (3, 2.2, 1.2), draw=lambda q, s: bookcase(q, *s, sides=(1, -1)))
-    k.two(g, "CrateE", (-16.5, DECK, 29), (1.4, 1.2, 2.6), draw=lambda q, s: feast(q, s, RED))
-    for i, (x, z) in enumerate(((-25.3, 30.4), (-14.6, 30.4), (-20, 30.4))):
-        h = DECK - 0.4
-        k.two(g, f"PostFoot{i}", (x, 0, z), (0.8, 0.35, 0.8), draw=lambda q, s: q.box(s, "stone_trim", 0.93, 0.04, skip="-y"))
-        k.two(g, f"PostHead{i}", (x, h - 0.3, z), (0.8, 0.3, 0.8), draw=lambda q, s: q.box(s, "stone_trim", 0.93, 0.05, skip="+y"))
-        k.drum(g, f"Post{i}", (x, 0.35, z), 0.32, h - 0.65, 10)
-        put((x, 0.35, z), 0, lambda q: q.lathe([(0.38, 0), (0.38, 0.08), (0.32, 0.16), (0.32, h - 1.0), (0.36, h - 0.94), (0.33, h - 0.88), (0.38, h - 0.65)], "stone_trim", 0.9, 10, caps=False))
+
+def balusters(q, size):
+    """A rail of turned oak, closed enough to be solid."""
+    w, h, d = size
+    n = round(max(w, d) / 0.19)
+    along = w > d
+    for y, tall in ((0, 0.1), (h - 0.12, 0.12)):
+        with q.at(0, y, 0):
+            q.box((w, tall, d), "timber", 0.95, 0.02, (1, 0, 0) if along else (0, 0, 1))
+    for i in range(n):
+        t = ((i + 0.5) / n - 0.5) * max(w, d)
+        with q.at(t if along else 0, 0.1, 0 if along else t):
+            q.lathe([(0.05, 0), (0.035, 0.12), (0.075, 0.3), (0.035, 0.52), (0.05, h - 0.22)], "timber", shade(0.85), 6, caps=False)
+
+
+def truss(g, n, z):
+    """What carries the roof of the hall: beams out of the walls, posts on their ends and an arch
+    between. You can stand on it, and jump from one to the next."""
+    wall = (FRONT - 0.6, AISLE + 0.1)
+    for s, x in zip((1, -1), wall):
+        tip = RX + s * 2.2
+        k.beam(g, f"{n}Beam{s + 1}", (x, WALK - 0.2, z), (tip, WALK - 0.2, z), 0.4, 0.4)
+        k.beam(g, f"{n}ArmA{s + 1}", (x, 4.2, z), (x - s * 0.9, 5.5, z), 0.26, 0.28)
+        k.beam(g, f"{n}ArmB{s + 1}", (x - s * 0.85, 5.42, z), (tip + s * 0.3, WALK - 0.45, z), 0.26, 0.28)
+        k.beam(g, f"{n}Post{s + 1}", (tip + s * 0.2, WALK, z), (tip + s * 0.2, roof_y(tip + s * 0.2) - THICK, z), 0.3, 0.3)
+        k.beam(g, f"{n}Curve{s + 1}", (tip, 8.6, z), (RX + s * 1.0, 10.3, z), 0.22, 0.26)
+    k.beam(g, f"{n}Collar", (RX - 2.2, 10.45, z), (RX + 2.2, 10.45, z), 0.3, 0.34)
+    k.beam(g, f"{n}King", (RX, 10.6, z), (RX, RY - THICK, z), 0.26, 0.26)
+
+    def look(q):
+        for s in (-1, 1):
+            with q.at(RX + s * 2.2, WALK - 0.4, z):  # Carved ends
+                q.lathe([(0, -0.32), (0.09, -0.24), (0.06, -0.16), (0.15, -0.06), (0.12, 0.0)], "gold", 0.9, 8)
+        with q.at(RX, 10.28, z):
+            chandelier(q, 0.95, 1.7, 10)
+    k.both(look)
+
+
+def hall_things(g):
+    for i, (x, z, long) in enumerate(((-24.7, 16.4, 6.4), (-19.2, 15.4, 5.0), (-24.7, 26.0, 6.4), (-19.2, 25.4, 5.0))):
+        k.two(g, f"Table{i}", (x, 0, z), (1.2, 0.86, long), draw=lambda q, s: feast(q, s, RED))
+        for s in (-1, 1):
+            k.two(g, f"TableBench{i}{s + 1}", (x + s * 0.95, 0, z), (long * 0.9, 0.45, 0.36), 90, draw=bench)
+    hearth(g, -X, 0, 20.0)
+    for i, z in enumerate((14.6, 25.4)):
+        k.span(g, f"Shelf{i}", -X, -X + 0.4, 0, 3.3, z - 2.0, z + 2.0)
+        put((-X + 0.2, 0, z), 90, lambda q: bookcase(q, 4.0, 3.3, 0.4))
+    globe(g, (-29.2, 0, 31.6))
+    k.two(g, "Desk", (-29.35, 0, 9.0), (1.3, 1.1, 2.0), draw=reading_table)
+    put((RX, 0, 20), 0, lambda q: rug(q, 2.4, 9.0))
 
     def lights(q):
-        for x, z in ((-20, 12.6), (-20.5, 18.5), (-19.8, 26.6)):
-            with q.at(x, DECK - 0.4, z):
-                chandelier(q, 0.6, 0.85)
         r = np.random.default_rng(3)
-        for i in range(16):  # Candles that float over the hall
-            with q.at(float(r.uniform(-25, -15)), float(r.uniform(8.2, 10.8)), float(r.uniform(13, 29))):
+        for i in range(26):  # Candles that float over the tables
+            with q.at(float(r.choice([-24.7, -19.2]) + r.uniform(-1.2, 1.2)), float(r.uniform(3.4, 5.4)), float(r.uniform(12.5, 29))):
                 candle(q, float(r.uniform(0.22, 0.4)), 0.035)
+        for z in (8.8, 14.6, 25.4, 30.8):
+            with q.at(-28.5, WALK - 0.4, z):
+                hanging_lantern(q)
     k.both(lights)
-    put((-19.5, DECK, 18), 0, lambda q: rug(q, 3.4, 5.0))
-    put((-21.4, 0, 18.5), 0, lambda q: rug(q, 2.6, 4.2, "cloth_blue"))
-    # Things to read by, and to sit on
-    k.two(g, "BenchA", (-17, 0, 18.75), (2.0, 0.45, 0.45), draw=bench)
-    k.two(g, "BenchB", (-21.6, 0, 11.6), (2.4, 0.45, 0.45), draw=bench)
-    globe(g)
-    hearth(g)
 
 
-def library_wall(q, size):
-    """Stone with windows. It is drawn on both sides."""
+# --- The bank along the pitch, with a tunnel in it and tents on it ---
+
+FOOT, BROW, BACK = 9.6, 15.2, 21.6
+BANK0, BANK1 = 11.5, 37.0
+TENTS = 19.4
+
+
+def draw_bank():
+    g = "Bank"
+    k.hull(g, "Slope", [(x, y, z) for z in (BANK0, BANK1) for x, y in ((FOOT, 0), (BROW, DECK), (17, DECK), (17, 0))])
+    x0, x1, z0 = 17.6, 21.0, 18.5
+    curve = [(x, 2.0 + 1.4 * math.sin(math.acos(max(-1.0, min(1.0, (x - 19.3) / 1.7))))) for x in 19.3 + 1.7 * np.cos(np.linspace(math.pi, 0, 11))]
+    k.span(g, "VaultSide", 17, x0, 0, DECK, z0, BANK1)
+    over_arch(g, "Vault", curve, DECK, vec, z0, BANK1)
+    long = BANK1 - z0
+    arch_wall(g, "Garden", (x1 + 0.3, z0), (x1 + 0.3, BANK1), 0, DECK, [opening(d, 1.9, 3.3 if sill else 2.8, sill, 0.6) for d, sill in ((3.1, 0), (7.6, 0.9), (10.9, 0.9), (15.4, 0))], 0.6, ends="b")
+
+    def look(q):
+        slope = math.hypot(BROW - FOOT, DECK)
+        n = 7
+        for z in np.arange(15, BANK1, 2.0):  # Turf
+            z1 = min(BANK1, z + 2)
+            for i in range(n):
+                u0, u1 = i / n, (i + 1) / n
+                p = lambda u, w: vec(FOOT + (BROW - FOOT) * u, DECK * u, w)
+                q.quad(p(u0, z1), p(u1, z1), p(u1, z), p(u0, z), "grass", (0.98 if z // 4 % 2 else 0.8) * shade(0.95))
+        for x_, wide in ((BROW, 0.3), (FOOT, 0.2)):
+            y = DECK if x_ == BROW else 0
+            bar(q, x_ - (0 if y else 0.1), x_ + wide, y - 0.02, y + 0.02, 15, BANK1, "stone_trim", 0.9, 0.008)
+        for z, s in ((BANK0, -1), (BANK1, 1)):
+            q.face([(FOOT, 0, z), (17, 0, z), (17, DECK, z), (BROW, DECK, z)], "stone", 0.95, flip=s < 0)
+            q.beam((FOOT + 0.2, -0.1, z + s * 0.04), (BROW + 0.07, DECK - 0.11, z + s * 0.04), 0.08, 0.24, "stone_trim", 0.95, 0.02, up=(-1, 1, 0))
+        for z0_, z1_ in ((BANK0, 18.5), (18.5, BANK1)):
+            right = 17 if z1_ == 18.5 else BACK
+            for z in np.arange(z0_, z1_ - 0.01, 2.0):
+                q.quad((BROW, DECK, min(z1_, z + 2)), (right, DECK, min(z1_, z + 2)), (right, DECK, z), (BROW, DECK, z), "flagstone", shade(0.92))
+        # Inside the tunnel
+        path = [(x0, 0)] + curve + [(x1, 2.0)]
+        for a, b in zip(path, path[1:]):
+            if math.dist(a, b) > 1e-6:
+                q.quad((*a, z0), (*a, BANK1), (*b, BANK1), (*b, z0), "stone", 0.9, flip=True)
+        for z in (z0 + 0.35, z0 + 5.3, z0 + 9.25, z0 + 13.2, z0 + 17.9):  # Ribs, between the openings
+            with q.at(0, 0, z):
+                for a, b in zip(path, path[1:]):
+                    c = vec(19.3, 1.6)
+                    if math.dist(a, b) < 1e-6:
+                        continue
+                    i0, i1 = (vec(*v) + unit(c - vec(*v)) * 0.09 for v in (a, b))
+                    q.quad((*i0, 0.17), (*i1, 0.17), (*i1, -0.17), (*i0, -0.17), "stone_trim", shade(0.85))
+                    for d in (-0.17, 0.17):
+                        q.quad((*a, d), (*b, d), (*i1, d), (*i0, d), "stone_trim", 0.85, flip=d < 0)
+        for z in np.arange(z0 + 1.8, BANK1, 5.9):
+            with q.at(19.3, 3.38, z):
+                hanging_lantern(q)
+        with q.at(0, 0, BANK1):  # Around the way out
+            for a, b in zip(path, path[1:]):
+                if math.dist(a, b) > 1e-6:
+                    q.quad((*b, 0), (*a, 0), (a[0], DECK, 0), (b[0], DECK, 0), "stone", 0.97) if a[0] != b[0] else None
+            q.quad((17, 0, 0), (x0, 0, 0), (x0, DECK, 0), (17, DECK, 0), "stone", 0.97)
+        def spot(r):
+            return 0.0, 0.0
+        r = np.random.default_rng(8)
+        for _ in range(150):  # Tufts and flowers
+            u, z = float(r.uniform(0.05, 0.95)), float(r.uniform(15.3, 36.7))
+            with q.at(FOOT + (BROW - FOOT) * u, DECK * u, z):
+                grass(q, 1, r, spot)
+    k.both(look)
+    put(((FOOT + BROW) / 2, 0, 13.25), -90, lambda q: steps(q, (3.5, DECK, BROW - FOOT), sides=False, back=False, runner=(RED, 1.7)))
+    for i, z in enumerate((24.0, 33.2)):
+        tent(g, f"Tent{i}", (TENTS, DECK, z), RED if i else "cloth_cream", "cloth_cream" if i else RED)
+    for n, a, b in (("A", (TENTS, SECOND, 18.5), (TENTS, 7.4, 21.6)), ("B", (TENTS, 7.4, 26.4), (TENTS, 7.4, 30.8))):
+        rope_bridge(g, "Rope" + n, a, b)
+    k.span(g, "Plank", BACK, 26, DECK - 0.35, DECK, 27.6, 31.0, draw=lambda q, s: deck(q, s, "z"))
+    launch("Bank", (BROW, DECK, 29.3), 90, 3.2, 2.6)
+    k.two(g, "Trunks", (16.0, DECK, 21.4), (1.4, 1.1, 1.0), draw=chest_row)
+
+
+def tent(g, n, p, cloth, other):
+    """A tower of poles for those who watch, under a round tent of 55 degrees. Surf around it."""
+    low, eave, r = 7.4 - p[1], 10.0 - p[1], 3.2
+    sides, high = 16, 3.2 * RISE
+    at = lambda x, y, z: (p[0] + x, p[1] + y, p[2] + z)
+    k.drum(g, n + "Floor", at(0, low - 0.35, 0), 2.45, 0.35, sides)
+    k.drum(g, n + "Roof", at(0, eave, 0), r, high, sides, 0)
+    for i, (sx, sz) in enumerate(((1, 1), (1, -1), (-1, -1), (-1, 1))):
+        k.two(g, f"{n}Pole{i}", at(sx * 1.6, 0, sz * 1.6), (0.26, eave, 0.26), draw=lambda q, s: (q.box(s, "timber", 0.95, 0.025, (0, 1, 0), skip="-y+y"), band(q, 0.26, 0.26, 0, 0.2, 0.05, "stone_trim", bevel=0.02, skip="-y")))
+        k.beam(g, f"{n}Arm{i}", at(sx * 1.6, low - 1.3, sz * 1.6), at(sx * 0.75, low - 0.36, sz * 1.6), 0.15, 0.16)
+    for i, s in enumerate((-1, 1)):
+        k.two(g, f"{n}Rail{i}", at(s * 1.6, low, 0), (0.12, 0.95, 2.94), draw=lambda q, size: cloth_rail(q, size, cloth))
+
+    def look(q):
+        point = lambda i, rad, y: vec(math.sin(2 * math.pi * i / sides) * rad, y, math.cos(2 * math.pi * i / sides) * rad)
+        q.lathe([(2.45, low - 0.35), (2.5, low - 0.3), (2.5, low - 0.06), (2.45, low)], "timber", 0.95, sides, False, caps=False)
+        for i in range(sides):
+            a, b = point(i, 1, 0), point(i + 1, 1, 0)
+            q.face([a * 2.45 + UP * low, b * 2.45 + UP * low, UP * low], "planks", shade(0.8), grain=(1, 0, 0))
+            q.face([b * 2.45 + UP * (low - 0.35), a * 2.45 + UP * (low - 0.35), UP * (low - 0.35)], "planks", shade(0.65), grain=(1, 0, 0))
+            what = cloth if i // 2 % 2 else other
+            steps_ = 5
+            for j in range(steps_):
+                u0, u1 = j / steps_, (j + 1) / steps_
+                pts = [point(i, r * (1 - u0), eave + high * u0), point(i + 1, r * (1 - u0), eave + high * u0), point(i + 1, r * (1 - u1), eave + high * u1), point(i, r * (1 - u1), eave + high * u1)]
+                q.face(pts if j < steps_ - 1 else pts[:3], what, 0.9 + 0.1 * (j % 2))
+            q.face([point(i + 1, r, eave), point(i, r, eave), UP * eave], other, 0.6)
+            # What hangs down from the edge
+            hem = [point(i, r, eave), point(i + 1, r, eave), point(i + 0.75, r * 1.0, eave - 0.34), point(i + 0.5, r * 1.01, eave - 0.46), point(i + 0.25, r, eave - 0.34)]
+            q.face(hem, what, 0.95, flip=True)
+            q.face(hem, what, 0.7)
+            if i % 2 == 0:
+                q.tube([point(i, r + 0.01, eave), point(i, 0.02, eave + high)], 0.03, "gold", 0.9, 4, caps=False)
+        q.tube([point(i, r + 0.02, eave) for i in range(sides + 1)], 0.045, "gold", 0.9, 5, caps=False)
+        with q.at(0, eave + high - 0.12, 0):
+            finial(q, 0.15, True)
+        with q.at(0, eave, 0):
+            hanging_lantern(q)
+    put(p, 0, look)
+
+
+def cloth_rail(q, size, cloth):
     w, h, d = size
-    q.box((w, h, d), "stone", 1.0, skip="+y-y")
-    band(q, w, d, 0, 0.3, 0.05, "stone_dark", 0.95, skip="-y")
-    band(q, w, d, h - 0.25, 0.22, 0.05)
+    q.box((w - 0.05, h - 0.05, d), "cloth_cream", 0.9, skip="-y")
+    with q.at(0, h - 0.09, 0):
+        q.box((w, 0.09, d), "timber", 0.95, 0.015, (0, 0, 1))
+    for s in (-1, 1):
+        with q.at(s * (w / 2 - 0.025), h - 0.09, 0, ry=90 * s):
+            drape(q, d, h * 0.7, cloth, 3, out=0.01)
+
+
+def rope_bridge(g, n, a, b, w=1.5):
+    """Planks on ropes. It sags a little, and its floor is as solid as it looks."""
+    a, b = vec(*a), vec(*b)
+    long = float(np.linalg.norm(b - a))
+    line = lambda t: a + (b - a) * t - UP * long * 0.05 * 4 * t * (1 - t)
+    parts = 6
+    for i in range(parts):
+        sloped(g, f"{n}{i}", line(i / parts), line((i + 1) / parts), w, 0.08)
+
+    def look(q):
+        count = round(long / 0.3)
+        for i in range(count):
+            c0, c1 = line(i / count), line((i + 1) / count)
+            gap = (c1 - c0) * 0.025
+            q.beam(c0 + gap - UP * 0.03, c1 - gap - UP * 0.03, w + float(R.uniform(-0.1, 0.06)), 0.06, "planks", shade(0.7))
+        side = unit(np.cross(b - a, UP))
+        for s in (-1, 1):
+            for up, r in ((-0.05, 0.035), (0.95, 0.03)):
+                q.tube([line(t) + side * s * w * 0.47 + UP * (up + (0 if up < 0 else 0.1 * (2 * t - 1) ** 2)) for t in np.linspace(0, 1, 9)], r, "cloth_cream", 0.6, 5)
+            for t in np.linspace(0.06, 0.94, round(long / 0.7)):
+                p = line(t) + side * s * w * 0.47
+                q.tube([p, p + UP * 0.95], 0.014, "cloth_cream", 0.6, 4, caps=False)
+    k.both(look)
+
+
+# --- The clock tower: a stair of three flights, each another way ---
+
+TX0, TX1, TZ0, TZ1 = 17.0, 26.0, 9.5, 18.5
+
+
+def floor_with_hole(g, n, y, hole, thick=0.4):
+    """A stone floor of the tower around the head of a flight. hole: x0, x1, z0, z1."""
+    a, b, c, d = hole
+    parts = [(TX0, TX1, TZ0, c), (TX0, TX1, d, TZ1), (TX0, a, c, d), (b, TX1, c, d)]
+    for i, (x0, x1, z0, z1) in enumerate(parts):
+        if x1 - x0 > 0.01 and z1 - z0 > 0.01:
+            k.span(g, f"{n}{i}", x0, x1, y - thick, y, z0, z1)
+
+    def look(q):
+        for x0, x1, z0, z1 in parts:
+            if x1 - x0 < 0.01 or z1 - z0 < 0.01:
+                continue
+            q.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), "flagstone", 0.95)
+            q.quad((x0, y - thick, z0), (x1, y - thick, z0), (x1, y - thick, z1), (x0, y - thick, z1), "planks", 0.75)
+        for (p, r) in (((a, d), (a, c)), ((b, c), (b, d)), ((a, c), (b, c)), ((b, d), (a, d))):  # The edge of the hole
+            q.quad((p[0], y - thick, p[1]), (r[0], y - thick, r[1]), (r[0], y, r[1]), (p[0], y, p[1]), "stone_trim", 0.9, flip=True)
+        with q.at((TX0 + TX1) / 2, y - thick - 0.06, (TZ0 + TZ1) / 2):
+            around(q, TX1 - TX0, TZ1 - TZ0, lambda wide, i: bar(q, -wide / 2 - 0.1, wide / 2 + 0.1, 0, thick + 0.04, 0, 0.1, "stone_trim", 0.95, 0.03, "-z"))
+    k.both(look)
+
+
+def draw_clock_tower():
+    g = "Tower"
+    x0, x1, z0, z1, t = TX0 + 0.3, TX1 - 0.3, TZ0 + 0.3, TZ1 - 0.3, 0.6
+    north = lambda n, y0, y1, holes, **more: arch_wall(g, "North" + n, (TX0, z0), (TX1, z0), y0, y1, [opening(x - TX0, *rest) for x, *rest in holes], t, **more)
+    south = lambda n, y0, y1, holes, **more: arch_wall(g, "South" + n, (TX0, z1), (TX1, z1), y0, y1, [opening(x - TX0, *rest) for x, *rest in holes], t, **more)
+    west = lambda n, y0, y1, holes, **more: arch_wall(g, "West" + n, (x0, TZ0 + 0.6), (x0, TZ1 - 0.6), y0, y1, [opening(z - TZ0 - 0.6, *rest) for z, *rest in holes], t, ends="", **more)
+    east = lambda n, y0, y1, holes, **more: arch_wall(g, "East" + n, (x1, TZ0 + 0.6), (x1, TZ1 - 0.6), y0, y1, [opening(z - TZ0 - 0.6, *rest) for z, *rest in holes], t, ends="", **more)
+    low = DECK - 0.4
+    north("0", 0, low, [(21.5, 5.0, 3.15, 0, 0.6)])
+    south("0", 0, low, [(19.3, 3.4, 3.4, 0, 0.0), (23.6, 2.8, 3.1, 0, 0.6)])
+    west("0", 0, low, [])
+    east("0", 0, low, [(14.0, 4.0, 3.1, 0, 0.6)])
+    floor_with_hole(g, "First", DECK, (20, 20, 12, 12))
+    high = SECOND - 0.4 - DECK
+    north("1", DECK, SECOND - 0.4, [(19.4, 1.8, 2.8, 1.0), (23.6, 1.8, 2.8, 1.0)], foot=False)
+    south("1", DECK, SECOND - 0.4, [(19.1, 2.1, 2.8, 0)], foot=False)
+    west("1", DECK, SECOND - 0.4, [(13.2, 3.0, 2.8, 0)], foot=False)
+    east("1", DECK, SECOND - 0.4, [(12.4, 3.0, 2.8, 0)], foot=False)
+    floor_with_hole(g, "Second", SECOND, (20.9, 24.7, 15.6, 17.9))
+    north("2", SECOND, TOP - 0.4, [(22.0, 2.4, 2.9, 0), (18.9, 1.5, 3.4, 1.1), (25.0 - 0.1, 1.2, 3.4, 1.1)], foot=False)
+    south("2", SECOND, TOP - 0.4, [(TENTS, 1.7, 2.9, 0), (22.8, 2.4, 3.8, 1.1)], foot=False)
+    west("2", SECOND, TOP - 0.4, [(12.2, 2.2, 3.8, 1.1), (15.7, 2.2, 3.8, 1.1)], foot=False)
+    east("2", SECOND, TOP - 0.4, [(12.2, 2.2, 3.8, 1.1), (15.7, 2.2, 3.8, 1.1)], foot=False)
+    floor_with_hole(g, "Top", TOP, (17.6, 20.0, 10.1, 14.0))
+    ramp(g, "FlightA", (22.4, DECK, 16.8), (2.2, SECOND - DECK, 4.6), -90, arches=False)
+    k.span(g, "FlightWall", 24.7, TX1 - 0.6, DECK, SECOND - 0.4, 15.7, 17.9, draw=lambda q, s: q.box(s, "stone", 0.95, skip="-y+y"))  # No gap to get stuck in
+    ramp(g, "FlightB", (18.75, SECOND, 13.75), (2.3, TOP - SECOND, 6.5), 0, arches=False, runner=(RED, 1.2))
+    k.two(g, "Desk", (24.72, SECOND, 12.2), (1.3, 1.1, 2.0), draw=reading_table)
+    k.two(g, "Cargo", (18.35, 0, 10.95), (1.4, 1.4, 1.6), draw=lambda q, s: cargo(q, s, 4))
+    belfry(g)
+
+    def lights(q):
+        for x, y, z in ((21.5, low, 13), (20, SECOND - 0.4, 12), (22.6, TOP - 0.4, 13)):
+            with q.at(x, y, z):
+                chandelier(q, 0.55, 0.7) if y < 12 else chandelier(q, 0.9, 1.3, 10)
+        for z in (11.0, 17.2):
+            with q.at(TX0, 6.0, z, ry=-90):
+                wall_lantern(q)
+        for x in (18.0, 25.2):
+            with q.at(x, 2.4, TZ0, ry=180):
+                wall_lantern(q)
+        with q.at(TX0, 11.9, 14.0, ry=-90):
+            banner(q, 1.2, 3.6, RED)
+    k.both(lights)
+
+
+def belfry(g):
+    """The open top, with a clock on all four sides over it."""
+    roof, head = TOP + 4.3, 5.6
+    for n, a, b, ends in (("N", (TX0, TZ0 + 0.35), (TX1, TZ0 + 0.35), "ab"), ("S", (TX0, TZ1 - 0.35), (TX1, TZ1 - 0.35), "ab"), ("W", (TX0 + 0.35, TZ0 + 0.7), (TX0 + 0.35, TZ1 - 0.7), ""), ("E", (TX1 - 0.35, TZ0 + 0.7), (TX1 - 0.35, TZ1 - 0.7), "")):
+        long = math.dist(a, b)
+        arch_wall(g, "Belfry" + n, a, b, TOP, roof, [opening(long / 2, 7.0 if ends else 7.0, 3.9, pointed=0.3)], 0.7, foot=False, ends=ends)
+    k.span(g, "Clock", TX0, TX1, roof, roof + head, TZ0, TZ1)
+    c, y = ((TX0 + TX1) / 2, (TZ0 + TZ1) / 2), roof + head
+    k.span(g, "ClockRim", TX0 - 0.3, TX1 + 0.3, y, y + 0.9, TZ0 - 0.3, TZ1 + 0.3)
+    spire_solid(g, "ClockRoof", (c[0], y + 0.9, c[1]), 4.7 / 1.16, 11.5, 8, 22.5)
+    k.span(g, "RailW", TX0, TX0 + 0.35, TOP, TOP + 1, 14.4, 17.6, draw=parapet)
+    k.span(g, "RailE", TX1 - 0.35, TX1, TOP, TOP + 1, 10.6, 17.4, draw=parapet)
+    k.two(g, "BellChest", (24.6, TOP, 16.8), (1.2, 1.1, 1.0), draw=chest_row)
+
+    def look(q):
+        w = TX1 - TX0
+        with q.at(c[0], roof, c[1]):
+            q.box((w, head, w), "stone", 1.0, skip="+y")
+            band(q, w, w, -0.12, 0.3, 0.1)
+            quoins(q, w, w, 0.2, head, out=0.06)
+            around(q, w, w, lambda wide, i: clock(q))
+            for i in range(-3, 4):  # Beams under it
+                q.beam((i * 1.25, -0.03, -w / 2 + 0.7), (i * 1.25, -0.03, w / 2 - 0.7), 0.22, 0.12, "timber", shade(0.8))
+            for x, z, r in ((0, 0, 0.75), (-2.3, 1.4, 0.45), (2.2, -1.5, 0.4)):
+                with q.at(x, -0.12, z):
+                    bell(q, r, r * 1.5)
+            with q.at(0, head, 0):
+                q.box((w + 0.6, 0.9, w + 0.6), "stone_trim", 0.95, 0.04, skip="-y")
+                q.quad((-w / 2 - 0.3, 0, -w / 2 - 0.3), (w / 2 + 0.3, 0, -w / 2 - 0.3), (w / 2 + 0.3, 0, w / 2 + 0.3), (-w / 2 - 0.3, 0, w / 2 + 0.3), "stone_trim", 0.7)
+
+                def frieze(wide, i):
+                    for j in range(11):
+                        with q.at((j - 5) * 0.86, 0.12, 0):
+                            blind_arch(q, 0.42, 0.66, "stone_dark", 0.05, 0.07, False)
+                around(q, w + 0.6, w + 0.6, frieze)
+                with q.at(0, 0.9, 0):
+                    spire(q, 4.7 / 1.16, 11.5, 8, vane=True)
+                    for ry in (0, 90, 180, 270):
+                        with q.at(ry=ry), q.at(0, 2.2, 3.05):
+                            dormer(q, 0.9, 0.9)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                with q.at(c[0] + sx * 4.4, y + 0.9, c[1] + sz * 4.4):
+                    pinnacle(q, 0.6, 4.2)
+    k.both(look)
+    for i, (sx, sz) in enumerate(((1, 1), (1, -1), (-1, -1), (-1, 1))):
+        x, z = c[0] + sx * 4.4, c[1] + sz * 4.4
+        k.hull(g, f"ClockPin{i}", [(x + u, y + 0.9 + h, z + v) for h, w in ((0, 0.3), (1.7, 0.36), (4.15, 0.03)) for u in (-w, w) for v in (-w, w)])
+
+
+def clock(q):
+    """A great dial in a stone ring, on a wall 9 m wide."""
+    with q.at(0, 2.85, 0):
+        q.face([(x, y, FLUSH) for x, y in circle(2.0, n=32)], "window_warm", 0.95)
+        molding(q, circle(2.0, n=32), circle(2.4, n=32), 0.12, "stone_trim", closed=True, vary=0.1)
+        molding(q, circle(1.9, n=32), circle(2.0, n=32), 0.07, "gold", closed=True, base=FLUSH)
+        molding(q, circle(1.3, n=32), circle(1.35, n=32), 0.03, "iron", closed=True, base=FLUSH)
+        for i in range(12):
+            with q.at(basis=turn((0, 0, 1), -30 * i)):
+                thick = 0.07 if i % 3 else 0.12
+                bar(q, -thick, thick, 1.42, 1.84, FLUSH, 0.04, "iron", bevel=0.01, skip="-z")
+        for turned, long, wide in ((-52, 1.05, 0.10), (-186, 1.65, 0.07)):
+            with q.at(basis=turn((0, 0, 1), turned)):
+                q.prism([(-wide, -0.3), (wide, -0.3), (wide * 1.6, long * 0.6), (0, long), (-wide * 1.6, long * 0.6)], 0.05, 0.085, "iron")
+        q.prism(circle(0.16, n=12), FLUSH, 0.11, "gold")
+    for s in (-1, 1):
+        for y in (0.5, 3.2):
+            with q.at(s * 3.35, y, 0):
+                window(q, 0.9, 2.0, "window_dark" if y < 1 else "window_warm", 1, 0.08, border=0.14)
+
+
+# --- The gallery along the outer wall, over a cloister ---
+
+def draw_gallery():
+    g = "Gallery"
+    k.span(g, "Deck", 26, X, DECK - 0.4, DECK, 9.5, 37)
+
+    def look(q):
+        for z in np.arange(9.5, 36.9, 2.75):
+            q.quad((26, DECK, z + 2.75), (X, DECK, z + 2.75), (X, DECK, z), (26, DECK, z), "flagstone", shade(0.92))
+        q.quad((26, DECK - 0.4, 9.5), (X, DECK - 0.4, 9.5), (X, DECK - 0.4, 37), (26, DECK - 0.4, 37), "planks", 0.75)
+        q.quad((26, DECK - 0.4, 37), (26, DECK, 37), (26, DECK, 9.5), (26, DECK - 0.4, 9.5), "stone_trim", 0.95)
+        q.quad((26, DECK - 0.4, 9.5), (26, DECK, 9.5), (X, DECK, 9.5), (X, DECK - 0.4, 9.5), "stone_trim", 0.95)
+        bar(q, 25.92, 26.0, DECK - 0.14, DECK, 18.5, 37, "stone_trim", 0.93, 0.02)
+        for z in np.arange(10.6, 37, 1.4):
+            q.beam((26, DECK - 0.45, z), (X, DECK - 0.45, z), 0.2, 0.1, "timber", shade(0.8))
+        for z in np.arange(12.5, 37, 6):
+            with q.at(28, DECK - 0.4, z):
+                hanging_lantern(q)
+    k.both(look)
+    holes = [opening(2.25 + 4.45 * i, 3.3, 3.1, pointed=0.6) for i in range(4)]
+    arch_wall(g, "Cloister", (26.3, 18.5), (26.3, 36.6), 0, DECK - 0.4, holes, 0.5, foot=False)
+    arch_wall(g, "CloisterEnd", (26, 9.8), (X, 9.8), 0, DECK - 0.4, [opening(2.0, 2.9, 3.1, pointed=0.6)], 0.5, foot=False, ends="a")
+    for i, (z0, z1) in enumerate(((19.4, 22.6), (24.0, 27.2), (32.4, 35.8))):
+        k.span(g, f"Rail{i}", 26, 26.35, DECK, DECK + 1, z0, z1, draw=parapet)
+    k.span(g, "RailEnd", 27.6, X, DECK, DECK + 1, 9.5, 9.85, draw=parapet)
+    k.two(g, "Cover", (29.35, DECK, 24.6), (1.3, 1.2, 2.6), draw=lambda q, s: cargo(q, s, 8))
+    launch("Lane", (X, 0, 49.3), -90, 4.2, 4, 0.05)
+
+
+# --- The covered bridge from the clock tower to the other side's hall ---
+
+def draw_bridge():
+    g = "Bridge"
+    z0, z1, c, half = 9.5, -3.6, 22.0, 1.3
+    floor = lambda z: WALK + (SECOND - WALK) * (z - z1) / (z0 - z1)
+    ridge_y = lambda z: 14.35 + 0.55 * (z + 5.9) / 15.3
+    k.surf("Surf", "Bridge", [(c, ridge_y(z), z) for z in (9.4, 4.4, -0.8, -5.95)], 3.0, 3.0 * RISE, draw=slate_ridge(3.0, 3.0 * RISE, "shingle"))
+    sloped(g, "Floor", (c, SECOND, z0), (c, WALK, z1), 2 * half, 0.35)
+    k.span(g, "Landing", 20.4, X, WALK - 0.4, WALK, -6, z1, draw=lambda q, s: deck(q, s, "x"))
+    ends = [z0 - 0.25 - i * 3.2 for i in range(5)]
+    for i, z in enumerate(ends):
+        for s in (-1, 1):
+            foot = floor(z) - 0.3
+            k.two(g, f"Post{i}{s + 1}", (c + s * (half - 0.1), foot, z), (0.24, ridge_y(z) - 3.0 * RISE - foot, 0.24), draw=lambda q, size: q.box(size, "timber", 0.95, 0.02, (0, 1, 0), skip="+y"))
+        k.beam(g, f"Sill{i}", (c - half - 0.3, floor(z) - 0.47, z), (c + half + 0.3, floor(z) - 0.47, z), 0.26, 0.26)
+    for i, (a, b) in enumerate(zip(ends, ends[1:])):
+        for s in (-1, 1):
+            if (i + (s > 0)) % 2:  # Every other bay is open to jump out of
+                x = c + s * (half - 0.1)
+                k.beam(g, f"Rail{i}{s + 1}", (x, floor(a) + 0.98, a - 0.12), (x, floor(b) + 0.98, b + 0.12), 0.12, 0.14)
+                k.beam(g, f"BraceA{i}{s + 1}", (x, floor(a) + 0.05, a - 0.12), (x, floor(b) + 0.92, b + 0.12), 0.09, 0.12)
+                k.beam(g, f"BraceB{i}{s + 1}", (x + 0.0, floor(a) + 0.92, a - 0.12), (x, floor(b) + 0.05, b + 0.12), 0.09, 0.12)
+    for s in (-1, 1):
+        k.beam(g, f"Girder{s + 1}", (c + s * 0.95, SECOND - 0.62, z0), (c + s * 0.95, WALK - 0.62, z1), 0.3, 0.5)
+    k.two(g, "Pier", (c, 0, 2.2), (1.7, 5.2, 1.7), draw=lambda q, s: stonebox(q, s, cap=0.3, plinth=0.45))
+    k.two(g, "PierPost", (c, 5.2, 2.2), (0.8, floor(2.2) - 0.6 - 5.2, 0.8), draw=lambda q, s: q.box(s, "timber", 0.95, 0.03, (0, 1, 0), skip="-y+y"))
+    for i, (dx, dz) in enumerate(((0, 2.4), (0, -2.4), (0.95, 0), (-0.95, 0))):
+        k.beam(g, f"PierArm{i}", (c + dx * 0.3, 5.0, 2.2 + dz * 0.3), (c + dx, floor(2.2 + dz) - 0.84, 2.2 + dz), 0.28, 0.3)
+    k.beam(g, "LandingArmA", (28.0, 4.6, -5.9), (28.0, 6.15, -4.4), 0.3, 0.32)
+    k.beam(g, "LandingArmB", (24.4, 4.6, -5.9), (24.4, 6.15, -4.4), 0.3, 0.32)
+
+    def look(q):
+        a, b = vec(c, SECOND, z0), vec(c, WALK, z1)
+        n = 44
+        for i in range(n):
+            p, r = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
+            tone = shade(0.72)
+            q.quad(p - vec(half, 0, 0), p + vec(half, 0, 0), r + vec(half, 0, 0.0) + (p - r) * 0.04, r - vec(half, 0, 0) + (p - r) * 0.04, "planks", tone, grain=(1, 0, 0))
+        q.quad(a - vec(half, 0.35, 0), b - vec(half, 0.35, 0), b + vec(half, -0.35, 0), a + vec(half, -0.35, 0), "planks", 0.6)
+        q.quad(a - vec(half, 0.012, 0), a + vec(half, -0.012, 0), b + vec(half, -0.012, 0), b - vec(half, 0.012, 0), "void")
+        for s in (-1, 1):
+            q.quad(a + vec(s * half, -0.35, 0), b + vec(s * half, -0.35, 0), b + vec(s * half, 0, 0), a + vec(s * half, 0, 0), "timber", 0.9, flip=s < 0, grain=(0, 0, 1))
+        for z in (6.4, 0.0):
+            with q.at(c, ridge_y(z) - 3 * RISE, z):
+                hanging_lantern(q)
+    k.both(look)
+
+
+# --- The grass, the gardens and the corners ---
+
+def scoreboard(q, size):
+    """Where the goals are hung up, on both sides. Good to hide behind, and to run along."""
+    w, h, d = size
+    q.box((w, h, d), "planks", 0.8, skip="-y+y", grain=(1, 0, 0))
+    with q.at(0, h - 0.02, 0):
+        q.box((w + 0.16, 0.1, d + 0.16), "timber", 0.9, 0.02, (1, 0, 0))
 
     def side(wide, i):
         if wide < 1:
+            bar(q, -wide / 2, wide / 2, 0, h, 0, 0.05, "timber", 0.9, 0.01, "-z", (0, 1, 0))
             return
-        n = round(wide / 1.7)
-        for j in range(n):
-            with q.at(-wide / 2 + wide * (j + 0.5) / n, 0.85, 0):
-                window(q, 0.95, 2.05, "window_warm", 2, border=0.13)
+        for x in (-wide / 2 + 0.16, 0, wide / 2 - 0.16):
+            bar(q, x - 0.16, x + 0.16, 0, h, 0, 0.09, "timber", shade(0.85), 0.02, "-z", (0, 1, 0))
+        for y in (0, 1.35, h - 0.35):
+            bar(q, -wide / 2, wide / 2, y, y + 0.24, 0, 0.075, "timber", shade(0.85), 0.02, "-z", (1, 0, 0))
+        for s, cloth in ((-1, "cloth_red"), (1, "cloth_blue")):
+            with q.at(s * wide * 0.25, h - 0.42, 0.02):
+                banner(q, 2.1, 1.35, cloth, rod=False, tails=1)
+            for j in range(3):
+                x = s * wide * 0.25 + (j - 1) * 0.86
+                bar(q, x - 0.36, x + 0.36, 1.68, 2.72, 0, 0.03, "void", skip="-z")
+                bar(q, x - 0.31, x + 0.31, 1.73, 2.67, 0.03, 0.05, "cloth_cream", 0.95, skip="-z")
+                segments((q, x, 2.2), ((0, 7, 3), (0, 1, 2))[s > 0][j])
+        for j in range(8):
+            x = -wide / 2 + wide * (j + 0.5) / 8
+            q.beam((x - 0.35, 0.24, 0.02), (x + 0.35, 1.35, 0.02), 0.04, 0.12, "timber", shade(0.8), skip="+y-y")
     around(q, w, d, side)
 
 
-def window_wall(q, size):
-    """A free piece of wall with one big window, a rest of the old hall."""
-    w, h, d = size
-    stonebox(q, size, cap=0.2, plinth=0.25)
-
-    def side(wide, i):
-        if wide > 1:
-            with q.at(0, 0.55, 0):
-                window(q, 1.15, 2.1, "window_warm", 2, border=0.13)
-    around(q, w, d, side)
-
-
-def reading_table(q, size):
-    """A desk with drawers, open books and a candle."""
-    w, h, d = size
-    q.box((w - 0.08, h - 0.07, d - 0.08), "planks", 0.8, skip="-y", grain=(0, 1, 0))
-    with q.at(0, h - 0.08, 0):
-        q.box((w, 0.08, d), "timber", 1.0, 0.02, (1, 0, 0))
-    band(q, w - 0.08, d - 0.08, 0, 0.12, 0.035, "timber", bevel=0.01, skip="-y")
-
-    def side(wide, i):
-        n = max(2, round(wide / 0.7))
-        for j in range(n):
-            a, b = -wide / 2 + wide * j / n + 0.05, -wide / 2 + wide * (j + 1) / n - 0.05
-            for y0, y1 in ((0.18, 0.62), (0.68, h - 0.13)):
-                bar(q, a, b, y0, y1, 0, 0.03, "timber", shade(0.85), 0.012, "-z", (1, 0, 0))
-                with q.at((a + b) / 2, (y0 + y1) / 2, 0.035):
-                    q.sphere(0.025, "gold", sides=6, rings=4)
-    around(q, w - 0.08, d - 0.08, side)
-    with q.at(0, h, 0):
-        for x, z, ry in ((-0.6, 0.45, 12), (0.55, 0.3, -20), (0.1, -0.55, 170)):
-            with q.at(x, 0.003, z, ry=ry):
-                bar(q, -0.24, 0.24, 0, 0.015, -0.17, 0.17, "timber", 0.8, skip="-y")
-                for s in (-1, 1):
-                    q.face([(0, 0.02, 0.155), (s * 0.12, 0.05, 0.155), (s * 0.12, 0.05, -0.155), (0, 0.02, -0.155)], "cloth_cream", flip=s < 0)
-                    q.face([(s * 0.12, 0.05, 0.155), (s * 0.225, 0.02, 0.155), (s * 0.225, 0.02, -0.155), (s * 0.12, 0.05, -0.155)], "cloth_cream", 0.95, flip=s < 0)
-                    q.face([(0, 0.015, 0.155), (s * 0.225, 0.015, 0.155), (s * 0.12, 0.05, 0.155)], "cloth_cream", 0.8, flip=s < 0)
-        with q.at(-0.1, 0, 0.1):
-            q.lathe([(0.1, 0), (0.1, 0.012), (0.03, 0.03)], "gold", 1.0, 10)
-            with q.at(0, 0.025, 0):
-                candle(q, 0.2, 0.028)
-        for x, z in ((0.9, -0.6), (-0.95, -0.5)):
-            y = 0.0
-            for _ in range(4):
-                t = shade(0.04, 0.07)
-                with q.at(x, y, z, ry=float(R.uniform(-25, 25))):
-                    q.box((0.26, t, 0.34), BOOKS[int(R.integers(8))], shade(0.6), 0.006, skip="-y")
-                y += t
+def segments(where, digit):
+    """A painted number."""
+    q, x, y = where
+    on_ = {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 7: "abc"}[digit]
+    w, h = 0.16, 0.28
+    places = {"a": (-w, w, h, h), "g": (-w, w, 0, 0), "d": (-w, w, -h, -h), "b": (w, w, 0, h), "c": (w, w, -h, 0), "e": (-w, -w, -h, 0), "f": (-w, -w, 0, h)}
+    for one in on_:
+        x0, x1, y0, y1 = places[one]
+        bar(q, x + x0 - 0.04, x + x1 + 0.04, y + y0 - 0.04, y + y1 + 0.04, 0.05, 0.056, "void", skip="-z")
 
 
-def bench(q, size):
-    """Boards on two solid cheeks, closed in front, so that it is as solid as it looks."""
-    w, h, d = size
-    q.box((w - 0.1, h - 0.06, d - 0.08), "planks", 0.7, skip="-y")
-    with q.at(0, h - 0.07, 0):
-        q.box((w, 0.07, d), "timber", 1.0, 0.015, (1, 0, 0))
-    for s in (-1, 1):
-        with q.at(s * (w / 2 - 0.16), 0, 0):
-            q.box((0.1, h - 0.07, d), "timber", 0.9, 0.015, skip="-y+y")
-
-
-def globe(g):
-    p = (-24.6, 0, 29.3)
-    k.drum(g, "Globe", p, 0.36, 1.2, 8)
-
-    def look(q):
-        q.lathe([(0.34, 0), (0.34, 0.06), (0.08, 0.14), (0.06, 0.4), (0.12, 0.46)], "timber", 0.95, 8)
-        with q.at(0, 0.84, 0, basis=turn((0, 0, 1), 23)):
-            q.sphere(0.32, "copper", 1.0, 14, 9)
-            ring = [(math.cos(t) * 0.36, math.sin(t) * 0.36, 0) for t in np.linspace(0, 2 * math.pi, 25)]
-            q.tube(ring, 0.014, "gold", sides=5, caps=False)
-            ring = [(math.cos(t) * 0.36, 0, math.sin(t) * 0.36) for t in np.linspace(0, 2 * math.pi, 25)]
-            q.tube(ring, 0.012, "gold", sides=5, caps=False)
-    put(p, 0, look)
-
-
-def hearth(g):
-    """A fireplace on the wall of the rampart, in the hall upstairs."""
-    z, x = 12.4, -26.0
-    for s, n in ((-1, "A"), (1, "B")):
-        k.span(g, "Hearth" + n, x, x + 0.42, DECK, DECK + 1.5, z + s * 1.0 - 0.25, z + s * 1.0 + 0.25)
-    k.span(g, "HearthTop", x, x + 0.42, DECK + 1.5, DECK + 2.1, z - 1.35, z + 1.35)
-    k.hull(g, "HearthHood", [(x, DECK + 2.1, z - 0.9), (x, DECK + 2.1, z + 0.9), (x + 0.36, DECK + 2.1, z - 0.9), (x + 0.36, DECK + 2.1, z + 0.9), (x, DECK + 4.0, z - 0.6), (x, DECK + 4.0, z + 0.6)])
-
-    def look(q):
-        for s in (-1, 1):
-            bar(q, s - 0.25, s + 0.25, 0, 1.5, 0, 0.42, "stone_trim", shade(0.92), 0.03, "-z-y+y")
-            with q.at(s, 0, 0.42):
-                blind_arch(q, 0.24, 1.2, "stone_dark", 0.03, 0.05, False)
-        bar(q, -1.35, 1.35, 1.5, 2.1, 0, 0.42, "stone_trim", 0.95, 0.03, "-z")
-        with q.at(0, 1.8, 0.42):
-            emblem(q, 0.24)
-        a, b, c, d = (-0.9, 2.1, 0.36), (0.9, 2.1, 0.36), (0.6, 4.0, 0), (-0.6, 4.0, 0)
-        q.face([a, b, c, d], "stone")
-        q.face([b, (0.9, 2.1, 0), c], "stone", 0.9)
-        q.face([(-0.9, 2.1, 0), a, d], "stone", 0.9)
-        sheet(q, [(-0.75, 0), (0.75, 0), (0.75, 1.5), (-0.75, 1.5)], "void", z=FLUSH)
-        for i, x in enumerate((-0.3, 0.0, 0.28)):
-            with q.at(x, 0, 0.16):
-                q.tube([(-0.28, 0.06 + 0.08 * (i == 1), -0.05 + 0.05 * i), (0.28, 0.07 + 0.08 * (i == 1), 0.08 - 0.05 * i)], 0.055, "timber", 0.6, 7)
-        for x, t in ((-0.32, 0.34), (-0.12, 0.55), (0.1, 0.46), (0.3, 0.3), (0.0, 0.3)):
-            with q.at(x, 0.1, 0.16):
-                flame(q, t)
-        for s in (-1, 1):
-            with q.at(s * 1.12, 2.1, 0.24):
-                candle(q, 0.24)
-    put((x, DECK, z), 90, look)
-
-
-# --- The way along the wall up to the belfry ---
-
-def draw_rampart():
-    g = "Works"
-    k.two(g, "Rampart", (-28, 0, 21), (4, EYRIE, 30), 0, True, draw=lambda q, s: steps(q, s, rise=0.128, arches=False))
-    # Its long side, over the library and seen from the hall
-    high = lambda z: EYRIE * (36 - z) / 30
-
-    def look(q):
-        with q.at(-26, 0, 0, ry=90):  # Here X runs to -Z
-            for i, z in enumerate((7.6, 16.0, 18.9)):
-                room = high(z + 0.8) - DECK - 1.0
-                if room > 1.4:
-                    with q.at(-z, DECK + 0.55, 0):
-                        window(q, 1.2, min(3.6, room), "window_warm" if i != 1 else "window_dark")
-            for z in (10.2, 14.6):
-                with q.at(-z, high(z) - 0.75, 0):
-                    banner(q, 1.1, 3.4, RED)
-            for z in (17.4, 21.2):
-                with q.at(-z, DECK + 1.45, 0):
-                    wall_lantern(q, 0.36)
-            for z in (24.2, 27.0, 29.6):
-                with q.at(-z, 0.3, 0):
-                    blind_arch(q, 1.3, min(2.7, high(z + 0.8) - 1.0))
-            with q.at(-33.0, 0, 0):
-                ivy(q, 3.0, 1.0, 120, seed=5)
-        with q.at(-28, 0, 6, ry=180):  # The end that looks over the stairs
-            band_y = (4.2, 8.4)
-            for y in band_y:
-                bar(q, -2, 2, y, y + 0.22, 0, 0.1, "stone_trim", 0.93, 0.03, "-z")
-            for y, tall in ((4.9, 2.9), (9.1, 2.5)):
-                with q.at(0, y, 0):
-                    window(q, 1.4, tall, "window_warm")
-            with q.at(0, 0, 0):
-                door(q, 1.7, 3.3)
-            with q.at(1.35, 3.0, 0):
-                wall_lantern(q, 0.34)
-            ivy(q, 3.6, 7, 260, seed=77)
-    k.both(look)
-
-
-def draw_belfry():
-    g = "Works"
-    k.span(g, "Eyrie", -30, -22, EYRIE - 0.6, EYRIE, -4, 6, draw=lambda q, s: deck(q, s, "x"))
-    for n, x in (("A", -22.7), ("B", -29.4)):
-        k.two(g, "EyrieLeg" + n, (x, 0, -3.3), (1, EYRIE - 0.6, 1), draw=tall_leg)
-    for i, (a, b) in enumerate((((-23.2, 10.3, -3.3), (-24.9, 11.95, -3.3)), ((-28.9, 10.3, -3.3), (-27.2, 11.95, -3.3)), ((-22.7, 10.3, -2.8), (-22.7, 11.95, -1.1)),
-                                ((-29.4, 10.3, -2.8), (-29.4, 11.95, -1.1)), ((-26.0, 9.2, 5.6), (-23.2, 11.95, 5.6)))):
-        k.beam(g, f"EyrieArm{i}", a, b, 0.28, 0.3)
-    top, eaves = EYRIE + 4.6, 0.45
-    posts = ((-22.35, -3.65), (-29.65, -3.65), (-22.35, 5.65), (-29.65, 5.65))
-    for i, (x, z) in enumerate(posts):
-        k.two(g, f"BellPost{i}", (x, EYRIE, z), (0.42, 4.6, 0.42), draw=lambda q, s: bell_post(q, s))
-    for i, (a, b) in enumerate((((-22.35, -3.65), (-29.65, -3.65)), ((-22.35, 5.65), (-29.65, 5.65)), ((-22.35, -3.65), (-22.35, 5.65)), ((-29.65, -3.65), (-29.65, 5.65)))):
-        k.beam(g, f"BellBeam{i}", (a[0], top - 0.2, a[1]), (b[0], top - 0.2, b[1]), 0.36, 0.4)
-        way = unit(vec(b[0] - a[0], 0, b[1] - a[1]))
-        for j, (p, s) in enumerate(((a, 1), (b, -1))):
-            k.beam(g, f"BellArm{i}{j}", vec(p[0], top - 1.7, p[1]) + way * s * 0.2, vec(p[0], top - 0.4, p[1]) + way * s * 1.5, 0.2, 0.2)
-    k.beam(g, "BellYoke", (-22.35, top - 0.22, 1), (-29.65, top - 0.22, 1), 0.4, 0.42)
-    x0, x1, z0, z1 = -30, -22 + eaves, -4 - eaves, 6 + eaves
-    c = (-26, 1)
-    low = [(x0, top, z0), (x1, top, z0), (x1, top, z1), (x0, top, z1)]
-    k.hull(g, "BellRoof", low + [(c[0] - 0.7, top + 6.2, c[1] - 1.3), (c[0] + 0.7, top + 6.2, c[1] - 1.3), (c[0] + 0.7, top + 6.2, c[1] + 1.3), (c[0] - 0.7, top + 6.2, c[1] + 1.3)])
-    k.two(g, "BellCap", (c[0], top + 6.2, c[1]), (1.4, 1.5, 2.6))
-    k.hull(g, "BellCapRoof", [(c[0] + x, top + 7.7, c[1] + z) for x in (-0.85, 0.85) for z in (-1.45, 1.45)] + [(c[0], top + 11.4, c[1])])
-
-    def look(q):
-        up = [(c[0] - 0.7, top + 6.2, c[1] - 1.3), (c[0] + 0.7, top + 6.2, c[1] - 1.3), (c[0] + 0.7, top + 6.2, c[1] + 1.3), (c[0] - 0.7, top + 6.2, c[1] + 1.3)]
-        for i in range(4):
-            j = (i + 1) % 4
-            tiled(q, up[j], up[i], low[i], low[j], "slate")
-            q.tube([low[i], up[i]], 0.07, "copper", 0.9, 5)
-        q.face([low[0], low[1], low[2], low[3]], "planks", 0.75)
-        with q.at(c[0], top + 6.2, c[1]):
-            q.box((1.4, 1.5, 2.6), "plaster", 0.95, skip="-y+y")
-            around(q, 1.4, 2.6, lambda w, i: fachwerk(q, w, 1.5, None, 2 if w < 2 else 3, 1.0, beam=0.12))
-            with q.at(0, 1.5, 0):
-                p = [(-0.85, 0, -1.45), (0.85, 0, -1.45), (0.85, 0, 1.45), (-0.85, 0, 1.45)]
-                for i in range(4):
-                    a, b = p[(i + 1) % 4], p[i]
-                    tiled(q, (0, 3.7, 0), (0, 3.7, 0), b, a, "slate", piece=9)
-                    q.tube([b, (0, 3.7, 0)], 0.045, "copper", 0.9, 4)
-                q.face(p, "timber", 0.7)
-                with q.at(0, 3.55, 0):
-                    finial(q, 0.17, True)
-        with q.at(c[0], top - 0.42, c[1]):  # Out of reach of heads
-            bar(q, -0.7, 0.7, -0.12, 0.02, -0.12, 0.12, "iron", bevel=0.02)
-            with q.at(0, -0.1, 0):
-                bell(q, 0.62, 1.05)
-        for x in (-28.2, -23.8):
-            with q.at(x, top - 0.42, 1):
-                bar(q, -0.4, 0.4, -0.08, 0.02, -0.08, 0.08, "iron", bevel=0.02)
-                with q.at(0, -0.06, 0):
-                    bell(q, 0.34, 0.6)
-        with q.at(-22, EYRIE - 0.65, 1, ry=90):
-            drape(q, 8.6, 0.8, RED, 5)
-    k.both(look)
-
-
-def tall_leg(q, size):
-    w, h, d = size
-    stonebox(q, size, cap=0.25, plinth=0.5)
-    for y in (3.4, 6.8):
-        band(q, w, d, y, 0.18, 0.06)
-    around(q, w, d, lambda wide, i: [blind_at(q, y) for y in (0.8, 3.9, 7.3)])
-
-
-def blind_at(q, y):
-    with q.at(0, y, 0):
-        blind_arch(q, 0.36, 2.2, "stone_dark", 0.05, 0.08, False)
-
-
-def bell_post(q, size):
-    w, h, d = size
-    q.box(size, "timber", 0.95, 0.03, (0, 1, 0), skip="-y+y")
-    band(q, w, d, 0, 0.3, 0.06, "stone_trim", skip="-y")
-    band(q, w, d, h * 0.58, 0.08, 0.02, "iron", bevel=0.01)
-
-
-# --- The runs through the air ---
-
-def slab(n, a, b, y, h):
-    """A long timber-framed wall to run along, from a to b seen from above."""
-    dx, dz = b[0] - a[0], b[1] - a[1]
-    long, ry = math.hypot(dx, dz), math.degrees(math.atan2(dx, dz))
-    x, z = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-    k.two("HighRun", n, (x, y, z), (0.5, h, long), ry, draw=run_wall)
-    spin = yaw(ry)
-    c = vec(x, y + h, z)
-    k.hull("HighRun", n + "Roof", [c + spin @ vec(sx * 0.32 * (yy < 0.1), yy, sz * (long / 2 + 0.1)) for sz in (-1, 1) for sx, yy in ((-1, 0), (1, 0), (0, 0.55))])
-
-
-def run_wall(q, size):
-    w, h, d = size
-    around(q, w, d, lambda wide, i: fachwerk(q, wide, h, None, 8 if wide > 1 else 1, 0.75))
-    q.box((w, 0.02, d), "timber", 0.8, skip="+y+x-x+z-z")
-    with q.at(0, h, 0):
-        for s in (-1, 1):
-            a, b, c, e = (0, 0.55, s * (d / 2 + 0.1)), (0, 0.55, -s * (d / 2 + 0.1)), (s * 0.33, 0, -s * (d / 2 + 0.1)), (s * 0.33, 0, s * (d / 2 + 0.1))
-            tiled(q, a, b, c, e, "clay", row=0.2)
-            q.face([(-0.32, 0, s * (d / 2 + 0.1)), (0.32, 0, s * (d / 2 + 0.1)), (0, 0.55, s * (d / 2 + 0.1))], "timber", 0.9, flip=s < 0)
-        q.quad((-0.32, 0, d / 2 + 0.1), (-0.32, 0, -d / 2 - 0.1), (0.32, 0, -d / 2 - 0.1), (0.32, 0, d / 2 + 0.1), "timber", 0.8)
-        ridge(q, (0, 0.55, -d / 2 - 0.1), (0, 0.55, d / 2 + 0.1), "clay", 0.06)
-    for ry in (90, -90):
-        with q.at(ry=ry):
-            for x in (-6.8, 0.0, 6.8):
-                with q.at(x, h * 0.56, w / 2 + 0.05):
-                    banner(q, 1.0, 2.6, RED, out=0.012)
-
-
-def oak_post(g, n, p, w, h, arms=()):
-    """A post under something, with braces towards arms, given as (x, z) steps."""
-    k.two(g, n, p, (w, h, w), draw=lambda q, s: (q.box(s, "timber", 0.95, 0.025, (0, 1, 0), skip="-y+y"), band(q, w, w, 0, 0.22, 0.05, "stone_trim", bevel=0.02, skip="-y")))
-    for i, (dx, dz) in enumerate(arms):
-        reach = math.hypot(dx, dz)
-        ux, uz = dx / reach, dz / reach
-        k.beam(g, f"{n}Arm{i}", (p[0] + ux * w * 0.4, p[1] + h - reach * 1.05, p[2] + uz * w * 0.4), (p[0] + dx, p[1] + h - 0.03, p[2] + dz), w * 0.42, w * 0.45)
-
-
-def draw_high_run():
-    g = "HighRun"
-    a, b = (-13.9, 16.8), (-5.9, 33)
-    slab("Wall", a, b, 6.8, 5.8)
-    way = unit(vec(b[0] - a[0], 0, b[1] - a[1]))
-    along = (way[0], way[2])
-    arm = lambda s: (along[0] * s, along[1] * s)
-    oak_post(g, "WallLegA", (-13.6, DECK, 17.4), 0.5, 2.9, (arm(1.3),))
-    oak_post(g, "WallLegB", (-6.4, DECK, 32), 0.5, 2.9, (arm(-1.3),))
-    oak_post(g, "WallLegC", (-9.9, DECK + 1.1, 24.9), 0.44, 1.8, (arm(1.0), arm(-1.0)))
-    P = -12.4
-    k.two(g, "Perch", (P, 0, 0), (4, DECK, 4), draw=perch)
-    ramp(g, "PerchUp", (P, 0, -6), (4, DECK, 8), 180)
-    k.span(g, "Road", P - 2, P + 2, DECK - 0.4, DECK, 2, 9, draw=lambda q, s: deck(q, s, "x"))
-    k.span(g, "RoadEnd", -14, P + 2, DECK - 0.4, DECK, 9, 15, draw=lambda q, s: deck(q, s, "x"))
-    k.span(g, "RoadBend", P + 2, -6, DECK - 0.4, DECK, 9, 20, draw=lambda q, s: deck(q, s, "z"))
-    leg(g, "RoadBendLeg", -6.7, 9.7, 0.8)
-    leg(g, "RoadBendLegB", -6.7, 17.6, 0.8)
-    k.two(g, "RoadRail", (P + 1.8, DECK, 3), (0.4, 1, 6), draw=parapet)
-    leg(g, "RoadLeg", P - 0.6, 14.4, 0.8)
-    leg(g, "RoadLegB", P - 1.0, 6.6, 0.8)
-    launch("Run", (P, DECK, 14.8), 180, 3.6, 2.4)
-
-
-def perch(q, size):
-    """A squat gatehouse at the foot of the road."""
-    w, h, d = size
-    stonebox(q, size, cap=0.25, plinth=0.4)
-    with q.at(0, h, 0):
-        q.quad((-w / 2, 0.003, d / 2), (w / 2, 0.003, d / 2), (w / 2, 0.003, -d / 2), (-w / 2, 0.003, -d / 2), "flagstone")
-
-    def side(wide, i):
-        if i == 1 or i == 3:
-            with q.at(0, 0, 0):
-                door(q, 1.4, 2.7)
-            for x in (-1.25, 1.25):
-                with q.at(x, 1.0, 0):
-                    window(q, 0.55, 1.8, "window_warm", 1, 0.08, border=0.12)
-            with q.at(1.0 if i == 1 else -1.0, 3.35, 0):
-                wall_lantern(q)
-    around(q, w, d, side)
-
-
-RIDGE = [(25, 13.8, 4.2), (24.4, 12.2, 9), (21.8, 9.8, 15), (16.8, 9, 20.5), (11.2, 10.2, 25.8), (7, 12.6, 31.6)]
-RIDGE_W, RIDGE_H = 3.2, 4.6
-
-
-def soffit(x, z):
-    """How high the underside of the ridge is over this spot."""
-    line = smooth(RIDGE, 5)
-    best = None
-    for (ax, ay, az), (bx, by, bz) in zip(line, line[1:]):
-        dx, dz = bx - ax, bz - az
-        t = min(1.0, max(0.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-        far = math.hypot(ax + dx * t - x, az + dz * t - z)
-        if best is None or far < best[0]:
-            best = far, ay + (by - ay) * t - RIDGE_H
-    return best[1]
-
-
-def ridge_look(q, cuts):
-    """The long slate roof. Its slates lie on the very faces that you surf on."""
-    run, size, row = 0.0, TILE["slate"], 0.24
-    slope = math.hypot(RIDGE_W, RIDGE_H)
-    rows = round(slope / row)
-    for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
-        far = run + float(np.linalg.norm(b[0] - a[0]))
-        for s in (1, 2):
-            foot = (b[s] - a[s])
-            n = unit(np.cross(b[0] - a[0], a[s] - a[0])) * (1 if s == 1 else -1)
-            n = -n if n[1] < 0 else n
-            at = lambda end, t: end[0] + (end[s] - end[0]) * t
-            for r in range(rows):
-                t0, t1 = r / rows, (r + 1) / rows
-                v0, v1 = r * row / size, (r + 0.995) * row / size
-                up = n * 0.016
-                pts = [at(a, t1) + up, at(b, t1) + up, at(b, t0), at(a, t0)]
-                uv = [(run / size, v1), (far / size, v1), (far / size, v0), (run / size, v0)]
-                tone = shade(0.84)
-                turned = np.cross(pts[1] - pts[0], pts[2] - pts[0]) @ n < 0
-                q.face(pts, "slate", tone, uvs=uv, flip=turned)
-                q.face([at(a, t1), at(b, t1), at(b, t1) + up, at(a, t1) + up], "slate", tone * 0.6, uvs=[(run / size, v1), (far / size, v1), (far / size, v1 - 0.01), (run / size, v1 - 0.01)], flip=turned)
-            q.beam(a[s] + vec(0, -0.07, 0), b[s] + vec(0, -0.07, 0), 0.1, 0.16, "timber", shade(0.9))  # Gutter board
-        q.quad(a[1], a[2], b[2], b[1], "planks", 0.75, grain=b[0] - a[0], flip=np.cross(a[2] - a[1], b[2] - a[1])[1] > 0)
-        q.beam((a[1] * 0.97 + a[2] * 0.03) - UP * 0.05, (a[2] * 0.97 + a[1] * 0.03) - UP * 0.05, 0.16, 0.1, "timber", shade(0.85))
-        run = far
-    for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
-        ridge(q, a[0] + UP * 0.01, b[0] + UP * 0.01, "clay", 0.075, 0.45)
-    for end, inner in ((cuts[0], cuts[1]), (cuts[-1], cuts[-2])):  # The gables
-        out = unit(end[0] - inner[0]) * vec(1, 0, 1)
-        out = unit(out)
-        wide = float(np.linalg.norm(end[1] - end[2]))
-        ry = math.degrees(math.atan2(out[0], out[2]))
-        with q.at(end[0][0], end[0][1] - RIDGE_H, end[0][2], ry=ry):
-            sheet(q, [(-wide / 2, 0), (wide / 2, 0), (0, RIDGE_H)], "plaster", 0.95)
-            for s in (-1, 1):
-                q.beam((s * wide / 2, 0.02, 0.03), (0, RIDGE_H - 0.03, 0.03), 0.09, 0.24, "timber", 0.95, 0.02, up=(s, 0, 0))
-                q.beam((s * 0.2, 0.2, 0.025), (s * 1.35, 1.75, 0.025), 0.05, 0.15, "timber", 0.85)
-            bar(q, -wide / 2, wide / 2, 0, 0.2, 0, 0.06, "timber", 0.9, 0.015, "-z")
-            bar(q, -1.75, 1.75, 1.75, 1.93, 0, 0.055, "timber", 0.9, 0.015, "-z")
-            bar(q, -0.09, 0.09, 0.2, RIDGE_H - 0.4, 0, 0.05, "timber", 0.9, 0.015, "-z")
-            for s in (-1, 1):
-                with q.at(s * 0.62, 2.0, 0):
-                    casement(q, 0.5, 0.8, "window_warm")
-
-
-def draw_ridge():
-    k.surf("Surf", "Ridge", smooth(RIDGE, 5), RIDGE_W, RIDGE_H, draw=ridge_look)
-    house("Surf")
-    x, z = 16.4, 20.9
-    top = soffit(x, z)
-    k.two("Surf", "RidgePier", (x, 0, z), (1, 2.6, 1), draw=lambda q, s: stonebox(q, s, cap=0.22, plinth=0.35))
-    k.two("Surf", "RidgePost", (x, 2.6, z), (0.6, top - 2.55, 0.6), draw=lambda q, s: q.box(s, "timber", 0.95, 0.03, (0, 1, 0), skip="-y+y"))
-    way = unit(vec(5.6, 0, -5.3))
-    for i, d in enumerate((way * 1.5, -way * 1.5, np.cross(way, UP) * 1.3, -np.cross(way, UP) * 1.3)):
-        end = vec(x, 0, z) + d
-        k.beam("Surf", f"RidgeArm{i}", vec(x, 2.9, z) + unit(d) * 0.25, vec(end[0], soffit(end[0], end[2]) - 0.04, end[2]), 0.22, 0.24)
-    for i, z in enumerate((28.65, 30.7)):
-        top = soffit(10.8, z)
-        k.two("Surf", f"RailPost{i}", (10.8, DECK + 1, z), (0.34, top - DECK - 0.97, 0.34), draw=lambda q, s: (q.box(s, "timber", 0.95, 0.025, (0, 1, 0), skip="-y+y"), band(q, 0.34, 0.34, 0, 0.16, 0.05, "stone_trim", bevel=0.02, skip="-y")))
-        end = vec(9.3, 0, z + 0.3)
-        k.beam("Surf", f"RailArm{i}", (10.7, top - 1.5, z), (end[0], soffit(end[0], end[2]) - 0.04, end[2]), 0.17, 0.18)
-
-
-HOUSE, HOUSE_RY = (24.3, 9.4), 16.0
-
-
-def house(g):
-    """A crooked timber house that has the big roof for a hat."""
-    w, d, low = 3.3, 4.2, 3.0
-    spin = yaw(-HOUSE_RY)
-    c = vec(HOUSE[0], 0, HOUSE[1])
-    at = lambda x, y, z: c + spin @ vec(x, y, z)
-    k.two(g, "House", tuple(c), (w, low, d), -HOUSE_RY, draw=house_stone)
-    W, D = w + 0.5, d + 0.5
-    tops = {(sx, sz): soffit(*(at(sx * W / 2, 0, sz * D / 2)[[0, 2]])) for sx in (-1, 1) for sz in (-1, 1)}
-    k.hull(g, "HouseUp", [at(sx * W / 2, low, sz * D / 2) for sx, sz in tops] + [at(sx * W / 2, h, sz * D / 2) for (sx, sz), h in tops.items()])
-
-    def look(q):
-        with q.at(0, low, 0):
-            q.box((W, 0.02, D), "planks", 0.7, skip="+y+x-x+z-z")
-            for ry, wide, deep, left, right in ((0, W, D, (-1, 1), (1, 1)), (90, D, W, (1, 1), (1, -1)), (180, W, D, (1, -1), (-1, -1)), (270, D, W, (-1, -1), (-1, 1))):
-                with q.at(ry=ry):
-                    with q.at(0, 0, deep / 2):
-                        fachwerk(q, wide, tops[left] - low - 0.02, tops[right] - low - 0.02, 3, 0.9)
-                        for i in range(7):  # The ends of the floor beams
-                            x = -wide / 2 + 0.2 + (wide - 0.4) * i / 6
-                            bar(q, x - 0.08, x + 0.08, -0.16, 0, -0.25, 0.05, "timber", shade(0.85), 0.015, "-z")
-            for sx in (-1, 1):
-                for sz in (-1, 1):
-                    bar(q, *sorted((sx * (W / 2 - 0.12), sx * (W / 2 + 0.057))), 0, tops[sx, sz] - low, *sorted((sz * (D / 2 - 0.12), sz * (D / 2 + 0.057))), "timber", 0.95, 0.015, "-y+y", (0, 1, 0))
-        with q.at(-w / 2 - 0.25, low + 0.3, 1.2, ry=-90):  # The sign of the inn
-            q.tube([(0, 0, 0), (0, 0, 1.0)], 0.022, "iron", sides=6)
-            q.tube(smooth([(0, -0.5, 0), (0, -0.35, 0.4), (0, 0, 0.75)], 3), 0.014, "iron", sides=5)
-            for z in (0.35, 0.85):
-                chain(q, (0, 0, z), (0, -0.2, z), thick=0.025)
-            with q.at(0, -0.62, 0.6, ry=90):
-                bar(q, -0.34, 0.34, -0.12, 0.42, -0.025, 0.025, "timber", 1.0, 0.012)
-                for ry in (0, 180):
-                    with q.at(0, 0.18, 0, ry=ry):
-                        with q.at(0, 0, 0.026):
-                            emblem(q, 0.2)
-    put(tuple(c), -HOUSE_RY, look)
-
-
-def house_stone(q, size):
-    w, h, d = size
-    q.box((w, h, d), "stone", 1.0, skip="+y-y")
-    band(q, w, d, 0, 0.35, 0.07, "stone_dark", 0.95, 0.04, "-y")
-    quoins(q, w, d, 0.35, h - 0.2)
-
-    def side(wide, i):
-        if i in (1, 3):
-            with q.at(-0.7, 0, 0):
-                door(q, 1.1, 2.3)
-            with q.at(0.95, 1.0, 0):
-                window(q, 0.9, 1.5, "window_warm", 2, 0.08, border=0.13)
-            with q.at(0.18, 2.35, 0):
-                wall_lantern(q, 0.34)
-        else:
-            for x in (-0.75, 0.75):
-                with q.at(x, 0.95, 0):
-                    window(q, 0.85, 1.6, "window_warm" if x < 0 else "window_dark", 2, 0.08, border=0.13)
-    around(q, w, d, side)
-
-
-# --- The fast lane, the corners and the middle ---
-
-def dais(q, size, seed=0):
-    """A round of stone to hop on, in a square one."""
-    w, h, d = size
-    stonebox(q, size, "stone_dark" if seed % 2 else "stone", cap=0.2, plinth=0.12, quoin=False)
-    with q.at(0, h + 0.003, 0, basis=turn((1, 0, 0), -90)):
-        q.face([(x, y, 0) for x, y in circle(1.45, n=20)], "flagstone", 0.95)
-        molding(q, circle(1.3, n=20), circle(1.45, n=20), 0.014, "stone_trim", closed=True)
-        q.face([(x, y, 0.003) for x, y in circle(0.75, n=16)], "stone_dark", 0.9)
-        with q.at(0, 0, 0.004):
-            emblem(q, 0.62, "gold")
-
-    def side(wide, i):
-        for x in np.linspace(-wide / 2 + 0.4, wide / 2 - 0.4, 6):
-            bar(q, x - 0.17, x + 0.17, 0.14, 0.28, 0, 0.03, "stone_trim", shade(0.85), 0.012, "-z")
-    around(q, w, d, side)
-
-
-def stage(q, size):
-    """Boards on a frame, for whoever has to speak loudly."""
-    w, h, d = size
-    with q.at(0, h, 0):
-        boards(q, w, d, along="x")
-    q.box((w, h - 0.01, d), "planks", 0.75, skip="+y-y", grain=(0, 1, 0))
-
-    def side(wide, i):
-        bar(q, -wide / 2, wide / 2, h - 0.16, h - 0.01, 0, 0.05, "timber", 0.9, 0.012, "-z", (1, 0, 0))
-        bar(q, -wide / 2, wide / 2, 0, 0.12, 0, 0.045, "timber", 0.9, 0.012, "-z-y", (1, 0, 0))
-        for x in np.linspace(-wide / 2 + 0.06, wide / 2 - 0.06, 5):
-            bar(q, x - 0.06, x + 0.06, 0.12, h - 0.16, 0, 0.04, "timber", 0.9, 0.012, "-z", (0, 1, 0))
-    around(q, w, d, side)
-
-
-def draw_lane():
-    g = "FastLane"
-    for i, (x, z) in enumerate(((17, 8), (21, 13.5), (26.2, 17.6), (23, 26), (27.4, 32))):
-        k.two(g, f"Hop{i}", (x, 0, z), (3.4, 0.5, 3.4), draw=(lambda q, s, n=i: stage(q, s) if n % 2 else dais(q, s, n)))
-    launch("Lane", (X, 0, 25), -90, 8, 4, 0.05)
-    k.two(g, "CrateA", (18, 0, 31.5), (3, 1.4, 1.4), draw=lambda q, s: cargo(q, s, 12))
-    for s, n in ((-1, "West"), (1, "East")):
-        k.two(g, "CornerWall" + n, (s * 21, 0, 43), (5, 2.6, 0.6), draw=lambda q, s_, seed=s: hedge(q, s_, 5 + seed))
-        k.two(g, "CornerCrate" + n, (s * 26, 0, 48), (2.4, 1.4, 2.4), draw=lambda q, s_, seed=s: cargo(q, s_, 20 + seed))
-    well(g, (27.9, 0, 40.8))
-    cart(g, (-27.4, 0, 43.0))
-    for i, (x, z, r, h) in enumerate(((13.2, 32.6, 0.42, 1.05), (12.4, 33.4, 0.38, 0.95), (-29.2, 38.4, 0.42, 1.05), (-13.3, 27.6, 0.4, 1.0), (28.9, 13.2, 0.42, 1.05), (29.1, 12.2, 0.36, 0.9), (27.3, 46.4, 0.4, 1.0), (-14.8, 8.3, 0.42, 1.05), (22.0, 10.9, 0.36, 0.9))):
+def draw_yard():
+    g = "Yard"
+    k.two(g, "Scoreboard", (-3.6, 0, 21.4), (7.2, 5.0, 0.6), draw=scoreboard)
+    for i, (x, z, w, ry) in enumerate(((5.6, 13.6, 4.2, 14), (-8.8, 9.4, 3.6, -52), (3.6, 25.4, 3.0, -24))):
+        k.two(g, f"Hedge{i}", (x, 0, z), (w, 1.25, 0.7), ry, draw=lambda q, s, n=i: hedge(q, s, 5 + n))
+    for i, (x, z) in enumerate(((-15.0, 19.2), (-14.6, 24.8), (-14.9, 30.4), (23.8, 22.0), (23.8, 26.0), (23.8, 34.0))):
+        size = (2.4, 0.5, 2.4) if x > 0 else (2.6, 0.5, 2.6)
+        k.two(g, f"Hop{i}", (x, 0, z), size, draw=(lambda q, s, n=i: stage(q, s) if n % 2 else dais(q, s, n)))
+    slanted("Roof", -14.6, 0, 11.6, (-1, 0), 4, 4, cloth=RED)
+    well(g, (17.6, 0, -1.4))
+    cart(g, (27.0, 0, 5.4))
+    k.two(g, "CargoA", (17.6, 0, 5.6), (2.4, 1.4, 1.6), draw=lambda q, s: cargo(q, s, 12))
+    k.two(g, "CargoB", (27.8, 0, -0.6), (2.0, 2.0, 2.4), draw=lambda q, s: cargo(q, s, 21))
+    k.two(g, "CornerWest", (-21.6, 0, 50.6), (2.4, 1.4, 2.0), draw=lambda q, s: cargo(q, s, 19))
+    k.two(g, "HedgeWest", (-22.4, 0, 43.6), (3.6, 2.2, 0.8), draw=lambda q, s: hedge(q, s, 11))
+    for i, (x, z, r, h) in enumerate(((25.6, 6.9, 0.42, 1.05), (19.2, 6.9, 0.38, 0.95), (29.5, 1.6, 0.42, 1.05), (29.5, 42.6, 0.42, 1.05), (29.5, 41.7, 0.36, 0.9), (-23.4, 51.4, 0.4, 1.0), (-29.5, 53.4, 0.42, 1.05), (25.3, 19.3, 0.4, 1.0), (22.3, 35.9, 0.38, 0.95))):
         k.drum(g, f"Barrel{i}", (x, 0, z), r * 0.96, h, 12)
         put((x, 0, z), 0, lambda q: barrel(q, r, h))
-    for i, (x, z, r) in enumerate(((14.0, 33.3, 0.36), (-28.6, 39.1, 0.4), (-27.9, 38.5, 0.33), (-25.6, 45.6, 0.38), (-26.3, 45.9, 0.34), (29.2, 14.2, 0.38), (18.9, 29.9, 0.4), (-22.0, 28.9, 0.38), (-21.3, 28.4, 0.33), (22.6, 47.9, 0.36))):
+    for i, (x, z, r) in enumerate(((18.6, 7.4, 0.36), (28.6, 42.4, 0.4), (-24.1, 50.7, 0.38), (-28.5, 53.5, 0.34), (25.4, 20.2, 0.38), (28.7, 7.5, 0.36))):
         k.hull(g, f"Sack{i}", [(x + math.sin(t) * r * wide, y * r * 2.3, z + math.cos(t) * r * wide) for t in np.arange(8) * math.pi / 4 for y, wide in ((0, 0.8), (0.16, 1), (0.42, 0.97), (0.8, 0.3), (0.98, 0.3))])
         put((x, 0, z), float(i * 40), lambda q: sack(q, r, r * 2.3))
-    for i, (x, z, ry) in enumerate(((13.0, 47.0, 0), (-13.0, 47.0, 0), (-28.9, 47.5, 90))):
+    for i, (x, z, ry) in enumerate(((13.2, 52.4, 0), (-13.2, 52.4, 0))):
         k.two(g, f"Bench{i}", (x, 0, z), (1.9, 0.45, 0.45), ry, draw=bench)
-
-
-def well(g, p):
-    r, sides = 1.05, 12
-    for i in range(sides):  # A ring, so that you can look into it
-        a, b = (math.radians(360 * j / sides) for j in (i, i + 1))
-        k.hull(g, f"Well{i}", [vec(p[0] + math.sin(t) * q, y, p[2] + math.cos(t) * q) for t in (a, b) for q in (r, r - 0.28) for y in (0, 0.95)])
-    k.drum(g, "WellWater", p, r - 0.2, 0.3, sides)
-    for s in (-1, 1):
-        k.two(g, f"WellPost{s + 1}", (p[0], 0.95, p[2] + s * 0.9), (0.16, 1.55, 0.16), draw=lambda q, size: q.box(size, "timber", 0.95, 0.015, (0, 1, 0), skip="-y+y"))
-    k.hull(g, "WellRoof", [(p[0] + x, y, p[2] + z) for z in (-1.35, 1.35) for x, y in ((-1.05, 2.4), (1.05, 2.4), (0, 3.6))])
-
-    def look(q):
-        q.lathe([(r + 0.06, 0), (r + 0.06, 0.18), (r, 0.22), (r, 0.8)], "stone", 1.0, sides, False, caps=False)
-        q.lathe([(r, 0.78), (r + 0.06, 0.8), (r + 0.06, 0.95), (r - 0.3, 0.95), (r - 0.3, 0.8), (r - 0.28, 0.78), (r - 0.28, 0.3)], "stone_trim", 0.95, sides, False, caps=False)
-        with q.at(0, 0.3, 0):
-            q.lathe([(r - 0.25, 0), (0, 0.0)], "water", 1.0, sides, False, caps=False)
-        q.tube([(0, 2.05, -1.05), (0, 2.05, 1.05)], 0.07, "timber", 0.95, 8)
-        with q.at(0, 2.05, 0, basis=turn((1, 0, 0), 90)):
-            q.lathe([(0.11, -0.4), (0.12, 0.4)], "cloth_cream", 0.8, 9)
-        q.tube([(0, 2.05, 1.05), (0, 1.8, 1.09), (0, 1.8, 1.25)], 0.02, "iron", sides=5)
-        q.tube([(0.1, 2.0, 0.1), (0.1, 1.35, 0.1)], 0.014, "cloth_cream", 0.8, 5)
-        with q.at(0.1, 1.0, 0.1):
-            q.lathe([(0.13, 0), (0.17, 0.3), (0.15, 0.3), (0.12, 0.03), (0, 0.03)], "planks", 0.9, 10, caps=False)
-            q.tube([(-0.16, 0.29, 0), (0, 0.42, 0), (0.16, 0.29, 0)], 0.01, "iron", sides=4)
-        for s in (-1, 1):
-            a, b, c, d = (0, 3.6, s * 1.35), (0, 3.6, -s * 1.35), (s * 1.07, 2.38, -s * 1.35), (s * 1.07, 2.38, s * 1.35)
-            tiled(q, a, b, c, d, "shingle", piece=1.4)
-            q.face([(-1.05, 2.4, s * 1.33), (1.05, 2.4, s * 1.33), (0, 3.58, s * 1.33)], "planks", 0.85, flip=s < 0, grain=(0, 1, 0))
-        q.quad((-1.05, 2.4, 1.33), (-1.05, 2.4, -1.33), (1.05, 2.4, -1.33), (1.05, 2.4, 1.33), "planks", 0.7)
-        ridge(q, (0, 3.6, -1.35), (0, 3.6, 1.35), "clay", 0.06)
-    put(p, 0, look)
-
-
-def cart(g, p):
-    """A cart with a load of barrels and sacks. Under it is a crate, so that nobody gets stuck."""
-    ry = 14
-    k.two(g, "Cart", p, (1.7, 1.15, 3.0), ry, draw=cart_look)
-    spin = yaw(ry)
-    for i, (x, z, r, h) in enumerate(((-0.4, -0.95, 0.38, 0.95), (0.42, -0.9, 0.36, 0.9), (0.0, -0.2, 0.36, 0.9))):
-        at = vec(*p) + spin @ vec(x, 1.15, z)
-        k.drum(g, f"CartBarrel{i}", at, r * 0.96, h, 12)
-        put(tuple(at), 0, lambda q: barrel(q, r, h))
-
-
-def cart_look(q, size):
-    w, h, d = size
-    q.box((w - 0.12, h - 0.55, d - 0.2), "planks", 0.6, skip="-y+y")  # The boards between the wheels
-    with q.at(0, h - 0.56, 0):
-        q.box((w, 0.5, d), "planks", 0.92, 0.02, (0, 0, 1))
-        for z in (-d / 2 + 0.12, 0, d / 2 - 0.12):
-            for s in (-1, 1):
-                bar(q, s * w / 2 - 0.03, s * w / 2 + 0.03, -0.05, 0.56, z - 0.05, z + 0.05, "timber", 0.9, 0.01)
-        band(q, w, d, 0.46, 0.1, 0.025, "timber", bevel=0.012)
-    for s in (-1, 1):
-        with q.at(s * (w / 2 + 0.06), 0.56, 0.55, ry=90):
-            wheel(q, 0.55, 0.09)
-        with q.at(s * (w / 2 + 0.06), 0.45, -0.95, ry=90):
-            wheel(q, 0.44, 0.09)
-        q.beam((s * 0.4, 0.5, d / 2), (s * 0.36, 0.06, d / 2 + 1.5), 0.08, 0.08, "timber", 0.95, 0.01)
-
-
-def draw_middle():
-    g = "Middle"
-    k.two(g, "LowA", (5.5, 0, 6.6), (3, 1.1, 0.6), draw=parapet)
-    k.two(g, "LowB", (-8.6, 0, 3.8), (0.6, 1.1, 3), draw=parapet)
-    k.two(g, "Pillar", (9.2, 0, 4.4), (1.4, 3.4, 1.4), draw=pillar)
-    for n, p in (("Mid", (11, 16, 0)), ("Way", (3, 16, 14)), ("Works", (-19, 13, 16)), ("Lane", (20, 13, 32)), ("CornerW", (-17, 13, 46)), ("CornerE", (17, 13, 46))):
+    for n, p in (("Mid", (-7, 15.5, 7)), ("Front", (6.5, 16, 19)), ("Hall", (-8.5, 15.5, 28)), ("Behind", (3.5, 17, 44)), ("CornerE", (25, 13, 46)), ("CornerW", (-25, 13, 45))):
         k.two("Grapple", "Float" + n, p, (1.5, 1, 1.5), draw=floating_light)
 
-
-def pillar(q, size):
-    w, h, d = size
-    stonebox(q, size, "stone_trim", cap=0.3, plinth=0.5, out=0.07, quoin=False)
-
-    def side(wide, i):
-        with q.at(0, 0.62, 0):
-            blind_arch(q, 0.7, 2.2, "stone_dark", 0.07, 0.11)
-            with q.at(0, 1.05, FLUSH):
-                emblem(q, 0.28)
-    around(q, w, d, side)
-
-
-def floating_light(q, size):
-    """A great lantern that hangs in the air by itself. Its lid is flat: you can stand on it."""
-    w, h, d = size
-    with q.at(0, 0.12, 0):
-        q.box((w - 0.09, h - 0.26, d - 0.09), "window_warm", skip="+y-y")
-    band(q, w - 0.02, d - 0.02, 0, 0.13, 0.01, "iron", bevel=0.03)
-    band(q, w - 0.02, d - 0.02, h - 0.15, 0.15, 0.01, "iron", bevel=0.03)
-    with q.at(0, h, 0):
-        q.quad((-0.6, 0.004, 0.6), (0.6, 0.004, 0.6), (0.6, 0.004, -0.6), (-0.6, 0.004, -0.6), "planks", 0.9)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            with q.at(sx * (w / 2 - 0.05), 0.12, sz * (d / 2 - 0.05)):
-                q.box((0.1, h - 0.26, 0.1), "iron", bevel=0.015, skip="-y+y")
-            with q.at(sx * (w / 2 - 0.09), h, sz * (d / 2 - 0.09)):
-                candle(q, float(R.uniform(0.16, 0.3)), 0.045)
-
-    def side(wide, i):
-        with q.at(0, 0, -0.045):
-            for x in (-0.36, 0.0, 0.36):
-                bar(q, x - 0.02, x + 0.02, 0.12, h - 0.14, 0, 0.04, "iron", skip="-z-y+y")
-            bar(q, -wide / 2 + 0.1, wide / 2 - 0.1, h * 0.46, h * 0.46 + 0.04, 0, 0.045, "iron", skip="-z+x-x")
-            with q.at(0, h * 0.49, 0.045):
-                emblem(q, 0.26)
-    around(q, w, d, side)
-    q.lathe([(0, -0.62), (0.05, -0.5), (0.1, -0.44), (0.05, -0.36), (0.16, -0.24), (0.42, -0.06), (0.7, 0.0)], "iron", 1.0, 4, False, 45, caps=False)
-    with q.at(0, -0.62, 0):
-        q.sphere(0.07, "gold", sides=8, rings=5)
+    def candles(q):
+        r = np.random.default_rng(12)
+        for i in range(26):  # Small ones between the great lanterns
+            t, d = float(r.uniform(0, math.pi)), float(r.uniform(4, 12))
+            with q.at(math.cos(t) * d, float(r.uniform(11.5, 17)), 3 + math.sin(t) * d * 2.6):
+                candle(q, float(r.uniform(0.25, 0.45)), 0.04)
+    k.both(candles)
 
 
 def places():
-    """Where players start, and what the modes need. The same as on Skyring."""
-    home = [(-8.4, DECK, 32), (8.4, DECK, 32), (8.2, 0, 33.8), (-12.6, 0, 31), (-17.5, 0, 27.5), (20, 0, 25.6)]
-    spawns = [(-8.4, DECK, 31), (0, DECK, 50), (23, 0, 46), (-23, 0, 46), (-19, 0, 18), (-19.6, DECK, 27), (24, 0, 29.5), (20, 0, 4)]
-    hills = [(0, 0, 0), (0, DECK, 24), (0, DECK, -24), (-19.5, DECK, 18), (19.5, DECK, -18)]
-    return {"start": (0, DECK, 24), "spawns": spawns, "home": home, "hills": hills, "flag": (0, 0, HOOP[2])}
+    """Where players start, and what the modes need."""
+    home = [(-9.5, 0, 48.0), (10.4, 0, 50.6), (-3.4, 0, 51.8), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-24.6, DECK, 38.4)]  # None sees one of the other side
+    spawns = [(3.2, 0, 51.8), (-19.4, 0, 47.6), (20.0, 0, 48.6), (-22, 0, 31.2), (23.8, 0, 24.0), (28.4, DECK, 33.6), (21.6, 0, 12.4), (-22, 0, 13.4)]
+    hills = [(0, 0, 0), (-22, 0, 20.4), (22, 0, -20.4), (22.0, DECK, 13.0), (-22.0, DECK, -13.0)]
+    return {"start": (0, 0, 24), "spawns": spawns, "home": home, "hills": hills, "flag": (0, 0, HOOP[2])}
 
 
 def main():
@@ -1418,18 +1120,18 @@ def main():
     draw_walls()
     for n, wall, at in (("SideLane", "East", 25), ("SideWorks", "West", 25), ("SideBell", "West", 1)):
         stand("Shell", n, wall, at, 11 if n == "SideBell" else 10)
-    stand("Shell", "Hall", "End", 0, 17, 6.0, 7.5)
     draw_goal()
-    draw_works()
-    draw_rampart()
-    draw_belfry()
-    draw_high_run()
-    draw_ridge()
-    draw_lane()
-    draw_middle()
+    draw_bend()
+    draw_links()
+    draw_hall()
+    draw_bank()
+    draw_clock_tower()
+    draw_gallery()
+    draw_bridge()
+    draw_yard()
     m.save("thornwick")
-    k.save(["thornwick", "thornwick_skyline"], hoop=HOOP, half_size=(X + 1, Z + 1), targets=(("Stationary", (-4, 0.01, 8), 1, ""), ("Strafing", (20, 0.01, 4.5), 1, "strafes = true\n"),
-                                                                       ("Shooting", (0, DECK + 0.01, -24), 2, "rotation_degrees = Vector3(0, 180, 0)\n")), **places())
+    k.save(["thornwick", "thornwick_skyline"], hoop=HOOP, half_size=(X + 1, Z + 1), targets=(("Stationary", (-4, 0.01, 8), 1, ""), ("Strafing", (12, 0.01, -8), 1, "strafes = true\n"),
+                                                                       ("Shooting", (0, 0.01, -26), 2, "rotation_degrees = Vector3(0, 180, 0)\n")), **places())
 
 
 if __name__ == "__main__":

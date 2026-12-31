@@ -56,6 +56,8 @@ static func fingerprint(map: Node, mood: MapMood) -> int:
 			mood.sun_glow_strength, mood.sky_light, mood.sun_side, mood.sun_height, mood.sun_color, mood.sun_energy,
 			mood.lamp_color, mood.lamp_energy]:
 		parts.append(str(value))
+	if mood.more_lamps:
+		parts.append(str(mood.more_lamps))
 	return "\n".join(parts).hash()
 
 

@@ -54,6 +54,9 @@ extends Resource
 @export_range(0.0, 20.0) var lamp_energy: float = 3.0
 ## Slim bars where the lamps hang. Off where the map's own model has lamps.
 @export var lamp_bars: bool = true
+## More lamps than the ones that are hung under flat roofs by themselves: under
+## vaults and rafters, where the model shows a light.
+@export var more_lamps: PackedVector3Array
 ## Thin lights along the top of the surf ramps.
 @export var ramp_lights: Color = Color(0, 0, 0)
 
