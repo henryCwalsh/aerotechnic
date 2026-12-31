@@ -299,18 +299,19 @@ func _settings() -> void:
 	await process_frame
 	_check("debug menu starts off, ability keys on", not debug.visible and GameSettings.is_on(GameSettings.ABILITY_KEYS), debug.visible)
 	menu.open()
-	_check("the menu opens on playing", menu._alone.visible and not menu._settings.visible, menu._settings.visible)
-	menu._tabs[1].pressed.emit()
-	_check("the settings have their own tab", menu._settings.visible and not menu._alone.visible and not menu._together.visible, menu._settings.visible)
-	var button: Button = menu._general.get_child(0)
-	button.pressed.emit()
+	_check("the menu opens as only the list", menu._page == &"" and menu._pages.values().all(func(page: Control) -> bool: return not page.visible), menu._page)
+	menu._entries[&"settings"].pressed.emit()
+	_check("the settings have their own page", menu._settings.visible and not menu._pages[&"host"].visible and menu._entries[&"settings"].on, menu._page)
+	var toggles: Array = menu._general.find_children("*", "BaseButton", true, false).filter(func(one: Node) -> bool: return one is MenuStyle.Toggle)
+	var toggle: MenuStyle.Toggle = toggles[1]
+	toggle.pressed.emit()
 	await process_frame
 	await process_frame
-	_check("a click shows the debug menu", debug.visible and (button.get_child(0) as Label).text == "On", (button.get_child(0) as Label).text)
-	button.pressed.emit()
+	_check("a click shows the debug menu", debug.visible and toggle.on, toggle.on)
+	toggle.pressed.emit()
 	await process_frame
 	await process_frame
-	_check("and hides it", not debug.visible and (button.get_child(0) as Label).text == "Off", (button.get_child(0) as Label).text)
+	_check("and hides it", not debug.visible and not toggle.on, toggle.on)
 	var key := InputEventAction.new()
 	key.action = &"toggle_debug"
 	key.pressed = true

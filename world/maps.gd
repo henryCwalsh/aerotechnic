@@ -15,13 +15,13 @@ static func path_of(index: int) -> String:
 	return ALL[index].path
 
 
-## The map after this one. Some modes need a map with hoops.
-static func after(index: int, needs_hoops: bool = false) -> int:
-	return fitting((index + 1) % ALL.size(), needs_hoops)
+## The map after this one, or before it. Some modes need a map with hoops.
+static func after(index: int, needs_hoops: bool = false, way: int = 1) -> int:
+	return fitting(posmod(index + way, ALL.size()), needs_hoops, way)
 
 
 ## This map, or the next one that has what the mode needs.
-static func fitting(index: int, needs_hoops: bool) -> int:
+static func fitting(index: int, needs_hoops: bool, way: int = 1) -> int:
 	while needs_hoops and not ALL[index].has("hoops"):
-		index = (index + 1) % ALL.size()
+		index = posmod(index + way, ALL.size())
 	return index
