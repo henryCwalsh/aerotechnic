@@ -76,10 +76,13 @@ class Model:
 
     def face(self, points, mat, color=1.0, grain=None, normals=None, uvs=None, flip=False):
         """A flat polygon, counter-clockwise from outside. Convex, or see prism().
+        color may be one per point, for soft shades such as dirt under a ledge.
         grain is the way the texture's U axis runs, for planks and boards."""
         p = [self.origin + self.matrix @ np.asarray(q, float) for q in points]
+        shaded = np.ndim(color) > 0 and len(color) == len(p) and np.ndim(color[0]) > 0
         if flip:
             p = p[::-1]
+            color = color[::-1] if shaded else color
             normals = None if normals is None else normals[::-1]
             uvs = None if uvs is None else uvs[::-1]
         n = np.zeros(3)
@@ -161,7 +164,7 @@ class Model:
         side = np.cross(way, np.asarray(up, float))
         side = unit(side) if np.linalg.norm(side) > 1e-3 else vec(1, 0, 0)
         over = np.cross(side, way)
-        with self.at(*a, basis=np.stack([side, way, -over], axis=1)):
+        with self.at(*a, basis=np.stack([side, way, over], axis=1)):
             self.box((w, float(np.linalg.norm(b - a)), h), mat, color, bevel, grain=(0, 1, 0), skip=skip)
 
     def lathe(self, profile, mat, color=1.0, sides=16, smooth=True, start=0.0, sweep=360.0, caps=True):
@@ -220,7 +223,7 @@ class Model:
                 self.face([vec(*q, z0) for q in tri], end_mat or mat, color, flip=True, grain=grain)
         if sides:
             for a, b in zip(outline, outline[1:] + outline[:1]):
-                self.face([vec(*a, z0), vec(*b, z0), vec(*b, z1), vec(*a, z1)], mat, color, flip=True, grain=grain)
+                self.face([vec(*a, z0), vec(*b, z0), vec(*b, z1), vec(*a, z1)], mat, color, grain=grain)
 
     def strip(self, inner, outer, z0, z1, mat, color=1.0, closed=False):
         """A frame between two outlines with equally many (x, y) points, like the stones
@@ -293,10 +296,12 @@ class Model:
             while len(blob) % 4:
                 blob.append(0)
             views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": array.nbytes, "target": target})
+            if array.dtype == np.int8:  # Three small numbers and an empty one: they have to start at every fourth byte.
+                views[-1]["byteStride"] = 4
             blob.extend(array.tobytes())
-            code = {"float32": 5126, "uint32": 5125, "uint8": 5121}[array.dtype.name]
+            code = {"float32": 5126, "uint32": 5125, "uint16": 5123, "uint8": 5121, "int8": 5120}[array.dtype.name]
             one = {"bufferView": len(views) - 1, "componentType": code, "count": len(array), "type": kind}
-            if code == 5121:
+            if code in (5120, 5121):
                 one["normalized"] = True
             if bounds:
                 one.update(min=[float(v) for v in array.min(0)], max=[float(v) for v in array.max(0)])
@@ -310,9 +315,9 @@ class Model:
             parts = []
             for mat, faces in surfaces:
                 index, seen, rows = [], {}, []
-                for p, n, uv, c in faces:
+                for p, n, uv, shades in faces:
                     ids = []
-                    for q, m, t in zip(p, n, uv):
+                    for q, m, t, c in zip(p, n, uv, shades if shades.ndim == 2 else [shades] * len(p)):
                         row = (*np.round(q, 4), *np.round(m, 3), round(t[0], 4), round(t[1], 4), *np.round(c * 255))
                         if row not in seen:
                             seen[row] = len(rows)
@@ -323,15 +328,15 @@ class Model:
                 data = np.array(rows, dtype=np.float64)
                 rgba = np.concatenate([_linear(data[:, 8:11] / 255.0) * 255, np.full((len(data), 1), 255.0)], axis=1)
                 normals = data[:, 3:6] / np.linalg.norm(data[:, 3:6], axis=1, keepdims=True)
-                parts.append({"attributes": {"POSITION": put(data[:, :3].astype(np.float32), "VEC3", 34962, True), "NORMAL": put(normals.astype(np.float32), "VEC3", 34962),
+                parts.append({"attributes": {"POSITION": put(data[:, :3].astype(np.float32), "VEC3", 34962, True), "NORMAL": put(np.round(np.pad(normals, ((0, 0), (0, 1))) * 127).astype(np.int8), "VEC3", 34962),
                                              "TEXCOORD_0": put(data[:, 6:8].astype(np.float32), "VEC2", 34962), "COLOR_0": put(np.round(rgba).astype(np.uint8), "VEC4", 34962)},
-                              "indices": put(np.array(index, dtype=np.uint32), "SCALAR", 34963), "material": mats.index(mat)})
+                              "indices": put(np.array(index, dtype=np.uint16 if len(data) < 65535 else np.uint32), "SCALAR", 34963), "material": mats.index(mat)})
             title = f"Part_{x}_{z}".replace("-", "m")
             meshes.append({"name": title, "primitives": parts})
             nodes.append({"name": title, "mesh": len(meshes) - 1})
         while len(blob) % 4:
             blob.append(0)
-        head = {"asset": {"version": "2.0", "generator": "mapkit"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
+        head = {"asset": {"version": "2.0", "generator": "mapkit"}, "extensionsUsed": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
                 "materials": [{"name": m} for m in mats], "accessors": access, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
         text = json.dumps(head, separators=(",", ":")).encode()
         text += b" " * (-len(text) % 4)
@@ -401,6 +406,7 @@ class Map:
     def __init__(self, name, model, swap=None):
         self.name, self.model, self.swap = name, model, swap or {}
         self.out, self.groups, self.names = [], [], set()
+        self.shapes = []
 
     @contextmanager
     def _one(self, side):
@@ -455,6 +461,27 @@ class Map:
         if draw:
             self._draw((0, 0, 0), 0, lambda m: draw(m, surf_cuts(line, width, height)))
 
+    def faces(self, group, name, triangles, both=True, cores=()):
+        """A solid of any form: closed, with these triangles (corners in the red end's
+        coordinates, counter-clockwise from outside). Such a shape is hollow for the
+        physics, so give massive ones cores: lists of points that span a filling."""
+        shape = f"faces_{len(self.shapes)}"
+        # Godot counts the other way around.
+        data = ", ".join(_f(q) for a, b, c in triangles for q in (a, c, b))
+        self.shapes.append(f'[sub_resource type="ConcavePolygonShape3D" id="{shape}"]\ndata = PackedVector3Array({data})\n')
+        for i, points in enumerate(cores):
+            self.shapes.append(f'[sub_resource type="ConvexPolygonShape3D" id="{shape}_{i}"]\npoints = PackedVector3Array({", ".join(_f(q) for q in points)})\n')
+        if group not in self.groups:
+            self.groups.append(group)
+            self.out.append(f'[node name="{group}" type="Node3D" parent="."]\n')
+        for side, ry in (("S", 0), ("N", 180)) if both else (("", 0),):
+            assert (group, name + side) not in self.names, (group, name + side)
+            self.names.add((group, name + side))
+            self.out.append(f'[node name="{name}{side}" type="StaticBody3D" parent="{group}"]\nrotation_degrees = Vector3(0, {ry}, 0)\n')
+            self.out.append(f'[node name="Shape" type="CollisionShape3D" parent="{group}/{name}{side}"]\nshape = SubResource("{shape}")\n')
+            for i in range(len(cores)):
+                self.out.append(f'[node name="Core{i}" type="CollisionShape3D" parent="{group}/{name}{side}"]\nshape = SubResource("{shape}_{i}")\n')
+
     def _draw(self, p, ry, draw):
         for side in "SN":
             with self._one(side), self.model.at(*p, ry=ry):
@@ -468,7 +495,7 @@ class Map:
         ext = [("PackedScene", "world/test_rig.tscn", "rig"), ("Script", "world/graybox_block.gd", "block"), ("Script", "world/sky_walls.gd", "sky"), ("Script", "world/match_points.gd", "points"),
                ("Script", "world/launch_ramp.gd", "launch"), ("Script", "world/surf_ramp.gd", "surf"), ("Script", "world/core_hoop.gd", "hoop"), ("Script", "world/map_model.gd", "look")]
         ext += [("PackedScene", f"models/maps/{one}.glb", one) for one in looks]
-        s = "[gd_scene format=3]\n\n" + "".join(f'[ext_resource type="{t}" path="res://{p}" id="{i}"]\n' for t, p, i in ext)
+        s = "[gd_scene format=3]\n\n" + "".join(f'[ext_resource type="{t}" path="res://{p}" id="{i}"]\n' for t, p, i in ext) + "".join("\n" + one for one in self.shapes)
         s += f'\n[node name="{self.name}" type="Node3D"]\n\n[node name="TestRig" parent="." instance=ExtResource("rig")]\nposition = Vector3({_f((start[0], start[1] + 0.05, start[2]))})\n'
         s += f'\n[node name="MatchPoints" type="Node3D" parent="."]\nscript = ExtResource("points")\nspawns = {lift(list(spawns) + [neg(p) for p in spawns])}\n'
         s += f"home_spawns_1 = {lift(home)}\nhome_spawns_2 = {lift([neg(p) for p in home])}\nhills = Array[Vector3]([{', '.join(f'Vector3({_f(p)})' for p in hills)}])\n"

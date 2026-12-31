@@ -134,8 +134,8 @@ def cobble(a, b, joint, seed=11, count=11):
     return color, stone * 0.85 + 0.12 * grain, 0.92 - 0.12 * stone
 
 
-def flags(a, b, joint, seed=21, rows=3, per_row=3, ragged=0.6):
-    d, tone, _, _ = courses(seed, rows, per_row, 0.02, ragged, 0.04)
+def flags(a, b, joint, seed=21, rows=3, per_row=3, ragged=0.6, wobble=0.04):
+    d, tone, _, _ = courses(seed, rows, per_row, 0.02, ragged, wobble)
     grain, wear = noise(seed + 1, 20, 6, 0.6), noise(seed + 2, 3, 4)
     stone = step(0.008, 0.028, d)
     color = mix(joint, mix(a, b, np.clip(tone * 0.7 + wear * 0.4, 0, 1)) * (0.82 + 0.32 * grain)[..., None], stone)
@@ -261,13 +261,13 @@ SURFACES = {
     "cloth_cream": (1.0, 0.0015, 0, lambda: cloth((0.74, 0.66, 0.48))),
     "rock": (6.0, 0.20, 0, lambda: rock((0.20, 0.185, 0.165), (0.46, 0.43, 0.38))),
     "grass": (3.0, 0.03, 0, lambda: grass((0.085, 0.13, 0.04), (0.21, 0.27, 0.085))),
-    "leaves": (2.0, 0.08, 0, lambda: grass((0.045, 0.085, 0.035), (0.13, 0.19, 0.06), 291)),
+    "leaves": (2.0, 0.08, 0, lambda: grass((0.075, 0.125, 0.045), (0.20, 0.28, 0.09), 291)),
     # Brutal
     "board_concrete": (3.0, 0.012, 0, lambda: concrete((0.39, 0.375, 0.345), (0.60, 0.58, 0.535), 101, 20)),
     "panel_concrete": (5.0, 0.012, 0, lambda: concrete((0.43, 0.415, 0.385), (0.63, 0.61, 0.565), 111, 0, 2)),
     "raw_concrete": (4.0, 0.008, 0, lambda: concrete((0.40, 0.39, 0.36), (0.58, 0.565, 0.525), 121, streaks=0.35)),
     "dark_concrete": (4.0, 0.010, 0, lambda: concrete((0.19, 0.185, 0.175), (0.33, 0.32, 0.30), 131, 14, streaks=0.7)),
-    "paving": (4.0, 0.010, 0, lambda: flags((0.36, 0.35, 0.33), (0.53, 0.515, 0.48), (0.14, 0.135, 0.125), 141, 3, 2, 0.0)),
+    "paving": (4.0, 0.010, 0, lambda: flags((0.36, 0.35, 0.33), (0.53, 0.515, 0.48), (0.14, 0.135, 0.125), 141, 3, 2, 0.0, 0.0)),
     "steel": (1.5, 0.002, 0.7, lambda: plain((0.17, 0.175, 0.18), (0.30, 0.305, 0.31), 151, 20, (0.38, 0.62))),
     "rust": (2.0, 0.004, 0.45, lambda: rust((0.27, 0.255, 0.235), (0.37, 0.175, 0.075))),
     "grating": (1.6, 0.012, 0.6, lambda: grating((0.31, 0.31, 0.30))),
@@ -277,12 +277,16 @@ SURFACES = {
 }
 # Without a texture: (colour, roughness, metallic, how bright it shines by itself)
 PLAIN = {
-    "window_warm": ((0.92, 0.47, 0.13), 0.35, 0.0, 0.55), "window_dark": ((0.035, 0.045, 0.06), 0.12, 0.2, 0.0), "flame": ((1.0, 0.45, 0.10), 1.0, 0.0, 2.2),
+    "window_warm": ((0.86, 0.46, 0.16), 0.35, 0.0, 0.30), "window_dark": ((0.035, 0.045, 0.06), 0.12, 0.2, 0.0), "flame": ((1.0, 0.45, 0.10), 1.0, 0.0, 2.2),
     "lamp": ((1.0, 0.93, 0.80), 0.6, 0.0, 1.3), "void": ((0.012, 0.012, 0.014), 1.0, 0.0, 0.0), "water": ((0.03, 0.05, 0.055), 0.06, 0.0, 0.0),
     "glow_red": ((1.0, 0.12, 0.07), 0.6, 0.0, 1.2), "glow_blue": ((0.08, 0.32, 1.0), 0.6, 0.0, 1.2),
     # Far away: a flat colour is enough.
     "far_stone": ((0.47, 0.44, 0.41), 1.0, 0.0, 0.0), "far_roof": ((0.23, 0.235, 0.26), 1.0, 0.0, 0.0), "far_concrete": ((0.50, 0.50, 0.49), 1.0, 0.0, 0.0),
     "far_hill": ((0.33, 0.37, 0.34), 1.0, 0.0, 0.0),
+    # These two shine a little, like things do behind a lot of air.
+    "far_mist_cool": ((0.45, 0.48, 0.52), 1.0, 0.0, 0.22), "far_haze_cool": ((0.55, 0.60, 0.66), 1.0, 0.0, 0.42),
+    # Pale, so that a tint can still make it any mountain in the haze.
+    "far_haze_warm": ((0.66, 0.71, 0.77), 1.0, 0.0, 0.0),
 }
 mapkit.TILE.update({name: one[0] for name, one in SURFACES.items()})
 

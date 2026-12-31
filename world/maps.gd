@@ -8,6 +8,8 @@ const ALL: Array[Dictionary] = [
 	{"name": "Foundry", "path": "res://world/foundry.tscn", "about": "Small, two floors, close fights. Made for teams"},
 	{"name": "Slipstream", "path": "res://world/slipstream.tscn", "about": "Long ramps to surf and wide floors to bunny hop"},
 	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky. Made for the core", "hoops": true},
+	{"name": "Thornwick", "path": "res://world/thornwick.tscn", "about": "A castle school with a pitch in its yard. Made for the core", "hoops": true},
+	{"name": "Brutal", "path": "res://world/brutal.tscn", "about": "Concrete towers, slopes and a bridge. Made for the core", "hoops": true},
 ]
 
 

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Frames per second on a map at 1080p, from every spawn and some high places.
 ##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 55 -Arguments "-s tests/map_fps.gd -- thornwick"
+## Give "144" as well to hold it to that many and count the frames that come late.
 ## Only counts if nothing else uses the graphics card meanwhile.
 
 
@@ -12,11 +13,13 @@ func _initialize() -> void:
 
 func _go() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	var words := OS.get_cmdline_user_args()
+	var cap := int(words[1]) if words.size() > 1 else 0
+	Engine.max_fps = cap
 	var net := root.get_node(^"Net")
 	net.announce = false
 	net.started = true
-	change_scene_to_file("res://world/%s.tscn" % OS.get_cmdline_user_args()[0])
+	change_scene_to_file("res://world/%s.tscn" % words[0])
 	for i: int in 60:
 		await process_frame
 	var camera := Camera3D.new()
@@ -27,6 +30,8 @@ func _go() -> void:
 	spots.append_array([Vector3(0, 14, 40), Vector3(24, 20, 0), Vector3(-26, 16, -20), Vector3(0, 30, 50)])
 	var lows: Array[String] = []
 	var worst := INF
+	var late := 0
+	var frames := 0
 	for spot: Vector3 in spots:
 		camera.look_at_from_position(spot + Vector3.UP * 1.7, Vector3(0, 5, 0))
 		for i: int in 15:
@@ -38,6 +43,9 @@ func _go() -> void:
 			await process_frame
 			var now := Time.get_ticks_usec()
 			times.append((now - last) / 1000.0)
+			frames += 1
+			if cap and now - last > 1200000 / cap:
+				late += 1
 			last = now
 		times.sort()
 		var usual := 1000.0 / times[times.size() / 2]
@@ -47,4 +55,6 @@ func _go() -> void:
 				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	print("\n".join(lows))
 	print("WORST %.0f fps" % worst)
+	if cap:
+		print("LATE by more than a fifth: %d of %d frames" % [late, frames])
 	quit()

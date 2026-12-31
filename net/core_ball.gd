@@ -4,6 +4,8 @@ extends RefCounted
 ## whoever threw the core runs the same steps ahead on their own computer.
 
 const WORLD_MASK: int = 1
+## The invisible walls above the edge of a map keep the core in as well.
+const SOLID_MASK: int = WORLD_MASK | SkyWalls.SKY_LAYER
 const FLOOR: float = 0.7
 ## Slower than this into the floor, it rolls instead of bouncing.
 const ROLL_SPEED: float = 2.0
@@ -61,7 +63,7 @@ func _query(tuning: CoreTuning, motion: Vector3) -> PhysicsShapeQueryParameters3
 	query.shape = ball
 	query.transform.origin = position
 	query.motion = motion
-	query.collision_mask = WORLD_MASK
+	query.collision_mask = SOLID_MASK
 	return query
 
 

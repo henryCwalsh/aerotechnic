@@ -1405,6 +1405,12 @@ func _many() -> void:
 	for id: int in ids:
 		_bench.order.rpc_id(id, {})
 	await _wait(3.0)
+	# Whoever still falls from a high launch is a tick further on one screen than on another.
+	for i: int in 600:
+		if ids.all(func(id: int) -> bool: return _who(id).motor.data.velocity.length() < 0.01):
+			break
+		await physics_frame
+	await _wait(0.5)
 	var worst := 0.0
 	for id: int in ids.slice(1):
 		var there := await _ask(id)

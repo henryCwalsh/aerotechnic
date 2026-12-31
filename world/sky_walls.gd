@@ -1,7 +1,7 @@
 class_name SkyWalls
 extends StaticBody3D
 ## Invisible walls above the edge of a map, so that nobody flies out of it.
-## They stop players only: bullets, arrows and harpoons go through.
+## They stop players and the core: bullets, arrows and harpoons go through.
 
 const SKY_LAYER: int = 4
 const THICKNESS: float = 4.0
