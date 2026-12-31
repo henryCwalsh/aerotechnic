@@ -12,6 +12,12 @@ var grounded: bool = false
 var ground_normal: Vector3 = Vector3.UP
 ## The steep ramp touched last tick, or zero.
 var surf_normal: Vector3 = Vector3.ZERO
+## Came off a ramp and has not landed since.
+var surfed: bool = false
+## On a LaunchRamp, on its foot or higher up.
+var on_curve: bool = false
+## Was already flung up on this climb.
+var flung: bool = false
 var body_height: float = 1.8
 ## Multiplies run and crouch speed. Lowered while blocking.
 var speed_scale: float = 1.0
@@ -47,6 +53,9 @@ func copy() -> MoveData:
 	other.grounded = grounded
 	other.ground_normal = ground_normal
 	other.surf_normal = surf_normal
+	other.surfed = surfed
+	other.flung = flung
+	other.on_curve = on_curve
 	other.body_height = body_height
 	other.speed_scale = speed_scale
 	other.lean = lean

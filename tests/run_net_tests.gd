@@ -1018,6 +1018,25 @@ func _surf() -> void:
 		_check("surfing is predicted, steering %.2f" % steer, there.corrections <= 1 and (surfed > 5 or steer > 0.0)
 				and apart < 0.01, "%d ticks on the ramp, %d corrections, %.3f m apart, %.1f m/s" % [
 				surfed, there.corrections, apart, _who(id).motor.data.velocity.length()])
+	# Into the curved wall at the end of the bend, and up.
+	_bench.order.rpc_id(id, {"yaw": -PI * 0.5})
+	_put(id, Vector3(27.0, 0.05, 22.0))
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"yaw": -PI * 0.5, "move": Vector2(0, 1)})
+	_who(id).motor.data.velocity = Vector3(18, 0, 0)
+	await _wait(0.1)
+	_who(id).motor.data.velocity = Vector3(18, 0, 0)
+	await _wait(0.1)
+	_bench.clear_counts.rpc()
+	var top := 0.0
+	for i: int in 80:
+		await physics_frame
+		top = maxf(top, _who(id).motor.data.position.y)
+	_bench.order.rpc_id(id, {})
+	await _wait(2.0)
+	var after := await _ask(id)
+	_check("a curved ramp is predicted", top > 7.0 and after.corrections <= 1 and after.places[id].distance_to(_who(id).motor.data.position) < 0.01,
+			"%.1f m up, %d corrections" % [top, after.corrections])
 	_net.next_map = 0
 	await _finish()
 

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://world/graybox_block.gd" id="2"]
 [ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
 [ext_resource type="Script" path="res://world/match_points.gd" id="points"]
+[ext_resource type="Script" path="res://world/launch_ramp.gd" id="launch"]
 
 [node name="TwinKeeps" type="Node3D"]
 
@@ -562,6 +563,40 @@ script = ExtResource("2")
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
+
+[node name="Launch" type="Node3D" parent="."]
+
+[node name="KeepS" type="StaticBody3D" parent="Launch"]
+position = Vector3(9.1, 0, 28.75)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("launch")
+width = 3.8
+height = 3.4
+color = Color(0.68, 0.45, 0.41, 1)
+
+[node name="KeepN" type="StaticBody3D" parent="Launch"]
+position = Vector3(-9.1, 0, -28.75)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("launch")
+width = 3.8
+height = 3.4
+color = Color(0.42, 0.52, 0.68, 1)
+
+[node name="PerchS" type="StaticBody3D" parent="Launch"]
+position = Vector3(19, 0, 7.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("launch")
+width = 3
+height = 4.2
+color = Color(0.62, 0.63, 0.65, 1)
+
+[node name="PerchN" type="StaticBody3D" parent="Launch"]
+position = Vector3(-19, 0, -7.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("launch")
+width = 3
+height = 4.2
+color = Color(0.62, 0.63, 0.65, 1)
 
 [node name="SkyWalls" type="StaticBody3D" parent="."]
 script = ExtResource("sky")

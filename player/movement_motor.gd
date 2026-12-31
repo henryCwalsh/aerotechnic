@@ -13,6 +13,8 @@ const PART_SPEED: float = 4.0
 const COLLISION_MARGIN: float = 0.001
 const MAX_BOUNCES: int = 5
 const LANDING_PROBE: float = 0.05
+## A ramp this close still counts as touched.
+const RAMP_PROBE: float = 0.2
 
 var tuning: MovementTuning
 var data: MoveData = MoveData.new()
@@ -81,10 +83,40 @@ func simulate(command: InputCommand) -> void:
 	if next != data.state:
 		change_state(next, command)
 	_end_streaks()
-	data.surf_normal = _touched_ramp if data.state == StateId.AIR and not data.grounded else Vector3.ZERO
+	_follow_ramp()
 
 	data.previous_buttons = command.buttons
 	data.position = _body.global_position
+
+
+## Stays on a ramp that bends away, and flings you up where it ends.
+func _follow_ramp() -> void:
+	var last := data.surf_normal
+	data.surf_normal = Vector3.ZERO
+	if data.grounded:
+		data.surfed = false
+	if data.velocity.y <= 0.0 or data.grounded:
+		data.flung = false
+	if data.state != StateId.AIR or data.grounded:
+		data.on_curve = data.on_curve and data.grounded
+		return
+	if _touched_ramp != Vector3.ZERO:
+		data.surf_normal = _touched_ramp
+	elif last != Vector3.ZERO and _wish.dot(flatten(last).normalized()) < 0.3:
+		var hit := _body.move_and_collide(-last * RAMP_PROBE, true, COLLISION_MARGIN)
+		if hit and is_surfable(hit.get_normal()) and _is_bend(last, hit.get_normal()) and _is_face(hit.get_position(), hit.get_normal()):
+			_body.global_position += hit.get_travel()
+			data.surf_normal = hit.get_normal()
+			data.on_curve = hit.get_collider() is LaunchRamp
+			data.velocity = _bend(data.velocity, data.surf_normal)
+		elif data.velocity.y > tuning.fling_min_speed and not data.flung:
+			data.flung = true
+			data.velocity.y = maxf(data.velocity.y, minf(data.velocity.y * tuning.fling_boost, tuning.fling_speed_cap))
+	if data.surf_normal != Vector3.ZERO:
+		data.surfed = true
+		data.coyote_ticks = 0
+	else:
+		data.on_curve = false
 
 
 func change_state(next: int, command: InputCommand) -> void:
@@ -380,6 +412,12 @@ func move_and_slide_along() -> void:
 			return
 		var normal := hit.get_normal()
 		var remainder := hit.get_remainder()
+		if _rides_onto(hit, normal):
+			_touched_ramp = normal if is_surfable(normal) else _touched_ramp
+			data.on_curve = hit.get_collider() is LaunchRamp
+			data.velocity = _bend(data.velocity, normal)
+			motion = _bend(remainder, normal)
+			continue
 		if is_walkable(normal):
 			var surface := _surface_normal(hit.get_position(), normal)
 			if data.grounded:
@@ -393,12 +431,52 @@ func move_and_slide_along() -> void:
 			# Too steep to walk: treat it as a plain wall so running never climbs it.
 			normal = flatten(normal).normalized()
 		walls.append(normal)
-		if absf(normal.y) < 0.2 and HealthComponent.of(hit.get_collider()) == null:
+		var ramp := not data.grounded and is_surfable(normal) and _is_face(hit.get_position(), normal)
+		if absf(normal.y) < 0.2 and not ramp and HealthComponent.of(hit.get_collider()) == null:
 			touched_wall = flatten(normal).normalized()
-		if not data.grounded and is_surfable(normal) and _is_face(hit.get_position(), normal):
-			_touched_ramp = normal
+		var speed := data.velocity.length()
 		data.velocity = _clip(data.velocity, walls)
+		if ramp:
+			_touched_ramp = normal
+			data.on_curve = hit.get_collider() is LaunchRamp
+			data.velocity = _soften(data.velocity, speed)
 		motion = _clip(remainder, walls)
+
+
+## Whether this surface carries on from the ramp or curved floor you are on, so
+## that you follow it without losing speed.
+func _rides_onto(hit: KinematicCollision3D, normal: Vector3) -> bool:
+	if data.state not in [StateId.AIR, StateId.GROUND, StateId.SLIDE]:
+		return false
+	if data.grounded:
+		if (not is_surfable(normal) or data.velocity.length() < tuning.surf_enter_speed or not _is_bend(data.ground_normal, normal)
+				or not _is_face(hit.get_position(), normal)):
+			return false
+		data.grounded = false
+		return true
+	var last := _touched_ramp if _touched_ramp != Vector3.ZERO else data.surf_normal
+	if is_surfable(normal):
+		return last != Vector3.ZERO and _is_bend(last, normal) and _is_face(hit.get_position(), normal)
+	# Flying into the foot of a curved ramp.
+	if is_walkable(normal) and hit.get_collider() is LaunchRamp and normal.y < 0.99:
+		var speed := data.velocity.length()
+		return data.velocity.slide(normal).length() > speed * 0.75 and data.velocity.y > -0.5 * speed and speed > tuning.surf_enter_speed
+	return false
+
+
+func _is_bend(from: Vector3, to: Vector3) -> bool:
+	return from.angle_to(to) < deg_to_rad(tuning.surf_bend_degrees)
+
+
+## Turns a vector along a surface and keeps its length.
+static func _bend(vector: Vector3, normal: Vector3) -> Vector3:
+	return vector.slide(normal).normalized() * vector.length()
+
+
+## Gives back a part of the speed that a landing on a ramp took.
+func _soften(velocity: Vector3, before: float) -> Vector3:
+	var speed := velocity.length()
+	return velocity.normalized() * lerpf(speed, before, tuning.surf_landing_keep) if speed > before * 0.4 else velocity
 
 
 ## Looks for floor below, sticks to it, and updates data.grounded.
@@ -426,6 +504,7 @@ func update_ground() -> bool:
 		_body.global_position.y += minf(hit.get_travel().y, 0.0)
 		data.grounded = true
 		data.ground_normal = surface
+		data.on_curve = hit.get_collider(i) is LaunchRamp
 		return true
 	return false
 

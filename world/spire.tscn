@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://world/graybox_block.gd" id="2"]
 [ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
 [ext_resource type="Script" path="res://world/match_points.gd" id="points"]
+[ext_resource type="Script" path="res://world/launch_ramp.gd" id="launch"]
 
 [node name="Spire" type="Node3D"]
 
@@ -466,6 +467,56 @@ script = ExtResource("2")
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
+
+[node name="Launch" type="Node3D" parent="."]
+
+[node name="TowerS" type="StaticBody3D" parent="Launch"]
+position = Vector3(7, 0, 0)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+width = 5
+height = 3.4
+color = Color(0.45, 0.6, 0.7, 1)
+
+[node name="TowerN" type="StaticBody3D" parent="Launch"]
+position = Vector3(-7, 0, 0)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("launch")
+width = 5
+height = 3.4
+color = Color(0.45, 0.6, 0.7, 1)
+
+[node name="EdgeS" type="StaticBody3D" parent="Launch"]
+position = Vector3(4.5, 0, 22.95)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("launch")
+width = 4
+height = 3
+color = Color(0.5, 0.6, 0.5, 1)
+
+[node name="EdgeE" type="StaticBody3D" parent="Launch"]
+position = Vector3(22.95, 0, -4.5)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("launch")
+width = 4
+height = 3
+color = Color(0.5, 0.6, 0.5, 1)
+
+[node name="EdgeN" type="StaticBody3D" parent="Launch"]
+position = Vector3(-4.5, 0, -22.95)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("launch")
+width = 4
+height = 3
+color = Color(0.5, 0.6, 0.5, 1)
+
+[node name="EdgeW" type="StaticBody3D" parent="Launch"]
+position = Vector3(-22.95, 0, 4.5)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+width = 4
+height = 3
+color = Color(0.5, 0.6, 0.5, 1)
 
 [node name="SkyWalls" type="StaticBody3D" parent="."]
 script = ExtResource("sky")

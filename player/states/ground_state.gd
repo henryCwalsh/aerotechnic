@@ -17,7 +17,7 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 
 	var max_speed := tuning.crouch_speed if motor.is_crouched() else motor.abilities.run_speed(command)
 	max_speed *= data.speed_scale
-	var flat := _accelerate(motor.flat_velocity(), command.wish_direction(), max_speed, tuning)
+	var flat := _accelerate(motor.flat_velocity(), command.wish_direction(), max_speed, tuning, data.on_curve)
 	if motor.was_pressed(InputCommand.Action.CROUCH) and motor.can_slide():
 		return MovementMotor.StateId.SLIDE
 
@@ -51,11 +51,12 @@ static func _use_charge(motor: MovementMotor) -> void:
 		motor.abilities.charge_jumped.emit()
 
 
-static func _accelerate(flat: Vector3, wish: Vector3, max_speed: float, tuning: MovementTuning) -> Vector3:
+static func _accelerate(flat: Vector3, wish: Vector3, max_speed: float, tuning: MovementTuning, keep_speed: bool) -> Vector3:
 	if wish.is_zero_approx():
 		return flat.move_toward(Vector3.ZERO, tuning.ground_deceleration * Ticks.DELTA)
 	var target_speed := max_speed
 	if flat.length() > max_speed:
 		# Extra speed fades instead of being cut off, so momentum carries over.
-		target_speed = maxf(max_speed, flat.length() - tuning.overspeed_deceleration * Ticks.DELTA)
+		var fade := 0.0 if keep_speed else tuning.overspeed_deceleration * Ticks.DELTA
+		target_speed = maxf(max_speed, flat.length() - fade)
 	return flat.move_toward(wish * target_speed, tuning.ground_acceleration * Ticks.DELTA)

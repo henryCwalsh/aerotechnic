@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://world/graybox_block.gd" id="2"]
 [ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
 [ext_resource type="Script" path="res://world/match_points.gd" id="points"]
+[ext_resource type="Script" path="res://world/launch_ramp.gd" id="launch"]
 
 [node name="Arena" type="Node3D"]
 
@@ -502,6 +503,40 @@ script = ExtResource("2")
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
+
+[node name="Launch" type="Node3D" parent="."]
+
+[node name="YardS" type="StaticBody3D" parent="Launch"]
+position = Vector3(-5.5, 0, 17)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("launch")
+width = 4
+height = 2.4
+color = Color(0.45, 0.55, 0.62, 1)
+
+[node name="YardN" type="StaticBody3D" parent="Launch"]
+position = Vector3(-5.5, 0, -17)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("launch")
+width = 4
+height = 2.4
+color = Color(0.45, 0.55, 0.62, 1)
+
+[node name="LaneS" type="StaticBody3D" parent="Launch"]
+position = Vector3(13, 0, 22.5)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+width = 5
+height = 3.6
+color = Color(0.62, 0.63, 0.65, 1)
+
+[node name="LaneN" type="StaticBody3D" parent="Launch"]
+position = Vector3(13, 0, -22.5)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+width = 5
+height = 3.6
+color = Color(0.62, 0.63, 0.65, 1)
 
 [node name="SkyWalls" type="StaticBody3D" parent="."]
 script = ExtResource("sky")

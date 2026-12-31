@@ -16,7 +16,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "next": _next, "surf": _surf, "points": _points}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "next": _next, "surf": _surf, "fling": _fling, "points": _points}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -332,7 +332,66 @@ func _surf() -> void:
 		if i > 20:
 			high = maxf(high, _player.motor.data.position.y)
 	_check("nobody walks up from standing still", high < 18.6, high)
+	# Off the end with the side key still held: straight on, then where you look.
+	await _on_ramp(0.4)
+	_player.motor.data.surfed = true
+	_player.motor.teleport(Vector3(0, 30, -80))
+	_player.motor.data.surfed = true
+	_player.motor.data.velocity = Vector3(0, 0, -20)
+	_steps(20, Vector2(-1, 0))
+	var way := _player.motor.data.velocity
+	_check("leaving a ramp hardly bends your path", absf(way.x) < 5.0 and MovementMotor.flatten(way).length() > 19.9, way)
+	for i: int in 30:
+		_step(Vector2(-1, 0), 0, PI * 0.5)
+	way = _player.motor.data.velocity
+	_check("looking elsewhere turns you in the air at full speed", way.x < -18.0 and MovementMotor.flatten(way).length() > 19.9, way)
 	_clear()
+
+
+## Runs at a curved ramp from its foot. Returns how high the feet get above its floor.
+func _run_up(ramp: LaunchRamp, speed: float) -> float:
+	var foot: float = ramp.outline()[0].x
+	_player.motor.teleport(ramp.global_transform * Vector3(0, 0.02, foot + 0.9))
+	var yaw := ramp.global_rotation.y
+	_step(NONE, 0, yaw)
+	_player.motor.data.velocity = ramp.global_basis * Vector3(0, 0, -speed)
+	var top := 0.0
+	for i: int in 100:
+		_step(FORWARD, 0, yaw)
+		top = maxf(top, _player.motor.data.position.y - ramp.global_position.y)
+	return top
+
+
+func _fling() -> void:
+	await _flat_world()
+	var alone := LaunchRamp.new()
+	alone.position = Vector3(0, 0, -10)
+	_world.add_child(alone)
+	await physics_frame
+	await physics_frame
+	_check("running is too slow for a curved ramp", _run_up(alone, 8.0) < 2.4, _run_up(alone, 8.0))
+	var tops: Array[float] = []
+	for speed: float in [10.0, 13.0, 18.0, 25.0]:
+		tops.append(_run_up(alone, speed))
+	_check("faster in is higher up", tops[0] > 3.5 and tops[1] > tops[0] + 1.0 and tops[2] > tops[1] + 1.0 and tops[3] > tops[2] + 2.0, tops)
+	_player.motor.teleport(Vector3(0, 0.02, -4))
+	_step(NONE)
+	_player.motor.data.velocity = Vector3(0, 0, -13)
+	for i: int in 60:
+		_step(FORWARD)
+		if _player.motor.data.flung:
+			break
+	var way := _player.motor.data.velocity
+	_check("mostly up, not forward", way.y > 2.0 * MovementMotor.flatten(way).length(), way)
+	for map: Dictionary in Maps.ALL:
+		await _load_map(map.path, Vector3(0, 60, 0))
+		var low: Array[String] = []
+		var ramps := _world.find_children("*", "LaunchRamp", true, false)
+		for ramp: LaunchRamp in ramps:
+			var top := _run_up(ramp, 15.0)
+			if top < ramp.height + 1.5:
+				low.append("%s %.1f" % [ramp.name, top])
+		_check("%s: every launch ramp flings" % map.name, ramps.size() >= 2 and low.is_empty(), "%d ramps, not: %s" % [ramps.size(), low])
 
 
 # --- Maps ---

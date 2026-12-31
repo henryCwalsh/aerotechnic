@@ -80,6 +80,7 @@ const SLIDERS: Array[Array] = [
 	[&"movement", &"jump_height", "Jumping", "Jump height", 0.5, 6.0, 0.1, 1.2],
 	[&"movement", &"gravity", "Jumping", "Gravity", 6.0, 45.0, 1.0, 22.0],
 	[&"movement", &"air_acceleration", "Jumping", "Air control", 0.0, 120.0, 5.0, 40.0],
+	[&"movement", &"air_turn_degrees_per_second", "Jumping", "Turning in the air at speed", 0.0, 720.0, 10.0, 210.0],
 	[&"movement", &"coyote_time", "Jumping", "Late jump off a ledge", 0.0, 0.4, 0.01, 0.1],
 	[&"avatar", &"air_jump_count", "Jumping", "Jumps in the air", 1.0, 5.0, 1.0, 1.0],
 	[&"avatar", &"air_jump_height", "Jumping", "Air jump height", 0.5, 6.0, 0.1, 1.6],

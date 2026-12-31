@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://world/graybox_block.gd" id="2"]
 [ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
 [ext_resource type="Script" path="res://world/match_points.gd" id="points"]
+[ext_resource type="Script" path="res://world/launch_ramp.gd" id="launch"]
 [ext_resource type="Script" path="res://world/surf_ramp.gd" id="surf"]
 
 [node name="Slipstream" type="Node3D"]
@@ -13,7 +14,7 @@ position = Vector3(23, 16.05, 45)
 
 [node name="MatchPoints" type="Node3D" parent="."]
 script = ExtResource("points")
-spawns = Array[Vector3]([Vector3(23, 16.05, 46), Vector3(-28, 0.05, 48), Vector3(0, 0.05, 46), Vector3(8, 0.05, 37), Vector3(-18, 0.05, 33), Vector3(28, 0.05, 16), Vector3(-14, 0.05, 6), Vector3(-23, 16.05, -46), Vector3(28, 0.05, -48), Vector3(0, 0.05, -46), Vector3(-8, 0.05, -37), Vector3(18, 0.05, -33), Vector3(-28, 0.05, -16), Vector3(14, 0.05, -6)])
+spawns = Array[Vector3]([Vector3(23, 16.05, 46), Vector3(-20, 0.05, 51), Vector3(0, 0.05, 46), Vector3(8, 0.05, 37), Vector3(-18, 0.05, 33), Vector3(28, 0.05, 16), Vector3(-14, 0.05, 6), Vector3(-23, 16.05, -46), Vector3(20, 0.05, -51), Vector3(0, 0.05, -46), Vector3(-8, 0.05, -37), Vector3(18, 0.05, -33), Vector3(-28, 0.05, -16), Vector3(14, 0.05, -6)])
 home_spawns_1 = Array[Vector3]([Vector3(20, 16.05, 46), Vector3(26, 16.05, 46), Vector3(8, 0.05, 47), Vector3(0, 0.05, 44)])
 home_spawns_2 = Array[Vector3]([Vector3(-20, 16.05, -46), Vector3(-26, 16.05, -46), Vector3(-8, 0.05, -47), Vector3(0, 0.05, -44)])
 hills = Array[Vector3]([Vector3(0, 5, 0), Vector3(0, 0, 32), Vector3(15, 0, -4), Vector3(0, 0, -32), Vector3(-15, 0, 4)])
@@ -83,7 +84,7 @@ color = Color(0.4, 0.62, 0.72, 1)
 [node name="TurnS" type="StaticBody3D" parent="Surf"]
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("surf")
-line = PackedVector3Array(30, 10, 5, 30, 10, 1.5, 30, 10, -2, 29.924, 9.922, -3.743, 29.696, 9.844, -5.473, 29.319, 9.767, -7.176, 28.794, 9.689, -8.84, 28.126, 9.611, -10.452, 27.321, 9.533, -12, 26.383, 9.456, -13.472, 25.321, 9.378, -14.856, 24.142, 9.3, -16.142, 22.856, 9.222, -17.321, 21.472, 9.144, -18.383, 20, 9.067, -19.321, 18.452, 8.989, -20.126, 16.84, 8.911, -20.794, 15.176, 8.833, -21.319, 13.473, 8.756, -21.696, 11.743, 8.678, -21.924, 10, 8.6, -22)
+line = PackedVector3Array(30, 10, 5, 30, 10, 1.5, 30, 10, -2, 29.973, 9.953, -3.047, 29.89, 9.907, -4.091, 29.754, 9.86, -5.129, 29.563, 9.813, -6.158, 29.319, 9.767, -7.176, 29.021, 9.72, -8.18, 28.672, 9.673, -9.167, 28.271, 9.627, -10.135, 27.82, 9.58, -11.08, 27.321, 9.533, -12, 26.773, 9.487, -12.893, 26.18, 9.44, -13.756, 25.543, 9.393, -14.586, 24.863, 9.347, -15.383, 24.142, 9.3, -16.142, 23.383, 9.253, -16.863, 22.586, 9.207, -17.543, 21.756, 9.16, -18.18, 20.893, 9.113, -18.773, 20, 9.067, -19.321, 19.08, 9.02, -19.82, 18.135, 8.973, -20.271, 17.167, 8.927, -20.672, 16.18, 8.88, -21.021, 15.176, 8.833, -21.319, 14.158, 8.787, -21.563, 13.129, 8.74, -21.754, 12.091, 8.693, -21.89, 11.047, 8.647, -21.973, 10, 8.6, -22)
 side_width = 6
 side_height = 8.58
 color = Color(0.66, 0.52, 0.72, 1)
@@ -91,10 +92,26 @@ color = Color(0.66, 0.52, 0.72, 1)
 [node name="TurnN" type="StaticBody3D" parent="Surf"]
 rotation_degrees = Vector3(0, 180, 0)
 script = ExtResource("surf")
-line = PackedVector3Array(30, 10, 5, 30, 10, 1.5, 30, 10, -2, 29.924, 9.922, -3.743, 29.696, 9.844, -5.473, 29.319, 9.767, -7.176, 28.794, 9.689, -8.84, 28.126, 9.611, -10.452, 27.321, 9.533, -12, 26.383, 9.456, -13.472, 25.321, 9.378, -14.856, 24.142, 9.3, -16.142, 22.856, 9.222, -17.321, 21.472, 9.144, -18.383, 20, 9.067, -19.321, 18.452, 8.989, -20.126, 16.84, 8.911, -20.794, 15.176, 8.833, -21.319, 13.473, 8.756, -21.696, 11.743, 8.678, -21.924, 10, 8.6, -22)
+line = PackedVector3Array(30, 10, 5, 30, 10, 1.5, 30, 10, -2, 29.973, 9.953, -3.047, 29.89, 9.907, -4.091, 29.754, 9.86, -5.129, 29.563, 9.813, -6.158, 29.319, 9.767, -7.176, 29.021, 9.72, -8.18, 28.672, 9.673, -9.167, 28.271, 9.627, -10.135, 27.82, 9.58, -11.08, 27.321, 9.533, -12, 26.773, 9.487, -12.893, 26.18, 9.44, -13.756, 25.543, 9.393, -14.586, 24.863, 9.347, -15.383, 24.142, 9.3, -16.142, 23.383, 9.253, -16.863, 22.586, 9.207, -17.543, 21.756, 9.16, -18.18, 20.893, 9.113, -18.773, 20, 9.067, -19.321, 19.08, 9.02, -19.82, 18.135, 8.973, -20.271, 17.167, 8.927, -20.672, 16.18, 8.88, -21.021, 15.176, 8.833, -21.319, 14.158, 8.787, -21.563, 13.129, 8.74, -21.754, 12.091, 8.693, -21.89, 11.047, 8.647, -21.973, 10, 8.6, -22)
 side_width = 6
 side_height = 8.58
 color = Color(0.66, 0.52, 0.72, 1)
+
+[node name="RunS" type="StaticBody3D" parent="Surf"]
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("surf")
+line = PackedVector3Array(15.4, 15.3, 46, 13.586, 14.725, 46, 11.771, 14.161, 46, 9.957, 13.608, 46, 8.143, 13.068, 46, 6.329, 12.542, 46, 4.514, 12.029, 46, 2.7, 11.533, 46, 0.886, 11.054, 46, -0.929, 10.595, 46, -2.743, 10.158, 46, -4.557, 9.748, 46, -6.371, 9.371, 46, -8.186, 9.04, 46, -10, 8.8, 46)
+side_width = 4
+side_height = 5.7
+color = Color(0.4, 0.62, 0.72, 1)
+
+[node name="RunN" type="StaticBody3D" parent="Surf"]
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("surf")
+line = PackedVector3Array(15.4, 15.3, 46, 13.586, 14.725, 46, 11.771, 14.161, 46, 9.957, 13.608, 46, 8.143, 13.068, 46, 6.329, 12.542, 46, 4.514, 12.029, 46, 2.7, 11.533, 46, 0.886, 11.054, 46, -0.929, 10.595, 46, -2.743, 10.158, 46, -4.557, 9.748, 46, -6.371, 9.371, 46, -8.186, 9.04, 46, -10, 8.8, 46)
+side_width = 4
+side_height = 5.7
+color = Color(0.4, 0.62, 0.72, 1)
 
 [node name="ShortS" type="StaticBody3D" parent="Surf"]
 rotation_degrees = Vector3(0, 0, 0)
@@ -303,7 +320,7 @@ color = Color(0.62, 0.63, 0.65, 1)
 [node name="Plain" type="Node3D" parent="."]
 
 [node name="Hop0S" type="StaticBody3D" parent="Plain"]
-position = Vector3(-30, 0, 30)
+position = Vector3(-30, 0, 27)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -311,7 +328,7 @@ size = Vector3(3.5, 0.5, 3.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Hop0N" type="StaticBody3D" parent="Plain"]
-position = Vector3(30, 0, -30)
+position = Vector3(30, 0, -27)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("2")
 kind = 0
@@ -319,7 +336,7 @@ size = Vector3(3.5, 0.5, 3.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Hop1S" type="StaticBody3D" parent="Plain"]
-position = Vector3(-24, 0, 35)
+position = Vector3(-24, 0, 32)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -327,7 +344,7 @@ size = Vector3(3.5, 0.5, 3.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Hop1N" type="StaticBody3D" parent="Plain"]
-position = Vector3(24, 0, -35)
+position = Vector3(24, 0, -32)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("2")
 kind = 0
@@ -335,7 +352,7 @@ size = Vector3(3.5, 0.5, 3.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Hop2S" type="StaticBody3D" parent="Plain"]
-position = Vector3(-30, 0, 40)
+position = Vector3(-30, 0, 37)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -343,7 +360,7 @@ size = Vector3(3.5, 0.5, 3.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Hop2N" type="StaticBody3D" parent="Plain"]
-position = Vector3(30, 0, -40)
+position = Vector3(30, 0, -37)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("2")
 kind = 0
@@ -351,7 +368,7 @@ size = Vector3(3.5, 0.5, 3.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Hop3S" type="StaticBody3D" parent="Plain"]
-position = Vector3(-23, 0, 45)
+position = Vector3(-22, 0, 39)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -359,7 +376,7 @@ size = Vector3(3.5, 0.5, 3.5)
 color = Color(0.78, 0.7, 0.42, 1)
 
 [node name="Hop3N" type="StaticBody3D" parent="Plain"]
-position = Vector3(23, 0, -45)
+position = Vector3(22, 0, -39)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("2")
 kind = 0
@@ -415,7 +432,7 @@ size = Vector3(2.4, 2.2, 2.4)
 color = Color(0.45, 0.6, 0.7, 1)
 
 [node name="CrateDS" type="StaticBody3D" parent="Plain"]
-position = Vector3(31, 0, 26)
+position = Vector3(26, 0, 30)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("2")
 kind = 0
@@ -423,7 +440,7 @@ size = Vector3(3, 1.4, 1.4)
 color = Color(0.45, 0.6, 0.7, 1)
 
 [node name="CrateDN" type="StaticBody3D" parent="Plain"]
-position = Vector3(-31, 0, -26)
+position = Vector3(-26, 0, -30)
 rotation_degrees = Vector3(0, -180, 0)
 script = ExtResource("2")
 kind = 0
@@ -519,6 +536,56 @@ script = ExtResource("2")
 kind = 0
 size = Vector3(1.5, 1, 1.5)
 color = Color(0.78, 0.7, 0.42, 1)
+
+[node name="Launch" type="Node3D" parent="."]
+
+[node name="IslandS" type="StaticBody3D" parent="Launch"]
+position = Vector3(7, 0, 1)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+width = 6
+height = 4.6
+color = Color(0.72, 0.62, 0.48, 1)
+
+[node name="IslandN" type="StaticBody3D" parent="Launch"]
+position = Vector3(-7, 0, -1)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("launch")
+width = 6
+height = 4.6
+color = Color(0.72, 0.62, 0.48, 1)
+
+[node name="RunS" type="StaticBody3D" parent="Launch"]
+position = Vector3(-36, 0, 46)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+width = 9
+height = 5
+color = Color(0.62, 0.63, 0.65, 1)
+
+[node name="RunN" type="StaticBody3D" parent="Launch"]
+position = Vector3(36, 0, -46)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("launch")
+width = 9
+height = 5
+color = Color(0.62, 0.63, 0.65, 1)
+
+[node name="BendS" type="StaticBody3D" parent="Launch"]
+position = Vector3(36, 0, 22)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("launch")
+width = 9
+height = 5
+color = Color(0.62, 0.63, 0.65, 1)
+
+[node name="BendN" type="StaticBody3D" parent="Launch"]
+position = Vector3(-36, 0, -22)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+width = 9
+height = 5
+color = Color(0.62, 0.63, 0.65, 1)
 
 [node name="SkyWalls" type="StaticBody3D" parent="."]
 script = ExtResource("sky")

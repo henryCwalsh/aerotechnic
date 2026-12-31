@@ -653,6 +653,10 @@ max_polyphony = 2
 stream = ExtResource("foot_slide")
 volume_db = -17.0
 
+[node name="Fling" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
+stream = ExtResource("69")
+volume_db = -10.0
+
 [node name="MovesView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("moves_view")
 

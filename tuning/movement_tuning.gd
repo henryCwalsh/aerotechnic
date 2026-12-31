@@ -20,6 +20,8 @@ extends Resource
 @export var gravity: float = 22.0
 ## Steering strength in the air. Never adds speed beyond what you already have.
 @export var air_acceleration: float = 30.0
+## Turning when faster than running. Keeps all your speed.
+@export var air_turn_degrees_per_second: float = 210.0
 @export var max_fall_speed: float = 40.0
 ## Grace period to still jump after leaving a ledge.
 @export var coyote_time: float = 0.1
@@ -43,14 +45,30 @@ extends Resource
 @export var bunny_hop_min_speed: float = 6.0
 
 @export_group("Surf")
-## On ramps too steep to stand on, steering turns you along the ramp without
-## costing speed. Dropping down the ramp is what makes you faster.
-## How hard you can push against the pull of the ramp. Must beat gravity to climb.
-@export var surf_acceleration: float = 23.0
-## The same while you are still sliding the other way, so a drop onto a ramp can be caught.
-@export var surf_catch_acceleration: float = 60.0
+## On ramps too steep to stand on. Hold the side key that points into the ramp
+## and the mouse picks your line. Steering turns you without costing speed:
+## only height does, and dropping gives it back.
+## How quickly you turn onto the line you look along. Below about 100 the ramp
+## wins and you slip down.
+@export var surf_turn_degrees_per_second: float = 260.0
+## Share of the speed lost by dropping onto a ramp that you keep anyway.
+@export_range(0.0, 1.0) var surf_landing_keep: float = 0.6
 ## Steeper than this is a wall.
-@export_range(46.0, 89.0) var surf_max_angle_degrees: float = 72.0
+@export_range(46.0, 89.0) var surf_max_angle_degrees: float = 84.0
+## Bends up to this sharp are followed at full speed.
+@export var surf_bend_degrees: float = 25.0
+## You need to be this fast to run from the floor up a curved ramp.
+@export var surf_enter_speed: float = 9.0
+
+@export_group("Fling")
+## Gravity while riding up a curved ramp, below the speed cap.
+@export_range(0.0, 1.0) var fling_climb_gravity: float = 0.5
+## Shooting off the top of a ramp multiplies the speed upwards.
+@export var fling_boost: float = 1.35
+## The boost never takes you past this. 16 is about 6 meters above the ramp.
+@export var fling_speed_cap: float = 16.0
+## Rising slower than this is no fling.
+@export var fling_min_speed: float = 3.0
 
 @export_group("Slide")
 ## Slower than this, crouch just crouches.

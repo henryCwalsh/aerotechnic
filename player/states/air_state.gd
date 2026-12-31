@@ -2,6 +2,11 @@ class_name AirState
 extends MovementState
 ## Jumping and falling.
 
+## Pushing further back than this against the way you fly brakes.
+const BRAKING: float = -0.5
+## How far to the side a side key takes you after a ramp.
+const DRIFT: float = 0.2
+
 
 func tick(motor: MovementMotor, command: InputCommand) -> int:
 	motor.try_jump()  # Coyote jump.
@@ -23,8 +28,8 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 		return MovementMotor.StateId.WALL_RUN
 
 	if data.surf_normal != Vector3.ZERO:
-		_surf(motor, wish)
-	elif not _strafe(motor, command, wish):
+		_surf(motor, command, wish)
+	elif not _drift(motor, command) and not _strafe(motor, command, wish):
 		steer(motor, wish)
 
 	# Half the gravity before moving and half after gives the exact jump height.
@@ -44,29 +49,62 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 static func steer(motor: MovementMotor, wish: Vector3) -> void:
 	var data := motor.data
 	var flat := MovementMotor.flatten(data.velocity)
-	var speed_limit := maxf(motor.tuning.run_speed * data.speed_scale, flat.length())
-	flat = (flat + wish * motor.tuning.air_acceleration * Ticks.DELTA).limit_length(speed_limit)
+	var speed := flat.length()
+	var run := motor.tuning.run_speed * data.speed_scale
+	if speed > run and wish.length() > 0.1 and wish.normalized().dot(flat / speed) > BRAKING:
+		flat = _turn(motor, flat, wish)
+	else:
+		flat = (flat + wish * motor.tuning.air_acceleration * Ticks.DELTA).limit_length(maxf(run, speed))
 	data.velocity = Vector3(flat.x, data.velocity.y, flat.z)
 
 
-## Steers along a steep ramp. This only turns the speed you have, up or down
-## the ramp as well. Gravity does the rest: down is faster, up is slower.
-static func _surf(motor: MovementMotor, wish: Vector3) -> void:
+## Turns a flat velocity and keeps its speed.
+static func _turn(motor: MovementMotor, flat: Vector3, wish: Vector3) -> Vector3:
+	var most := maxf(deg_to_rad(motor.tuning.air_turn_degrees_per_second), motor.tuning.air_acceleration / flat.length())
+	most *= wish.length() * Ticks.DELTA
+	return flat.rotated(Vector3.UP, clampf(flat.signed_angle_to(wish, Vector3.UP), -most, most))
+
+
+## After a ramp, with only left or right held: you go where you look, and a
+## little to that side. So you leave a ramp straight, and the mouse steers.
+static func _drift(motor: MovementMotor, command: InputCommand) -> bool:
 	var data := motor.data
-	var along := wish.slide(data.surf_normal)
+	var flat := MovementMotor.flatten(data.velocity)
+	if not data.surfed or absf(command.move.x) < 0.1 or absf(command.move.y) > 0.1 or flat.length() < motor.tuning.run_speed:
+		return false
+	var way := command.facing().rotated(Vector3.UP, -signf(command.move.x) * DRIFT)
+	if way.dot(flat.normalized()) < BRAKING:
+		return false
+	flat = _turn(motor, flat, way * absf(command.move.x))
+	data.velocity = Vector3(flat.x, data.velocity.y, flat.z)
+	return true
+
+
+## Turns you along a steep ramp onto the line you look along, while you hold
+## into the ramp. Looking up the ramp climbs, looking away from it drops.
+static func _surf(motor: MovementMotor, command: InputCommand, wish: Vector3) -> void:
+	var data := motor.data
+	var normal := data.surf_normal
+	var out := MovementMotor.flatten(normal).normalized()
 	var speed := data.velocity.length()
-	if along.length() < 0.05 or speed < 0.1:
+	if speed < 0.5 or wish.length() < 0.1:
 		return
-	along = along.normalized()
-	var flow := data.velocity.slide(data.surf_normal)
-	var against := flow.dot(along)
-	var strength := motor.tuning.surf_catch_acceleration if against < 0.0 else motor.tuning.surf_acceleration
-	flow += along * wish.length() * strength * Ticks.DELTA
-	# Holding back is the one way to brake.
-	if against < -0.7 * speed:
-		data.velocity = flow.limit_length(speed)
-	else:
-		data.velocity = flow.normalized() * speed
+	# Forward does not count next to a side key.
+	if absf(command.move.x) > 0.1:
+		wish = Basis(Vector3.UP, command.yaw) * Vector3.RIGHT * command.move.x
+	var into := -wish.dot(out)
+	if into < -0.3:
+		steer(motor, wish)  # Off the ramp.
+	elif absf(command.move.x) <= 0.1 and wish.dot(data.velocity) < BRAKING * speed * wish.length():
+		data.velocity = data.velocity.move_toward(Vector3.ZERO, motor.tuning.air_acceleration * wish.length() * Ticks.DELTA)
+	elif into > 0.15:
+		var line := command.facing().slide(normal).normalized()
+		if line.dot(data.velocity) < 0.0 and MovementMotor.flatten(data.velocity).dot(command.facing()) < 0.0:
+			line = -line  # Surfing backwards.
+		var flow := data.velocity.slide(normal).normalized()
+		var most := deg_to_rad(motor.tuning.surf_turn_degrees_per_second) * minf(1.0, into * 1.5) * Ticks.DELTA
+		var angle := flow.signed_angle_to(line, normal)
+		data.velocity = flow.rotated(normal, clampf(angle, -most, most)) * speed
 
 
 ## Only left or right held: pushes sideways without holding on to the old
@@ -89,4 +127,7 @@ static func _strafe(motor: MovementMotor, command: InputCommand, wish: Vector3) 
 
 
 static func _apply_gravity(data: MoveData, tuning: MovementTuning) -> void:
-	data.velocity.y = maxf(data.velocity.y - tuning.gravity * Ticks.DELTA * 0.5, -tuning.max_fall_speed)
+	var gravity := tuning.gravity
+	if data.on_curve and data.velocity.y > 0.0 and data.velocity.length() < tuning.fling_speed_cap:
+		gravity *= tuning.fling_climb_gravity
+	data.velocity.y = maxf(data.velocity.y - gravity * Ticks.DELTA * 0.5, -tuning.max_fall_speed)

@@ -179,7 +179,7 @@ func _hops() -> void:
 
 	# Turning: running forward, then steering right on the hop.
 	for turn: float in [0.0, 1.0]:
-		await _become({&"air_strafe": false}, {&"avatar/hop_turn": turn, &"movement/air_acceleration": 0.0})
+		await _become({&"air_strafe": false}, {&"avatar/hop_turn": turn, &"movement/air_acceleration": 0.0, &"movement/air_turn_degrees_per_second": 0.0})
 		_steps(60, FORWARD, SPRINT)
 		_step(FORWARD, SPRINT | JUMP)
 		for i: int in 60:
