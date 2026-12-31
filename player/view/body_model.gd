@@ -274,7 +274,19 @@ func idle_hand(side: int) -> Transform3D:
 	var turn := Basis.from_euler(Vector3(deg_to_rad(-62.0 + 34.0 * swing), deg_to_rad(8.0 * side), deg_to_rad(-72.0 * side)))
 	var chest := (_parts["Torso"] as Node3D).transform
 	var from := chest * Vector3(SHOULDER.x * side, SHOULDER.y, SHOULDER.z)
-	return global_transform * Transform3D(turn, from + Vector3(0.065 * side, -0.53 + 0.07 * absf(swing), -0.14 - 0.20 * swing))
+	return global_transform * Transform3D(turn, from + Vector3(0.05 * side, -0.575 + 0.07 * absf(swing), -0.05 - 0.22 * swing))
+
+
+## Fingers of a hand that does nothing, a little bent. loose is 0 for tidy ones,
+## and 1 for those of someone who fell.
+static func rest_fingers(arm: Skeleton3D, loose: float = 0.0) -> void:
+	var pose := ArmPose.new()
+	var fingers: Array[String] = ["index", "middle", "ring", "little"]
+	for i: int in fingers.size():
+		var bend := 14.0 + 5.0 * i + loose * randf_range(-8.0, 22.0)
+		for joint: int in [1, 2, 3]:
+			pose.turns["%s_%d" % [fingers[i], joint]] = Quaternion(Vector3.RIGHT, -deg_to_rad(bend * [0.8, 1.2, 0.8][joint - 1]))
+	ArmView.close_hand(arm, pose, &"")
 
 
 ## The way elbows like to point: down, out and a little back.

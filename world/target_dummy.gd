@@ -33,6 +33,8 @@ func _ready() -> void:
 	_body.add_child(_arms)
 	WorldLook.apply(_arms)
 	_body.wear(_arms)
+	BodyModel.rest_fingers(_right_arm)
+	BodyModel.rest_fingers(_left_arm)
 	health.reset(tuning.max_health)
 	health.damaged.connect(_on_damaged)
 	health.died.connect(_on_died)
@@ -91,8 +93,8 @@ func _pitch() -> float:
 
 ## Arms hang beside the body.
 func _pose_arms() -> void:
-	_body.hold(_right_arm, 1, _body.idle_hand(1), _body.elbow_way(1))
-	_body.hold(_left_arm, -1, _body.idle_hand(-1), _body.elbow_way(-1))
+	_body.hold(_right_arm, 1, _body.idle_hand(1), _body.elbow_way(1, 0.12))
+	_body.hold(_left_arm, -1, _body.idle_hand(-1), _body.elbow_way(-1, 0.12))
 
 
 ## What falls with the body.

@@ -31,6 +31,17 @@ const APART: Array[Array] = [
 	[KNEE_R, KNEE_L, 0.17], [FOOT_R, FOOT_L, 0.18], [FOOT_R, HIP_R, 0.56], [FOOT_L, HIP_L, 0.56],
 	[KNEE_R, SHOULDER_R, 0.64], [KNEE_L, SHOULDER_L, 0.64], [HAND_R, SHOULDER_R, 0.26], [HAND_L, SHOULDER_L, 0.26],
 	[ELBOW_R, HIP_L, 0.32], [ELBOW_L, HIP_R, 0.32], [ELBOW_R, ELBOW_L, 0.34]]
+## The same for the arms, so they come to lie beside the body and not in it.
+## They start out close together around a weapon, so this comes slowly.
+const ARMS_APART: Array[Array] = [
+	[HAND_R, HIP_R, 0.32], [HAND_L, HIP_L, 0.32], [HAND_R, HIP_L, 0.40], [HAND_L, HIP_R, 0.40],
+	[HAND_R, SHOULDER_L, 0.46], [HAND_L, SHOULDER_R, 0.46], [HAND_R, SHOULDER_R, 0.42], [HAND_L, SHOULDER_L, 0.42],
+	[HAND_R, HEAD, 0.30], [HAND_L, HEAD, 0.30], [HAND_R, NECK, 0.34], [HAND_L, NECK, 0.34], [HAND_R, HAND_L, 0.30],
+	[HAND_R, KNEE_R, 0.24], [HAND_L, KNEE_L, 0.24], [HAND_R, KNEE_L, 0.24], [HAND_L, KNEE_R, 0.24],
+	[ELBOW_R, HIP_R, 0.26], [ELBOW_L, HIP_L, 0.26], [ELBOW_R, HEAD, 0.30], [ELBOW_L, HEAD, 0.30]]
+const PART_TIME: float = 0.9
+## And never further apart than this, or the legs would do the splits.
+const TOGETHER: Array[Array] = [[KNEE_R, KNEE_L, 0.52], [FOOT_R, FOOT_L, 0.80]]
 
 var _at: PackedVector3Array
 var _before: PackedVector3Array
@@ -38,6 +49,8 @@ var _before: PackedVector3Array
 var _shown: PackedVector3Array
 var _lengths: PackedFloat32Array = []
 var _age: float = 0.0
+## Which way the floor faces under each hand, or zero in the air.
+var _floor: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _body: BodyModel = BodyModel.new()
 var _arms: Node3D = ARMS.instantiate() as Node3D
 var _weapon: Node3D
@@ -68,6 +81,8 @@ func _ready() -> void:
 	add_child(_arms)
 	WorldLook.apply(_arms)
 	_body.wear(_arms)
+	for rig: NodePath in [^"RightRig/Skeleton3D", ^"LeftRig/Skeleton3D"]:
+		BodyModel.rest_fingers(_arms.get_node(rig) as Skeleton3D, 1.0)
 
 
 func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> void:
@@ -138,6 +153,11 @@ func _hold_together() -> void:
 		_pull(STICKS[i].x, STICKS[i].y, _lengths[i], false)
 	for pair: Array in APART:
 		_pull(pair[0], pair[1], pair[2], true)
+	for pair: Array in ARMS_APART:
+		_part_slowly(pair[0], pair[1], pair[2] * smoothstep(0.0, PART_TIME, _age))
+	for pair: Array in TOGETHER:
+		if _at[pair[0]].distance_to(_at[pair[1]]) > pair[2]:
+			_pull(pair[0], pair[1], pair[2], false)
 	# Knees only bend forwards.
 	var right := (_at[HIP_R] - _at[HIP_L]).normalized()
 	var ahead := (_at[NECK] - (_at[HIP_R] + _at[HIP_L]) * 0.5).cross(right).normalized()
@@ -162,6 +182,19 @@ func _pull(a: int, b: int, length: float, only_apart: bool) -> void:
 	_at[b] -= fix
 
 
+## Moves them apart without giving them any speed. Mostly the hand gives way.
+func _part_slowly(hand: int, from: int, length: float) -> void:
+	var way := _at[hand] - _at[from]
+	var now := way.length()
+	if now >= length or now < 0.001:
+		return
+	var fix := way * ((length - now) / now)
+	_at[hand] += fix * 0.8
+	_before[hand] += fix * 0.8
+	_at[from] -= fix * 0.2
+	_before[from] -= fix * 0.2
+
+
 ## Points stop at walls and floors, and rub along them.
 func _land() -> void:
 	var space := get_world_3d().direct_space_state
@@ -173,7 +206,10 @@ func _land() -> void:
 			var ray := PhysicsRayQueryParameters3D.create(from, _at[i] + way.normalized() * thick, MovementMotor.WORLD_MASK)
 			_stop_at(i, space.intersect_ray(ray), thick)
 		var down := PhysicsRayQueryParameters3D.create(_at[i] + Vector3.UP * 0.35, _at[i] + Vector3.DOWN * thick, MovementMotor.WORLD_MASK)
-		_stop_at(i, space.intersect_ray(down), thick)
+		var below := space.intersect_ray(down)
+		_stop_at(i, below, thick)
+		if i in [HAND_R, HAND_L]:
+			_floor[i - HAND_R] = below.normal if below else Vector3.ZERO
 
 
 func _stop_at(i: int, hit: Dictionary, thick: float) -> void:
@@ -204,7 +240,14 @@ func _draw_now(share: float) -> void:
 		var arm := _arms.get_node(^"RightRig/Skeleton3D" if side == 0 else ^"LeftRig/Skeleton3D") as Skeleton3D
 		var elbow := points[ELBOW_R + side]
 		var way := (points[HAND_R + side] - elbow).normalized()
-		var up := Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT
+		var up := Vector3.UP
+		if _floor[side]:
+			# Flat on the floor, palm down.
+			up = _floor[side]
+			way = (way - up * way.dot(up) * smoothstep(0.1, 0.4, _age)).normalized()
+		if absf(way.dot(up)) > 0.95 or not way:
+			up = -_body.global_basis.z if way else Vector3.RIGHT
+			way = way if way else Vector3.FORWARD
 		_body.lay_arm(arm, 1 if side == 0 else -1, points[SHOULDER_R + side], elbow, Transform3D(Basis.looking_at(way, up), points[HAND_R + side]))
 	if _weapon:
 		var way := (points[TIP] - points[GRIP]).normalized()

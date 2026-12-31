@@ -88,6 +88,8 @@ func _go() -> void:
 			await process_frame
 	for one: Node in world.get_children():
 		one.process_mode = Node.PROCESS_MODE_DISABLED
+	for one: Node in get_nodes_in_group(&"fallen"):
+		one.process_mode = Node.PROCESS_MODE_DISABLED
 	await _take(words[0], words[1], names)
 	quit()
 

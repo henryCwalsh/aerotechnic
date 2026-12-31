@@ -164,12 +164,14 @@ func _hold_weapon(delta: float) -> void:
 	_weapon.global_position += move
 	right.origin += move * right_on
 	left.origin += move * left_on
+	var out := 0.45 - 0.35 * left_on * _body.stance
 	var idle := 1.0 if pen else _weapon.core.hand if _weapon.core.active else 0.0
 	if idle > 0.0 and not aims_launcher:
 		idle *= 1.0 - maxf(_weapon.climb.hand, _weapon.smoke.hand)
 		left = left.interpolate_with(_body.idle_hand(-1), idle)
+		out = lerpf(out, 0.12, idle)
 	_body.hold(_right, 1, right, _body.elbow_way(1))
-	_body.hold(_left, -1, left, _body.elbow_way(-1, 0.45 - 0.35 * left_on * _body.stance))
+	_body.hold(_left, -1, left, _body.elbow_way(-1, out))
 	var points := _body.arms()
 	_arms.right_elbow = points[0]
 	_arms.left_elbow = points[1]
