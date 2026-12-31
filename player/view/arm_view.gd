@@ -12,7 +12,7 @@ const RIGHT_ELBOW_BOLT: Vector3 = Vector3(0.36, -0.42, 0.10)
 const FOREARM: float = 0.43
 ## Out to the side while the left hand pulls the rifle's bolt, so the launcher on
 ## that arm does not cover the gun.
-const LEFT_ELBOW_BOLT: Vector3 = Vector3(-0.40, -0.40, -0.10)
+const LEFT_ELBOW_BOLT: Vector3 = Vector3(-0.27, -0.52, -0.06)
 ## Tucked in while looking through the rifle's sight.
 const RIGHT_ELBOW_AIM: Vector3 = Vector3(0.17, -0.50, 0.06)
 const LEFT_ELBOW_AIM: Vector3 = Vector3(-0.14, -0.52, -0.08)

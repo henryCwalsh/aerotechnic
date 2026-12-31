@@ -55,6 +55,7 @@ func _run() -> void:
 	root.add_child(_world)
 	_player = _world.get_node(^"TestRig/Player")
 	_player.set_physics_process(false)
+	_world.get_node(^"TestRig").set_physics_process(false)  # It follows the settings of the user.
 	for i: int in 3:
 		await physics_frame
 	for layer: Node in root.find_children("*", "CanvasLayer", true, false):
@@ -80,7 +81,7 @@ func _show(weapon: String, moment: String) -> void:
 	_player.motor.teleport(Vector3(0, FLOOR + 0.02, 0))
 	_player.motor.data.velocity = Vector3.ZERO
 	_step(NONE, Classes.LOADOUT_ACTIONS[Classes.AVATAR])
-	_player.use_build(build.copy())  # The first time only the class was picked.
+	_player.use_build(build)  # The first time only the class was picked.
 	_player.abilities.reset()
 	_player.weapons.data.reload_ticks = 0
 	_player.weapons.data.push_used = true

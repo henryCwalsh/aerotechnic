@@ -209,8 +209,9 @@ def others(b, m, skip):
     return out
 
 
-def reach(weapon, m, pose, name, target, facing, start, spread, limits, press=0.7, rest_pull=0.004, rounds=1500):
-    """Bends one finger so its tip pad lands on a point, without passing through anything."""
+def reach(weapon, m, pose, name, target, facing, start, spread, limits, press=0.7, rest_pull=0.004, rounds=1500, hug=0.0):
+    """Bends one finger so its tip pad lands on a point, without passing through anything.
+    hug keeps the rest of it close to the weapon too, so it does not bow out."""
     fixed = others(H.bones(pose), m, name)
     target, facing = np.asarray(target, float), np.asarray(facing, float)
     first = np.array(start, float)
@@ -229,9 +230,11 @@ def reach(weapon, m, pose, name, target, facing, start, spread, limits, press=0.
         for i in range(3):
             pts, rr = _samples(b, m, f"{name}_{i + 1}", 4)
             for p, q in zip(pts, rr):
-                deep = -press - (weapon.distance(p) - q)
-                if deep > 0:
-                    total += deep ** 2 * 6
+                gap = weapon.distance(p) - q
+                if gap < -press:
+                    total += (gap + press) ** 2 * 6
+                elif hug and i < 2:
+                    total += hug * gap ** 2
             if i:
                 for c in fixed:
                     deep = -0.6 - (H.cone(pts, *c) - rr)
@@ -243,13 +246,13 @@ def reach(weapon, m, pose, name, target, facing, start, spread, limits, press=0.
     return value
 
 
-def close_thumb(weapon, m, pose, spots):
+def close_thumb(weapon, m, pose, spots, hug=0.12):
     """Tries several places for the thumb, as (point, where the pad looks), and
     several ways to get there. It stays at the best one."""
     best = None
     for point, facing in spots:
         for start in ((0, 0, 0, 20, 25), (20, 0, 0, 15, 20), (0, -25, 10, 25, 25), (0, 25, 20, 15, 20)):
-            left = reach(weapon, m, pose, "thumb", point, facing, start, (14, 14, 14, 10, 10), THUMB_LIMITS, rounds=500)
+            left = reach(weapon, m, pose, "thumb", point, facing, start, (14, 14, 14, 10, 10), THUMB_LIMITS, rounds=500, hug=hug)
             if best is None or left < best[0]:
                 best = (left, pose["thumb"], point)
     left, pose["thumb"], point = best
@@ -402,7 +405,7 @@ def bolt_knob(forearm, gun):
     _, m, pose, _ = best
     side = -m[:3, 2]
     guess = center + axis * 24 + side * 15 - m[:3, 1] * 7
-    close_thumb(Both(stick, gun), m, pose, [(guess, -side)] + over_fingers(m, pose))
+    close_thumb(Both(stick, gun), m, pose, [(guess, -side)] + over_fingers(m, pose), hug=0.0)
     return m, pose, [stick]
 
 
@@ -465,25 +468,33 @@ def magazine(weapon, forearm):
 
 # How far the fingers are bent around the bolt handle, and around a shell. The
 # ones that do not hold anything curl up more, each a little further.
-HOOKED = {"index": (3, 34, 80, 38), "middle": (0, 42, 84, 42), "ring": (-3, 56, 88, 48), "little": (-7, 62, 84, 50)}
+HOOKED = {"index": (3, 38, 66, 30), "middle": (0, 46, 74, 36), "ring": (-3, 58, 82, 44), "little": (-7, 64, 82, 48)}
 PINCHED = {"index": (5, 46, 46, 26), "middle": (0, 50, 50, 28), "ring": (-3, 82, 96, 55), "little": (-7, 86, 94, 52)}
 
 
 def bolt_handle(knob, wall, gun):
     """The index finger hooks in front of the handle, the thumb is behind it."""
     pose = {**H.rest_pose(), **HOOKED}
-    b = H.bones(pose)["index_2"]
+    b = H.bones(pose)["index_3"]
     r = H.SHAPE["index"][2]
-    inner = np.array([0, H.SHAPE["index"][1][1] * 0.5, -(r[1] + r[2]) / 2 - knob.radius + 0.8, 1])
-    # That bone points down, its inside looks back, and the thumb is next to the gun.
+    inner = np.array([0, H.SHAPE["index"][1][2] * 0.45, -(r[2] + r[3]) / 2 - knob.radius + 0.8, 1])
+    # The end of the finger points down and to the gun, its pad looks back.
     there = np.eye(4)
     there[:3, :3] = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]])
-    # Leaning out a little, so the arm does not lie over the gun.
-    turned = H.turn("y", 20)[:3, :3] @ there[:3, :3] @ b[:3, :3].T
+    # So far that the launcher on the arm is beside the gun and not over it. The
+    # wrist stays clear of the gun.
+    turned = H.turn("z", 26)[:3, :3] @ H.turn("y", 62)[:3, :3] @ there[:3, :3] @ b[:3, :3].T
     m = np.eye(4)
     m[:3, :3] = turned
-    middle = np.array([wall + r[1] + 3.0, *knob.middle[1:]])
+    middle = np.array([wall + r[1], *knob.middle[1:]])
     m[:3, 3] = middle - turned @ (b @ inner)[:3]
+    # Out along the handle until no finger is in the gun.
+    bones = H.bones(pose)
+    for _ in range(40):
+        if min(clearance(gun, bones, m, "%s_%d" % (f, i)) for f in H.FINGERS for i in (2, 3)) > -1.0:
+            break
+        m[0, 3] += 0.5
+        middle[0] += 0.5
     reach(Both(knob, gun), m, pose, "thumb", middle + (8, -knob.radius, 0), (0, 1, 0), (0, 0, 0, 30, 30), (14, 14, 14, 10, 10), THUMB_LIMITS)
     return m, pose
 
