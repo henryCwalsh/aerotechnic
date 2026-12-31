@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks both shotguns, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera pen
+## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera pen holes
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -577,3 +577,20 @@ func _pen() -> void:
 		await process_frame
 	_check("then it is out of sight", not view.visible, "")
 	GameSettings.choose(GameSettings.PEN_STYLE, GameSettings.PenStyle.PEN)
+
+
+## Every gun leaves holes, also with the nose at the wall.
+func _holes() -> void:
+	for kit: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SNIPER]:
+		for gap: float in [0.0, 0.5, 6.0]:
+			await _new_world([_box(Vector3(0, -1, 0), Vector3(100, 1, 100)), _box(Vector3(0, 0, -1.5 - gap), Vector3(40, 20, 1))], Vector3(0, 0.02, 0))
+			_play(RIFLE, [kit, WeaponHolder.Kit.GUN if kit != WeaponHolder.Kit.GUN else WeaponHolder.Kit.SNIPER])
+			_steps(120, FORWARD if gap == 0.0 else NONE)
+			for mark: Variant in BulletEffects._marks:
+				if is_instance_valid(mark):
+					mark.free()
+			BulletEffects._marks.clear()
+			_step(NONE, FIRE)
+			_steps(5, NONE)
+			_check("%s leaves a hole %.1f m from the wall" % [WeaponHolder.Kit.find_key(kit), gap], _data().kit == kit and not BulletEffects._marks.is_empty(),
+					"%d holes, eye %.2f m away" % [BulletEffects._marks.size(), _player.motor.eye_position().z + 1.0 + gap])

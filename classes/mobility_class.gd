@@ -64,8 +64,6 @@ enum Moves { BY_WEAPON, NONE, GUN, SWORD, SNIPER }
 ## weapons can be carried. Everything below only matters with this.
 @export var free_moves: bool = false
 @export var dash: bool = false
-## Does nothing now: with free moves the updraft always works once in the air.
-@export var air_updraft: bool = false
 ## Blink goes the way you are moving instead of straight back.
 @export var blink_any_way: bool = false
 @export_subgroup("Running and sliding")

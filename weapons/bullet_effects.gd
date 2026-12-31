@@ -30,10 +30,7 @@ static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
 	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
 		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to)
-	# Marks on your own body would sit right in front of the camera.
-	var camera := parent.get_viewport().get_camera_3d()
-	var in_your_face := camera != null and camera.global_position.distance_to(shot.to) < 1.0
-	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS) and not in_your_face:
+	if shot.hit_something and GameSettings.is_on(GameSettings.IMPACTS):
 		_show_impact(parent, muzzle, shot)
 
 
@@ -125,6 +122,11 @@ static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> v
 	var spark := Color(1.0, 0.80, 0.45)
 	var dust := Color(0.62, 0.62, 0.64)
 	var size := 0.75
+	# Whatever hits your own body is right in front of the camera.
+	var camera := parent.get_viewport().get_camera_3d()
+	var away := camera.global_position.distance_to(shot.to) if camera else INF
+	if away < 1.0 and (shot.victim or shot.blocked):
+		return
 	if shot.damage > 0.0:
 		spark = Color(1.0, 0.36, 0.20)
 		dust = Color(0.55, 0.12, 0.08)
@@ -135,7 +137,7 @@ static func _show_impact(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> v
 		_leave_mark(parent, shot.to, out)
 	var impact := _add(parent, _impact)
 	impact.global_position = shot.to + out * 0.06
-	impact.scale = Vector3.ONE * size
+	impact.scale = Vector3.ONE * size * clampf(away, 0.25, 1.0)  # Up close it would hide the wall.
 	impact.set_instance_shader_parameter(&"seed", randf() * 10.0)
 	impact.set_instance_shader_parameter(&"spark_color", spark)
 	impact.set_instance_shader_parameter(&"dust_color", dust)

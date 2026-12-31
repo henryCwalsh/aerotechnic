@@ -18,7 +18,7 @@ const APPLY_EVERY: float = 0.2
 const WEAPONS: String = "Weapons"
 ## Switches that do nothing without another one.
 const NEEDS: Dictionary[StringName, StringName] = {
-	&"auto_hop": &"bunny_hop", &"fast_harpoon": &"grapple", &"blink_any_way": &"blink", &"air_updraft": &"updraft",
+	&"auto_hop": &"bunny_hop", &"fast_harpoon": &"grapple", &"blink_any_way": &"blink",
 	&"power_slide": &"sprint", &"always_sprint": &"sprint",
 }
 
