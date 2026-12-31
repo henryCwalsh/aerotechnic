@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://ui/class_screen.gd" id="class_screen"]
 [ext_resource type="Script" path="res://ui/avatar_screen.gd" id="avatar_screen"]
 [ext_resource type="Script" path="res://ui/loadout_screen.gd" id="loadout_screen"]
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
@@ -121,37 +120,28 @@ mouse_filter = 2
 script = ExtResource("kill_feed")
 player = NodePath("../../Player")
 
-[node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("class_screen")]
+[node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("loadout_screen")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("mp_menu")
-class_screen = NodePath("../ClassScreen")
-
-[node name="ClassScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "loadout_screen")]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-script = ExtResource("class_screen")
-player = NodePath("../../Player")
-menu = NodePath("../MultiplayerMenu")
 loadout_screen = NodePath("../LoadoutScreen")
 
-[node name="AvatarScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "class_screen")]
+[node name="AvatarScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "loadout_screen")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("avatar_screen")
 player = NodePath("../../Player")
 menu = NodePath("../MultiplayerMenu")
-class_screen = NodePath("../ClassScreen")
+loadout_screen = NodePath("../LoadoutScreen")
 
-[node name="LoadoutScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "class_screen")]
+[node name="LoadoutScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "abilities")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("loadout_screen")
 player = NodePath("../../Player")
 menu = NodePath("../MultiplayerMenu")
-class_screen = NodePath("../ClassScreen")
+abilities = NodePath("../AvatarScreen")

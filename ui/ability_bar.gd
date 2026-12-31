@@ -198,6 +198,10 @@ func _read_free() -> Array[Status]:
 		list.append(jump)
 	if mobility.hover:
 		list.append(_hover())
+	if mobility.kits.size() > 1:
+		var weapon := player.weapons.data
+		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"avatar_swap" if mobility.updraft else &"avatar_updraft",
+				1.0, weapon.swap_ticks == 0, false))
 	return list
 
 

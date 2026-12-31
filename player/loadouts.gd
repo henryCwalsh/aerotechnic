@@ -1,6 +1,6 @@
 class_name Loadouts
 ## The weapons a player can pick in the loadout menu, and what they picked last
-## for each class. Avatars choose theirs on the Avatar screen instead.
+## on this computer.
 ## To add a weapon here, add a line to WEAPONS. The bow and the grenade launcher
 ## are left out until they have real models.
 
@@ -21,6 +21,8 @@ const WEAPONS: Array[Dictionary] = [
 ]
 const COUNT: int = 2
 const SECTION: String = "loadouts"
+const KEY: String = "picked"
+const DEFAULT: Array[int] = [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN]
 
 
 static func info_of(kit: int) -> Dictionary:
@@ -42,23 +44,18 @@ static func is_valid(kits: Array[int]) -> bool:
 	return kits.size() == COUNT and kits[0] != kits[1] and not info_of(kits[0]).is_empty() and not info_of(kits[1]).is_empty()
 
 
-static func default_for(card: int) -> Array[int]:
-	return Classes.LOADOUTS[Classes.ALL[card].loadout].kits.duplicate()
-
-
-## What was picked last for a class, by its place in Classes.ALL. Empty for an Avatar.
-static func saved_for(card: int) -> Array[int]:
-	var usual := default_for(card)
-	var saved: Variant = AvatarBuild.settings().get_value(SECTION, Classes.ALL[card].name, usual)
+## What was picked last on this computer.
+static func saved() -> Array[int]:
+	var found: Variant = AvatarBuild.settings().get_value(SECTION, KEY, DEFAULT)
 	var kits: Array[int] = []
-	if saved is Array and (saved as Array).all(func(one: Variant) -> bool: return one is int):
-		kits.assign(saved)
-	return kits if is_valid(kits) else usual
+	if found is Array and (found as Array).all(func(one: Variant) -> bool: return one is int):
+		kits.assign(found)
+	return kits if is_valid(kits) else DEFAULT.duplicate()
 
 
-static func save_for(card: int, kits: Array[int]) -> void:
+static func save(kits: Array[int]) -> void:
 	var settings := AvatarBuild.settings()
-	settings.set_value(SECTION, Classes.ALL[card].name, kits)
+	settings.set_value(SECTION, KEY, kits)
 	AvatarBuild.write_settings(settings)
 
 

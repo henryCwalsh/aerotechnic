@@ -31,6 +31,7 @@ static func fire(shooter: CollisionObject3D, from: Vector3, direction: Vector3,
 	var health := HealthComponent.of(hit.collider as Object)
 	if health == null or not health.is_alive():
 		return shot
+	shot.victim = health.get_parent() as Node3D
 	if health.blocks(from, block_cost_share):
 		shot.blocked = true
 		if health.authority and returns < MOST_RETURNS:

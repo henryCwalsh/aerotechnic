@@ -117,6 +117,7 @@ func _final_kill() -> void:
 		_net.roster[killer].score = 23
 		_shoot(killer, 3)
 		await _wait(3)
+		# See also "camera" in run_loadout_tests.gd.
 		_check("kill 24 of player %d has no camera" % killer, not _camera().is_playing() and not _rules.over, _net.roster[killer])
 		_shoot(killer, 3)
 		var died: Vector3 = _who(3).health.died_at

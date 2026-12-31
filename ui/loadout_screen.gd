@@ -1,6 +1,7 @@
 class_name LoadoutScreen
 extends Control
-## Pick two weapons before playing. Opens after choosing a class. Scrolls
+## Pick two weapons. Opens before the first game, then with Tab, where it also
+## shows the scores in a game with others. Scrolls
 ## through 3D models that tilt a little with the mouse. What can be picked is
 ## listed in Loadouts.
 
@@ -19,16 +20,19 @@ const CAMERA_VIEW: float = 20.0
 
 @export var player: Player
 @export var menu: MultiplayerMenu
-@export var class_screen: ClassScreen
+@export var abilities: AvatarScreen
 
-## The class these are for, by its place in Classes.ALL.
-var card: int = 0
 var picks: Array[int] = []
 ## Which of the two is being chosen now.
 var slot: int = 0
 
 var _page: Control
-var _title: Label
+var _back: Button
+var _play: Button
+var _hint: Label
+var _scores: GridContainer
+## What the start screen wants done after the first choice.
+var _then: Callable
 var _name: Label
 var _about: Label
 var _facts: HBoxContainer
@@ -50,6 +54,7 @@ func _ready() -> void:
 	_build()
 	resized.connect(_fit)
 	_fit()
+	Net.roster_changed.connect(_list_scores)
 	hide()
 
 
@@ -60,11 +65,22 @@ func _draw() -> void:
 	draw_texture_rect(_glow, Rect2(_page.position + Vector2(LAYOUT.x * 0.5, 384.0) * _page.scale - glow * 0.5, glow), false)
 
 
-func open_for(index: int) -> void:
-	card = index
-	picks = Loadouts.saved_for(card)
+func open_before(action: Callable) -> void:
+	_then = action
+	open()
+
+
+func open() -> void:
+	menu.hide_panel()
+	if abilities.visible:
+		abilities.put_away()
+	picks = Loadouts.saved()
 	slot = 0
-	_title.text = "%s loadout" % Classes.ALL[card].name
+	_back.text = "Cancel" if Net.started else "Back"
+	_play.text = "Done" if Net.started else "Play"
+	_hint.text = "Scroll or use the arrow keys to change the weapon.  1 and 2 switch slots.  %s" % (
+			"Tab saves, Esc cancels." if Net.started else "Enter plays.")
+	_list_scores()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	show()
@@ -73,17 +89,32 @@ func open_for(index: int) -> void:
 
 
 func confirm() -> void:
-	Loadouts.save_for(card, picks)
+	Loadouts.save(picks)
+	Classes.picked = true
 	var build := player.build.copy()
 	build.kits = picks.duplicate()
 	player.use_build(build)
 	_leave()
-	class_screen.settle(card)
+	AvatarScreen.offer()
+	if _then.is_valid():
+		var action := _then
+		_then = Callable()
+		action.call()
+	else:
+		player.input.capture_mouse()
 
 
 func go_back() -> void:
 	_leave()
-	class_screen.open()
+	if Net.started:
+		player.input.capture_mouse()
+	else:
+		menu.open()  # Back to the start screen without choosing.
+
+
+func show_abilities() -> void:
+	confirm()
+	abilities.open()
 
 
 ## To the next weapon or the one before. The one in the other slot is taken.
@@ -122,11 +153,24 @@ func _place() -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey:
-		return
 	var key := event as InputEventKey
+	if key == null:
+		return
+	if not visible:
+		if key.pressed and not key.echo and key.physical_keycode == KEY_TAB and Net.started:
+			open()
+			get_viewport().set_input_as_handled()
+		return
 	if key.physical_keycode >= KEY_F1 and key.physical_keycode <= KEY_F12:
 		return
+	if Net.started and key.pressed and not key.echo:
+		if key.physical_keycode == KEY_M:
+			_leave()  # The menu opens instead.
+			return
+		if key.is_action_pressed(&"avatar_builder"):
+			show_abilities()
+			get_viewport().set_input_as_handled()
+			return
 	if key.pressed:
 		match key.physical_keycode:
 			KEY_LEFT, KEY_A: scroll(-1)
@@ -134,8 +178,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1: choose_slot(0)
 			KEY_2: choose_slot(1)
 			KEY_TAB:
-				if not key.echo:
-					choose_slot(1 - slot)
+				if not key.echo and Net.started:
+					confirm()
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				if not key.echo:
 					confirm()
@@ -204,7 +248,7 @@ func _build() -> void:
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.size = LAYOUT
 	add_child(_page)
-	_title = _place_text("", 34, 56.0)
+	_place_text("Pick your weapons", 34, 56.0)
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override(&"separation", 14)
@@ -243,14 +287,46 @@ func _build() -> void:
 	ends.add_theme_constant_override(&"separation", 14)
 	ends.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(ends, Rect2(0, 796, LAYOUT.x, 48))
-	_button(ends, "Back", Vector2(150, 48)).pressed.connect(go_back)
-	var play := _button(ends, "Play", Vector2(260, 48))
+	_back = _button(ends, "Back", Vector2(150, 48))
+	_back.pressed.connect(go_back)
+	_play = _button(ends, "Play", Vector2(260, 48))
+	var play := _play
 	play.pressed.connect(confirm)
 	for state: StringName in [&"normal", &"hover", &"pressed"]:
 		play.add_theme_stylebox_override(state, _plate(true, state == &"hover"))
 	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
 		play.add_theme_color_override(state, Color.BLACK)
-	_place_text("Scroll or use the arrow keys to change the weapon.  1 and 2 switch slots.  Enter plays.", 14, 858.0).modulate.a = 0.45
+	_hint = _place_text("", 14, 858.0)
+	_hint.modulate.a = 0.45
+	_scores = GridContainer.new()
+	_scores.columns = 4
+	_scores.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scores.add_theme_constant_override(&"h_separation", 22)
+	_put(_scores, Rect2(48, 610, 300, 0))
+
+
+func _list_scores() -> void:
+	for old: Node in _scores.get_children():
+		old.free()
+	if not Net.is_online():
+		return
+	for title: String in ["Player", "Score", "Kills", "Deaths"]:
+		_text(_scores, title, 13).modulate.a = 0.55
+	var teams: bool = MatchRules.MODES[Net.game_mode].teams
+	var entries: Array = Net.roster.values()
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if teams and a.team != b.team:
+			return a.team < b.team
+		if a.score != b.score:
+			return a.score > b.score
+		return a.kills > b.kills if a.kills != b.kills else a.deaths < b.deaths)
+	for entry: Dictionary in entries:
+		var title := _text(_scores, entry.name, 16)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if teams:
+			title.modulate = MatchRules.TEAM_COLORS[entry.team].lightened(0.35)
+		for value: int in [entry.score, entry.kills, entry.deaths]:
+			_text(_scores, str(value), 16)
 
 
 ## The models are in a small world of their own, with their own light.

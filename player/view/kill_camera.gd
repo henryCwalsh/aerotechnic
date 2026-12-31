@@ -1,7 +1,7 @@
 class_name KillCamera
 extends Node3D
 ## Rides along with the bullet that wins a match, on the screen of whoever
-## fired it. Everything you see stands still meanwhile. Only the pictures do:
+## fired it. The settings can also show it for every kill or every shot. Everything you see stands still meanwhile. Only the pictures do:
 ## the game itself goes on, so nobody else has to wait.
 ## Esc, M or Tab ends it early.
 
@@ -9,7 +9,10 @@ const HOLD_TIME: float = 0.35
 ## Seconds in the air: this much, and more for every meter.
 const FLIGHT_TIME: Vector2 = Vector2(1.1, 0.02)
 const MOST_FLIGHT: float = 2.4
-const AFTER_TIME: float = 1.3
+## How long it stays after a kill, and after any other hit.
+const AFTER_TIME: Vector2 = Vector2(1.3, 0.6)
+## How far a bullet is followed into the sky.
+const MOST_WAY: float = 70.0
 ## Until the camera is behind the bullet.
 const CATCH_UP: float = 0.4
 const VIEW: float = 55.0
@@ -25,8 +28,11 @@ const PUSH: float = 2.5
 @export var feed: KillFeed
 @export var debug: DebugOverlay
 
-## RemoteBody or TargetDummy.
+## RemoteBody or TargetDummy, or null for a bullet that hit nobody.
 var _victim: Node3D
+var _kills: bool = false
+## What it hit when it is not somebody, for the sparks.
+var _wall: Vector3
 var _from: Vector3
 var _to: Vector3
 var _at: Vector3
@@ -38,6 +44,8 @@ var _landed: bool = false
 var _start: Transform3D
 var _start_view: float = 75.0
 var _stopped: Array[Node] = []
+## Sounds that play on, like the shot itself.
+var _sounding: Array[Node] = []
 var _before: Camera3D
 var _camera: Camera3D = Camera3D.new()
 var _bullet: Node3D
@@ -68,8 +76,10 @@ func _ready() -> void:
 	_thud.pitch_scale = 0.8
 	add_child(_thud)
 	_show_parts(false)
-	Net.match_.final_kill.connect(play)
+	Net.match_.bullet_kill.connect(_on_bullet_kill)
 	feed.target_fell.connect(_on_target_fell)
+	player.weapons.fired.connect(_on_shot)
+	player.weapons.volley_fired.connect(_on_volley)
 
 
 func _exit_tree() -> void:
@@ -82,22 +92,62 @@ func is_playing() -> bool:
 	return _time >= 0.0
 
 
-## Alone there is no match to win, so this is only for trying it out.
+func _on_bullet_kill(body: Node3D, from: Vector3, to: Vector3, at: Vector3, won: bool) -> void:
+	if is_playing() and body == _victim and not _landed:
+		_kills = true  # The host's answer to the shot you are watching.
+		return
+	var wanted := GameSettings.choice(GameSettings.BULLET_CAMERA)
+	if wanted in [GameSettings.BulletCamera.EVERY_KILL, GameSettings.BulletCamera.EVERY_SHOT] \
+			or (won and wanted == GameSettings.BulletCamera.FINAL_KILL):
+		play(body, from, to, at, true)
+
+
+## Alone. There is no match to win there.
 func _on_target_fell(target: HealthComponent) -> void:
-	if GameSettings.is_on(GameSettings.DEBUG_MENU) and not target.killed_by_bullet.is_empty():
-		play(target.get_parent() as Node3D, target.killed_by_bullet[0], target.killed_by_bullet[1], target.died_at)
+	if not target.killed_by_bullet.is_empty():
+		_on_bullet_kill(target.get_parent() as Node3D, target.killed_by_bullet[0], target.killed_by_bullet[1], target.died_at, false)
 
 
-func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3) -> void:
-	if is_playing() or not GameSettings.is_on(GameSettings.KILL_CAMERA) or from.distance_to(to) < 0.3:
+func _on_volley(shots: Array[ShotResult]) -> void:
+	if shots.is_empty():
+		return
+	var best := shots[0]
+	for shot: ShotResult in shots:
+		if shot.killed or (shot.victim and not best.victim):
+			best = shot
+	_on_shot(best)
+
+
+## Waits for the flash and the sound of the shot, which start in the same tick.
+func _on_shot(shot: ShotResult) -> void:
+	if GameSettings.choice(GameSettings.BULLET_CAMERA) == GameSettings.BulletCamera.EVERY_SHOT:
+		_follow.call_deferred(shot)
+
+
+func _follow(shot: ShotResult) -> void:
+	var body: Node3D = null
+	var at := Vector3.ZERO
+	if is_instance_valid(shot.victim) and shot.victim != player:
+		body = shot.victim.get_node_or_null(^"Body") as Node3D if shot.victim is Player else shot.victim
+	if body:
+		at = HealthComponent.of(shot.victim).died_at if shot.killed else body.global_position
+	var to := shot.to if shot.hit_something else shot.from + (shot.to - shot.from).limit_length(MOST_WAY)
+	play(body, shot.from, to, at, shot.killed, shot.normal)
+
+
+## wall is which way the surface faces, if it hits one.
+func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3, kills: bool, wall: Vector3 = Vector3.ZERO) -> void:
+	if is_playing() or from.distance_to(to) < 0.3:
 		return
 	_before = get_viewport().get_camera_3d()
 	if _before == null:
 		return
 	_victim = victim
+	_kills = kills
+	_wall = wall
 	_way = (to - from).normalized()
 	_from = from.move_toward(to, minf(0.8, from.distance_to(to) * 0.3))
-	_to = _inside(to, at)
+	_to = _inside(to, at) if victim else to
 	_at = at
 	_time = 0.0
 	_landed = false
@@ -105,7 +155,8 @@ func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3) -> void:
 	_start = _before.global_transform
 	_start_view = _before.fov
 	_stop_everything()
-	victim.call(&"hold", at)
+	if victim:
+		victim.call(&"hold", at)
 	_side = _roomier_side()
 	player.input.is_still = true
 	hud.hide()
@@ -125,6 +176,10 @@ func finish() -> void:
 		if is_instance_valid(one):
 			one.process_mode = Node.PROCESS_MODE_INHERIT
 	_stopped.clear()
+	for sound: Node in _sounding:
+		if is_instance_valid(sound):
+			sound.process_mode = Node.PROCESS_MODE_INHERIT
+	_sounding.clear()
 	if is_instance_valid(_victim):
 		_victim.call(&"let_go")
 	var view := player.get_node(^"PlayerView") as Node3D
@@ -163,13 +218,21 @@ func _stop_everything() -> void:
 func _stop(one: Node) -> void:
 	one.process_mode = Node.PROCESS_MODE_DISABLED
 	_stopped.append(one)
+	for sound: Node in one.find_children("*", "", true, false):
+		if (sound is AudioStreamPlayer or sound is AudioStreamPlayer3D) and sound.get(&"playing") and not _loops(sound.get(&"stream") as AudioStream):
+			sound.process_mode = Node.PROCESS_MODE_ALWAYS
+			_sounding.append(sound)
+
+
+static func _loops(stream: AudioStream) -> bool:
+	return stream is AudioStreamWAV and (stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
 
 
 func _process(delta: float) -> void:
 	if not is_playing():
 		return
 	_time += delta
-	if _time >= HOLD_TIME + _flight + AFTER_TIME or not is_instance_valid(_victim):
+	if _time >= _length():
 		finish()
 		return
 	if _time >= HOLD_TIME:
@@ -180,20 +243,26 @@ func _process(delta: float) -> void:
 	_place(delta)
 
 
+func _length() -> float:
+	return HOLD_TIME + _flight + (AFTER_TIME.x if _kills else AFTER_TIME.y)
+
+
 func _land() -> void:
 	_landed = true
 	_bullet.hide()
 	_trail.hide()
 	_wind.stop()
-	_thud.play()
 	var shot := ShotResult.new()
 	shot.from = _from
 	shot.to = _to
-	shot.normal = -_way
+	shot.normal = -_way if _victim else _wall
 	shot.hit_something = true
-	shot.damage = 1.0
-	BulletEffects.show(self, _to - _way * 0.3, shot)
-	_victim.call(&"release", _way * PUSH)
+	shot.damage = 1.0 if _victim else 0.0
+	if shot.normal:
+		BulletEffects.show(self, _to - _way * 0.3, shot)
+	if _kills and is_instance_valid(_victim):
+		_thud.play()
+		_victim.call(&"release", _way * PUSH)
 
 
 func _place(delta: float) -> void:
@@ -215,14 +284,14 @@ func _place(delta: float) -> void:
 	var eye := bullet + back * (lerpf(BEHIND.x, BEHIND.y, swing) + after * 0.35) + flat * lerpf(0.10, 0.35, swing)
 	eye = _in_front_of_walls(bullet, eye)
 	var look := bullet + _way * lerpf(5.0, 0.0, swing)
-	look = look.lerp(_at + Vector3.UP * 0.6, smoothstep(0.0, 0.8, after) * 0.6)
+	look = look.lerp(_at + Vector3.UP * 0.6 if _kills else look, smoothstep(0.0, 0.8, after) * 0.6)
 	var chase := Transform3D(Basis.IDENTITY, eye).looking_at(look, flat)
 	var joined := smoothstep(0.0, 1.0, clampf((_time - HOLD_TIME) / CATCH_UP, 0.0, 1.0))
 	_camera.global_transform = _start.interpolate_with(chase, joined)
 	_camera.fov = lerpf(_start_view, VIEW, joined)
 
 	var screen := get_viewport().get_visible_rect().size
-	var closed := smoothstep(0.0, HOLD_TIME, _time) * smoothstep(0.0, 0.25, HOLD_TIME + _flight + AFTER_TIME - _time)
+	var closed := smoothstep(0.0, HOLD_TIME, _time) * smoothstep(0.0, 0.25, _length() - _time)
 	for i: int in 2:
 		_bars[i].size = Vector2(screen.x, screen.y * BAR * closed)
 		_bars[i].position = Vector2(0.0, 0.0 if i == 0 else screen.y - _bars[i].size.y)

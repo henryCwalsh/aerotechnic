@@ -8,9 +8,9 @@ extends Node
 ## saw them before it checks a hit.
 
 signal respawned
-## You won the match with this bullet. body is whoever it hit, at is where they
-## stood.
-signal final_kill(body: RemoteBody, from: Vector3, to: Vector3, at: Vector3)
+## You killed someone with a bullet. body is whoever it hit, at is where they
+## stood, and won is true if that decided the match.
+signal bullet_kill(body: RemoteBody, from: Vector3, to: Vector3, at: Vector3, won: bool)
 
 const PLAYER: PackedScene = preload("res://player/player.tscn")
 const FALL_LIMIT: float = -20.0
@@ -550,8 +550,8 @@ func _on_died(id: int) -> void:
 	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head)
 
 
-## Host only. Tells the killer, and nobody else, if a bullet decided the match.
-func show_final_kill(killer: int, victim: int) -> void:
+## Host only. Tells the killer, and nobody else, what their bullet did.
+func show_bullet_kill(killer: int, victim: int, won: bool) -> void:
 	if not players.has(killer) or not players.has(victim) or killer == victim:
 		return
 	var health := players[victim].health
@@ -560,16 +560,16 @@ func show_final_kill(killer: int, victim: int) -> void:
 	var from := health.killed_by_bullet[0]
 	var to := health.killed_by_bullet[1]
 	if killer == local_id:
-		_hear_final_kill(victim, from, to, health.died_at, Net.round_number)
+		_hear_bullet_kill(victim, from, to, health.died_at, won, Net.round_number)
 	else:
-		_hear_final_kill.rpc_id(killer, victim, from, to, health.died_at, Net.round_number)
+		_hear_bullet_kill.rpc_id(killer, victim, from, to, health.died_at, won, Net.round_number)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _hear_final_kill(victim: int, from: Vector3, to: Vector3, at: Vector3, number: int) -> void:
+func _hear_bullet_kill(victim: int, from: Vector3, to: Vector3, at: Vector3, won: bool, number: int) -> void:
 	if not running or number != Net.round_number or victim == local_id or not players.has(victim):
 		return
-	final_kill.emit(players[victim].get_node(^"Body") as RemoteBody, from, to, at)
+	bullet_kill.emit(players[victim].get_node(^"Body") as RemoteBody, from, to, at, won)
 
 
 ## Free for all: everyone who died this tick is back at once, far from the others.

@@ -1,7 +1,7 @@
 class_name MatchHud
 extends Control
 ## The match on screen: score, clock, markers for the hill and the flags, who
-## got you, and the result. KillFeed shows everyone else, and ClassScreen has
+## got you, and the result. KillFeed shows everyone else, and LoadoutScreen has
 ## the full table.
 ## Draws nothing when playing alone.
 

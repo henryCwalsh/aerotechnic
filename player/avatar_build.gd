@@ -149,8 +149,8 @@ static var _test_settings: ConfigFile = ConfigFile.new()
 var switches: Dictionary[StringName, bool] = {}
 ## "file/property" to number, for every line in SLIDERS.
 var numbers: Dictionary[StringName, float] = {}
-## The weapons from the loadout menu, for every class but the Avatar. Empty for
-## what the class starts with. Kept by Loadouts, not with the builds.
+## The two weapons from the loadout screen. They win over the weapons in
+## switches, which only count when this is empty. Kept by Loadouts.
 var kits: Array[int] = []
 
 
@@ -188,6 +188,7 @@ func mobility() -> MobilityClass:
 	var made := Classes.LOADOUTS[Classes.AVATAR].duplicate() as MobilityClass
 	for property: StringName in switches:
 		made.set(property, switches[property])
+	made.kits = kits.duplicate()
 	return made
 
 

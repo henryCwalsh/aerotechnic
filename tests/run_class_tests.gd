@@ -80,23 +80,26 @@ func _maps() -> void:
 	await physics_frame
 	_player = _world.get_node(^"TestRig/Player")
 	_check("the game starts with the original class", _player.abilities.mobility.wall_run and _player.weapons.holds_rifle(), _player.abilities.mobility.display_name)
-	# Every card on the class screen leads to its own weapon and moves.
-	for i: int in [2, 1, 3, 0, 2, 3, 0]:
-		Classes.chosen = i
-		await _wait_ticks(60)
-		var wanted: Dictionary = Classes.ALL[i]
-		var data := _player.weapons.data
-		_check("%s card" % wanted.name, data.kit == Loadouts.default_for(i)[0]
-				and _player.abilities.mobility == Classes.LOADOUTS[wanted.loadout]
-				and data.ammo == _player.weapons.gun().tuning.magazine_size, "%s, %d loaded" % [_player.weapons.kit_name(), data.ammo])
-	Classes.chosen = 2
+	var build := AvatarBuild.new()
+	build.kits = Loadouts.saved()
+	_player.use_build(build)
+	Classes.picked = true
 	await _wait_ticks(60)
+	_check("with weapons picked they play their own build", _player.is_avatar() and _player.weapons.allowed_kits() == Loadouts.DEFAULT, _player.weapons.allowed_kits())
 	_world.get_node(^"TestRig")._reload_tuning()
-	_check("reloading tuning keeps the class", _player.weapons.holds_shotgun() and _player.abilities.mobility.satchels, _player.abilities.mobility.display_name)
+	_check("reloading tuning keeps it", _player.is_avatar() and _player.motor.tuning.bunny_hop_speed_cap == 22.0, _player.motor.tuning.bunny_hop_speed_cap)
 	_player.respawn()
 	await _wait_ticks(5)
-	_check("respawning keeps the class", _player.weapons.holds_shotgun() and _player.weapons.data.ammo == 6, _player.weapons.data.ammo)
-	Classes.chosen = -1
+	_check("respawning keeps it", _player.is_avatar() and _player.weapons.data.ammo == _player.weapons.gun().tuning.magazine_size, _player.weapons.data.ammo)
+	Classes.picked = false
+	# Starting from an old class plays with that class's numbers.
+	for title: String in {"Rifle": 4, "Katana": 5, "Junkrat": 1, "Falcon": 2}:
+		var old := Classes.LOADOUTS[{"Rifle": 4, "Katana": 5, "Junkrat": 1, "Falcon": 2}[title]]
+		build = AvatarPresets.make(title)
+		var same := [&"grapple", &"blink", &"hover", &"satchels", &"wall_kick", &"updraft", &"fast_harpoon", &"bunny_hop", &"wall_run", &"speed_shot"].filter(
+				func(move: StringName) -> bool: return build.switches[move] != old.get(move))
+		_check("%s has the moves of the class" % title, same.is_empty(), same)
+		_check("%s has its numbers" % title, build.numbers[&"movement/bunny_hop_speed_cap"] == 13.0 and build.numbers[&"updraft/updraft_cooldown"] == 5.0, "")
 
 
 func _wait_ticks(count: int) -> void:

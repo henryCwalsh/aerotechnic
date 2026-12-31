@@ -144,7 +144,7 @@ func _on_died() -> void:
 
 ## The same three as RemoteBody, to try the final kill alone.
 func hold(_at: Vector3) -> void:
-	if is_instance_valid(_fallen):
+	if is_instance_valid(_fallen) and _fallen.is_fresh():
 		_fallen.free()
 	_flash = 0.0
 	_body.paint(COLOR, 0.0)

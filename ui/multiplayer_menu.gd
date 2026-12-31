@@ -5,7 +5,7 @@ extends Control
 
 const WIDTH: float = 420.0
 
-@export var class_screen: ClassScreen
+@export var loadout_screen: LoadoutScreen
 
 var _name: LineEdit
 var _address: LineEdit
@@ -36,7 +36,6 @@ var _sections: Array[Button] = []
 
 func _ready() -> void:
 	_hint = Label.new()
-	show_avatar_key(false)
 	_hint.modulate.a = 0.6
 	add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
@@ -67,15 +66,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		# A click beside the panel.
 		close()
 		get_viewport().set_input_as_handled()
-
-
-## Only an Avatar has a screen of its own.
-func show_avatar_key(on: bool) -> void:
-	_hint.text = "M  Menu     Tab  Change class"
-	if on:
-		_hint.text += "     %s  Avatar screen" % AbilityBar.key_name(&"avatar_builder")
-	if _hint.is_inside_tree():
-		_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 
 
 func open() -> void:
@@ -110,11 +100,11 @@ func hide_panel() -> void:
 		Net.finder.stop()
 
 
-## Runs an answer to the start screen, after choosing a class if there is none.
+## Runs an answer to the start screen, after picking weapons if that was not done yet.
 func _begin(action: Callable) -> void:
-	if Classes.chosen < 0:
+	if not Classes.picked:
 		hide_panel()
-		class_screen.open_before(action)
+		loadout_screen.open_before(action)
 	else:
 		action.call()
 
@@ -315,7 +305,7 @@ func _about_door(local: String) -> String:
 
 ## The line at the top while playing.
 func _show_hint() -> void:
-	_hint.text = "M  Menu     Tab  Change class"
+	_hint.text = "M  Menu     Tab  Weapons     %s  Abilities" % AbilityBar.key_name(&"avatar_builder")
 	if Net.is_host():
 		match Net.door.status:
 			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"
@@ -324,6 +314,7 @@ func _show_hint() -> void:
 			_: _hint.text = ""
 	elif Net.is_online():
 		_hint.text = ""
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 	_hint.visible = Net.started and not _panel.visible and not _hint.text.is_empty()
 
 

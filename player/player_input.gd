@@ -1,7 +1,7 @@
 class_name PlayerInput
 extends Node
 ## Turns keyboard and mouse into one InputCommand per tick.
-## Weapons have no keys of their own: two come with the class, and F swaps them.
+## BINDINGS are for the classes, which only the tests still play.
 
 const BINDINGS: Dictionary[StringName, int] = {
 	&"jump": InputCommand.Action.JUMP,
@@ -22,7 +22,7 @@ const SATCHEL_BINDINGS: Dictionary[StringName, int] = {
 	&"swap_kit": InputCommand.Action.SATCHEL,
 	&"satchel": InputCommand.Action.SATCHEL,
 }
-## The Avatar has a key for everything. See AvatarKeys for which.
+## Every move has a key of its own. See AvatarKeys for which.
 const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"jump": InputCommand.Action.JUMP,
 	&"crouch": InputCommand.Action.CROUCH,
@@ -42,13 +42,6 @@ const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"avatar_next_weapon": InputCommand.Action.NEXT_KIT,
 	&"avatar_last_weapon": InputCommand.Action.LAST_KIT,
 	&"avatar_swap": InputCommand.Action.SWAP_KIT,
-	&"avatar_rifle": InputCommand.Action.TAKE_GUN,
-	&"avatar_katana": InputCommand.Action.TAKE_SWORD,
-	&"avatar_bow": InputCommand.Action.TAKE_BOW,
-	&"avatar_launcher": InputCommand.Action.TAKE_LAUNCHER,
-	&"avatar_shotgun": InputCommand.Action.TAKE_SHOTGUN,
-	&"avatar_sniper": InputCommand.Action.TAKE_SNIPER,
-	&"avatar_sniper_shotgun": InputCommand.Action.TAKE_SNIPER_SHOTGUN,
 }
 const MAX_PITCH: float = deg_to_rad(89.0)
 
@@ -89,6 +82,7 @@ func _ready() -> void:
 func use_keys_of(mobility: MobilityClass) -> void:
 	if mobility.free_moves:
 		bindings = AVATAR_BINDINGS.duplicate()
+		_add_spare_keys(mobility)
 		return
 	bindings = BINDINGS.duplicate()
 	if mobility.kits.size() > 1:
@@ -99,6 +93,31 @@ func use_keys_of(mobility: MobilityClass) -> void:
 	if mobility.satchels:
 		bindings.merge(SATCHEL_BINDINGS, true)
 		bindings.erase(&"speed_shot")
+
+
+## Number keys for the two weapons, and keys of moves that are switched off do
+## what they did in the classes: Shift dashes, blinks or launches, F swaps
+## weapons, and Q and E lean.
+func _add_spare_keys(mobility: MobilityClass) -> void:
+	for i: int in mini(2, mobility.kits.size()):
+		bindings[StringName("avatar_weapon_%d" % (i + 1))] = WeaponHolder.TAKE_ACTIONS.find_key(mobility.kits[i])
+	if not mobility.sprint:
+		if mobility.dash:
+			bindings[&"avatar_sprint"] = InputCommand.Action.DASH
+		elif mobility.blink:
+			bindings[&"avatar_sprint"] = InputCommand.Action.BLINK
+		elif mobility.updraft:
+			bindings[&"avatar_sprint"] = InputCommand.Action.UPDRAFT
+	if not mobility.updraft:
+		bindings[&"avatar_updraft"] = InputCommand.Action.SWAP_KIT
+	if not mobility.dash:
+		if mobility.satchels:
+			bindings[&"avatar_dash"] = InputCommand.Action.SATCHEL
+		elif mobility.speed_shot:
+			bindings[&"avatar_dash"] = InputCommand.Action.SPEED_SHOT
+		elif not mobility.grapple:
+			bindings[&"avatar_dash"] = InputCommand.Action.LEAN_LEFT
+			bindings[&"avatar_grapple"] |= InputCommand.Action.LEAN_RIGHT  # Still stabs.
 
 
 static func _key(code: Key) -> InputEventKey:

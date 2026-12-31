@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks both shotguns, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed
+## Groups: slug iron classes picks screen numbers health settings siphon tally visuals feed camera
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -9,14 +9,14 @@ const SWAP: int = InputCommand.Action.SWAP_KIT
 const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
 
-const RIFLE: int = 0  # Places in Classes.ALL.
-const KATANA: int = 1
-const JUNKRAT: int = 2
-const FALCON: int = 3
+const RIFLE: int = 4  # Places in Classes.LOADOUTS.
+const KATANA: int = 5
+const JUNKRAT: int = 1
+const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -24,7 +24,7 @@ func _play(card: int, kits: Array[int] = []) -> void:
 	var build := AvatarBuild.new()
 	build.kits = kits
 	_player.use_build(build)
-	_step(NONE, Classes.LOADOUT_ACTIONS[Classes.ALL[card].loadout])
+	_step(NONE, Classes.LOADOUT_ACTIONS[card])
 	_steps(25, NONE)
 
 
@@ -126,9 +126,7 @@ func _picks() -> void:
 	for case: Array in [[[5, 6], [5, 6]], [[], []], [[5, 5], []], [[2, 0], []], [[0, 99], []], [[0], []]]:
 		build.kits.assign(case[0])
 		_check("sending %s gives %s" % case, AvatarBuild.from_wire(build.to_wire()).kits == case[1], AvatarBuild.from_wire(build.to_wire()).kits)
-	for card: int in Classes.ALL.size():
-		if Classes.ALL[card].loadout != Classes.AVATAR:
-			_check("%s starts with two weapons" % Classes.ALL[card].name, Loadouts.is_valid(Loadouts.default_for(card)), Loadouts.default_for(card))
+	_check("the start weapons can be picked", Loadouts.is_valid(Loadouts.DEFAULT), Loadouts.DEFAULT)
 	await _flat_world()
 	_play(JUNKRAT)
 	_step(NONE, FIRE)
@@ -158,12 +156,11 @@ func _screen() -> void:
 	root.add_child(_world)
 	_player = _world.get_node(^"TestRig/Player")
 	# No types: these need "Net", which does not exist yet when this is read.
-	var cards: Node = _world.get_node(^"TestRig/HudLayer/ClassScreen")
 	var screen: Node = _world.get_node(^"TestRig/HudLayer/LoadoutScreen")
+	var abilities: Node = _world.get_node(^"TestRig/HudLayer/AvatarScreen")
+	var begun := [0]
 	await process_frame
-	cards.open()
-	await _press(KEY_1)
-	_check("choosing a class opens the loadout first", screen.visible and not cards.visible and Classes.chosen == -1, Classes.chosen)
+	screen.open_before(func() -> void: begun[0] += 1)
 	_check("one model at a time", screen._models.values().filter(func(one: Node3D) -> bool: return one.visible).size() == 1, "")
 	var seen: Array[int] = []
 	await _press(KEY_2)
@@ -174,22 +171,47 @@ func _screen() -> void:
 	screen._look = Vector2.ONE
 	await process_frame
 	_check("the model only tilts a little", absf(screen._pivot.rotation_degrees.y) <= 20.0 and absf(screen._pivot.rotation_degrees.x) <= 12.0, screen._pivot.rotation_degrees)
+	screen._pick(WeaponHolder.Kit.SWORD, 1)
 	await _press(KEY_ESCAPE)
-	_check("Esc goes back to the classes", cards.visible and not screen.visible, "")
-	cards.choose(RIFLE)
+	_check("Esc changes nothing", not screen.visible and begun[0] == 0 and Loadouts.saved() == Loadouts.DEFAULT and not Classes.picked, Loadouts.saved())
+	screen.open()
 	screen._pick(WeaponHolder.Kit.SNIPER_SHOTGUN, 1)
 	screen.choose_slot(1)
 	screen._pick(WeaponHolder.Kit.SWORD, 1)
 	await _press(KEY_ENTER)
 	for i: int in 50:
 		await physics_frame
-	_check("then the game has the picked weapons", not screen.visible and Classes.chosen == RIFLE and _data().kit == WeaponHolder.Kit.SNIPER_SHOTGUN
-			and _data().previous_kit == WeaponHolder.Kit.SWORD and _player.abilities.has_gun_moves(), _player.weapons.kit_name())
-	_check("remembered for next time", Loadouts.saved_for(RIFLE) == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]
-			and Loadouts.saved_for(FALCON) == Loadouts.default_for(FALCON), Loadouts.saved_for(RIFLE))
-	cards.choose(4)
-	_check("an Avatar skips it", not screen.visible and Classes.chosen == 4, Classes.chosen)
-	Classes.chosen = -1
+	_check("then the game has the picked weapons and nothing else", not screen.visible and begun[0] == 1
+			and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]
+			and _data().kit == WeaponHolder.Kit.SNIPER_SHOTGUN and _data().previous_kit == WeaponHolder.Kit.SWORD and _player.is_avatar(), _player.weapons.allowed_kits())
+	_check("the abilities open once", abilities.visible, "")
+	_check("remembered for next time", Loadouts.saved() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD], Loadouts.saved())
+
+	# From one screen to the other, with the keys.
+	abilities.use_preset("Falcon")
+	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]
+			and _player.abilities.mobility.updraft and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
+	await _press(KEY_TAB)
+	_check("Tab goes to the weapons", screen.visible and not abilities.visible, "")
+	screen._pick(WeaponHolder.Kit.SNIPER, 1)
+	await _press(KEY_TAB)
+	_check("and Tab again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD]
+			and _data().kit == WeaponHolder.Kit.SNIPER and _data().ammo == _player.weapons.gun().tuning.magazine_size and _player.abilities.mobility.updraft, _player.weapons.allowed_kits())
+	await _press(KEY_TAB)
+	await _press(KEY_B)
+	_check("B goes to the abilities", abilities.visible and not screen.visible, "")
+	abilities.close()
+	var keys: Dictionary = _player.input.bindings
+	_check("1 and 2 take the picked weapons", keys[&"avatar_weapon_1"] == InputCommand.Action.TAKE_SNIPER and keys[&"avatar_weapon_2"] == InputCommand.Action.TAKE_SWORD, "")
+	abilities.open()
+	abilities.use_preset("Rifle")
+	abilities.close()
+	keys = _player.input.bindings
+	_check("free keys do what they did in the classes", keys[&"avatar_sprint"] == InputCommand.Action.BLINK and keys[&"avatar_updraft"] == InputCommand.Action.SWAP_KIT
+			and keys[&"avatar_dash"] == InputCommand.Action.LEAN_LEFT, "")
+	var bar: Node = _world.get_node(^"TestRig/HudLayer/AbilityBar")
+	_check("the bar shows the other weapon", bar.read()[-1].name == "Katana", bar.read()[-1].name)
+	Classes.picked = false
 	AvatarBuild._test_settings.clear()
 
 
@@ -396,3 +418,40 @@ func _feed() -> void:
 	_check("shows the last five, and knows every icon", feed._rows.size() == 5 and feed._rows.all(func(row: Variant) -> bool:
 		return feed.ICONS.has(row.icon) or feed.LINES.has(row.icon)), feed._rows.size())
 	feed.free()
+
+
+## The bullet camera alone on a map: every kill, every shot and off.
+func _camera() -> void:
+	_clear()
+	root.get_node(^"Net").started = true
+	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
+	root.add_child(_world)
+	_player = _world.get_node(^"TestRig/Player")
+	await process_frame
+	await physics_frame
+	var camera: Node = _world.get_node(^"TestRig/KillCamera")
+	var target: TargetDummy = get_nodes_in_group(&"dummies").filter(func(one: Node) -> bool: return one is TargetDummy)[0]
+	# Setting, health of the target, whether it is aimed at, and whether it plays.
+	for case: Array in [[0, 5.0, true, false], [1, 100.0, true, false], [1, 5.0, true, true], [2, 100.0, true, true], [2, 5.0, true, true], [2, 100.0, false, true], [3, 5.0, true, false]]:
+		GameSettings.choose(GameSettings.BULLET_CAMERA, case[0])
+		target._respawn()
+		target.health.current = case[1]
+		_player.motor.teleport(target.global_position + Vector3(0, 0.02, 4))
+		_player.input.yaw = 0.0
+		_player.input.pitch = -0.1 if case[2] else 0.8
+		_player.set_physics_process(false)
+		_step(NONE, 0, 0.0, _player.input.pitch)
+		_steps(40, NONE)
+		_step(NONE, FIRE, 0.0, _player.input.pitch)
+		for i: int in 6:
+			await process_frame
+		var title := "setting %d, health %d, %s" % [case[0], case[1], "aimed at" if case[2] else "past them"]
+		_check("%s: %s" % [title, "plays" if case[3] else "nothing"], camera.is_playing() == case[3], [camera.is_playing(), target.health.current])
+		var waited := 0
+		while camera.is_playing() and waited < 2000:
+			waited += 1
+			await process_frame
+		_check("%s: all goes on after" % title, waited < 2000 and target.process_mode == Node.PROCESS_MODE_INHERIT and target.visible == target.health.is_alive()
+				and _player.process_mode == Node.PROCESS_MODE_INHERIT and not _player.input.is_still, waited)
+		_player.set_physics_process(true)
+	GameSettings.choose(GameSettings.BULLET_CAMERA, 0)

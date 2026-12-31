@@ -156,10 +156,9 @@ func _class_of(loadout: int) -> MobilityClass:
 func use_build(new_build: AvatarBuild) -> void:
 	var other_weapons := new_build.kits != build.kits
 	build = new_build
-	if _loadout == Classes.AVATAR:
-		set_class(build.mobility())
-	elif _loadout != 0 and other_weapons:
+	if _loadout != 0 and (other_weapons or _loadout == Classes.AVATAR):
 		set_class(_class_of(_loadout))
+	if _loadout != 0 and other_weapons:
 		weapons.fill_guns()
 		weapons.start_with_first()
 	build_changed.emit()

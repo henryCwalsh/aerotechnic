@@ -1,8 +1,31 @@
 class_name AvatarPresets
 ## Ready-made builds for the Avatar screen. Each lists what is switched on, and
-## the sliders that differ from where they start.
+## the sliders that differ from where they start. A "class" plays exactly like
+## the class of that name did, so its numbers come from the tuning files.
+## The weapons in them only matter where no loadout was picked.
+
+## What the classes never had.
+const CLASS_NUMBERS: Dictionary[StringName, float] = {
+	&"avatar/hop_chain_gain": 0.0, &"avatar/hop_turn": 0.0, &"avatar/updraft_carry": 0.0,
+}
 
 const ALL: Dictionary[String, Dictionary] = {
+	"Rifle": {
+		"class": true,
+		"on": [&"gun", &"shotgun", &"blink", &"hover", &"bunny_hop"],
+	},
+	"Katana": {
+		"class": true,
+		"on": [&"sword", &"shotgun", &"dash", &"grapple", &"speed_shot", &"wall_run", &"bunny_hop"],
+	},
+	"Junkrat": {
+		"class": true,
+		"on": [&"sniper_shotgun", &"sniper", &"satchels", &"wall_kick"],
+	},
+	"Falcon": {
+		"class": true,
+		"on": [&"sniper", &"gun", &"grapple", &"fast_harpoon", &"updraft"],
+	},
 	"Everything": {},
 	"Bunny hopper": {
 		"on": [&"gun", &"sword", &"shotgun", &"dash", &"blink_any_way", &"sprint", &"power_slide", &"slide_jump", &"air_jump",
@@ -11,21 +34,6 @@ const ALL: Dictionary[String, Dictionary] = {
 			&"movement/bunny_hop_gain": 1.4, &"movement/bunny_hop_speed_cap": 34.0, &"movement/bunny_hop_min_speed": 4.0,
 			&"avatar/hop_chain_gain": 0.25, &"avatar/hop_turn": 0.5, &"avatar/air_strafe_acceleration": 100.0,
 			&"avatar/air_strafe_width": 2.4, &"avatar/air_strafe_speed_cap": 40.0, &"movement/overspeed_deceleration": 3.0},
-	},
-	"Falcon": {
-		"on": [&"sniper", &"grapple", &"fast_harpoon", &"updraft"],
-		"numbers": {&"updraft/updraft_cooldown": 5.0, &"avatar/updraft_carry": 0.0},
-	},
-	"Junkrat": {
-		"on": [&"sniper_shotgun", &"sniper", &"satchels", &"wall_kick"],
-		"numbers": {&"blast_movement/blast_speed_cap": 20.0},
-	},
-	"Katana": {
-		"on": [&"sword", &"dash", &"grapple", &"speed_shot", &"wall_run", &"bunny_hop"],
-		"numbers": {
-			&"movement/bunny_hop_gain": 0.8, &"avatar/hop_chain_gain": 0.0, &"movement/bunny_hop_speed_cap": 13.0, &"avatar/hop_turn": 0.0,
-			&"sword_movement/dash_cooldown": 2.0, &"sword_movement/dash_exit_speed": 11.0, &"sword_movement/wall_run_speed": 10.0,
-			&"sword_movement/wall_run_time": 1.5, &"sword_movement/wall_jump_push": 6.0},
 	},
 	"Speed demon": {
 		"on": [&"sword", &"shotgun", &"dash", &"blink", &"blink_any_way", &"speed_shot", &"grapple", &"fast_harpoon", &"sprint", &"always_sprint",
@@ -54,8 +62,13 @@ static func make(title: String) -> AvatarBuild:
 	if preset.has("on"):
 		for property: StringName in build.switches:
 			build.switches[property] = property in (preset.on as Array)
+		var numbers: Dictionary = preset.get("numbers", {})
+		if preset.has("class"):
+			numbers = CLASS_NUMBERS
 		for line: Array in AvatarBuild.SLIDERS:
 			var key := AvatarBuild.key_of(line)
-			if (preset.numbers as Dictionary).has(key):
-				build.set_number(line, preset.numbers[key])
+			if numbers.has(key):
+				build.set_number(line, numbers[key])
+			elif preset.has("class"):
+				build.set_number(line, (load("res://tuning/%s.tres" % line[0]) as Resource).get(line[1]))
 	return build

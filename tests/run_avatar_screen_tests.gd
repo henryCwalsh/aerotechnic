@@ -20,9 +20,10 @@ func _begin() -> void:
 	root.add_child(_world)
 	_player = _world.get_node(^"TestRig/Player")
 	_screen = _world.get_node(^"TestRig/HudLayer/AvatarScreen")
-	Classes.chosen = 4  # The Avatar card.
+	Classes.picked = true
 	await _frames(12)
-	Classes.chosen = -1
+	Classes.picked = false
+	_player.use_build(AvatarBuild.new())  # Every weapon.
 	_screen.open()
 
 
@@ -51,13 +52,9 @@ func _switches() -> void:
 		var off: bool = _screen._cards[pair[1]].disabled
 		_screen.toggle(pair[0])
 		_check("%s needs %s" % [pair[1], pair[0]], off and not _screen._cards[pair[1]].disabled, off)
-	for property: StringName in [&"gun", &"sword", &"bow", &"launcher", &"shotgun", &"sniper_shotgun"]:
-		_screen.toggle(property)
-	_check("only the sniper rifle is left", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER], _player.weapons.allowed_kits())
-	_screen.toggle(&"sniper")
-	_check("the last weapon stays", _player.abilities.mobility.sniper and _screen._weapons_on() == 1, _screen._note.text)
+	_check("weapons are not picked here", not _screen._cards.has(&"gun"), "")
 	_screen.switch_moves(false)
-	_check("all moves off keeps the weapon", _screen.build.switches.values().count(true) == 1 and _player.abilities.mobility.sniper, _screen.build.switches.values().count(true))
+	_check("all moves off keeps the weapons", _player.weapons.allowed_kits().size() == 7 and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
 
 
 func _sliders() -> void:
@@ -88,11 +85,11 @@ func _presets() -> void:
 		var numbers: Dictionary = AvatarPresets.ALL[title].get("numbers", {})
 		var known: bool = numbers.keys().all(func(key: StringName) -> bool: return _screen._rows.has(key))
 		var switches: Array = AvatarPresets.ALL[title].get("on", [])
-		known = known and switches.all(func(property: StringName) -> bool: return _screen._cards.has(property))
+		known = known and switches.all(func(property: StringName) -> bool: return AvatarBuild.new().switches.has(property))
 		var kept: bool = numbers.keys().all(func(key: StringName) -> bool:
 			return is_equal_approx(AvatarPresets.make(title).numbers[key], numbers[key]))
 		_screen.use_preset(title)
-		_check("preset %s" % title, known and kept and _player.build.is_same(AvatarPresets.make(title)) and _screen._weapons_on() > 0, _player.weapons.allowed_kits())
+		_check("preset %s" % title, known and kept and _player.build.is_same(AvatarPresets.make(title)) and not switches.any(func(one: StringName) -> bool: return not _player.build.switches[one]), _player.weapons.allowed_kits())
 	_screen.use_preset("Falcon")
 	_screen.save_slot(2)
 	_screen.use_preset("Everything")
@@ -126,7 +123,7 @@ func _keys() -> void:
 
 func _opening() -> void:
 	await _begin()
-	var classes: Variant = _screen.class_screen
+	var weapons: Variant = _screen.loadout_screen
 	await _press(KEY_ESCAPE)
 	_check("Esc closes", not _screen.visible and not _screen.menu.is_open(), _screen.visible)
 	await _press(BUILDER)
@@ -135,11 +132,9 @@ func _opening() -> void:
 	_check("B closes", not _screen.visible, _screen.visible)
 	await _press(BUILDER)
 	await _press(KEY_TAB)
-	_check("Tab changes to the class screen", classes.visible and not _screen.visible, _screen.visible)
+	_check("Tab changes to the weapons", weapons.visible and not _screen.visible, _screen.visible)
 	await _press(BUILDER)
-	_check("B does nothing there", not _screen.visible, _screen.visible)
-	await _press(KEY_TAB)
-	await _press(BUILDER)
+	_check("B comes back", _screen.visible and not weapons.visible, _screen.visible)
 	await _press(KEY_M)
 	_check("M changes to the menu", _screen.menu.is_open() and not _screen.visible, _screen.visible)
 	_screen.menu.close()
@@ -149,16 +144,17 @@ func _opening() -> void:
 	_check("only for Avatars", not _screen.visible, _screen.visible)
 
 	AvatarBuild._test_settings.clear()
-	classes.open()
-	classes.choose(4)
+	Classes.picked = true
+	weapons.open()
+	weapons.confirm()
 	await _frames(20)
 	_check("opens by itself the first time", _screen.visible and _player.is_avatar(), _player.is_avatar())
 	_screen.close()
-	classes.open()
-	classes.choose(4)
+	weapons.open()
+	weapons.confirm()
 	await _frames(20)
 	_check("but only then", not _screen.visible, _screen.visible)
-	Classes.chosen = -1
+	Classes.picked = false
 
 
 func _bar() -> void:

@@ -25,7 +25,7 @@ const IMPACTS: StringName = &"impacts"
 const BULLET_TRAILS: StringName = &"bullet_trails"
 const HURT_FLASH: StringName = &"hurt_flash"
 const KILL_FEED: StringName = &"kill_feed"
-const KILL_CAMERA: StringName = &"kill_camera"
+const BULLET_CAMERA: StringName = &"bullet_camera"
 
 ## Title, what it does and whether it starts turned on.
 const SWITCHES: Dictionary[StringName, Array] = {
@@ -34,7 +34,6 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	DAMAGE_ADDS: ["Add up hits", "Quick hits on one enemy share a number.", true],
 	CROSSHAIR_SPREADS: ["Moves with spread", "Opens up as far as your bullets can stray.", true],
 	KILL_FEED: ["Kill feed", "Who killed whom, and with what.", true],
-	KILL_CAMERA: ["Final kill camera", "Win a match with a bullet and you ride along. Alone, with the debug menu on, every kill shows it.", true],
 	IMPACTS: ["Impact effects", "Sparks, dust and marks where bullets land.", true],
 	BULLET_TRAILS: ["Bullet trails", "A faint line behind each bullet.", true],
 	SPEED_LINES: ["Speed lines", "Streaks at the edge when you are fast.", true],
@@ -46,6 +45,7 @@ const CHOICES: Dictionary[StringName, Array] = {
 	DAMAGE_STYLE: ["Style", DamageStyle.STYLES],
 	HIT_STYLE: ["Style", HitMarker.STYLES],
 	CROSSHAIR_COLOR: ["Color", Crosshair.COLOR_NAMES],
+	BULLET_CAMERA: ["Bullet camera", ["Final kill", "Every kill", "Every shot", "Off"]],
 }
 ## Title, least, most, step, what it starts with and how it is written.
 const SLIDERS: Dictionary[StringName, Array] = {
@@ -57,8 +57,11 @@ const SLIDERS: Dictionary[StringName, Array] = {
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
-	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, KILL_CAMERA, IMPACTS, BULLET_TRAILS, SPEED_LINES,
+	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BULLET_TRAILS, SPEED_LINES,
 	SPEED_VIEW, HURT_FLASH]
+
+## The places in BULLET_CAMERA's list.
+enum BulletCamera { FINAL_KILL, EVERY_KILL, EVERY_SHOT, OFF }
 
 static var _config: ConfigFile
 
