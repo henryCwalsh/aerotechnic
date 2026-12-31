@@ -12,7 +12,6 @@ const SHOTS: Array[Array] = [
 	["res://models/katana.tscn", -90.0, 1, "sword"],
 	["res://models/sniper.tscn", 0.0, 4, "sniper"],
 	["res://models/shotgun.tscn", 0.0, 5, "shotgun"],
-	["res://models/shotgun.tscn", 0.0, 6, "sniper_shotgun"],
 ]
 
 

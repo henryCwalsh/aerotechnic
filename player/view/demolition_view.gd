@@ -81,8 +81,6 @@ func _blow_wind(delta: float) -> void:
 
 func _pose_shotgun(delta: float) -> void:
 	_shotgun.visible = ($"../WeaponView" as WeaponView).holds_shotgun() and not _view.in_scope()
-	if _shotgun.visible:
-		Loadouts.fit(_pump.get_parent(), _player.weapons.data.kit)
 	_since_shot += delta
 	# Comes back slower than the rifle does, which is most of what makes it heavy.
 	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-7.0 * delta))

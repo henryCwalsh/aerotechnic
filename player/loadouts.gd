@@ -13,8 +13,6 @@ const WEAPONS: Array[Dictionary] = [
 		"tuning": "rifle", "facts": [["Damage", &"damage", true], ["Range", "Medium"], ["Rounds", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SHOTGUN, "name": "Shotgun", "about": "Right click fires a push shot, then aims down the iron sight for a tighter blast",
 		"model": "res://models/shotgun.tscn", "roll": 0.0, "tuning": "shotgun", "facts": [["Up close", &"full_blast", true], ["Pellets", &"pellets"], ["Shells", &"magazine_size"]]},
-	{"kit": WeaponHolder.Kit.SNIPER_SHOTGUN, "name": "Sniper shotgun", "about": "Right click fires a push shot, then opens the scope for one exact bullet",
-		"model": "res://models/shotgun.tscn", "roll": 0.0, "tuning": "sniper_shotgun", "facts": [["Scoped", &"slug_damage", true], ["Scoped head", "Kills"], ["Shells", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SNIPER, "name": "Sniper rifle", "about": "One shot to the head kills, two to the body", "model": "res://models/sniper.tscn", "roll": 0.0,
 		"tuning": "sniper", "facts": [["Damage", &"damage", true], ["Range", "Any"], ["Rounds", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SWORD, "name": "Katana", "about": "Slash, block bullets, and stab from behind", "model": "res://models/katana.tscn", "roll": -90.0,
@@ -23,6 +21,8 @@ const WEAPONS: Array[Dictionary] = [
 const COUNT: int = 2
 const SECTION: String = "loadouts"
 const KEY: String = "picked"
+## The number of a gun that is gone, in what was saved before.
+const OLD_SNIPER_SHOTGUN: int = 6
 const DEFAULT: Array[int] = [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN]
 
 
@@ -54,6 +54,9 @@ static func saved() -> Array[int]:
 	var kits: Array[int] = []
 	if found is Array and (found as Array).all(func(one: Variant) -> bool: return one is int):
 		kits.assign(found)
+	var gone := kits.find(OLD_SNIPER_SHOTGUN)
+	if gone >= 0:
+		kits[gone] = WeaponHolder.Kit.GUN if kits.has(WeaponHolder.Kit.SHOTGUN) else WeaponHolder.Kit.SHOTGUN
 	return kits if is_valid(kits) else DEFAULT.duplicate()
 
 
@@ -61,10 +64,3 @@ static func save(kits: Array[int]) -> void:
 	var settings := AvatarBuild.settings()
 	settings.set_value(SECTION, KEY, kits)
 	AvatarBuild.write_settings(settings)
-
-
-## Hides the sight that this variant of a model does not have.
-static func fit(model: Node, kit: int) -> void:
-	for part: Array in [[^"Scope", WeaponHolder.Kit.SNIPER_SHOTGUN], [^"Sight", WeaponHolder.Kit.SHOTGUN]]:
-		if model.has_node(part[0]):
-			(model.get_node(part[0]) as Node3D).visible = kit == part[1]

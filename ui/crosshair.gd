@@ -33,7 +33,7 @@ static func picked_color() -> Color:
 static func draw(on: CanvasItem, kit: WeaponHolder.Kit, center: Vector2, spread: float, color: Color, close: float = 0.0) -> void:
 	var style := GameSettings.crosshair(kit) as Style
 	var zoom := GameSettings.value(GameSettings.CROSSHAIR_SIZE)
-	var pellets := kit == WeaponHolder.Kit.SHOTGUN or kit == WeaponHolder.Kit.SNIPER_SHOTGUN
+	var pellets := kit == WeaponHolder.Kit.SHOTGUN
 	var bullets := kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.SNIPER
 	var usual := style == Style.USUAL
 	if usual:

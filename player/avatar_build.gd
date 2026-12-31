@@ -20,7 +20,6 @@ const SWITCHES: Array[Array] = [
 	[&"bow", "Weapons", "Bow", "Hold to draw. Two full shots kill"],
 	[&"launcher", "Weapons", "Grenade launcher", "Bouncing grenades"],
 	[&"shotgun", "Weapons", "Shotgun", "With the push shot and an iron sight"],
-	[&"sniper_shotgun", "Weapons", "Sniper shotgun", "With the push shot and a scope"],
 	[&"sniper", "Weapons", "Sniper rifle", "One hit, one kill"],
 	[&"dash", ABILITY, "Dash", "A quick burst any way, through people"],
 	[&"grapple", ABILITY, "Grapple", "Pulls you to what it hits"],
@@ -159,7 +158,7 @@ var butterfly: bool = false
 ## How hard each gun kicks, 1 is as it was made. In the order of
 ## WeaponHolder.GUNS. Follows GameSettings.RECOIL, and is in here because the
 ## host works out the same shots.
-var recoil: PackedFloat32Array = [1.0, 1.0, 1.0, 1.0]
+var recoil: PackedFloat32Array = [1.0, 1.0, 1.0]
 
 
 func _init() -> void:
@@ -341,7 +340,7 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	var build := AvatarBuild.new()
 	for line: Array in SWITCHES:
 		var usual: bool = build.switches[line[0]]
-		if line[0] == &"shotgun" or line[0] == &"sniper_shotgun":
+		if line[0] == &"shotgun":
 			# Builds from when there was only one shotgun.
 			usual = config.get_value(section, "second_shotgun", usual) == true
 		var saved: Variant = config.get_value(section, line[0], usual)

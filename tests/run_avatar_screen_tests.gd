@@ -97,7 +97,7 @@ func _switches() -> void:
 		_check("%s needs %s" % [pair[1], pair[0]], off and not _screen._cards[pair[1]].disabled, off)
 	_check("weapons are not picked here", not _screen._cards.has(&"gun"), "")
 	_screen.switch_passives(false)
-	_check("all passives off keeps the weapons and abilities", _player.weapons.allowed_kits().size() == 7 and _player.abilities.mobility.dash
+	_check("all passives off keeps the weapons and abilities", _player.weapons.allowed_kits().size() == 6 and _player.abilities.mobility.dash
 			and not _player.abilities.mobility.glide and not _player.abilities.mobility.wall_run, _player.weapons.allowed_kits())
 
 
@@ -242,7 +242,7 @@ func _bar() -> void:
 	_screen.use_preset("Falcon")
 	_check("only the chosen ones", names.call() == ["Grapple", "Updraft"], names.call())
 	_screen.use_preset("Junkrat")
-	_player.weapons._change_kit(WeaponHolder.Kit.SNIPER_SHOTGUN)
+	_player.weapons._change_kit(WeaponHolder.Kit.SHOTGUN)
 	await _frames(25)
 	_check("nothing for the shotgun", names.call() == ["Satchel"] and _player.weapons.holds_shotgun(), names.call())
 	_check("keys have short names", AbilityBar.key_name(&"avatar_next_weapon") == "Wheel down" and AbilityBar.key_name(&"avatar_swap") == "`", AbilityBar.key_name(&"avatar_swap"))

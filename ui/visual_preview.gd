@@ -66,7 +66,7 @@ func _draw() -> void:
 		var color := Color(0.72, 0.42, 0.32).lerp(Color.WHITE, maxf(0.0, 0.7 - _hit_age * 6.0))
 		draw_circle(center + Vector2(0, -24), 9.0, color, true, -1.0, true)
 		draw_colored_polygon(PackedVector2Array([center + Vector2(-15, -12), center + Vector2(15, -12), center + Vector2(10, 52), center + Vector2(-10, 52)]), color)
-	var pellets := kit == WeaponHolder.Kit.SHOTGUN or kit == WeaponHolder.Kit.SNIPER_SHOTGUN
+	var pellets := kit == WeaponHolder.Kit.SHOTGUN
 	var spread := PELLET_SPREAD if pellets else lerpf(SPREAD.y, SPREAD.x, minf(1.0, _hit_age / 0.25))
 	Crosshair.draw(self, kit, center, spread, Crosshair.picked_color())
 	if _hit_age < _hit_time:

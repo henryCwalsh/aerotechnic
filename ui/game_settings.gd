@@ -37,9 +37,9 @@ const VOLUME: StringName = &"volume"
 const EFFECTS_VOLUME: StringName = &"effects_volume"
 const AMBIENCE_VOLUME: StringName = &"ambience_volume"
 ## In the order of WeaponHolder.GUNS.
-const RECOIL: Array[StringName] = [&"rifle_recoil", &"recoil_sniper", &"recoil_shotgun", &"recoil_sniper_shotgun"]
-## The rifle's slider from when its recoil was 2.15 times weaker. See _loaded().
-const OLD_RIFLE_RECOIL: StringName = &"recoil_rifle"
+const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil"]
+## The sliders from when 100% was this many times weaker. See _loaded().
+const OLD_RECOIL: Dictionary[StringName, float] = {&"recoil_rifle": 2.15, &"recoil_sniper": 2.5, &"recoil_shotgun": 2.0}
 const MOST_RECOIL: float = 300.0
 
 ## Title, what it does and whether it starts turned on.
@@ -80,7 +80,6 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	RECOIL[0]: ["Rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[1]: ["Sniper rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[2]: ["Shotgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
-	RECOIL[3]: ["Sniper shotgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
@@ -176,14 +175,16 @@ static func _save() -> void:
 		_config.save(FILE)
 
 
-## What was picked on the old slider still feels the same.
-static func _keep_rifle_recoil() -> void:
-	if not _config.has_section_key(SECTION, OLD_RIFLE_RECOIL):
-		return
-	var old: Variant = _config.get_value(SECTION, OLD_RIFLE_RECOIL)
-	if (old is float or old is int) and not _config.has_section_key(SECTION, RECOIL[0]):
-		_config.set_value(SECTION, RECOIL[0], snappedf(old / 2.15, SLIDERS[RECOIL[0]][3]))
-	_config.erase_section_key(SECTION, OLD_RIFLE_RECOIL)
+## What was picked on the old sliders still feels the same.
+static func _keep_recoil() -> void:
+	for i: int in RECOIL.size():
+		var key: StringName = OLD_RECOIL.keys()[i]
+		if not _config.has_section_key(SECTION, key):
+			continue
+		var old: Variant = _config.get_value(SECTION, key)
+		if (old is float or old is int) and not _config.has_section_key(SECTION, RECOIL[i]):
+			_config.set_value(SECTION, RECOIL[i], snappedf(old / OLD_RECOIL[key], SLIDERS[RECOIL[i]][3]))
+		_config.erase_section_key(SECTION, key)
 
 
 static func _loaded() -> ConfigFile:
@@ -195,5 +196,5 @@ static func _loaded() -> ConfigFile:
 			_config.set_value(SECTION, DAMAGE_STYLE, DamageStyle.Style.NONE)
 		if _config.has_section_key(SECTION, OLD_DAMAGE_NUMBERS):
 			_config.erase_section_key(SECTION, OLD_DAMAGE_NUMBERS)
-		_keep_rifle_recoil()
+		_keep_recoil()
 	return _config

@@ -32,10 +32,10 @@ signal core_lost
 signal core_thrown(from: Vector3, velocity: Vector3)
 
 ## The number is sent over the network, so add new ones at the end.
-enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, SNIPER_SHOTGUN, PEN }
+enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, PEN }
 
 ## Every gun with ammo of its own. See WeaponData.stored_ammo.
-const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN, Kit.SNIPER_SHOTGUN]
+const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN]
 
 ## Counting further would only fill the network.
 const MOST_CARRY_TICKS: int = 60
@@ -46,7 +46,6 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 	InputCommand.Action.TAKE_LAUNCHER: Kit.LAUNCHER,
 	InputCommand.Action.TAKE_SNIPER: Kit.SNIPER,
 	InputCommand.Action.TAKE_SHOTGUN: Kit.SHOTGUN,
-	InputCommand.Action.TAKE_SNIPER_SHOTGUN: Kit.SNIPER_SHOTGUN,
 	InputCommand.Action.TAKE_PEN: Kit.PEN,
 }
 
@@ -55,7 +54,6 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var bow_tuning: BowTuning
 @export var launcher_tuning: LauncherTuning
 @export var shotgun_tuning: ShotgunTuning
-@export var sniper_shotgun_tuning: SniperShotgunTuning
 @export var sniper_tuning: SniperTuning
 @export var pen_tuning: PenTuning
 @export var core_tuning: CoreTuning = preload("res://tuning/core.tres")
@@ -64,7 +62,6 @@ var data: WeaponData
 var rifle: Rifle
 var sniper: Rifle
 var shotgun: Shotgun
-var sniper_shotgun: SniperShotgun
 var sword: Sword
 var bow: Bow
 var launcher: Launcher
@@ -93,7 +90,6 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
 	rifle = Rifle.new(rifle_tuning)
 	sniper = Rifle.new(sniper_tuning)
 	shotgun = Shotgun.new(shotgun_tuning)
-	sniper_shotgun = SniperShotgun.new(sniper_shotgun_tuning)
 	sword = Sword.new(sword_tuning)
 	bow = Bow.new(bow_tuning)
 	launcher = Launcher.new(launcher_tuning)
@@ -226,7 +222,6 @@ func gun_of(kit: int) -> Rifle:
 	match kit:
 		Kit.SNIPER: return sniper
 		Kit.SHOTGUN: return shotgun
-		Kit.SNIPER_SHOTGUN: return sniper_shotgun
 	return rifle
 
 
@@ -240,9 +235,8 @@ func holds_gun() -> bool:
 	return data.kit in GUNS
 
 
-## Either of the two.
 func holds_shotgun() -> bool:
-	return data.kit in [Kit.SHOTGUN, Kit.SNIPER_SHOTGUN]
+	return data.kit == Kit.SHOTGUN
 
 
 func holds_rifle() -> bool:
@@ -361,8 +355,7 @@ func allow_kits(mobility: MobilityClass) -> void:
 	_allowed_kits.assign(mobility.kits)
 	if _allowed_kits.is_empty():
 		for choice: Array in [[mobility.gun, Kit.GUN], [mobility.sword, Kit.SWORD], [mobility.bow, Kit.BOW],
-				[mobility.launcher, Kit.LAUNCHER], [mobility.shotgun, Kit.SHOTGUN], [mobility.sniper, Kit.SNIPER],
-				[mobility.sniper_shotgun, Kit.SNIPER_SHOTGUN]]:
+				[mobility.launcher, Kit.LAUNCHER], [mobility.shotgun, Kit.SHOTGUN], [mobility.sniper, Kit.SNIPER]]:
 			if choice[0]:
 				_allowed_kits.append(choice[1])
 	if _allowed_kits.is_empty():

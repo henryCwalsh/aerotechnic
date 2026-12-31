@@ -25,9 +25,9 @@ func _init() -> void:
 	aim_spread_multiplier = 0.0  # Exact through the scope.
 	aim_air_spread_multiplier = 0.03
 	aim_recoil_multiplier = 0.6
-	recoil_up = 4.0
+	recoil_up = 10.0
 	recoil_side = 0.0
-	recoil_max_up = 6.0
+	recoil_max_up = 15.0
 	recoil_recovery_delay = 0.1
 	recoil_recovery_rate = 7.0
 	recoil_recovery_speed = 4.0

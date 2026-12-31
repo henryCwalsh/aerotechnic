@@ -37,6 +37,7 @@ surface_material_override/1 = ExtResource("rubber")
 surface_material_override/2 = ExtResource("bright")
 
 [node name="Scope" parent="." index="2"]
+visible = false
 layers = 2
 cast_shadow = 0
 surface_material_override/0 = ExtResource("receiver")
