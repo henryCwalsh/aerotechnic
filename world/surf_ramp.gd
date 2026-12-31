@@ -6,6 +6,11 @@ extends StaticBody3D
 
 const GRID: Shader = preload("res://world/graybox_grid.gdshader")
 
+## Off where a map has a look of its own, and this is only what you bump into.
+@export var shown: bool = true:
+	set(value):
+		shown = value
+		_rebuild()
 ## The top edge, from start to end.
 @export var line: PackedVector3Array = [Vector3.ZERO, Vector3(0, -2, -10)]:
 	set(value):
@@ -60,6 +65,9 @@ func _rebuild() -> void:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(mesh.get_faces())
 	_collider.shape = shape
+	_mesh.visible = shown
+	if not shown:
+		return
 	var material := ShaderMaterial.new()
 	material.shader = GRID
 	material.set_shader_parameter(&"base_color", color)

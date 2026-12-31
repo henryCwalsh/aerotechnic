@@ -8,6 +8,11 @@ enum Kind { BOX, RAMP }
 
 const GRID: Shader = preload("res://world/graybox_grid.gdshader")
 
+## Off where a map has a look of its own, and this is only what you bump into.
+@export var shown: bool = true:
+	set(value):
+		shown = value
+		_rebuild()
 @export var kind: Kind = Kind.BOX:
 	set(value):
 		kind = value
@@ -62,6 +67,9 @@ func _rebuild() -> void:
 			Vector3(x, 0, -z), Vector3(-x, size.y, -z), Vector3(x, size.y, -z)])
 		_collider.shape = shape
 		_collider.position = Vector3.ZERO
+	_mesh.visible = shown
+	if not shown:
+		return
 	var material := ShaderMaterial.new()
 	material.shader = GRID
 	material.set_shader_parameter(&"base_color", color)

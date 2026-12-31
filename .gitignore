@@ -3,3 +3,4 @@
 /build/
 __pycache__/
 *.blend1
+art/maps/__pycache__/

@@ -1,0 +1,50 @@
+extends SceneTree
+## Frames per second on a map at 1080p, from every spawn and some high places.
+##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 55 -Arguments "-s tests/map_fps.gd -- thornwick"
+## Only counts if nothing else uses the graphics card meanwhile.
+
+
+func _initialize() -> void:
+	root.set_flag(Window.FLAG_NO_FOCUS, true)
+	root.size = Vector2i(1920, 1080)
+	_go.call_deferred()
+
+
+func _go() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var net := root.get_node(^"Net")
+	net.announce = false
+	net.started = true
+	change_scene_to_file("res://world/%s.tscn" % OS.get_cmdline_user_args()[0])
+	for i: int in 60:
+		await process_frame
+	var camera := Camera3D.new()
+	camera.far = 2000.0
+	current_scene.add_child(camera)
+	camera.make_current()
+	var spots: Array[Vector3] = (current_scene.get_node(^"MatchPoints") as MatchPoints).spawns.duplicate()
+	spots.append_array([Vector3(0, 14, 40), Vector3(24, 20, 0), Vector3(-26, 16, -20), Vector3(0, 30, 50)])
+	var lows: Array[String] = []
+	var worst := INF
+	for spot: Vector3 in spots:
+		camera.look_at_from_position(spot + Vector3.UP * 1.7, Vector3(0, 5, 0))
+		for i: int in 15:
+			await process_frame
+		var times: Array[float] = []
+		var last := Time.get_ticks_usec()
+		var end := last + 1300000
+		while last < end:
+			await process_frame
+			var now := Time.get_ticks_usec()
+			times.append((now - last) / 1000.0)
+			last = now
+		times.sort()
+		var usual := 1000.0 / times[times.size() / 2]
+		var slow := 1000.0 / times[int(times.size() * 0.99)]
+		worst = minf(worst, slow)
+		lows.append("%s: %.0f fps, slowest 1%% %.0f, %d draw calls, %dk triangles" % [spot.snapped(Vector3.ONE * 0.1), usual, slow,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+	print("\n".join(lows))
+	print("WORST %.0f fps" % worst)
+	quit()
