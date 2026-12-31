@@ -44,6 +44,7 @@ func _ready() -> void:
 	weapons.setup(self, motor, stamina, player_tuning)
 	abilities.setup(self, motor, weapons)
 	health.reset(player_tuning.max_health)
+	health.siphon_share = player_tuning.siphon_share
 	health.guard = weapons
 	set_class(abilities.mobility)
 	add_to_group(&"players")
@@ -210,3 +211,4 @@ func set_tuning(movement: MovementTuning, player: PlayerTuning,
 	weapons.set_tuning(rifle, sword, bow, launcher, player)
 	abilities.set_tuning(sword_movement, gun_movement)
 	health.reset(player.max_health)
+	health.siphon_share = player.siphon_share

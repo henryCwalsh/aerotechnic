@@ -14,6 +14,8 @@ var guard: WeaponHolder
 var authority: bool = true
 ## Players of the same team cannot hurt each other. 0 is no team.
 var team: int = 0
+## A kill fills this up to that share. 0 for dummies, who get nothing.
+var siphon_share: float = 0.0
 
 ## Whose attack is being worked out right now. Null when playing alone.
 static var acting: HealthComponent
@@ -78,8 +80,20 @@ func apply_damage(amount: float, headshot: bool = false) -> float:
 	_remember(minf(amount, maximum), headshot)
 	damaged.emit(dealt)
 	if not is_alive():
+		_reward()
 		died.emit()
 	return dealt
+
+
+## Whoever did this gets some health back.
+func _reward() -> void:
+	var killer := returning if returning else acting
+	if killer == null and guard == null:
+		# Alone nobody is named, but only the player goes after dummies.
+		var player := get_tree().get_first_node_in_group(&"players")
+		killer = of(player) if player else null
+	if killer and killer != self and killer.is_alive():
+		killer.current = maxf(killer.current, killer.maximum * killer.siphon_share)
 
 
 func _remember(amount: float, headshot: bool) -> void:

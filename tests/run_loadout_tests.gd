@@ -1,7 +1,7 @@
 extends GameTest
-## Checks both shotguns, picking weapons, the damage numbers, the health bar
-## and the settings tab.
-## Groups: slug iron classes picks screen numbers health settings
+## Checks both shotguns, picking weapons, the damage numbers, the health bar,
+## the settings tab and the health a kill gives.
+## Groups: slug iron classes picks screen numbers health settings siphon tally
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 3
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -249,7 +249,7 @@ func _settings() -> void:
 	var menu: Variant = _world.get_node(^"TestRig/HudLayer/MultiplayerMenu")
 	await process_frame
 	await process_frame
-	_check("debug menu and ability keys start off", not debug.visible and not GameSettings.is_on(GameSettings.ABILITY_KEYS), debug.visible)
+	_check("debug menu starts off, ability keys on", not debug.visible and GameSettings.is_on(GameSettings.ABILITY_KEYS), debug.visible)
 	menu.open()
 	_check("the menu opens on playing", menu._alone.visible and not menu._settings.visible, menu._settings.visible)
 	menu._tabs[1].pressed.emit()
@@ -271,3 +271,43 @@ func _settings() -> void:
 	await process_frame
 	_check("its key still works", debug.visible and GameSettings.is_on(GameSettings.DEBUG_MENU), debug.visible)
 	GameSettings._config = null
+
+
+func _siphon() -> void:
+	for case: Array in [[20.0, 75.0], [74.0, 75.0], [75.0, 75.0], [90.0, 90.0], [100.0, 100.0]]:
+		await _range(8.0)
+		_play(RIFLE)
+		_dummy().health.reset(100.0)
+		_player.health.current = case[0]
+		_step(NONE, FIRE, 0.0, _height(1.0, 8.0))
+		var after_hit := _player.health.current
+		_steps(40, NONE)
+		_dummy().health.current = 1.0
+		_step(NONE, FIRE, 0.0, _height(1.0, 8.0))
+		_check("a kill at %d health leaves %d, a hit changes nothing" % case, after_hit == case[0]
+				and not _dummy().health.is_alive() and _player.health.current == case[1], [after_hit, _player.health.current])
+	_player.health.current = 20.0
+	_player.health.apply_damage(1000.0)
+	_check("dying gives nothing", _player.health.current == 0.0, _player.health.current)
+
+
+func _tally() -> void:
+	await _range(8.0)
+	# Without its type: it uses "Net", which does not exist yet when this script is read.
+	var numbers: Variant = load("res://ui/damage_numbers.gd").new()
+	numbers.player = _player
+	var shown := func() -> Array: return numbers._numbers.map(func(one: Variant) -> Array: return [one.amount, one.headshot])
+	numbers.show_damage(18, false, Vector3.ZERO, 7)
+	numbers._process(0.4)
+	numbers.show_damage(23, true, Vector3.ONE, 7)
+	numbers._process(0.4)
+	numbers.show_damage(18, false, Vector3.ONE, 7)
+	_check("quick hits add up", shown.call() == [[59, false]], shown.call())
+	numbers.show_damage(18, false, Vector3.ONE, 8)
+	_check("each enemy has a number", shown.call() == [[59, false], [18, false]], shown.call())
+	numbers._process(0.55)
+	numbers.show_damage(23, true, Vector3.ONE, 7)
+	_check("a new one after half a second", shown.call() == [[59, false], [18, false], [23, true]], shown.call())
+	numbers._process(0.5)
+	_check("old ones go", shown.call() == [[23, true]], shown.call())
+	numbers.free()

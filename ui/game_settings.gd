@@ -7,17 +7,17 @@ const FILE: String = "user://settings.cfg"
 const SECTION: String = "show"
 const DEBUG_MENU: StringName = &"debug_menu"
 const ABILITY_KEYS: StringName = &"ability_keys"
-## Title and what it does. Everything is off until it is turned on.
+## Title, what it does and whether it starts turned on.
 const SWITCHES: Dictionary[StringName, Array] = {
-	DEBUG_MENU: ["Debug menu", "Live numbers in the corner, for testing."],
-	ABILITY_KEYS: ["Ability keys", "Shows the button above each ability."],
+	DEBUG_MENU: ["Debug menu", "Live numbers in the corner, for testing.", false],
+	ABILITY_KEYS: ["Ability keys", "Shows the button above each ability.", true],
 }
 
 static var _config: ConfigFile
 
 
 static func is_on(setting: StringName) -> bool:
-	return _loaded().get_value(SECTION, setting, false) == true
+	return _loaded().get_value(SECTION, setting, SWITCHES[setting][2]) == true
 
 
 static func turn(setting: StringName, on: bool) -> void:

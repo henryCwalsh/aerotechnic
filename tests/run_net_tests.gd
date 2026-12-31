@@ -841,7 +841,7 @@ func _loadout() -> void:
 	# The push shot into the sky first, then through the scope at the host.
 	await _set_up({1: close, id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
 	var dealt: Array = []
-	_who(id).weapons.damage_dealt.connect(func(amount: int, headshot: bool, _place: Vector3) -> void: dealt.append([amount, headshot]))
+	_who(id).weapons.damage_dealt.connect(func(amount: int, headshot: bool, _place: Vector3, _victim: int) -> void: dealt.append([amount, headshot]))
 	_bench.order.rpc_id(id, {"yaw": PI, "pitch": -1.3, "hold": BLOCK})
 	await _wait(0.2)
 	_bench.order.rpc_id(id, {"aim": 1})
@@ -858,11 +858,14 @@ func _loadout() -> void:
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true, "height": 1.62})
 	await _wait(0.6)
 	_who(1).health.current = 100.0
+	_who(id).health.current = 30.0
 	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE, "steady": true, "height": 1.62})
 	await _wait(0.2)
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.5)
 	there = await _ask(id)
+	_check("the kill fills them up to 75, on both computers", _who(id).health.current == 75.0 and there.shown[id].health == 75.0
+			and _who(1).health.current == 100.0, [_who(id).health.current, there.shown[id].health])
 	_check("one to the head kills", _net.roster[id].kills == 1 and there.numbers[-1] == [100, true], [_net.roster[id].kills, there.numbers])
 	_check("all of it predicted", there.corrections <= 1, "%d corrections" % there.corrections)
 	await _finish()

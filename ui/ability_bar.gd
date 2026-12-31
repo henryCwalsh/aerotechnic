@@ -1,8 +1,8 @@
 class_name AbilityBar
 extends Control
 ## The abilities of the weapon in your hands and how far each has recharged,
-## drawn like the health bar and without words. The settings tab can add the
-## buttons. Only reads the simulation.
+## drawn like the health bar, with only the button to press above it. The
+## settings tab can hide the buttons. Only reads the simulation.
 ## To add an ability, add a line in read() and an icon in ICONS.
 
 ## Icons as line strips in a square from -1 to 1. Down is positive.
@@ -368,7 +368,7 @@ func _draw_ability(status: Status, corner: Vector2) -> void:
 	if flash > 0.0:
 		_outline(_slanted(tile, 0.0, 1.0, FRAME + 7.0 * (1.0 - flash)), Color(1, 1, 1, flash), 1.8)
 	if GameSettings.is_on(GameSettings.ABILITY_KEYS):
-		_key(key_name(status.action), Vector2(middle.x + _lean(TILE.y), corner.y - 11.0))
+		_key(status.action, Vector2(middle.x + _lean(TILE.y), corner.y - 11.0))
 
 
 ## A short piece below the tile for each one you can hold. The next to come back
@@ -404,9 +404,31 @@ func _outline(corners: PackedVector2Array, color: Color, width: float) -> void:
 	draw_polyline(corners, color, width, true)
 
 
-## Centered on at.x, with at.y on the baseline.
-func _key(text: String, at: Vector2) -> void:
+## Centered on at.x, with at.y on the baseline. The usual mouse buttons are a
+## small mouse with that button filled in.
+func _key(action: StringName, at: Vector2) -> void:
+	var text := key_name(action)
+	var button := [BUTTON_NAMES[MOUSE_BUTTON_LEFT], BUTTON_NAMES[MOUSE_BUTTON_RIGHT]].find(text)
+	if button >= 0:
+		_mouse(at + Vector2(0.0, -4.5), button)
+		return
 	var font := get_theme_default_font()
 	var start := at - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5, 0)
 	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.6))
 	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.9))
+
+
+func _mouse(middle: Vector2, button: int) -> void:
+	var shape := StyleBoxFlat.new()
+	shape.set_corner_radius_all(5)
+	shape.bg_color = Color(0, 0, 0, 0.6)
+	draw_style_box(shape, Rect2(middle - Vector2(6.0, 8.0), Vector2(12.0, 16.0)))
+	shape.bg_color = Color.TRANSPARENT
+	shape.border_color = Color(1, 1, 1, 0.9)
+	shape.set_border_width_all(1)
+	draw_style_box(shape, Rect2(middle - Vector2(5.0, 7.0), Vector2(10.0, 14.0)))
+	var filled := StyleBoxFlat.new()
+	filled.bg_color = Color(1, 1, 1, 0.9)
+	filled.corner_radius_top_left = 5 if button == 0 else 0
+	filled.corner_radius_top_right = 5 if button == 1 else 0
+	draw_style_box(filled, Rect2(middle + Vector2(-5.0 if button == 0 else 0.0, -7.0), Vector2(5.0, 7.0)))

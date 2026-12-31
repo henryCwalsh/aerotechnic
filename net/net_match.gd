@@ -246,8 +246,8 @@ func _register(id: int, player: Player) -> void:
 		player.health.died.connect(_on_died.bind(id))
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
-			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null) -> void:
-				_on_event(id, i, [a, b, c].filter(func(value: Variant) -> bool: return value != null)))
+			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> void:
+				_on_event(id, i, [a, b, c, d].filter(func(value: Variant) -> bool: return value != null)))
 
 
 func _add_player(id: int) -> void:
@@ -429,7 +429,7 @@ func _tell_damage() -> void:
 	for hit: Array in HealthComponent.take_hits():
 		for id: int in players:
 			if players[id].health == hit[0]:
-				players[id].weapons.damage_dealt.emit(hit[2], hit[3], hit[4])
+				players[id].weapons.damage_dealt.emit(hit[2], hit[3], hit[4], NetState.peer_of.get(hit[1].get_parent().get_instance_id(), 0))
 
 
 func _set_acting(id: int) -> void:
