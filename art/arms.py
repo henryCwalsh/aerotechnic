@@ -121,7 +121,8 @@ def grid_sleeve():
     turn, y = np.meshgrid(np.arange(around) / around * 2 * np.pi, rows)
     at = (-300, -230, -180, -130, -80, -40, -10, 20)
     rx, rz = np.interp(y, at, (43, 45, 43.5, 39, 33, 29.5, 28.5, 28)), np.interp(y, at, (42, 41, 37.5, 32, 25.5, 21, 19.5, 19))
-    out = P.sleeve_offset(turn, y)
+    # Rounded off at the elbow, where the upper arm of a body goes over it.
+    out = P.sleeve_offset(turn, y) - 30 * (1 - np.sqrt(np.clip(1 - (np.clip(-452 - y, 0, 32) / 34) ** 2, 0, 1)))
     x = (rx + out) * np.cos(turn) - 3 * np.exp(-((y + 175) / 60) ** 2)
     verts = np.stack([x, y, (rz + out) * np.sin(turn)], -1).reshape(-1, 3)
     faces, places = [], []

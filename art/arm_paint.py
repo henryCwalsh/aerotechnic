@@ -216,6 +216,17 @@ class Paint:
         return on
 
 
+def along_edge(p, n, field):
+    """A number that grows by one per millimetre along the edge of a field, however
+    it winds over the hand. It jumps where the edge has turned by about 40 degrees."""
+    way = np.cross(n, H.gradient(field, p))
+    way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-6)
+    ways = np.array([(i, j, k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1) if (i, j, k) > (0, 0, 0)], float)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    best = np.abs(way @ ways.T).argmax(1)
+    return (p * ways[best]).sum(1)
+
+
 def paint_glove(p, n, level, chain, across, finger):
     """level: height above the middle of the finger, towards its back.
     chain: way along the finger from the knuckle. finger is -1 on the hand, 4 for the thumb."""
@@ -276,14 +287,7 @@ def paint_glove(p, n, level, chain, across, finger):
     out.lay(step(0.15, -0.15, patch), SUEDE, 0.80, 0.15)
     out.height += 0.75 * step(0.35, -0.55, patch)
     out.open *= 1 - 0.45 * line(patch - 0.55, 0.5)
-    # Along its edge: straight beside the path, round behind its end on the thumb.
-    ahead = (m - a) / np.linalg.norm(m - a)
-    behind = -((p - a) @ ahead)
-    end_here = (behind > 0) & (np.abs(patch) < 6)
-    out_of = n[end_here].mean(0) if end_here.any() else np.array([0, 0, 1.0])
-    sideways = np.cross(ahead, out_of)
-    lateral = (p - a) @ (sideways / np.linalg.norm(sideways))
-    around = np.where(behind > 0, np.arctan2(behind, lateral) * 14, np.linalg.norm(p - a, axis=1) * 1.02 + 60)
+    around = along_edge(p, n, lambda q: H.smin(H.cone(q, a, m, 15.0, 17.0), H.cone(q, m, b, 17.0, 11.5), 6))
     out.stitches(patch + 1.9, around, 1.0)
     out.stitches(patch + 4.1, around + 1.3, 1.0)
 
@@ -458,7 +462,7 @@ def folds(turn, y):
         out += high * (np.sin(np.clip(wave, 0, 1) * np.pi / 2) - 0.55) * there
     loose = step(BAND - 2, BAND - 26, y)
     piled = 0.75 + 0.55 * np.exp(-((y - BAND + 34) / 30) ** 2) + 0.4 * step(-330, -420, y)
-    return out * loose * piled
+    return out * loose * piled * step(-482, -440, y)  # Smooth at the elbow.
 
 
 def sleeve_offset(turn, y):
