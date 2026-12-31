@@ -110,9 +110,9 @@ func _weapon() -> Node3D:
 	return null
 
 
-## Text shown above the head.
+## Text shown above the head. Never the health: hits show their own numbers.
 func _status() -> String:
-	return "%d" % ceili(health.current)
+	return ""
 
 
 ## Moves side to side along its own X axis, turning around at walls and players.

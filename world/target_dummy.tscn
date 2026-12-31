@@ -22,7 +22,6 @@ shape = SubResource("shape")
 position = Vector3(0, 2.15, 0)
 pixel_size = 0.006
 billboard = 1
-text = "100"
 font_size = 64
 outline_size = 16
 

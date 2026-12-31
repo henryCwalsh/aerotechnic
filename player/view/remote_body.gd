@@ -1,6 +1,6 @@
 class_name RemoteBody
 extends Node3D
-## The body of another player, with their name and health.
+## The body of another player, with their name above it.
 ## Only reads the simulation and never changes it.
 
 const FLASH_TIME: float = 0.15
@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 	_body.show_upper_arms(_arms.is_visible_in_tree())
 	_body.reach(_arms.right_elbow, _arms.left_elbow)
 	_label.position = Vector3(0, _body.height + 0.25, 0)
-	_label.text = "%s\n%d" % [Net.name_of(id), ceili(_player.health.current)]
+	_label.text = Net.name_of(id)
 	_flash = maxf(0.0, _flash - delta)
 	color = Net.color_of(id)
 	_label.modulate = color.lightened(0.55) if Net.team_of(id) else Color.WHITE
