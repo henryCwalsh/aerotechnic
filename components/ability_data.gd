@@ -57,6 +57,8 @@ var wall_kick_cooldown_ticks: int = 0
 ## Since last touching the ground. A hop touches it too.
 var wall_kicks_used: int = 0
 var updraft_cooldown_ticks: int = 0
+## In the air the updraft works once, until you touch the ground.
+var air_updraft_used: bool = false
 ## How fast this pull gets, and where it lets go. Only for HarpoonPull.
 var pull_speed: float = 0.0
 var pull_goal: Vector3 = Vector3.ZERO
@@ -125,6 +127,7 @@ func copy() -> AbilityData:
 	other.wall_kick_cooldown_ticks = wall_kick_cooldown_ticks
 	other.wall_kicks_used = wall_kicks_used
 	other.updraft_cooldown_ticks = updraft_cooldown_ticks
+	other.air_updraft_used = air_updraft_used
 	other.pull_speed = pull_speed
 	other.pull_goal = pull_goal
 	other.boost_chain = boost_chain

@@ -145,7 +145,7 @@ func _ability(ability: StringName) -> Status:
 			return _on_cooldown("Blink", key, data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false)
 		&"updraft":
 			var updraft := _on_cooldown("Updraft", key, data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
-			updraft.ready = updraft.ready and (player.motor.data.grounded or abilities.mobility.air_updraft)
+			updraft.ready = updraft.ready and abilities.is_updraft_in_reach()
 			updraft.flashes = false
 			return updraft
 		&"ground_pound":

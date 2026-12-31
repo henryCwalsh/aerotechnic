@@ -83,7 +83,6 @@ func _playground() -> void:
 	await _new_world([_box(Vector3(0, -1, 0), Vector3(400, 1, 400)), _box(Vector3(41.5, 0, 0), Vector3(1, 40, 80)),
 			_box(Vector3(0, 0, -60), Vector3(80, 40, 1)), _box(Vector3(0, 13, -25), Vector3(2, 1, 2))], Vector3(0, 0.02, 0))
 	var build := AvatarBuild.new()
-	build.switches[&"air_updraft"] = true
 	_become(build)
 
 

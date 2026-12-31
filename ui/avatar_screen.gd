@@ -31,7 +31,7 @@ const PASSIVES_WIDTH: float = 690.0
 const PASSIVE_COLUMNS: Array[Array] = [["In the air", "Ground"], ["Jumping", "Walls", "Better abilities"]]
 ## Switches that do nothing without another one.
 const NEEDS: Dictionary[StringName, StringName] = {
-	&"auto_hop": &"bunny_hop", &"fast_harpoon": &"grapple", &"blink_any_way": &"blink", &"air_updraft": &"updraft",
+	&"auto_hop": &"bunny_hop", &"fast_harpoon": &"grapple", &"blink_any_way": &"blink",
 }
 
 ## An ability drawn like on the bar in play.

@@ -24,7 +24,7 @@ const SWITCHES: Array[Array] = [
 	[&"sniper", "Weapons", "Sniper rifle", "One hit, one kill"],
 	[&"dash", ABILITY, "Dash", "A quick burst any way, through people"],
 	[&"grapple", ABILITY, "Grapple", "Pulls you to what it hits"],
-	[&"updraft", ABILITY, "Updraft", "Launches you up from the ground"],
+	[&"updraft", ABILITY, "Updraft", "Launches you up, once more in the air"],
 	[&"satchels", ABILITY, "Satchels", "Throw, then blow yourself sky high"],
 	[&"blink", ABILITY, "Blink", "Teleport a short way"],
 	[&"ground_pound", ABILITY, "Ground pound", "Slam down. Then jump to bounce, or crouch to slide"],
@@ -41,7 +41,6 @@ const SWITCHES: Array[Array] = [
 	[&"power_slide", "Ground", "Power slide", "Slides after a dash or launch go further"],
 	[&"slide_jump", "Ground", "Slide jump", "Jump out of a slide to leap forward"],
 	[&"fast_harpoon", "Better abilities", "Harpoon grapple", "Longer, and faster with every hook"],
-	[&"air_updraft", "Better abilities", "Updraft in the air", "No need to touch the ground first"],
 	[&"blink_any_way", "Better abilities", "Blink where you move", "Any way, not only straight back"],
 ]
 

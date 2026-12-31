@@ -35,10 +35,10 @@ extends Resource
 
 @export_group("Recoil")
 ## Upward kick per shot.
-@export var recoil_up: float = 0.45
+@export var recoil_up: float = 0.8
 ## Sideways sway. The pattern is the same every time, so it can be learned.
-@export var recoil_side: float = 0.25
-@export var recoil_max_up: float = 5.0
+@export var recoil_side: float = 0.4
+@export var recoil_max_up: float = 8.5
 ## Pause after the last shot before aim settles back.
 @export var recoil_recovery_delay: float = 0.15
 ## Share of the rest that settles per second. Higher is snappier.

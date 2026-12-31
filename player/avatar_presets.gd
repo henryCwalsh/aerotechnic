@@ -47,7 +47,7 @@ const ALL: Dictionary[String, Dictionary] = {
 			&"blast_movement/blast_speed_cap": 32.0},
 	},
 	"Aerial": {
-		"on": [&"bow", &"launcher", &"sniper", &"satchels", &"grapple", &"fast_harpoon", &"updraft", &"air_updraft", &"hover",
+		"on": [&"bow", &"launcher", &"sniper", &"satchels", &"grapple", &"fast_harpoon", &"updraft", &"hover",
 			&"glide", &"ground_pound", &"air_jump", &"charge_jump", &"wall_climb"],
 		"numbers": {
 			&"avatar/air_jump_count": 2.0, &"avatar/charge_jump_height": 9.0, &"avatar/glide_fall_speed": 1.6, &"avatar/glide_speed": 14.0,

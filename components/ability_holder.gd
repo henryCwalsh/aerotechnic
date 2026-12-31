@@ -100,6 +100,7 @@ func simulate(command: InputCommand) -> void:
 		data.push_lift_used = false
 		data.air_jumps_used = 0
 		data.climb_used = false
+		data.air_updraft_used = false
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
 	_stop_moves_of_other_class(command)
@@ -208,6 +209,7 @@ func _let_go_of_grapple() -> void:
 
 func _updraft() -> void:
 	data.updraft_cooldown_ticks = Ticks.from_seconds(updraft_tuning.updraft_cooldown)
+	data.air_updraft_used = not _motor.data.grounded
 	var flat := MovementMotor.flatten(_motor.data.velocity)
 	_go_up(updraft_tuning.updraft_height)
 	if mobility.free_moves:
@@ -258,7 +260,12 @@ func grapple_cooldown() -> float:
 
 
 func can_updraft() -> bool:
-	return mobility.updraft and data.updraft_cooldown_ticks == 0 and (_motor.data.grounded or mobility.air_updraft)
+	return mobility.updraft and data.updraft_cooldown_ticks == 0 and is_updraft_in_reach()
+
+
+## From the ground always, in the air once. The classes need the ground.
+func is_updraft_in_reach() -> bool:
+	return _motor.data.grounded or mobility.free_moves and not data.air_updraft_used
 
 
 ## Called for every tick of a dash, with where it began. Only the sword cuts.
@@ -487,6 +494,7 @@ func _hop(before: Vector3) -> void:
 	data.push_lift_used = false
 	data.air_jumps_used = 0
 	data.climb_used = false
+	data.air_updraft_used = false
 	move.velocity = flat.normalized() * speed + Vector3.UP * _motor.tuning.jump_speed()
 	move.grounded = false
 	move.jump_buffer_ticks = 0

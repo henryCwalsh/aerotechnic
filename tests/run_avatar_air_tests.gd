@@ -59,6 +59,7 @@ func _drop_from(height: float, velocity: Vector3 = Vector3.ZERO) -> void:
 	_player.motor.data.velocity = velocity
 	_data().air_jumps_used = 0  # As if from the ground.
 	_data().climb_used = false
+	_data().air_updraft_used = false
 	_step(NONE)
 
 
@@ -391,12 +392,34 @@ func _mixed() -> void:
 		_data().blink_cooldown_ticks = 0
 		_data().updraft_cooldown_ticks = 0
 		if case[0] == "updraft":
-			_become([&"ground_pound", &"updraft", &"air_updraft", &"sword"])
+			_become([&"ground_pound", &"updraft", &"sword"])
 		_drop_from(40.0)
 		_step(FORWARD, POUND)
 		_steps(10, FORWARD)
 		_step(FORWARD, case[1])
 		_check("%s cancels a pound" % case[0], _state(case[2]) and _seen.get("pounded", 0) == 0, _player.motor.state_name())
+
+	# Once in the air, and again after landing.
+	_become([&"updraft"])
+	_data().updraft_cooldown_ticks = 0
+	_drop_from(40.0)
+	_step(NONE, UPDRAFT)
+	_check("the updraft works in the air", _player.motor.data.velocity.y > 10.0, _player.motor.data.velocity.y)
+	_data().updraft_cooldown_ticks = 0
+	_steps(20, NONE)
+	var before := _player.motor.data.velocity.y
+	_step(NONE, UPDRAFT)
+	_check("but only once", _player.motor.data.velocity.y < before, _player.motor.data.velocity.y)
+	_drop_from(1.0)
+	_steps(60, NONE)
+	_data().updraft_cooldown_ticks = 0
+	_step(NONE, UPDRAFT)
+	_check("from the ground after landing", _player.motor.data.velocity.y > 10.0, _player.motor.data.velocity.y)
+	_data().updraft_cooldown_ticks = 0
+	_steps(20, NONE)
+	before = _player.motor.data.velocity.y
+	_step(NONE, UPDRAFT)
+	_check("and once more on the way", _player.motor.data.velocity.y > before, _player.motor.data.velocity.y)
 
 	# Hook a block, let go, jump again.
 	await _new_world([_box(Vector3(0, -1, 0), FLOOR_SIZE), _box(Vector3(0, 14, -20), Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
