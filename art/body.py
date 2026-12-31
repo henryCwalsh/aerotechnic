@@ -153,7 +153,11 @@ def shoulder_pad(p):
     d = np.maximum(d, -(d + 12))
     low = smax(d, np.maximum(-92 - p[:, 2], -10 - p[:, 0]), 6)
     top = smax(ellipsoid(p, (10, 0, -24), (82, 78, 74)), np.maximum(-46 - p[:, 2], 2 - p[:, 0]), 6)
-    return np.minimum(low, top)
+    # The outside of the elbow, which bends towards +Y.
+    q = p - (0, 0, -300)
+    cap = smax(ellipsoid(q, (0, -1, 2), (55, 58, 60)), np.maximum(q[:, 1] + 20, np.abs(q[:, 2] - 2) - 40), 7)
+    knob = smax(ellipsoid(q, (0, -6, 2), (38, 59, 34)), q[:, 1] + 34, 5)
+    return np.minimum.reduce([low, top, cap, knob])
 
 
 def thigh(p):
@@ -211,7 +215,7 @@ PARTS = {
         ("strap", neck, (-80, -80, 1450), (80, 80, 1600), 6), ("plate", helmet, (-150, -170, 1540), (150, 170, 1800), 4.5),
         ("visor", visor, (-120, 10, 1570), (120, 150, 1680), 4), ("armor", mask, (-120, -80, 1500), (120, 160, 1620), 4)]),
     "UpperArm": ((0, 0, 0), [
-        ("cloth", broad(upper_arm, 1.10, 1.12), (-100, -102, -370), (100, 102, 80), 6), ("plate", broad(shoulder_pad, 1.10, 1.12), (-33, -112, -120), (121, 112, 80), 4.5)]),
+        ("cloth", broad(upper_arm, 1.10, 1.12), (-100, -102, -370), (100, 102, 80), 6), ("plate", broad(shoulder_pad, 1.10, 1.12), (-80, -112, -375), (121, 112, 80), 4.5)]),
     "Thigh": ((0, 0, 0), [
         ("cloth", broad(thigh, 1.08, 1.14), (-130, -138, -510), (130, 138, 110), 7), ("strap", broad(thigh_strap, 1.08, 1.14), (-130, -138, -270), (142, 138, -90), 5)]),
     "Shin": ((0, 0, 0), [
