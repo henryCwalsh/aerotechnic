@@ -868,6 +868,21 @@ func _loadout() -> void:
 			and _who(1).health.current == 100.0, [_who(id).health.current, there.shown[id].health])
 	_check("one to the head kills", _net.roster[id].kills == 1 and there.numbers[-1] == [100, true], [_net.roster[id].kills, there.numbers])
 	_check("all of it predicted", there.corrections <= 1, "%d corrections" % there.corrections)
+
+	# The same shot again, now for the win.
+	await _set_up({1: close, id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
+	_net.roster[id].kills = 24
+	_net.roster[id].score = 24
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true, "height": 1.62})
+	await _wait(1.0)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE, "steady": true, "height": 1.62})
+	await _wait(0.6)
+	there = await _ask(id)
+	_check("the winning bullet plays on the killer's computer only", _net.match_.rules.over and there.final and not _bench.describe().final,
+			[_net.match_.rules.over, there.final])
+	await _wait(4.5)
+	there = await _ask(id)
+	_check("and ends by itself", not there.final, "")
 	await _finish()
 
 

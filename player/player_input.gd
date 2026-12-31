@@ -62,6 +62,13 @@ var _tapped_again: int = 0
 var _last_buttons: int = 0
 ## Held buttons that do nothing until let go.
 var _ignored: int = 0
+## True while something else is on the screen, like the final kill.
+var is_still: bool = false:
+	set(value):
+		is_still = value
+		_tapped = 0
+		_tapped_again = 0
+		_ignored = ~0
 
 
 func _ready() -> void:
@@ -108,7 +115,7 @@ static func _add_action(action: StringName, event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or is_still:
 		return
 	var motion := event as InputEventMouseMotion
 	if motion:
@@ -152,7 +159,7 @@ func sample(tick: int) -> InputCommand:
 	for action: StringName in bindings:
 		if Input.is_action_pressed(action):
 			held |= bindings[action]
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not is_still:
 		_ignored &= held
 		command.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 		# Two notches of the wheel can come closer together than two ticks. A tick

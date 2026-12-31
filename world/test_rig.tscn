@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
 [ext_resource type="Script" path="res://ui/match_hud.gd" id="match_hud"]
 [ext_resource type="Script" path="res://ui/kill_feed.gd" id="kill_feed"]
+[ext_resource type="Script" path="res://player/view/kill_camera.gd" id="kill_camera"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://world/test_rig.gd" id="3"]
 [ext_resource type="PackedScene" path="res://ui/debug_overlay.tscn" id="4"]
@@ -57,6 +58,13 @@ cull_mask = 1
 player = NodePath("../Player")
 
 [node name="HudLayer" type="CanvasLayer" parent="."]
+
+[node name="KillCamera" type="Node3D" parent="." node_paths=PackedStringArray("player", "hud", "feed", "debug")]
+script = ExtResource("kill_camera")
+player = NodePath("../Player")
+hud = NodePath("../HudLayer")
+feed = NodePath("../HudLayer/KillFeed")
+debug = NodePath("../DebugOverlay")
 
 [node name="Hud" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
 anchors_preset = 15

@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 17
+const PROTOCOL: int = 18
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -322,7 +322,10 @@ func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bo
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
 		roster[killer].kills += 1
+	var was_over := match_.rules.over
 	match_.rules.on_kill(killer, victim)
+	if match_.rules.over and not was_over:
+		match_.show_final_kill(killer, victim)
 	_share_roster()
 	_show_kill.rpc(killer if killer != victim else 0, victim, killed_with, headshot)
 

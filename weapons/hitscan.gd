@@ -41,7 +41,9 @@ static func fire(shooter: CollisionObject3D, from: Vector3, direction: Vector3,
 		return shot
 	shot.headshot = head_multiplier > 1.0 and _hits_head(hit.collider as Node3D, from, direction)
 	var damage: float = damage_at.call(from.distance_to(shot.to))
+	HealthComponent.bullet = [from, shot.to]
 	shot.damage = health.apply_damage(damage * head_multiplier if shot.headshot else damage, shot.headshot)
+	HealthComponent.bullet = []
 	shot.killed = shot.damage > 0.0 and not health.is_alive()
 	return shot
 

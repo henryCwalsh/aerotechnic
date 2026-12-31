@@ -48,7 +48,7 @@ var _weapon_way: Vector3
 
 ## body is the one to take over from. weapon may be null; a copy of it falls too.
 ## along is the way it points, seen from itself.
-static func drop(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> void:
+static func drop(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> FallenBody:
 	var map := body.get_tree().get_first_node_in_group(&"match_points")
 	var home: Node = map if map else body.get_tree().root
 	var others := body.get_tree().get_nodes_in_group(&"fallen")
@@ -57,6 +57,7 @@ static func drop(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, vel
 	var fallen := FallenBody.new()
 	home.add_child(fallen)
 	fallen._take_over(body, right_elbow, left_elbow, velocity, color, weapon, along)
+	return fallen
 
 
 func _ready() -> void:
@@ -111,6 +112,10 @@ func _take_over(body: BodyModel, right_elbow: Vector3, left_elbow: Vector3, velo
 	_shown = _at.duplicate()
 	_body.paint(color, 0.0)
 	_draw_now(0.0)
+
+
+func is_fresh() -> bool:
+	return _age < 0.5
 
 
 func _physics_process(delta: float) -> void:

@@ -29,7 +29,7 @@ static var _marks: Array[MeshInstance3D] = []
 static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 	var length := muzzle.distance_to(shot.to) - TRACER_GAP
 	if length > 0.5 and GameSettings.is_on(GameSettings.BULLET_TRAILS):
-		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to, length)
+		_show_tracer(parent, muzzle.move_toward(shot.to, TRACER_GAP), shot.to)
 	# Marks on your own body would sit right in front of the camera.
 	var camera := parent.get_viewport().get_camera_3d()
 	var in_your_face := camera != null and camera.global_position.distance_to(shot.to) < 1.0
@@ -98,11 +98,22 @@ static func shockwave(parent: Node3D, center: Vector3, radius: float, strength: 
 		fly.chain().tween_callback(puff.queue_free)
 
 
-static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3, length: float) -> void:
-	var tracer := _add(parent, _tracer)
+## A faint line that stays until its owner takes it away.
+static func new_trail(parent: Node3D) -> MeshInstance3D:
+	var trail := _add(parent, _tracer)
+	trail.set_instance_shader_parameter(&"strength", TRACER_STRENGTH)
+	return trail
+
+
+static func stretch_trail(trail: MeshInstance3D, from: Vector3, to: Vector3) -> void:
 	var steep := absf((to - from).normalized().y) > 0.99
-	tracer.look_at_from_position((from + to) * 0.5, to, Vector3.RIGHT if steep else Vector3.UP)
-	tracer.scale = Vector3(TRACER_WIDTH, TRACER_WIDTH, length)
+	trail.look_at_from_position((from + to) * 0.5, to, Vector3.RIGHT if steep else Vector3.UP)
+	trail.scale = Vector3(TRACER_WIDTH, TRACER_WIDTH, from.distance_to(to))
+
+
+static func _show_tracer(parent: Node3D, from: Vector3, to: Vector3) -> void:
+	var tracer := new_trail(parent)
+	stretch_trail(tracer, from, to)
 	var fade := tracer.create_tween()
 	fade.tween_method(_set_value.bind(tracer, &"strength"), TRACER_STRENGTH, 0.0, TRACER_TIME) \
 			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)

@@ -90,10 +90,53 @@ func _free() -> void:
 	_check("a fall is no point for anyone", _net.roster[1].deaths == 1 and _net.roster[1].score == 0 and _net.roster[2].score == 24, _net.roster[1])
 	_hit(2, 1)
 	await _wait(3)
+	_check("a win without a bullet has no final kill camera", not _camera().is_playing(), "")
 	_check("25 kills win", _rules.over and _rules.winner == "P2", _rules.winner)
 	_check("nobody is hurt after the match", _hit(1, 2) == 0.0, _who(2).health.current)
 	await _stop()
+	await _final_kill()
 	_check("peace ends with the match", not HealthComponent.peace and HealthComponent.acting == null, HealthComponent.peace)
+
+
+func _camera() -> Node:
+	return _net.match_.local.get_node(^"../KillCamera")
+
+
+## The same, with a bullet.
+func _shoot(attacker: int, victim: int) -> void:
+	var at := _who(victim).global_position
+	HealthComponent.bullet = [at + Vector3(0, 1.5, 12), at + Vector3(0, 1.2, 0.4)]
+	_hit(attacker, victim)
+	HealthComponent.bullet = []
+
+
+func _final_kill() -> void:
+	for killer: int in [2, 1]:
+		await _host(Mode.FREE_FOR_ALL, 0, 2)
+		_net.roster[killer].kills = 23
+		_net.roster[killer].score = 23
+		_shoot(killer, 3)
+		await _wait(3)
+		_check("kill 24 of player %d has no camera" % killer, not _camera().is_playing() and not _rules.over, _net.roster[killer])
+		_shoot(killer, 3)
+		var died: Vector3 = _who(3).health.died_at
+		await _wait(3)
+		_check("the last bullet of player %d wins" % killer, _rules.over, _net.roster[killer])
+		if killer != 1:
+			_check("only the killer sees the final kill", not _camera().is_playing(), "")
+			await _stop()
+			continue
+		var body: Node3D = _who(3).get_node(^"Body")
+		var hud: CanvasLayer = _camera().hud
+		_check("the killer rides along", _camera().is_playing() and root.get_camera_3d() == _camera()._camera and not hud.visible, "")
+		_check("the victim still stands there", body.visible and body.global_position.distance_to(died) < 0.01, body.global_position - died)
+		var tick: int = _net.match_.tick
+		await _wait(60)
+		_check("the game itself goes on", _net.match_.tick >= tick + 55 and body.global_position.distance_to(died) < 0.01, _net.match_.tick - tick)
+		await _wait(180)
+		_check("then everything is back", not _camera().is_playing() and hud.visible and root.get_camera_3d() != _camera()._camera
+				and not _who(1).input.is_still and body.process_mode == Node.PROCESS_MODE_INHERIT and not body._held, "")
+		await _stop()
 
 
 func _teams() -> void:

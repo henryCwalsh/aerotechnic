@@ -41,7 +41,7 @@ func _ready() -> void:
 	_slider(right, GameSettings.CROSSHAIR_SIZE)
 	_switch(right, GameSettings.CROSSHAIR_SPREADS)
 	_title(right, "Effects")
-	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BULLET_TRAILS, GameSettings.SPEED_LINES,
+	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.KILL_CAMERA, GameSettings.IMPACTS, GameSettings.BULLET_TRAILS, GameSettings.SPEED_LINES,
 			GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH]:
 		_switch(right, setting)
 	_slider(right, GameSettings.FIELD_OF_VIEW)

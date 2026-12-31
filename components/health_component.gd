@@ -28,6 +28,11 @@ static var cause: StringName = &""
 ## WeaponHolder.Kit in small letters. Empty for a fall.
 var killed_with: StringName = &""
 var killed_by_head: bool = false
+## Where the bullet that killed came from and where it hit. Empty for anything else.
+var killed_by_bullet: PackedVector3Array = []
+var died_at: Vector3
+## The bullet that is being worked out right now, the same way. See Hitscan.
+static var bullet: PackedVector3Array = []
 ## Everyone who died since take_deaths(), as [killer or null, victim]. For
 ## playing alone; in a game with others the host tells.
 static var _deaths: Array[Array] = []
@@ -100,6 +105,8 @@ func _note_death(headshot: bool) -> void:
 	var killer := returning if returning else acting
 	killed_by_head = headshot
 	killed_with = cause
+	killed_by_bullet = bullet.duplicate()
+	died_at = (get_parent() as Node3D).global_position
 	if killed_with.is_empty() and killer and killer != self and killer.guard:
 		killed_with = StringName((WeaponHolder.Kit.find_key(killer.guard.data.kit) as String).to_lower())
 	if _deaths.size() < MOST_HITS:

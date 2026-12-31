@@ -11,6 +11,9 @@ const EMPTY_COLOR: Color = Color(1, 1, 1, 0.35)
 var _values: Dictionary[String, Label] = {}
 var _top_speed: float = 0.0
 
+## Off the screen during the final kill.
+var covered: bool = false
+
 @onready var _rows: GridContainer = %Rows
 
 
@@ -19,7 +22,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	visible = GameSettings.is_on(GameSettings.DEBUG_MENU)
+	visible = GameSettings.is_on(GameSettings.DEBUG_MENU) and not covered
 	if visible:
 		_refresh()
 
