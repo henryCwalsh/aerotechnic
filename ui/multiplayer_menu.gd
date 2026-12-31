@@ -86,11 +86,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _aim and not key.echo:
 					_entries[_aim].pressed.emit()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.is_pressed() and _panel.visible:
-		# A click beside everything.
-		get_viewport().gui_release_focus()
-		close()
+	elif event is InputEventMouseButton and _panel.visible:
+		# Letting go counts too, or the game behind the menu takes the mouse.
+		if event.is_pressed():  # A click beside everything.
+			get_viewport().gui_release_focus()
+			close()
 		get_viewport().set_input_as_handled()
+
+
+## Nobody plays while the menu is on the screen, whatever took the mouse.
+func _process(_delta: float) -> void:
+	if _panel.visible and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func open() -> void:
@@ -311,10 +318,8 @@ func _add_pickers(page: Control) -> void:
 	steppers[1].stepped.connect(func(way: int) -> void:
 		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode), way)
 		_show_choice())
-	var about := MenuStyle.text(page, "", 15, MenuStyle.QUIET)
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.custom_minimum_size.y = 44.0  # Two lines, so nothing below it jumps.
-	_pickers.append([steppers[0], steppers[1], about])
+	page.add_child(Control.new())  # A little room before the buttons.
+	_pickers.append(steppers)
 
 
 ## Next to each other, as [words, action, filled, what it is for].
@@ -402,7 +407,6 @@ func _show_choice() -> void:
 	for picker: Array in _pickers:
 		(picker[0] as Stepper).show_text(mode.name)
 		(picker[1] as Stepper).show_text(map.name)
-		(picker[2] as Label).text = "%s. %s." % [mode.about, map.about]
 
 
 ## For the host: how friends get in.
