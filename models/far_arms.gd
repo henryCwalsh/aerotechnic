@@ -51,7 +51,9 @@ func _cheap(mesh: ArrayMesh) -> ArrayMesh:
 	for part: _Points in [sleeve, rest]:
 		if part.triangles.is_empty():
 			continue
-		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _fewer(part.arrays()), [], {}, part.flags)
+		var lods: Dictionary = {}
+		var arrays := _fewer(part.arrays(), lods)
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, part.flags)
 		var last := made.get_surface_count() - 1
 		made.surface_set_name(last, SLEEVE if part == sleeve else "arm_far")
 		if part == rest:
@@ -60,23 +62,22 @@ func _cheap(mesh: ArrayMesh) -> ArrayMesh:
 
 
 ## Takes the finest of Godot's own simpler versions that is cheap enough, and
-## leaves out the points it does not use.
-func _fewer(arrays: Array) -> Array:
+## leaves out the points it does not use. The even simpler ones go into lods.
+func _fewer(arrays: Array, lods: Dictionary) -> Array:
 	var importer := ImporterMesh.new()
 	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	importer.generate_lods(60.0, 25.0, [])
 	var chosen: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	for i: int in importer.get_surface_lod_count(0):
 		if chosen.size() / 3 <= TRIANGLES:
-			break
-		chosen = importer.get_surface_lod_indices(0, i)
+			lods[importer.get_surface_lod_size(0, i)] = importer.get_surface_lod_indices(0, i)
+		else:
+			chosen = importer.get_surface_lod_indices(0, i)
 	var from := importer.get_surface_arrays(0)
 	var places: Dictionary[int, int] = {}
-	var picked := PackedInt32Array()
-	for old: int in chosen:
-		if not places.has(old):
-			places[old] = places.size()
-		picked.append(places[old])
+	var picked := _renumber(chosen, places)
+	for size: float in lods:
+		lods[size] = _renumber(lods[size], places)
 	var out: Array = []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_INDEX] = picked
@@ -92,6 +93,15 @@ func _fewer(arrays: Array) -> Array:
 			for k: int in each:
 				few[places[old] * each + k] = all[old * each + k]
 		out[kind] = few
+	return out
+
+
+static func _renumber(triangles: PackedInt32Array, places: Dictionary[int, int]) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for old: int in triangles:
+		if not places.has(old):
+			places[old] = places.size()
+		out.append(places[old])
 	return out
 
 
