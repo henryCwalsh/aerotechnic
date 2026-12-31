@@ -10,7 +10,7 @@ const FAR: float = 40.0
 ## Closer than this counts as the same place.
 const CLOSE: float = 0.12
 
-var _meshes: Array[Array] = []  # [TriangleMesh, bounds]
+var _meshes: Array[Array] = []  # [TriangleMesh, bounds, corners]
 
 
 func _initialize() -> void:
@@ -38,7 +38,7 @@ func _go() -> void:
 			var bounds := AABB(bins[bin][0], Vector3.ZERO)
 			for point: Vector3 in bins[bin]:
 				bounds = bounds.expand(point)
-			_meshes.append([mesh, bounds.grow(0.01)])
+			_meshes.append([mesh, bounds.grow(0.01), bins[bin]])
 	var space := (scene as Node3D).get_world_3d().direct_space_state
 	var half: Vector2 = (scene.get_node(^"SkyWalls") as SkyWalls).half_size - Vector2.ONE * 1.5
 	var random := RandomNumberGenerator.new()
@@ -85,9 +85,19 @@ func _seen(from: Vector3, way: Vector3, most: float) -> float:
 	for one: Array in _meshes:
 		var bounds: AABB = one[1]
 		if bounds.has_point(from) or bounds.intersects_segment(from, from + way * nearest) != null:
-			var hit := (one[0] as TriangleMesh).intersect_ray(from, way)
-			if hit and (hit.normal as Vector3).dot(way) < 0.0:
-				nearest = minf(nearest, from.distance_to(hit.position))
+			var start := from
+			# Past the backs of faces: nobody sees those. The normal that comes with a hit
+			# always points at whoever asks, so the corners have to tell.
+			for i: int in 20:
+				var hit := (one[0] as TriangleMesh).intersect_ray(start, way)
+				if not hit or from.distance_to(hit.position) >= nearest:
+					break
+				var corners: PackedVector3Array = one[2]
+				var at: int = hit.face_index * 3
+				if (corners[at + 1] - corners[at]).cross(corners[at + 2] - corners[at]).dot(way) > 0.0:
+					nearest = from.distance_to(hit.position)
+					break
+				start = hit.position + way * 0.002
 	return nearest
 
 

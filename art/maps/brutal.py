@@ -845,21 +845,21 @@ def draw_ridge(m, cuts):
             mat, tone = (RAW, 1.05 if n % 2 else 1.0) if i != 1 else (BOARD, 0.85)
             wide = [float(np.linalg.norm(q[i] - q[j])) for q in (a, b)]
             uv = {"ai": (run / size, 0), "bi": ((run + long) / size, 0), "bj": ((run + long) / size, wide[1] / size), "aj": (run / size, wide[0] / size)}
-            m.face([a[i], b[i], b[j]], mat, tone, uvs=[uv["ai"], uv["bi"], uv["bj"]])
-            m.face([a[i], b[j], a[j]], mat, tone, uvs=[uv["ai"], uv["bj"], uv["aj"]])
+            m.face([a[i], b[j], b[i]], mat, tone, uvs=[uv["ai"], uv["bj"], uv["bi"]])
+            m.face([a[i], a[j], b[j]], mat, tone, uvs=[uv["ai"], uv["aj"], uv["bj"]])
         run += long
         # A joint across the roof, every second section.
         if n % 2 == 1:
             for i, j in ((0, 1), (2, 0)):
-                normal = unit(np.cross(b[i] - a[i], a[j] - a[i]))
+                normal = unit(np.cross(a[j] - a[i], b[i] - a[i]))
                 way = unit(b[i] - a[i]) * 0.035
-                m.face([a[i] + normal * .006 - way, a[i] + normal * .006 + way, a[j] + normal * .006 + way, a[j] + normal * .006 - way], DARK, 0.85)
+                m.face([a[i] + normal * .006 - way, a[j] + normal * .006 - way, a[j] + normal * .006 + way, a[i] + normal * .006 + way], DARK, 0.85)
         # Steel along both lower edges, and a line of light on top.
         for i in (1, 2):
             m.beam(a[i] + UP * .02, b[i] + UP * .02, 0.05, 0.09, "steel", 0.9)
         m.beam(a[0], b[0], 0.07, 0.05, "glow_red" if n % 3 else "steel")
-    m.face([cuts[0][0], cuts[0][1], cuts[0][2]], BOARD, 0.95)
-    m.face([cuts[-1][0], cuts[-1][2], cuts[-1][1]], BOARD, 0.95)
+    m.face([cuts[0][0], cuts[0][2], cuts[0][1]], BOARD, 0.95)
+    m.face([cuts[-1][0], cuts[-1][1], cuts[-1][2]], BOARD, 0.95)
 
 
 def lane():
@@ -933,11 +933,11 @@ def draw_slope(m, cuts):
             tone = 0.95 + 0.09 * m.r.random()
             uv = [(run / size, 0), (run / size, tall / size), ((run + long) / size, tall / size), ((run + long) / size, 0)]
             dark, light = np.full(3, tone * 0.82), np.full(3, tone)
-            m.face([p[0], f[0], f[1], p[1]], RAW, [dark, light, light, dark], uvs=uv, flip=foot == 1)
+            m.face([p[0], f[0], f[1], p[1]], RAW, [dark, light, light, dark], uvs=uv, flip=foot == 2)
             run += long
-            normal = unit(np.cross(f[0] - p[0], p[1] - p[0])) * (-1 if foot == 1 else 1)
+            normal = unit(np.cross(f[0] - p[0], p[1] - p[0])) * (-1 if foot == 2 else 1)
             way = unit(p[1] - p[0]) * .03
-            m.face([p[0] + normal * .006 - way, f[0] + normal * .006 - way, f[0] + normal * .006 + way, p[0] + normal * .006 + way], DARK, 0.85, flip=foot == 1)
+            m.face([p[0] + normal * .006 - way, f[0] + normal * .006 - way, f[0] + normal * .006 + way, p[0] + normal * .006 + way], DARK, 0.85, flip=foot == 2)
     for q, back in ((cuts[0], True), (cuts[-1], False)):
         foot = 2 if q[2][0] > q[1][0] else 1
         m.face([(-30, q[foot][1], q[0][2]), q[foot], q[0]], BOARD, 0.95, flip=back)
