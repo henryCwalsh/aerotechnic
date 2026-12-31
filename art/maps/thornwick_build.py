@@ -77,17 +77,6 @@ def on(size, mat="stone", **more):
 
 # --- Walls with openings ---
 
-class Listener(Model):
-    """Draws nothing and only keeps the triangles, to make a solid of them."""
-
-    def face(self, points, mat, color=1.0, grain=None, normals=None, uvs=None, flip=False):
-        p = [self.origin + self.matrix @ np.asarray(q, float) for q in points]
-        p = p[::-1] if flip else p
-        for i in range(1, len(p) - 1):
-            if np.linalg.norm(np.cross(p[i] - p[0], p[i + 1] - p[0])) > 1e-7:
-                self.found.append((p[0], p[i], p[i + 1]))
-
-
 def over_arch(group, name, curve, top, at, z0, z1):
     """The solid between an arch and the straight line above it, from z0 to z1. Upright pieces
     side by side: long splinters would wedge a player in."""
@@ -503,10 +492,6 @@ def hanging_lantern(q):
         lantern(q)
 
 
-def ring_bolt(q):
-    q.lathe([(0.16, 0), (0.14, 0.04), (0.05, 0.06), (0.04, 0.1)], "iron", 1.0, 8)
-
-
 def chest_row(q, size):
     """Two or three chests of the same height beside each other."""
     w, h, d = size
@@ -703,18 +688,6 @@ def cart_look(q, size):
         q.beam((s * 0.4, 0.5, d / 2), (s * 0.36, 0.06, d / 2 + 1.5), 0.08, 0.08, "timber", 0.95, 0.01)
 
 
-def pillar(q, size):
-    w, h, d = size
-    stonebox(q, size, "stone_trim", cap=0.3, plinth=0.5, out=0.07, quoin=False)
-
-    def side(wide, i):
-        with q.at(0, 0.62, 0):
-            blind_arch(q, 0.7, 2.2, "stone_dark", 0.07, 0.11)
-            with q.at(0, 1.05, FLUSH):
-                emblem(q, 0.28)
-    around(q, w, d, side)
-
-
 def floating_light(q, size):
     """A great lantern that hangs in the air by itself. Its lid is flat: you can stand on it."""
     w, h, d = size
@@ -743,9 +716,3 @@ def floating_light(q, size):
     with q.at(0, -0.62, 0):
         q.sphere(0.07, "gold", sides=8, rings=5)
 
-
-def bell_post(q, size):
-    w, h, d = size
-    q.box(size, "timber", 0.95, 0.03, (0, 1, 0), skip="-y+y")
-    band(q, w, d, 0, 0.3, 0.06, "stone_trim", skip="-y")
-    band(q, w, d, h * 0.58, 0.08, 0.02, "iron", bevel=0.01)

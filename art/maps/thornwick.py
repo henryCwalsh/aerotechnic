@@ -24,14 +24,15 @@ roofs, and that ring is how you travel. From above, the red half and a bit of th
 
 What each way is for, as an attacker of the red hoop:
  1 Pitch: straight up the grass, past the scoreboard, and up one of two slanted timber jumps.
- 2 Great hall, inside: run through it, in or out by its windows; comes out behind the hoop.
- 3 Hall roof: up from the pitch by a jump, or from the covered bridge. Surf it to the end, leap
-   onto the curved roof that sweeps around behind the hoop, and turn off it to score from behind.
+ 2 Great hall, inside: run through it, in or out by its windows; comes out behind the hoop,
+   at the two jumps back.
+ 3 The ring of roofs: from the top of your own clock tower onto the covered bridge, along the
+   roof of the hall and around the curved roof without a gap, then off it to score from behind.
+   A jump on the pitch joins it halfway.
  4 Hall beams and the walk behind the ridge: the quiet high ways.
- 5 Tunnel: from the cellar of the clock tower under the bank, out behind the hoop.
- 6 Bank and tents: up the grass bank, along it under the tents or over their roofs, to the hoop.
- 7 Gallery: up the clock tower, along the outer wall (12 m of it to run on), onto the curved
-   roof from its other end, or over the plank bridge and off the jump on the bank.
+ 5 Tunnel: from the foot of the clock tower under the bank, out behind the hoop.
+ 6 Bank and tents: up the grass bank or over the rope bridges, and off the jump on the bank.
+ 7 Gallery: along the outer wall to the walk under the curved roof. The corner jump leads back.
  8 Lanterns over the grass, for hooks."""
 from thornwick_build import *
 
@@ -311,7 +312,7 @@ def end_wall(g, s, side):
         for i, (a, b) in enumerate(zip(curve, curve[1:])):
             k.hull(g, f"End{side}Arch{n}{i}", [(s * x + px, y, z) for px, y in (a, b, (b[0], NICHE_H + 0.02), (a[0], NICHE_H + 0.02)) for z in (Z, Z + NICHE_D)])
         k.span(g, f"End{side}Plinth{n}", s * x - 0.39, s * x + 0.39, 0, 0.2, Z - 0.22, Z + 0.38)
-        k.hull(g, f"End{side}Armour{n}", [(s * x + a, y, Z + 0.08 + b) for y, wide, deep in ((0.2, 0.2, 0.12), (1.3, 0.36, 0.16), (1.55, 0.33, 0.12), (1.92, 0.1, 0.1)) for a in (-wide, wide) for b in (-deep * 1.5, deep)])
+        k.hull(g, f"End{side}Armour{n}", [(s * x + a, y, Z + 0.08 + b) for y in (0, 1.95) for a in (-0.6, 0.6) for b in (-0.12, 0.27)])  # Leaves no room beside it: players got stuck there
 
     def look(q):
         with q.at(s * (17.5 + X) / 2, 0, Z, ry=180):
@@ -830,7 +831,7 @@ def floor_with_hole(g, n, y, hole, thick=0.4):
         for (p, r) in (((a, d), (a, c)), ((b, c), (b, d)), ((a, c), (b, c)), ((b, d), (a, d))):  # The edge of the hole
             q.quad((p[0], y - thick, p[1]), (r[0], y - thick, r[1]), (r[0], y, r[1]), (p[0], y, p[1]), "stone_trim", 0.9, flip=True)
         with q.at((TX0 + TX1) / 2, y - thick - 0.06, (TZ0 + TZ1) / 2):
-            band(q, TX1 - TX0, TZ1 - TZ0, 0, thick + 0.04, 0.1, skip="+y-y")
+            around(q, TX1 - TX0, TZ1 - TZ0, lambda wide, i: bar(q, -wide / 2 - 0.1, wide / 2 + 0.1, 0, thick + 0.04, 0, 0.1, "stone_trim", 0.95, 0.03, "-z"))
     k.both(look)
 
 
@@ -861,8 +862,8 @@ def draw_clock_tower():
     ramp(g, "FlightA", (22.4, DECK, 16.8), (2.2, SECOND - DECK, 4.6), -90, arches=False)
     k.span(g, "FlightWall", 24.7, TX1 - 0.6, DECK, SECOND - 0.4, 15.7, 17.9, draw=lambda q, s: q.box(s, "stone", 0.95, skip="-y+y"))  # No gap to get stuck in
     ramp(g, "FlightB", (18.75, SECOND, 13.75), (2.3, TOP - SECOND, 6.5), 0, arches=False, runner=(RED, 1.2))
-    k.two(g, "Desk", (24.4, SECOND, 12.2), (1.3, 1.1, 2.0), draw=reading_table)
-    k.two(g, "Cargo", (24.2, 0, 16.6), (2.0, 1.4, 1.6), draw=lambda q, s: cargo(q, s, 4))
+    k.two(g, "Desk", (24.72, SECOND, 12.2), (1.3, 1.1, 2.0), draw=reading_table)
+    k.two(g, "Cargo", (18.35, 0, 10.95), (1.4, 1.4, 1.6), draw=lambda q, s: cargo(q, s, 4))
     belfry(g)
 
     def lights(q):
@@ -1108,7 +1109,7 @@ def draw_yard():
 
 def places():
     """Where players start, and what the modes need."""
-    home = [(-9.5, 0, 48.0), (9.5, 0, 48.0), (1.6, DECK, 48.0), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-12.5, DECK, 46.0)]
+    home = [(-9.5, 0, 48.0), (10.4, 0, 50.6), (-3.4, 0, 51.8), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-24.6, DECK, 38.4)]  # None sees one of the other side
     spawns = [(3.2, 0, 51.8), (-19.4, 0, 47.6), (20.0, 0, 48.6), (-22, 0, 31.2), (23.8, 0, 24.0), (28.4, DECK, 33.6), (21.6, 0, 12.4), (-22, 0, 13.4)]
     hills = [(0, 0, 0), (-22, 0, 20.4), (22, 0, -20.4), (22.0, DECK, 13.0), (-22.0, DECK, -13.0)]
     return {"start": (0, 0, 24), "spawns": spawns, "home": home, "hills": hills, "flag": (0, 0, HOOP[2])}
