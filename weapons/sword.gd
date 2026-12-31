@@ -21,8 +21,8 @@ func tick(holder: WeaponHolder, command: InputCommand) -> void:
 			data.swing_tick = 0
 	_start_waiting_stab(holder)
 	_update_block(holder, command)
-	var injecting := holder.motor.abilities.data.inject_ticks > 0
-	if data.swing_tick == 0 and not data.blocking and not injecting and command.is_held(InputCommand.Action.FIRE):
+	var smoking := holder.motor.abilities.data.smoke_ticks > 0
+	if data.swing_tick == 0 and not data.blocking and not smoking and command.is_held(InputCommand.Action.FIRE):
 		data.swing_tick = 1
 		data.stabbing = false
 		data.swing_hits.clear()
@@ -43,7 +43,7 @@ func put_away(data: WeaponData) -> void:
 ## The stab key. False if nobody is close enough, so the key is free for the grapple.
 func try_stab(holder: WeaponHolder, command: InputCommand) -> bool:
 	var ability := holder.motor.abilities.data
-	if (ability.inject_ticks > 0 or holder.motor.data.state == MovementMotor.StateId.MANTLE
+	if (ability.smoke_ticks > 0 or holder.motor.data.state == MovementMotor.StateId.MANTLE
 			or ability.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.STUCK]
 			or stab_target(holder, command.yaw, command.pitch) == null):
 		return false
@@ -127,8 +127,8 @@ func _update_block(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
 	# A swing must finish its strike first. After that, block can cut it short.
 	var striking := data.swing_tick > 0 and data.swing_tick <= _last_active_tick(data)
-	# An injection takes both hands. Firing the harpoon takes the left hand off the sword.
-	var busy := (holder.motor.abilities.data.inject_ticks > 0 or holder.motor.data.state in [MovementMotor.StateId.DASH, MovementMotor.StateId.GRAPPLE]
+	# Smoking takes both hands. Firing the harpoon takes the left hand off the sword.
+	var busy := (holder.motor.abilities.data.smoke_ticks > 0 or holder.motor.data.state in [MovementMotor.StateId.DASH, MovementMotor.StateId.GRAPPLE]
 			or holder.motor.abilities.data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.STUCK])
 	var needed := 0.0 if data.blocking else tuning.stamina_to_raise
 	data.blocking = (command.is_held(InputCommand.Action.BLOCK) and not striking and not busy
@@ -177,7 +177,7 @@ func _strike(holder: WeaponHolder, command: InputCommand) -> void:
 ## Cuts everyone on the way of one tick of a dash, each once per dash.
 func cut_through(holder: WeaponHolder, from: Vector3, to: Vector3) -> void:
 	var way := MovementMotor.flatten(to - from)
-	if way.length() < 0.001 or holder.motor.abilities.data.inject_ticks > 0:
+	if way.length() < 0.001 or holder.motor.abilities.data.smoke_ticks > 0:
 		return  # Hardly moved, or the sword is held aside.
 	var height := holder.motor.body_height()
 	var radius := holder.motor.tuning.body_radius

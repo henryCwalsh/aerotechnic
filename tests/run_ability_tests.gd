@@ -415,8 +415,8 @@ func _chase() -> void:
 func _speed_shot() -> void:
 	await _sword_flat()
 	var data := _player.abilities.data
-	var counts := {"injecting": 0, "started": 0, "ended": 0}
-	_player.abilities.injecting.connect(func() -> void: counts.injecting += 1)
+	var counts := {"smoking": 0, "started": 0, "ended": 0}
+	_player.abilities.smoking.connect(func() -> void: counts.smoking += 1)
 	_player.abilities.speed_shot_started.connect(func() -> void: counts.started += 1)
 	_player.abilities.speed_shot_ended.connect(func() -> void: counts.ended += 1)
 	_steps(30, FORWARD)
@@ -441,7 +441,7 @@ func _speed_shot() -> void:
 	_steps(30, FORWARD)
 	ticks += 70
 	_check("back to 8 m/s after", absf(_speed() - 8.0) < 0.05, "%.2f" % _speed())
-	while counts.injecting == 1 and ticks < 1200:
+	while counts.smoking == 1 and ticks < 1200:
 		_step(NONE, SPEED_SHOT if ticks % 2 == 0 else 0)
 		ticks += 1
 	_check("15 s from press to press", absi(ticks - 900) <= 3, "%.2f s" % (ticks / 60.0))
@@ -452,10 +452,10 @@ func _speed_shot() -> void:
 	_step(NONE, SWAP)
 	_steps(60, NONE)
 	data = _player.abilities.data
-	_check("putting the sword away cancels it and keeps the shot", data.inject_ticks == 0 and data.speed_shot_ticks == 0
+	_check("putting the sword away cancels it and keeps the shot", data.smoke_ticks == 0 and data.speed_shot_ticks == 0
 			and data.speed_shot_cooldown_ticks == 0, data.speed_shot_cooldown_ticks)
 	_step(NONE, SPEED_SHOT)
-	_check("not for the rifle", data.inject_ticks == 0, data.inject_ticks)
+	_check("not for the rifle", data.smoke_ticks == 0, data.smoke_ticks)
 
 	await _sword_flat()
 	data = _player.abilities.data
@@ -469,9 +469,9 @@ func _speed_shot() -> void:
 	_step(NONE, ATTACK)
 	_steps(swing - 12, NONE)
 	_step(NONE, SPEED_SHOT)
-	_check("pressed late in a slash, waits for it to end", data.inject_ticks == 0 and _player.weapons.data.swing_tick > 0, "slash of %d ticks" % swing)
+	_check("pressed late in a slash, waits for it to end", data.smoke_ticks == 0 and _player.weapons.data.swing_tick > 0, "slash of %d ticks" % swing)
 	_steps(14, NONE)
-	_check("then goes ahead by itself", data.inject_ticks > 0 and _player.weapons.data.swing_tick == 0, data.inject_ticks)
+	_check("then goes ahead by itself", data.smoke_ticks > 0 and _player.weapons.data.swing_tick == 0, data.smoke_ticks)
 	await _sword_flat()
 	data = _player.abilities.data
 	data.speed_shot_ticks = 600
@@ -483,7 +483,7 @@ func _speed_shot() -> void:
 	_player.set_class(load("res://classes/new_class.tres"))
 	_step(NONE)
 	_step(NONE, SPEED_SHOT)
-	_check("not for Junkrat", _player.abilities.data.inject_ticks == 0, _player.abilities.data.inject_ticks)
+	_check("not for Junkrat", _player.abilities.data.smoke_ticks == 0, _player.abilities.data.smoke_ticks)
 
 
 ## The bar must show exactly what the simulation allows.

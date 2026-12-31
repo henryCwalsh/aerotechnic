@@ -27,7 +27,7 @@ func _become(build: AvatarBuild) -> void:
 	_player.use_build(build)
 	_steps(25, NONE)
 	_seen.clear()
-	for title: String in ["dashed", "blinked", "updrafted", "grapple_fired", "pound_started", "pounded", "pound_bounced", "satchel_thrown", "injecting",
+	for title: String in ["dashed", "blinked", "updrafted", "grapple_fired", "pound_started", "pounded", "pound_bounced", "satchel_thrown", "smoking",
 			"air_jumped", "slide_jumped", "power_slid", "wall_kicked", "hopped", "bunny_hopped", "charge_jumped"]:
 		_player.abilities.connect(title, func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
 			_seen[title] = _seen.get(title, 0) + 1)
@@ -208,7 +208,7 @@ func _missing(first: String, second: String, before: Dictionary) -> String:
 		"pound":
 			happened = _count("pound_started") > before.seen.get("pound_started", 0) or before.grounded or first == "pound" or before.low
 		"satchel": happened = _count("satchel_thrown") > before.seen.get("satchel_thrown", 0)
-		"speed shot": happened = _count("injecting") > before.seen.get("injecting", 0) or first in ["speed shot", "grapple"]
+		"speed shot": happened = _count("smoking") > before.seen.get("smoking", 0) or first in ["speed shot", "grapple"]
 		"swap": happened = _player.weapons.data.kit != before.kit
 		"jump": happened = _move().velocity.y > before.rise + 0.5 or first in ["pound", "dash", "updraft", "satchel", "glide", "hover"] or _state("Hover")
 	return "" if happened else "%s did not happen (now %s)" % [second, _player.motor.state_name()]

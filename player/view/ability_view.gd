@@ -36,7 +36,7 @@ func _ready() -> void:
 	_player.abilities.grapple_missed.connect($GrappleMiss.play)
 	_player.abilities.grapple_ready.connect(_on_grapple_ready)
 	_player.abilities.blinked.connect($Blink.play)
-	_player.abilities.injecting.connect($Inject.play)
+	_player.abilities.smoking.connect($Puff.play)
 	_player.abilities.speed_shot_started.connect($SpeedShotOn.play)
 	_player.abilities.speed_shot_ended.connect($SpeedShotOff.play)
 	_player.abilities.bunny_hopped.connect(_on_bunny_hopped)

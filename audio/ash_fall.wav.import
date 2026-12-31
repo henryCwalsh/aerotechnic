@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://sp34ci6ly0b"
-path="res://.godot/imported/inject.wav-3f516a1c86f33a165774361c2a03ef3c.sample"
+uid="uid://dklxvju8kgj8y"
+path="res://.godot/imported/ash_fall.wav-7c8472f6beae6d06bcb49d30c60e0f28.sample"
 
 [deps]
 
-source_file="res://audio/inject.wav"
-dest_files=["res://.godot/imported/inject.wav-3f516a1c86f33a165774361c2a03ef3c.sample"]
+source_file="res://audio/ash_fall.wav"
+dest_files=["res://.godot/imported/ash_fall.wav-7c8472f6beae6d06bcb49d30c60e0f28.sample"]
 
 [params]
 

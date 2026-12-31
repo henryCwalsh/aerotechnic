@@ -19,8 +19,8 @@ var wall_start_height: float = 0.0
 
 var speed_shot_cooldown_ticks: int = 0
 var speed_shot_buffer_ticks: int = 0
-## Counts up from 1 while injecting.
-var inject_ticks: int = 0
+## Counts up from 1 while smoking the cigarette.
+var smoke_ticks: int = 0
 ## Time left of the extra speed.
 var speed_shot_ticks: int = 0
 
@@ -98,7 +98,7 @@ func copy() -> AbilityData:
 	other.wall_start_height = wall_start_height
 	other.speed_shot_cooldown_ticks = speed_shot_cooldown_ticks
 	other.speed_shot_buffer_ticks = speed_shot_buffer_ticks
-	other.inject_ticks = inject_ticks
+	other.smoke_ticks = smoke_ticks
 	other.speed_shot_ticks = speed_shot_ticks
 	other.grapple_cooldown_ticks = grapple_cooldown_ticks
 	other.grapple_ticks = grapple_ticks

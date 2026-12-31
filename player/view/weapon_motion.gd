@@ -153,7 +153,7 @@ static func is_sprinting(player: Player, speed: float) -> bool:
 static func _in_use(player: Player) -> bool:
 	var weapon := player.weapons.data
 	return (weapon.aim > 0.0 or weapon.blocking or weapon.swing_tick > 0 or weapon.draw_ticks > 0 or weapon.reload_ticks > 0
-			or player.abilities.data.inject_ticks > 0 or player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+			or player.abilities.data.smoke_ticks > 0 or player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 			or player.weapons.holds_gun() and weapon.total_shots > 0 and weapon.ticks_since_shot < Ticks.from_seconds(0.4))
 
 

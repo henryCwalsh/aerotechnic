@@ -4,9 +4,6 @@ extends Node3D
 ## Only reacts to signals and never changes the simulation.
 
 const REST: Vector3 = Vector3(0.24, -0.22, -0.45)
-## A gun comes up during an injection, so the forearm is in sight. In degrees.
-const INJECT_PLACE: Vector3 = Vector3(-0.09, 0.13, -0.12)
-const INJECT_TURN: Vector3 = Vector3(24.0, 10.0, 14.0)
 ## Where the weapon goes during a reload, and how it turns, in degrees.
 const RELOAD_PLACE: Vector3 = Vector3(-0.05, 0.035, 0.02)
 const RELOAD_TURN: Vector3 = Vector3(12.0, 8.0, -20.0)
@@ -29,7 +26,7 @@ const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
 var motion: WeaponMotion = WeaponMotion.new()
 var reload: ReloadMotion = ReloadMotion.new(RIGHT_GRIP.hand)
 var climb: ClimbMotion = ClimbMotion.new()
-var inject: InjectMotion = InjectMotion.new(RIGHT_GRIP.hand)
+var smoke: SmokeMotion = SmokeMotion.new()
 var effects: GunEffects = GunEffects.new()
 var _clicks: int = 0
 var _kick: float = 0.0
@@ -91,10 +88,7 @@ func _process(delta: float) -> void:
 	position += RELOAD_PLACE * reload.tilt + Vector3(0.0, 0.010, 0.004) * reload.jolt
 	rotation += (RELOAD_TURN * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
 	climb.update(_player, delta)
-	inject.update(_player, delta)
-	if not _sword.visible:
-		position += INJECT_PLACE * inject.offered
-		rotation += INJECT_TURN * (PI / 180.0) * inject.offered
+	smoke.update(_player, delta)
 	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
 	# A cut keeps its exact path.

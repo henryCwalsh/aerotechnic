@@ -68,11 +68,13 @@
 [ext_resource type="AudioStream" path="res://audio/satchel_stick.wav" id="67"]
 [ext_resource type="AudioStream" path="res://audio/satchel_blast.wav" id="68"]
 [ext_resource type="AudioStream" path="res://audio/satchel_hop.wav" id="69"]
-[ext_resource type="AudioStream" path="res://audio/inject.wav" id="inject"]
+[ext_resource type="AudioStream" path="res://audio/cigarette_puff.wav" id="cigarette_puff"]
+[ext_resource type="AudioStream" path="res://audio/cigarette_exhale.wav" id="cigarette_exhale"]
+[ext_resource type="Script" path="res://player/view/cigarette.gd" id="cigarette_script"]
 [ext_resource type="AudioStream" path="res://audio/speed_shot_on.wav" id="speed_shot_on"]
 [ext_resource type="AudioStream" path="res://audio/speed_shot_off.wav" id="speed_shot_off"]
 [ext_resource type="AudioStream" path="res://audio/climb.wav" id="climb"]
-[ext_resource type="PackedScene" path="res://models/injector.tscn" id="injector"]
+[ext_resource type="PackedScene" path="res://models/cigarette.tscn" id="cigarette"]
 [ext_resource type="Script" path="res://player/view/moves_view.gd" id="moves_view"]
 [ext_resource type="AudioStream" path="res://audio/foot_slide.wav" id="foot_slide"]
 [ext_resource type="AudioStream" path="res://audio/pound.wav" id="pound"]
@@ -484,9 +486,14 @@ left_poses = {
 
 [node name="Model" parent="PlayerView/Camera3D/Arms" instance=ExtResource("arms")]
 
-[node name="Injector" parent="PlayerView/Camera3D/Arms" instance=ExtResource("injector")]
+[node name="Cigarette" parent="PlayerView/Camera3D/Arms" instance=ExtResource("cigarette")]
 visible = false
 top_level = true
+script = ExtResource("cigarette_script")
+
+[node name="Exhale" type="AudioStreamPlayer" parent="PlayerView/Camera3D/Arms/Cigarette"]
+stream = ExtResource("cigarette_exhale")
+volume_db = -9.0
 
 [node name="AbilityView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("26")
@@ -548,8 +555,8 @@ top_level = true
 [node name="Tail" type="Marker3D" parent="PlayerView/Camera3D/AbilityView/Harpoon"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.285)
 
-[node name="Inject" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
-stream = ExtResource("inject")
+[node name="Puff" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("cigarette_puff")
 volume_db = -6.0
 max_polyphony = 1
 

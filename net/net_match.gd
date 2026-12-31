@@ -53,7 +53,7 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"push_fired"],
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
 	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
-	[&"abilities", &"injecting"], [&"abilities", &"speed_shot_started"], [&"abilities", &"speed_shot_ended"],
+	[&"abilities", &"smoking"], [&"abilities", &"speed_shot_started"], [&"abilities", &"speed_shot_ended"],
 	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"],
 	[&"abilities", &"air_jumped"], [&"abilities", &"charge_jumped"], [&"abilities", &"slide_jumped"],
 	[&"abilities", &"power_slid"], [&"abilities", &"pound_started"], [&"abilities", &"pounded"],
@@ -70,7 +70,7 @@ const SHOWN: Array[Array] = [
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
 		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal",
-		&"inject_ticks", &"speed_shot_ticks"]]]
+		&"smoke_ticks", &"speed_shot_ticks"]]]
 
 ## For testing bad connections: extra delay in seconds, and share of packets lost.
 var fake_delay: Vector2 = Vector2.ZERO

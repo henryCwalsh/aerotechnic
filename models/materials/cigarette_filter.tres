@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://models/cigarette_filter.gdshader" id="1"]
+
+[resource]
+resource_name = "cigarette_filter"
+shader = ExtResource("1")
+shader_parameter/z_clip = 0.3
