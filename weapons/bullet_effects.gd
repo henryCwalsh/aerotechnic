@@ -13,6 +13,8 @@ const GUST_HEIGHT: float = 4.5
 const RING_TIME: float = 0.55
 const PUFFS: int = 9
 const DUST_TIME: float = 1.4
+const DUST_NEAR: float = 1.6
+const MOST_DUSTS: int = 8
 const DUST_FAR: float = 45.0
 ## By Surfaces.Kind.
 const DUSTS: Array[Color] = [Color(0.80, 0.78, 0.75), Color(0.60, 0.61, 0.63), Color(0.72, 0.58, 0.42), Color(0.60, 0.60, 0.62)]
@@ -28,6 +30,7 @@ static var _mark: Mesh = shape(QuadMesh.new(), preload("res://weapons/effects/bu
 static var _fireball: Mesh = shape(SphereMesh.new(), preload("res://weapons/effects/fireball.gdshader"))
 static var _gust: Mesh = shape(_tube(), preload("res://weapons/effects/updraft.gdshader"))
 static var _ring: Mesh = shape(_flat(), preload("res://weapons/effects/ring.gdshader"))
+static var _dusts: Array[MeshInstance3D] = []
 static var _marks: Array[MeshInstance3D] = []
 
 
@@ -178,9 +181,18 @@ static func _surface(parent: Node3D, shot: ShotResult) -> Surfaces.Kind:
 
 static func _leave_dust(parent: Node3D, at: Vector3, color: Color) -> void:
 	var camera := parent.get_viewport().get_camera_3d()
-	if camera == null or camera.global_position.distance_to(at) > DUST_FAR:
+	if camera == null:
 		return
+	# Right in front of your eyes, or many at once, it would be a white wall.
+	var away := camera.global_position.distance_to(at)
+	_dusts = _dusts.filter(func(one: Variant) -> bool: return is_instance_valid(one) and not one.is_queued_for_deletion())
+	if away < DUST_NEAR or away > DUST_FAR:
+		return
+	if _dusts.size() >= MOST_DUSTS:
+		_dusts.pop_front().queue_free()
 	var dust := add(parent, _dust)
+	_dusts.append(dust)
+	dust.set_instance_shader_parameter(&"strength", smoothstep(DUST_NEAR, DUST_NEAR * 3.0, away))
 	dust.global_position = at
 	dust.scale = Vector3.ONE * randf_range(0.5, 0.75)
 	dust.set_instance_shader_parameter(&"seed", randf() * 50.0)
