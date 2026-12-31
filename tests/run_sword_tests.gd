@@ -211,10 +211,10 @@ func _dash_cut() -> void:
 			and not _player.abilities.data.passing, "%s, %.2f m" % [_player.global_position, spare])
 
 	await _sword_range(2.0)
-	_player.abilities.data.inject_ticks = 1
+	_player.abilities.data.smoke_ticks = 1
 	_step(NONE, DASH)
 	_steps(20, NONE)
-	_check("no cut while injecting, but still through", _hits.is_empty() and _player.global_position.z < -2.5, _player.global_position.z)
+	_check("no cut while smoking, but still through", _hits.is_empty() and _player.global_position.z < -2.5, _player.global_position.z)
 
 	# Blink goes backwards, with the rifle.
 	await _range(3.0)

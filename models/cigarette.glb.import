@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cfsket8imvcgf"
-path="res://.godot/imported/injector.glb-f50ab0fafda5cdda14d9bcaeffb8f32b.scn"
+uid="uid://b26r38d7gbwt6"
+path="res://.godot/imported/cigarette.glb-b757d56a9fb0068876fd4f5e211d92cc.scn"
 
 [deps]
 
-source_file="res://models/injector.glb"
-dest_files=["res://.godot/imported/injector.glb-f50ab0fafda5cdda14d9bcaeffb8f32b.scn"]
+source_file="res://models/cigarette.glb"
+dest_files=["res://.godot/imported/cigarette.glb-b757d56a9fb0068876fd4f5e211d92cc.scn"]
 
 [params]
 

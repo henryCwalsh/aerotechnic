@@ -20,9 +20,9 @@ extends Resource
 @export var speed_shot_time: float = 10.0
 ## Counted from pressing the button. Short while testing.
 @export var speed_shot_cooldown: float = 15.0
-## From pressing the button until it works. You can move, but not slash, block
+## From pressing the button until it works. The puff itself goes on a little longer. You can move, but not slash, block
 ## or grapple.
-@export var speed_shot_inject_time: float = 0.45
+@export var speed_shot_smoke_time: float = 0.45
 ## Pressed this long before a slash or the harpoon is done, it still happens.
 @export var speed_shot_buffer_time: float = 0.4
 
