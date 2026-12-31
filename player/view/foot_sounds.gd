@@ -10,6 +10,8 @@ const LANDING_FROM: float = 4.0
 var _walked: float = 0.0
 var _was_grounded: bool = true
 var _was_sliding: bool = false
+## Time until the ramp under you is heard again.
+var _surf_wait: float = 0.0
 var _fall: float = 0.0
 
 @onready var _player: Player = owner
@@ -25,6 +27,10 @@ func _physics_process(_delta: float) -> void:
 	if sliding and not _was_sliding and not _player.abilities.data.power_sliding:
 		_play(^"Slide", 1.0, 0.0)
 	_was_sliding = sliding
+	_surf_wait -= Ticks.DELTA
+	if move.surf_normal != Vector3.ZERO and _surf_wait <= 0.0:
+		_surf_wait = 0.45
+		_play(^"Slide", clampf(0.8 + move.velocity.length() * 0.018, 0.8, 1.35), -7.0)
 	if move.grounded and not _was_grounded and _fall > LANDING_FROM:
 		_play(^"Land", 1.0, lerpf(-8.0, 2.0, clampf(inverse_lerp(LANDING_FROM, 16.0, _fall), 0.0, 1.0)))
 		_walked = 0.0

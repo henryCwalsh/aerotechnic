@@ -16,7 +16,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "next": _next, "points": _points}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "next": _next, "surf": _surf, "points": _points}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -273,6 +273,66 @@ func _next() -> void:
 	_net.next_map = 0
 	await _stop()
 	_check("back to the start map", current_scene.scene_file_path == Maps.path_of(0), current_scene.scene_file_path)
+
+
+# --- Surfing ---
+
+## A ridge going down along -Z, with a fresh player just above its right side.
+func _on_ramp(drop: float) -> void:
+	_clear()
+	await _flat_world()
+	var ramp := SurfRamp.new()
+	var line := PackedVector3Array()
+	for i: int in 31:
+		line.append(Vector3(0, 20.0 - i * drop, -i * 2.0))
+	ramp.line = line
+	_world.add_child(ramp)
+	await physics_frame
+	await physics_frame
+	_player.motor.teleport(Vector3(1.6, 18.6, -1))
+	_player.motor.data.velocity = Vector3(0, 0, -10)
+
+
+## Speed that height is worth. Surfing trades one for the other and adds nothing.
+func _worth() -> float:
+	var move := _player.motor.data
+	return move.velocity.length_squared() * 0.5 + _player.motor.tuning.gravity * move.position.y
+
+
+func _surf() -> void:
+	await _on_ramp(0.4)
+	_steps(12, NONE)
+	var fast := 0.0
+	var ticks := 0
+	var most := -INF
+	var before := _worth()
+	for i: int in 130:
+		var move := _player.motor.data
+		var hold := clampf(0.6 + 0.5 * (17.4 + move.position.z * 0.2 - move.position.y) - 0.2 * (move.velocity.y + 3.0), 0.0, 1.0)
+		_step(Vector2(-hold, 0), 0, 0.0)
+		ticks += 1 if move.surf_normal != Vector3.ZERO else 0
+		fast = maxf(fast, move.velocity.length())
+		most = maxf(most, _worth() - before)
+		before = _worth()
+	_check("steering into a ramp rides it, faster and faster", ticks > 90 and fast > 15.0, "%d ticks, %.1f m/s" % [ticks, fast])
+	_check("speed only comes from height", most < 1.0, "%.2f" % most)
+	await _on_ramp(0.4)
+	_steps(60, NONE)
+	_check("without steering you slide off", _player.motor.data.position.x > 3.5, _player.motor.data.position)
+	await _on_ramp(0.0)
+	_steps(12, NONE)
+	var start := _player.motor.data.velocity.length()
+	_steps(40, Vector2(0, -1))
+	_check("pulling back brakes", MovementMotor.flatten(_player.motor.data.velocity).dot(Vector3.FORWARD) < start * 0.5, _player.motor.data.velocity)
+	await _on_ramp(0.0)
+	_player.motor.data.velocity = Vector3.ZERO
+	var high := -INF
+	for i: int in 200:
+		_step(Vector2(-1, 0), 0, 0.0)
+		if i > 20:
+			high = maxf(high, _player.motor.data.position.y)
+	_check("nobody walks up from standing still", high < 18.6, high)
+	_clear()
 
 
 # --- Maps ---

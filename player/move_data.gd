@@ -10,6 +10,8 @@ var previous_buttons: int = 0
 
 var grounded: bool = false
 var ground_normal: Vector3 = Vector3.UP
+## The steep ramp touched last tick, or zero.
+var surf_normal: Vector3 = Vector3.ZERO
 var body_height: float = 1.8
 ## Multiplies run and crouch speed. Lowered while blocking.
 var speed_scale: float = 1.0
@@ -44,6 +46,7 @@ func copy() -> MoveData:
 	other.previous_buttons = previous_buttons
 	other.grounded = grounded
 	other.ground_normal = ground_normal
+	other.surf_normal = surf_normal
 	other.body_height = body_height
 	other.speed_scale = speed_scale
 	other.lean = lean

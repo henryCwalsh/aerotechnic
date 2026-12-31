@@ -29,6 +29,8 @@ extends Resource
 @export_range(0.0, 2.0) var weapon_sway: float = 1.0
 ## Camera leans away from the wall during a wall run.
 @export var wall_run_roll_degrees: float = 9.0
+## The same while surfing a steep ramp.
+@export var surf_roll_degrees: float = 4.0
 ## Extra field of view while sprinting, and while slamming down.
 @export var sprint_fov_bonus: float = 3.0
 @export var pound_fov_bonus: float = 7.0

@@ -19,6 +19,7 @@ var data: MoveData = MoveData.new()
 var abilities: AbilityHolder
 ## Wall hit during the latest move, or zero. Points away from the wall.
 var touched_wall: Vector3 = Vector3.ZERO
+var _touched_ramp: Vector3 = Vector3.ZERO
 ## Where the head is hit while leaning, away from its place when upright. The
 ## host moves it back in time together with the body.
 var hit_lean: Vector3 = Vector3.ZERO
@@ -70,6 +71,7 @@ func simulate(command: InputCommand) -> void:
 	_go_through_people()
 
 	touched_wall = Vector3.ZERO
+	_touched_ramp = Vector3.ZERO
 	var before := data.velocity
 	var was_grounded := data.grounded
 	var next := _states[data.state].tick(self, command)
@@ -79,6 +81,7 @@ func simulate(command: InputCommand) -> void:
 	if next != data.state:
 		change_state(next, command)
 	_end_streaks()
+	data.surf_normal = _touched_ramp if data.state == StateId.AIR and not data.grounded else Vector3.ZERO
 
 	data.previous_buttons = command.buttons
 	data.position = _body.global_position
@@ -312,6 +315,11 @@ func is_walkable(normal: Vector3) -> bool:
 	return normal.y >= cos(deg_to_rad(tuning.max_floor_angle_degrees))
 
 
+## Too steep to stand on, but not a wall.
+func is_surfable(normal: Vector3) -> bool:
+	return not is_walkable(normal) and normal.y > cos(deg_to_rad(tuning.surf_max_angle_degrees))
+
+
 # --- Collision ---
 
 func body_position() -> Vector3:
@@ -387,6 +395,8 @@ func move_and_slide_along() -> void:
 		walls.append(normal)
 		if absf(normal.y) < 0.2 and HealthComponent.of(hit.get_collider()) == null:
 			touched_wall = flatten(normal).normalized()
+		if not data.grounded and is_surfable(normal) and _is_face(hit.get_position(), normal):
+			_touched_ramp = normal
 		data.velocity = _clip(data.velocity, walls)
 		motion = _clip(remainder, walls)
 
@@ -517,6 +527,13 @@ func _surface_normal(point: Vector3, contact: Vector3) -> Vector3:
 	if hit.is_empty() or not is_walkable(hit.normal as Vector3):
 		return contact
 	return hit.normal
+
+
+## The edge of a box also reports a slanted normal. This is only true for a
+## surface that really faces that way.
+func _is_face(point: Vector3, normal: Vector3) -> bool:
+	var hit := _ray(point + normal * 0.1, point - normal * 0.1)
+	return not hit.is_empty() and (hit.normal as Vector3).dot(normal) > 0.98
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:

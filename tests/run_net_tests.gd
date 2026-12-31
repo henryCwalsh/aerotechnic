@@ -34,7 +34,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf}
 
 
 func _run() -> void:
@@ -988,6 +988,38 @@ func _door() -> void:
 			["1.2.3.4:abc", []], ["1.2.3.4:99999", []], ["", []], ["not an address", []]]:
 		_check("reads '%s'" % case[0], NetDoor.read_address(case[0], 47800) == case[1], NetDoor.read_address(case[0], 47800))
 	await _wait(0.5)
+
+
+## A client rides the long ramp of Slipstream.
+func _surf() -> void:
+	await _start(47970, ["Ann"])
+	_net.start_match(Mode.FREE_FOR_ALL, 4)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 2:
+			break
+	await _wait(1.0)
+	var id := _client()
+	for steer: float in [0.0, -0.45, 1.0]:
+		_bench.order.rpc_id(id, {"yaw": 0.0})
+		_put(id, Vector3(24.2, 13.6, 36))
+		await _wait(0.1)
+		_bench.order.rpc_id(id, {"yaw": 0.0, "move": Vector2(steer, 0.0)})
+		_bench.clear_counts.rpc()
+		var surfed := 0
+		for i: int in 80:
+			await physics_frame
+			surfed += 1 if _who(id).motor.data.surf_normal != Vector3.ZERO else 0
+		_bench.order.rpc_id(id, {})
+		# Long enough to have come to rest, as the two games are a moment apart.
+		await _wait(2.5)
+		var there := await _ask(id)
+		var apart: float = there.places[id].distance_to(_who(id).motor.data.position)
+		_check("surfing is predicted, steering %.2f" % steer, there.corrections <= 1 and (surfed > 5 or steer > 0.0)
+				and apart < 0.01, "%d ticks on the ramp, %d corrections, %.3f m apart, %.1f m/s" % [
+				surfed, there.corrections, apart, _who(id).motor.data.velocity.length()])
+	_net.next_map = 0
+	await _finish()
 
 
 ## Another mode and map in the middle of a game, played by everyone.

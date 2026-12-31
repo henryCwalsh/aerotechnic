@@ -22,7 +22,9 @@ static func fly(motor: MovementMotor, command: InputCommand) -> int:
 	if WallRunState.try_start(motor, wish):
 		return MovementMotor.StateId.WALL_RUN
 
-	if not _strafe(motor, command, wish):
+	if data.surf_normal != Vector3.ZERO:
+		_surf(motor, wish)
+	elif not _strafe(motor, command, wish):
 		steer(motor, wish)
 
 	# Half the gravity before moving and half after gives the exact jump height.
@@ -45,6 +47,26 @@ static func steer(motor: MovementMotor, wish: Vector3) -> void:
 	var speed_limit := maxf(motor.tuning.run_speed * data.speed_scale, flat.length())
 	flat = (flat + wish * motor.tuning.air_acceleration * Ticks.DELTA).limit_length(speed_limit)
 	data.velocity = Vector3(flat.x, data.velocity.y, flat.z)
+
+
+## Steers along a steep ramp. This only turns the speed you have, up or down
+## the ramp as well. Gravity does the rest: down is faster, up is slower.
+static func _surf(motor: MovementMotor, wish: Vector3) -> void:
+	var data := motor.data
+	var along := wish.slide(data.surf_normal)
+	var speed := data.velocity.length()
+	if along.length() < 0.05 or speed < 0.1:
+		return
+	along = along.normalized()
+	var flow := data.velocity.slide(data.surf_normal)
+	var against := flow.dot(along)
+	var strength := motor.tuning.surf_catch_acceleration if against < 0.0 else motor.tuning.surf_acceleration
+	flow += along * wish.length() * strength * Ticks.DELTA
+	# Holding back is the one way to brake.
+	if against < -0.7 * speed:
+		data.velocity = flow.limit_length(speed)
+	else:
+		data.velocity = flow.normalized() * speed
 
 
 ## Only left or right held: pushes sideways without holding on to the old

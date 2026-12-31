@@ -6,6 +6,7 @@ const ALL: Array[Dictionary] = [
 	{"name": "Twin Keeps", "path": "res://world/twin_keeps.tscn", "about": "Two forts with a bridge between them. Made for flags"},
 	{"name": "Spire", "path": "res://world/spire.tscn", "about": "One tall tower and a lot of sky. Made for the hill"},
 	{"name": "Foundry", "path": "res://world/foundry.tscn", "about": "Small, two floors, close fights. Made for teams"},
+	{"name": "Slipstream", "path": "res://world/slipstream.tscn", "about": "Long ramps to surf and wide floors to bunny hop"},
 ]
 
 

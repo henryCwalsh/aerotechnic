@@ -123,8 +123,11 @@ func _roll() -> float:
 	# With the gun, sliding keeps the view level so aiming stays steady.
 	if state == MovementMotor.StateId.SLIDE and _player.weapons.data.kit == WeaponHolder.Kit.SWORD:
 		return deg_to_rad(tuning.slide_roll_degrees)
+	var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
+	var ramp := _player.motor.data.surf_normal
+	if ramp != Vector3.ZERO:
+		return -deg_to_rad(tuning.surf_roll_degrees) * right.dot(MovementMotor.flatten(ramp).normalized())
 	if state == MovementMotor.StateId.WALL_RUN:
-		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
 		return -deg_to_rad(tuning.wall_run_roll_degrees) * right.dot(_player.abilities.data.wall_normal)
 	if state == MovementMotor.StateId.GLIDE:
 		return clampf(_turning * 0.12, -1.0, 1.0) * deg_to_rad(tuning.glide_roll_degrees)
@@ -133,6 +136,5 @@ func _roll() -> float:
 	if state == MovementMotor.StateId.MANTLE:
 		return deg_to_rad(tuning.climb_roll_degrees)
 	if state == MovementMotor.StateId.DASH:
-		var right := Basis(Vector3.UP, _player.input.yaw) * Vector3.RIGHT
 		return -deg_to_rad(tuning.dash_roll_degrees) * right.dot(_player.abilities.data.dash_direction)
 	return 0.0

@@ -42,6 +42,16 @@ extends Resource
 ## Slower than this it is just a jump.
 @export var bunny_hop_min_speed: float = 6.0
 
+@export_group("Surf")
+## On ramps too steep to stand on, steering turns you along the ramp without
+## costing speed. Dropping down the ramp is what makes you faster.
+## How hard you can push against the pull of the ramp. Must beat gravity to climb.
+@export var surf_acceleration: float = 23.0
+## The same while you are still sliding the other way, so a drop onto a ramp can be caught.
+@export var surf_catch_acceleration: float = 60.0
+## Steeper than this is a wall.
+@export_range(46.0, 89.0) var surf_max_angle_degrees: float = 72.0
+
 @export_group("Slide")
 ## Slower than this, crouch just crouches.
 @export var slide_min_start_speed: float = 6.0
