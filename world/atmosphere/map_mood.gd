@@ -66,7 +66,7 @@ extends Resource
 @export_group("Sound")
 ## Name of a loop in audio/ambience, and how loud in decibels.
 @export var ambience: StringName = &"open_wind"
-@export var ambience_volume: float = -12.0
+@export var ambience_volume: float = -18.0
 
 
 ## Points from the ground to the sun.

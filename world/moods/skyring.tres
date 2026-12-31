@@ -26,4 +26,4 @@ lamp_energy = 4.0
 shadow_tint = Color(0.46, 0.5, 0.56, 1)
 bright_tint = Color(0.5, 0.5, 0.5, 1)
 ambience = &"high_wind"
-ambience_volume = -15.0
+ambience_volume = -18.0

@@ -718,7 +718,7 @@ script = ExtResource("foot_sounds")
 
 [node name="Step" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
 stream = ExtResource("foot_step")
-volume_db = -20.0
+volume_db = -16.5
 max_polyphony = 3
 
 [node name="Land" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
