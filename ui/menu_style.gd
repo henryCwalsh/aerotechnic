@@ -174,6 +174,11 @@ class Entry:
 	const LETTERS: int = 40
 	const HIGH: float = 58.0
 	const SPEED: float = 16.0
+	## The stripe that slides out of the end of the plate once it is chosen.
+	const STRIPE: Color = Color(0.9, 0.13, 0.16)
+	const STRIPE_WIDE: float = 9.0
+	const STRIPE_GAP: float = 6.0
+	const STRIPE_SPEED: float = 11.0
 
 	var words: String = ""
 	## Its page is open.
@@ -181,6 +186,7 @@ class Entry:
 	## The arrow keys are on it.
 	var aimed: bool = false
 	var _share: float = 0.0
+	var _chosen: float = 0.0
 
 	func _init(shown: String) -> void:
 		words = shown
@@ -191,12 +197,21 @@ class Entry:
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():
 			_share = lerpf(_share, 1.0 if on or aimed or is_hovered() else 0.0, 1.0 - exp(-SPEED * delta))
+			_chosen = lerpf(_chosen, 1.0 if on or is_pressed() else 0.0, 1.0 - exp(-STRIPE_SPEED * delta))
 			queue_redraw()
 
 	func _draw() -> void:
 		var lean := SLANT * size.y
 		if _share > 0.01:
 			var right := lean + (size.x - lean) * _share
+			if _chosen > 0.01:
+				# From under the plate, which is drawn over it.
+				var end := right + (STRIPE_GAP + STRIPE_WIDE) * _chosen
+				var red := Color(STRIPE, minf(1.0, _share * 1.5))
+				draw_colored_polygon(PackedVector2Array([Vector2(end - STRIPE_WIDE, 0), Vector2(end, 0),
+						Vector2(end - lean, size.y), Vector2(end - STRIPE_WIDE - lean, size.y)]), red)
+				for x: float in [end - STRIPE_WIDE, end]:
+					draw_line(Vector2(x, 0), Vector2(x - lean, size.y), red, 1.0, true)
 			var color := Color(1, 1, 1, minf(1.0, _share * 1.5))
 			draw_colored_polygon(PackedVector2Array([Vector2(lean, 0), Vector2(right, 0), Vector2(right - lean, size.y), Vector2(0, size.y)]), color)
 			for x: float in [0.0, right - lean]:  # Smooth slants.
