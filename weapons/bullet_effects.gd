@@ -12,8 +12,8 @@ const GUST_TIME: float = 0.7
 const GUST_HEIGHT: float = 4.5
 const RING_TIME: float = 0.55
 const PUFFS: int = 9
-const MARK_TIME: float = 8.0
-const MOST_MARKS: int = 60
+const MARK_TIME: float = 30.0
+const MOST_MARKS: int = 120
 
 ## Every effect of a kind shares one mesh and one material. Making new ones for
 ## each bullet costs time in the middle of a fight.
@@ -150,7 +150,8 @@ static func _leave_mark(parent: Node3D, at: Vector3, out: Vector3) -> void:
 	var scene := parent.get_tree().current_scene
 	var mark := _add(scene if scene else parent, _mark)
 	mark.look_at_from_position(at + out * 0.004, at - out, Vector3.RIGHT if absf(out.y) > 0.99 else Vector3.UP)
-	mark.scale = Vector3.ONE * randf_range(0.17, 0.22)
+	mark.scale = Vector3.ONE * randf_range(0.20, 0.28)
+	mark.set_instance_shader_parameter(&"seed", randf() * 50.0)
 	var tween := mark.create_tween()
 	tween.tween_method(_set_value.bind(mark, &"strength"), 1.0, 0.0, 1.5).set_delay(MARK_TIME - 1.5)
 	tween.tween_callback(mark.queue_free)
