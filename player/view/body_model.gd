@@ -31,6 +31,12 @@ const STAND_HEIGHT: float = 1.8
 const CROUCH_HEIGHT: float = 1.0
 ## How far the chest turns to hold a gun, with the left shoulder ahead.
 const STANCE: float = deg_to_rad(34.0)
+## The end of each stock on its model. Guns are held out ahead of your own eyes;
+## others hold theirs at the shoulder.
+const STOCKS: Dictionary[int, Vector3] = {
+	WeaponHolder.Kit.GUN: Vector3(0.0, 0.030, 0.270),
+	WeaponHolder.Kit.SHOTGUN: Vector3(0.0, 0.020, 0.2825),
+	WeaponHolder.Kit.SNIPER: Vector3(0.0, 0.030, 0.304)}
 ## Where the end of the stock rests on the chest, from the hip and down the sight.
 const POCKET: Vector3 = Vector3(0.150, 0.385, -0.150)
 const POCKET_AIM: Vector3 = Vector3(0.135, 0.445, -0.135)

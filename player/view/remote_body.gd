@@ -4,12 +4,6 @@ extends Node3D
 ## Only reads the simulation and never changes it.
 
 const FLASH_TIME: float = 0.15
-## The end of each stock on its model. Guns are held out ahead of your own eyes;
-## others hold theirs at the shoulder.
-const STOCKS: Dictionary[int, Vector3] = {
-	WeaponHolder.Kit.GUN: Vector3(0.0, 0.030, 0.270),
-	WeaponHolder.Kit.SHOTGUN: Vector3(0.0, 0.020, 0.2825),
-	WeaponHolder.Kit.SNIPER: Vector3(0.0, 0.030, 0.304)}
 
 var color: Color = Color.WHITE
 var id: int = 0
@@ -141,7 +135,7 @@ func _process(delta: float) -> void:
 
 ## In the hands right now, and nothing else is.
 func _has_gun() -> bool:
-	return _player.weapons.data.kit in STOCKS and not _weapon.core.weapon_hidden
+	return _player.weapons.data.kit in BodyModel.STOCKS and not _weapon.core.weapon_hidden
 
 
 ## The arms were posed for the eyes of whoever plays. Brings the weapon and the
@@ -192,5 +186,5 @@ func _to_shoulder() -> Vector3:
 			aimed = SniperView.AT_EYE
 		WeaponHolder.Kit.SHOTGUN:
 			aimed = Vector3(0.0, 0.0, -WeaponView.SHOTGUN_RELIEF) - WeaponView.SHOTGUN_SIGHT
-	var stock: Vector3 = STOCKS[_player.weapons.data.kit]
+	var stock: Vector3 = BodyModel.STOCKS[_player.weapons.data.kit]
 	return _body.pocket() - _arms.global_transform * (at.lerp(aimed, _view.aim) + stock)

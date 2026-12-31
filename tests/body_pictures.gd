@@ -44,7 +44,7 @@ const POSES: Dictionary[String, Dictionary] = {
 	"smoke": {kit = SWORD, smoke = 0.5}, "smoke_rifle": {kit = GUN, smoke = 0.5},
 	"dead_rifle": {kit = GUN, dead = true}, "dead_katana": {kit = SWORD, dead = true, pace = RUN}, "dead_pen": {kit = PEN, dead = true},
 	"dead_core": {kit = GUN, core = true, dead = true, pace = RUN}, "dead_air": {kit = SNIPER, dead = true, state = MovementMotor.StateId.AIR, pace = RUN},
-	"dummy": {}, "dummy_dead": {dead = true},
+	"dummy": {}, "dummy_shooting": {scene = "res://world/shooting_dummy.tscn"}, "dummy_dead": {dead = true},
 }
 
 var _camera: Camera3D = Camera3D.new()
@@ -173,7 +173,7 @@ func _new_world() -> Node3D:
 static func new_person(world: Node3D, i: int, pose: Dictionary, net: Node) -> Node3D:
 	var place := Vector3(i * GAP, 0.0, 0.0)
 	if not pose.has("kit"):
-		var dummy := (load("res://world/target_dummy.tscn") as PackedScene).instantiate() as Node3D
+		var dummy := (load(pose.get("scene", "res://world/target_dummy.tscn")) as PackedScene).instantiate() as Node3D
 		dummy.position = place
 		world.add_child(dummy)
 		return dummy

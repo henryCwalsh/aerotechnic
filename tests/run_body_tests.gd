@@ -1,6 +1,7 @@
 extends GameTest
 ## Checks how the arms of other players are put together, in every pose of
 ## body_pictures.gd. Works with any hands that keep their bones.
+## Takes a little over a minute.
 ## Groups: arms guns far fallen
 
 const Pictures: GDScript = preload("res://tests/body_pictures.gd")
@@ -26,8 +27,7 @@ func _show(pose: String) -> Player:
 
 
 func _body(player: Player) -> BodyModel:
-	return player.find_children("*", "BodyModel", true, false)[0] as BodyModel if player.find_children("*", "BodyModel", true, false) \
-			else player.get_node(^"RemoteBody").get(&"_body") as BodyModel
+	return player.find_children("*", "BodyModel", true, false)[0] as BodyModel
 
 
 func _rig(of: Node, side: int) -> Skeleton3D:
@@ -72,7 +72,7 @@ func _guns() -> void:
 			first[kit] = grips
 		var slip := maxf((grips[0] as Vector3).distance_to(first[kit][0]), (grips[1] as Vector3).distance_to(first[kit][1]))
 		_check("%s: both hands stay where they hold the gun" % pose, slip < 0.015, "%.3f m" % slip)
-		var stock: Vector3 = (load("res://player/view/remote_body.gd") as GDScript).get_script_constant_map()["STOCKS"][kit]
+		var stock: Vector3 = BodyModel.STOCKS[kit]
 		var gap := (gun.global_transform * stock).distance_to(body.pocket())
 		_check("%s: the stock is at the shoulder" % pose, gap < 0.09, "%.3f m" % gap)
 		if not pose.ends_with("up"):

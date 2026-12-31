@@ -91,7 +91,7 @@ func _pitch() -> float:
 
 ## Both hands on the rifle.
 func _pose_arms() -> void:
-	_gun.global_position += _body.pocket() - _rifle_model.to_global(RemoteBody.STOCKS[WeaponHolder.Kit.GUN])
+	_gun.global_position += _body.pocket() - _rifle_model.to_global(BodyModel.STOCKS[WeaponHolder.Kit.GUN])
 	var place := _rifle_model.global_transform
 	_body.hold(_right_arm, 1, place * RIGHT_HAND.hand, _body.elbow_way(1))
 	_body.hold(_left_arm, -1, place * LEFT_HAND.hand, _body.elbow_way(-1, 0.1))
