@@ -26,7 +26,9 @@ func _draw() -> void:
 	# The same size on screen at every resolution, measured from the corner.
 	draw_set_transform(size, 0.0, Vector2.ONE * size.y / 900.0)
 	var low := data.ammo <= tuning.magazine_size / 4
-	_text("%d / %d" % [data.ammo, tuning.magazine_size], Vector2(-34, -40), 34, LOW if low else Color.WHITE)
+	var most := " / %d" % tuning.magazine_size
+	_text(most, Vector2(-34, -40), 20, Color(1, 1, 1, 0.55), MenuStyle.PLAIN)
+	_text(str(data.ammo), Vector2(-34 - MenuStyle.PLAIN.get_string_size(most, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, -40), 42, LOW if low else Color.WHITE)
 	if data.kit == WeaponHolder.Kit.SNIPER:
 		for i: int in tuning.magazine_size:
 			_draw_round(Vector2(-34 - (tuning.magazine_size - i) * 19.0 + 6.0, -126), i < data.ammo)
@@ -37,10 +39,9 @@ func _draw() -> void:
 	if data.reload_ticks > 0:
 		var share := 1.0 - float(data.reload_ticks) / maxi(1, Ticks.from_seconds(tuning.reload_time))
 		var bar := Rect2(-154, -28, 120, 6)
-		draw_rect(bar.grow(2.0), OUTLINE)
-		bar.size.x *= share
-		draw_rect(bar, Color.WHITE)
-		_text("Reloading", Vector2(-166, -20), 16, Color.WHITE)
+		draw_colored_polygon(AbilityBar.slanted(bar, 0.0, 1.0, 2.0), HealthBar.BACK)
+		if share > 0.01:
+			draw_colored_polygon(AbilityBar.slanted(bar, 0.0, share), Color.WHITE)
 
 
 func _draw_shell(corner: Vector2, loaded: bool) -> void:
@@ -65,8 +66,7 @@ func _draw_round(corner: Vector2, loaded: bool) -> void:
 
 
 ## Ends at at.x, with at.y on the baseline.
-func _text(text: String, at: Vector2, font_size: int, color: Color) -> void:
-	var font := get_theme_default_font()
+func _text(text: String, at: Vector2, font_size: int, color: Color, font: Font = MenuStyle.BOLD) -> void:
 	var start := at - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, 0)
-	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 6, OUTLINE)
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.4))
 	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
