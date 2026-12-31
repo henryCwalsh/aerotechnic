@@ -23,6 +23,10 @@ var _sight_view: float = 54.0
 var _sight_sensitivity: float = 1.0
 ## 0 to 1, how far the eye is at the sight right now. Eased.
 var aim: float = 0.0
+## Shakes, pushes and the like.
+var feel: CameraFeel = CameraFeel.new()
+var _fell: float = 0.0
+var _bob: float = 0.0
 
 @onready var _player: Player = get_parent()
 @onready var _camera: Camera3D = $Camera3D
@@ -34,6 +38,9 @@ func _ready() -> void:
 	top_level = true
 	_camera.fov = base_view()
 	_wide = _camera.fov
+	await _player.ready
+	if not is_remote:
+		_feel_what_happens()
 
 
 func _process(delta: float) -> void:
@@ -45,7 +52,9 @@ func _process(delta: float) -> void:
 	var feet := _player.previous_position.lerp(_player.global_position, fraction)
 	_follow_height(motor.data.body_height - motor.tuning.eye_offset_from_top, delta)
 	_player.view_error *= exp(-12.0 * delta)
-	global_position = feet + Vector3.UP * (_height + _weapon.motion.dip * 1.2) + _player.view_error
+	feel.update(delta, _feel_share())
+	global_position = feet + Vector3.UP * (_height + _weapon.motion.dip * 1.2) + _player.view_error \
+			+ feel.place + _walk_bob(delta)
 
 	# Look angles come straight from the mouse, so aiming has no added delay.
 	# Recoil is part of the simulation: shots go exactly where the camera points.
@@ -55,7 +64,7 @@ func _process(delta: float) -> void:
 	_follow_turn(delta)
 	_lean = lerpf(_lean, _roll(), blend)
 	var cut := 0.0 if is_remote else deg_to_rad(tuning.slash_tilt_degrees) * _sword.tilt
-	rotation = Vector3(pitch, _player.input.yaw + recoil.x, _lean + cut)
+	rotation = Vector3(pitch, _player.input.yaw + recoil.x, _lean + cut + feel.roll)
 
 	var speed := MovementMotor.flatten(motor.data.velocity).length()
 	var fast := clampf(inverse_lerp(tuning.run_speed_reference, tuning.fast_speed_reference, speed), 0.0, 1.0)
@@ -65,9 +74,10 @@ func _process(delta: float) -> void:
 	if GameSettings.is_on(GameSettings.SPEED_VIEW):
 		wanted += fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus \
 				+ _weapon.motion.pound * tuning.pound_fov_bonus
-	_wide = lerpf(_wide if aim > 0.0 else _camera.fov, wanted, blend)
+	_wide = lerpf(_wide, wanted, blend)
 	_choose_sight()
-	_camera.fov = lerpf(_wide, _sight_view, aim)
+	var most := base_view() + tuning.speed_fov_bonus + 12.0
+	_camera.fov = lerpf(minf(_wide + feel.opened, maxf(most, _wide)), _sight_view, aim)
 	# The mouse slows down as much as the picture grows.
 	var zoom := tan(deg_to_rad(_sight_view) * 0.5) / tan(deg_to_rad(base_view()) * 0.5)
 	_player.input.mouse_degrees_per_count = tuning.mouse_degrees_per_count * lerpf(1.0, zoom * _sight_sensitivity, aim)
@@ -112,7 +122,76 @@ func _follow_height(goal: float, delta: float) -> void:
 ## Knocks the view to one side for a moment. It settles by itself and never
 ## moves where you aim.
 func knock(roll: float) -> void:
-	_lean += roll
+	_lean += roll * _feel_share()
+
+
+## Opens the view for a moment.
+func open(degrees: float) -> void:
+	if GameSettings.is_on(GameSettings.SPEED_VIEW):
+		feel.open(degrees)
+
+
+## Nobody looks through the eyes of others. Down a sight it is calmer.
+func _feel_share() -> float:
+	if is_remote:
+		return 0.0
+	return CameraFeel.wanted() * lerpf(1.0, CameraFeel.tuning.scoped if _weapon.has_scope() else CameraFeel.tuning.aiming, aim)
+
+
+## The head goes up and down with every step, and breathes at rest.
+func _walk_bob(delta: float) -> Vector3:
+	if is_remote or not GameSettings.is_on(GameSettings.HEAD_BOB):
+		return Vector3.ZERO
+	var motor := _player.motor
+	var speed := MovementMotor.flatten(motor.data.velocity).length()
+	var stepping := motor.data.state in [MovementMotor.StateId.GROUND, MovementMotor.StateId.WALL_RUN]
+	_bob = lerpf(_bob, clampf(speed / motor.tuning.run_speed, 0.0, 1.2) if stepping else 0.0, 1.0 - exp(-9.0 * delta))
+	var steady := 1.0 - 0.7 * aim
+	var side := global_basis.x * cos(_weapon.motion.stride) * CameraFeel.tuning.step_bob * 0.6 * _bob
+	var up := (0.5 - absf(sin(_weapon.motion.stride))) * CameraFeel.tuning.step_bob * 2.0 * _bob
+	up += sin(Time.get_ticks_msec() * 0.0016) * CameraFeel.tuning.breathing * (1.0 - minf(_bob, 1.0))
+	return (side + Vector3.UP * up) * steady
+
+
+## What needs nothing but a shake or a push. The rest is where its effect is.
+func _feel_what_happens() -> void:
+	var force := CameraFeel.tuning
+	var weapons := _player.weapons
+	weapons.fired.connect(func(_shot: ShotResult) -> void:
+		if weapons.data.kit == WeaponHolder.Kit.SNIPER:
+			_kick(force.sniper, force.sniper_push, force.sniper_view * (1.0 - aim))
+		else:
+			feel.shake(force.rifle, force.rifle_most))
+	weapons.volley_fired.connect(func(_shots: Array[ShotResult]) -> void:
+		_kick(force.shotgun, force.shotgun_push, force.shotgun_view))
+	weapons.push_fired.connect(func() -> void: _kick(force.shotgun, force.shotgun_push, 5.0))
+	weapons.projectile_launched.connect(func(kind: ProjectileData.Kind) -> void:
+		if kind != ProjectileData.Kind.ARROW:
+			_kick(force.launcher, force.launcher_push, 0.0))
+	weapons.melee_hit.connect(func(_hit: MeleeHit) -> void: feel.shake(force.sword_hit))
+	weapons.bullet_blocked.connect(func() -> void: _kick(force.block, force.block_push, 0.0))
+	weapons.block_broken.connect(func() -> void: _kick(force.block_broken, force.shotgun_push, 0.0))
+	_player.health.damaged.connect(func(amount: float) -> void:
+		feel.shake(minf(force.hurt_tick * amount, force.hurt_most)))
+	_player.abilities.grapple_hit.connect(func() -> void:
+		feel.shake(force.grapple)
+		feel.push(-global_basis.z * force.grapple_push))
+
+
+func _kick(amount: float, back: float, degrees: float) -> void:
+	feel.shake(amount)
+	feel.push(global_basis.z * back)
+	open(degrees)
+
+
+## Falling hard shakes as well as the dip of the knees, see WeaponMotion.dip.
+func _physics_process(_delta: float) -> void:
+	if is_remote or _player.motor == null:
+		return
+	var move := _player.motor.data
+	if move.grounded and _fell > 7.0:
+		feel.shake(CameraFeel.tuning.landing * clampf(inverse_lerp(7.0, 22.0, _fell), 0.0, 1.0))
+	_fell = 0.0 if move.grounded or move.state == MovementMotor.StateId.POUND else maxf(0.0, -move.velocity.y)
 
 
 func _follow_turn(delta: float) -> void:

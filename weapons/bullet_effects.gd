@@ -38,6 +38,7 @@ static func show(parent: Node3D, muzzle: Vector3, shot: ShotResult) -> void:
 
 ## A ball of fire that grows to radius, so you can see how far it reached.
 static func explode(parent: Node3D, center: Vector3, radius: float, seconds: float) -> void:
+	CameraFeel.blast(parent, center, clampf(radius / 4.0, 0.4, 1.0))
 	var fire := add(parent, _fireball)
 	fire.set_instance_shader_parameter(&"seed", randf() * 50.0)
 	fire.global_position = center
@@ -46,6 +47,7 @@ static func explode(parent: Node3D, center: Vector3, radius: float, seconds: flo
 	light.light_color = Color(1.0, 0.62, 0.3)
 	light.light_energy = 6.0
 	light.omni_range = radius * 2.5
+	light.light_volumetric_fog_energy = 0.0  # Short lights leave trails in it.
 	light.top_level = true
 	fire.add_child(light)
 	light.global_position = center

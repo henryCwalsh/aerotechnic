@@ -543,7 +543,6 @@ grapple={
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/use_debanding=true
 lights_and_shadows/multi_bounce_occlusion/enabled=true
-lights_and_shadows/contact_shadow/enabled=true
 
 [shader_globals]
 

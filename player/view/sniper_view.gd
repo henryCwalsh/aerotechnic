@@ -61,7 +61,6 @@ func fire(shot: ShotResult) -> void:
 	BulletEffects.show(self, _muzzle.global_position, shot)
 	if not _view.in_scope():
 		_weapon.effects.flash(_muzzle, 1.5)
-	_view.knock(deg_to_rad(0.8) * (1.0 if randf() < 0.5 else -1.0))
 
 
 ## Called by WeaponView every frame, after ReloadMotion.

@@ -6,17 +6,13 @@ extends Node3D
 ## People this far from a ground pound do not feel it any more, in meters.
 const SHAKE_REACH: float = 16.0
 const STEP_SOUND_TIME: float = 0.17
-## Degrees per second.
-const WIDEN_SPEED: float = 90.0
 
 var _step: float = 0.0
-var _widening: float = 0.0
 ## Charged all the way, and said so.
 var _full: bool = false
 
 @onready var _player: Player = owner
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
-@onready var _camera: Camera3D = get_parent()
 
 
 func _ready() -> void:
@@ -34,7 +30,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _player.motor == null:
 		return
-	_keep_widening(delta)
 	var move := _player.motor.data
 	if move.state == MovementMotor.StateId.WALL_CLIMB:
 		_step -= delta
@@ -74,7 +69,7 @@ func _on_air_jumped() -> void:
 
 func _on_charge_jumped() -> void:
 	_hop(0.85, -11.0)
-	_widen(6.0)
+	_view.open(6.0)
 	BulletEffects.shockwave(self, _feet(), 1.8, 0.6)
 
 
@@ -82,12 +77,12 @@ func _on_power_slid() -> void:
 	$Slide.pitch_scale = randf_range(0.95, 1.05)
 	$Slide.play()
 	_view.knock(deg_to_rad(1.5))
-	_widen(3.0)
+	_view.open(3.0)
 
 
 func _on_pound_bounced() -> void:
 	_hop(0.95, -11.0)
-	_widen(5.0)
+	_view.open(5.0)
 	BulletEffects.shockwave(self, _feet(), 1.4, 0.45)
 
 
@@ -99,30 +94,15 @@ func _on_pounded(center: Vector3, hurt: bool, killed: bool) -> void:
 	elif hurt:
 		$"../WeaponView/Hit".play()
 	BulletEffects.shockwave(self, center, _player.abilities.avatar_tuning.pound_radius, 1.0)
-	_shake_everyone(center)
+	CameraFeel.pound(self, center)
+	_jolt_weapon(center)
 
 
-## Whoever looks at this screen feels it, more the nearer they are.
-func _shake_everyone(center: Vector3) -> void:
+## The weapon of whoever looks at this screen jumps, more the nearer they are.
+func _jolt_weapon(center: Vector3) -> void:
 	var here := get_tree().get_first_node_in_group(&"local_player") as Player
 	if here == null:
 		here = _player
 	var near := 1.0 - clampf(center.distance_to(here.global_position) / SHAKE_REACH, 0.0, 1.0)
-	if near <= 0.0:
-		return
-	var view := here.get_node(^"PlayerView") as PlayerView
-	view.knock(deg_to_rad(4.0 * near) * (1.0 if randf() < 0.5 else -1.0))
-	(view.get_node(^"Camera3D/WeaponView") as WeaponView).motion.bump(0.9 * near)
-
-
-## Opens the view over a few frames, because all at once looks like a cut.
-func _widen(degrees: float) -> void:
-	if GameSettings.is_on(GameSettings.SPEED_VIEW):
-		_widening = maxf(_widening, degrees)
-
-
-func _keep_widening(delta: float) -> void:
-	var step := minf(_widening, WIDEN_SPEED * delta)
-	_widening -= step
-	if step > 0.0:
-		_camera.fov = minf(_camera.fov + step, _view.base_view() + _view.tuning.speed_fov_bonus + 12.0)
+	if near > 0.0:
+		(here.get_node(^"PlayerView/Camera3D/WeaponView") as WeaponView).motion.bump(0.9 * near)
