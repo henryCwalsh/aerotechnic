@@ -31,7 +31,7 @@ const BUTTON_TURN: float = deg_to_rad(-125.0)
 const BUTTON_UP: float = deg_to_rad(-235.0)
 const DRAW_TIME: float = 0.42
 
-## The smoke leaves the mouth this long after the health came.
+## The smoke leaves the mouth this long after breathing in.
 const EXHALE_AFTER: float = 0.22
 const EXHALE_TIME: float = 0.85
 const PUFF_EVERY: float = 0.028
@@ -184,7 +184,7 @@ func _swing(flip: float) -> float:
 ## The moments when something is heard, and when the smoke starts.
 func _follow_hit(data: WeaponData, delta: float) -> void:
 	var tuning := _player.weapons.pen.tuning
-	var works := tuning.works_at()
+	var works := tuning.breathes_out_at()
 	_since_hit += delta
 	if data.pen_tick > 0:
 		var lights := Ticks.from_seconds(tuning.raise_time * 0.75)

@@ -67,7 +67,7 @@ func tick(motor: MovementMotor, command: InputCommand) -> int:
 	if letting_go or ability.wall_ticks <= 0 or along.length() < tuning.wall_run_min_speed * 0.5:
 		return AirState.fly(motor, command)
 
-	var speed := move_toward(along.length(), maxf(along.length(), tuning.wall_run_speed * motor.abilities.speed_boost()),
+	var speed := move_toward(along.length(), maxf(along.length(), tuning.wall_run_speed),
 			tuning.wall_run_acceleration * Ticks.DELTA)
 	var rise := data.velocity.y - motor.tuning.gravity * tuning.wall_run_gravity * Ticks.DELTA
 	# A light push keeps you against the wall.

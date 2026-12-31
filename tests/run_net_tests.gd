@@ -435,15 +435,17 @@ func _sword() -> void:
 	_bench.order({})
 	_bench.order.rpc_id(id, {})
 
-	# The speed shot also works on the host, and starts once.
+	# The heal also works on the host, once, and both see the same health.
 	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
-	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.SPEED_SHOT})
-	await _wait(0.3)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.HEAL})
+	_who(id).health.current = 1.5
+	await _wait(0.4)
 	var smoking := _who(id).abilities.data.smoke_ticks
-	await _wait(0.5)
+	await _wait(1.3)
 	there = await _ask(id)
-	_check("a client's speed shot works on the host too", smoking > 0 and _who(id).abilities.speed_boost() > 1.0
-			and there.seen.get("%d:speed_shot_started" % id, 0) == 1, "%d ticks, x%.1f" % [smoking, _who(id).abilities.speed_boost()])
+	_check("a client's heal works on the host too", smoking > 0 and _who(id).health.current == 4.0 and there.shown[id].health == 4.0
+			and there.seen.get("%d:healed" % id, 0) == 1 and there.corrections <= 1, "%d ticks, health %.1f and %.1f, %d corrections" % [
+			smoking, _who(id).health.current, there.shown[id].health, there.corrections])
 
 	# Blocking works both ways round.
 	await _set_up({1: _lane + Vector3(12, 0, 0), id: _lane}, {1: SWORD, id: GUN})
@@ -645,6 +647,7 @@ func _avatar() -> void:
 
 ## Skipped while the ground pound does nothing.
 func _pound_online(id: int) -> void:
+	_bench.change_build.rpc_id(id, {&"dash": false, &"ground_pound": true})  # Only four fit.
 	await _set_up({1: _lane + Vector3(1.5, 0, 0), id: _lane}, {1: AVATAR, id: AVATAR})
 	_put(id, _lane + Vector3.UP * 7.0)
 	_bench.order.rpc_id(id, {"yaw": 0.0, "press": InputCommand.Action.POUND, "press_every": 6})
@@ -833,7 +836,7 @@ func _pen() -> void:
 	_check("the host sees the hit", _who(id).weapons.data.pen_tick > 5, _who(id).weapons.data.pen_tick)
 	await _wait(1.6)
 	var there := await _ask(id)
-	_check("half of all health on both computers", _who(id).health.current == 4.0 and there.shown[id].health == 4.0, [_who(id).health.current, there.shown[id].health])
+	_check("which is only for show", _who(id).health.current == 1.5 and there.shown[id].health == 1.5, [_who(id).health.current, there.shown[id].health])
 	_check("and nothing had to be corrected", there.corrections <= 1, there.corrections)
 
 	# The other way around: the joined player watches the host.

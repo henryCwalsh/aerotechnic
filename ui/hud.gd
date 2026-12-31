@@ -9,8 +9,10 @@ extends Control
 
 const HURT_TIME: float = 0.35
 const IN_REACH: Color = Color(1.0, 0.36, 0.28)
-## The edges of the view light up when the speed shot starts to work.
-const RUSH_TIME: float = 0.5
+## The edges of the view light up when the cigarette heals.
+const HEAL_TIME: float = 0.5
+const HEALED: Color = Color(0.45, 1.0, 0.55)
+## The core in hand.
 const RUSH: Color = Color(1.0, 0.55, 0.12)
 const BAR_SIZE: Vector2 = Vector2(90, 5)
 const OUTLINE: Color = Color(0, 0, 0, 0.6)
@@ -34,7 +36,7 @@ var _gap: float = 4.0
 var _hurt_time_left: float = 0.0
 ## 0 to 1, how much the sword marks show that an enemy is in reach.
 var _reach: float = 0.0
-var _rush_time_left: float = 0.0
+var _heal_time_left: float = 0.0
 var _enemy_in_reach: bool = false
 var _best_speed: float = 0.0
 var _best_time_left: float = 0.0
@@ -59,7 +61,7 @@ func _ready() -> void:
 			_mark_hit(hit.killed))
 	player.weapons.bullet_returned.connect(_on_fired)
 	player.weapons.hit_confirmed.connect(_mark_hit)
-	player.abilities.speed_shot_started.connect(func() -> void: _rush_time_left = RUSH_TIME)
+	player.abilities.healed.connect(func() -> void: _heal_time_left = HEAL_TIME)
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
 
 
@@ -74,7 +76,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	_hit_time_left = maxf(0.0, _hit_time_left - delta)
 	_hurt_time_left = maxf(0.0, _hurt_time_left - delta)
-	_rush_time_left = maxf(0.0, _rush_time_left - delta)
+	_heal_time_left = maxf(0.0, _heal_time_left - delta)
 	_follow_best_speed(delta)
 	_reach = move_toward(_reach, 1.0 if _enemy_in_reach else 0.0, delta / 0.08)
 	_gap = lerpf(_gap, _spread_pixels(), 1.0 - exp(-25.0 * delta))
@@ -111,14 +113,11 @@ func _draw() -> void:
 		var tuning := player.abilities.blast_tuning
 		_draw_speed_lines(center, clampf(inverse_lerp(11.0, tuning.speed_cap(), player.motor.data.velocity.length()), 0.0, 1.0))
 		_draw_satchels(center)
-	elif player.abilities.speed_boost() > 1.0:
-		# Running with the speed shot already shows them.
-		_draw_speed_lines(center, clampf(inverse_lerp(7.0, 16.0, player.motor.data.velocity.length()), 0.0, 1.0))
 	else:
 		# Surfing, ramps and long hops.
 		_draw_speed_lines(center, clampf(inverse_lerp(LINES_FROM, LINES_FULL, player.motor.data.velocity.length()), 0.0, 1.0))
-	if _rush_time_left > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(RUSH, 0.35 * _rush_time_left / RUSH_TIME), false, 60.0)
+	if _heal_time_left > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(HEALED, 0.3 * _heal_time_left / HEAL_TIME), false, 60.0)
 	if _hurt_time_left > 0.0 and GameSettings.is_on(GameSettings.HURT_FLASH):
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)

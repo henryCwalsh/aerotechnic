@@ -4,15 +4,15 @@ extends RefCounted
 ## huge puff, and the ash drops off. Everything follows from the time since the
 ## button, so it works the same for other players. Only for show.
 
-## Seconds since the button. The rest is counted from when the puff is done.
+## Seconds since the button. The rest is counted from when the puff is done,
+## which is when it heals.
 const LOW_AT: float = 0.08
 const LIPS_AT: float = 0.24
 const DRAG_AT: float = 0.28
-## The boost already works before this. Attacking then cuts the puff short.
-const PUFF_TIME: float = 0.80
 const DROP_TIME: float = 0.20
 const LEAVE_TIME: float = 0.34
 const DOWN_TIME: float = 0.60
+## AbilityHolder.AFTER_SMOKE_TIME is a little longer.
 const BACK_TIME: float = 0.76
 
 ## In camera space: the lips, and the way the cigarette points from there.
@@ -58,16 +58,14 @@ var _hurry: float = 0.0
 
 func update(player: Player, delta: float) -> void:
 	var data := player.abilities.data
-	var tuning := player.abilities.sword_tuning
 	var fraction := Engine.get_physics_interpolation_fraction()
-	var works := tuning.speed_shot_smoke_time
-	var done := PUFF_TIME
+	var done := player.abilities.heal_tuning.smoke_time
 	time = -1.0
 	if data.smoke_ticks > 0:
-		time = minf((data.smoke_ticks - 1 + fraction) * Ticks.DELTA, works)
+		time = minf((data.smoke_ticks - 1 + fraction) * Ticks.DELTA, done)
 		_hurry = 0.0
-	elif data.speed_shot_ticks > 0:
-		time = works + (Ticks.from_seconds(tuning.speed_shot_time) - data.speed_shot_ticks + fraction) * Ticks.DELTA
+	elif data.smoked_ticks > 0:
+		time = done + (Ticks.from_seconds(AbilityHolder.AFTER_SMOKE_TIME) - data.smoked_ticks + fraction) * Ticks.DELTA
 	# The arms only show with these weapons.
 	var weapon := player.weapons.data
 	var arms := (weapon.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] or player.weapons.is_unarmed()
@@ -82,7 +80,7 @@ func update(player: Player, delta: float) -> void:
 		let_go = true
 		return
 	# Whatever comes next does not wait for the hand to be back.
-	if weapon.reload_ticks > 0 or time > works and (weapon.swing_tick > 0 or weapon.blocking or data.harpoon != AbilityData.Harpoon.STOWED):
+	if weapon.reload_ticks > 0 or time > done and (weapon.swing_tick > 0 or weapon.blocking or data.harpoon != AbilityData.Harpoon.STOWED):
 		_hurry = minf(1.0, _hurry + delta / 0.08)
 	var keep := 1.0 - _hurry
 	hand = smoothstep(0.0, LOW_AT, time) * (1.0 - smoothstep(done + DOWN_TIME, done + BACK_TIME, time)) * keep

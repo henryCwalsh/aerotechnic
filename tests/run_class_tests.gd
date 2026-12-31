@@ -96,7 +96,7 @@ func _maps() -> void:
 	for title: String in {"Rifle": 4, "Katana": 5, "Junkrat": 1, "Falcon": 2}:
 		var old := Classes.LOADOUTS[{"Rifle": 4, "Katana": 5, "Junkrat": 1, "Falcon": 2}[title]]
 		build = AvatarPresets.make(title)
-		var same := [&"grapple", &"blink", &"hover", &"satchels", &"wall_kick", &"updraft", &"fast_harpoon", &"bunny_hop", &"wall_run", &"speed_shot"].filter(
+		var same := [&"grapple", &"blink", &"hover", &"satchels", &"wall_kick", &"updraft", &"fast_harpoon", &"bunny_hop", &"wall_run"].filter(
 				func(move: StringName) -> bool: return build.switches[move] != old.get(move))
 		_check("%s has the moves of the class" % title, same.is_empty(), same)
 		_check("%s has its numbers" % title, build.numbers[&"movement/bunny_hop_speed_cap"] == 13.0 and build.numbers[&"updraft/updraft_cooldown"] == 5.0, "")

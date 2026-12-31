@@ -76,8 +76,7 @@
 [ext_resource type="AudioStream" path="res://audio/cigarette_puff.wav" id="cigarette_puff"]
 [ext_resource type="AudioStream" path="res://audio/cigarette_exhale.wav" id="cigarette_exhale"]
 [ext_resource type="Script" path="res://player/view/cigarette.gd" id="cigarette_script"]
-[ext_resource type="AudioStream" path="res://audio/speed_shot_on.wav" id="speed_shot_on"]
-[ext_resource type="AudioStream" path="res://audio/speed_shot_off.wav" id="speed_shot_off"]
+[ext_resource type="AudioStream" path="res://audio/healed.wav" id="healed"]
 [ext_resource type="AudioStream" path="res://audio/climb.wav" id="climb"]
 [ext_resource type="PackedScene" path="res://models/cigarette.tscn" id="cigarette"]
 [ext_resource type="Script" path="res://player/view/moves_view.gd" id="moves_view"]
@@ -636,14 +635,9 @@ stream = ExtResource("cigarette_puff")
 volume_db = -6.0
 max_polyphony = 1
 
-[node name="SpeedShotOn" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
-stream = ExtResource("speed_shot_on")
+[node name="Healed" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
+stream = ExtResource("healed")
 volume_db = -7.0
-max_polyphony = 1
-
-[node name="SpeedShotOff" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]
-stream = ExtResource("speed_shot_off")
-volume_db = -12.0
 max_polyphony = 1
 
 [node name="Climb" type="AudioStreamPlayer" parent="PlayerView/Camera3D/AbilityView"]

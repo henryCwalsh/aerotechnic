@@ -92,6 +92,7 @@ func _reload_tuning() -> void:
 	player.weapons.sniper.tuning = player.weapons.sniper_tuning
 	player.weapons.pen_tuning = _saved("pen")
 	player.weapons.pen.tuning = player.weapons.pen_tuning
+	player.abilities.heal_tuning = _saved("heal")
 	player.abilities.updraft_tuning = _saved("updraft")
 	player.abilities.avatar_tuning = _saved("avatar")
 	player.before_new_tuning()

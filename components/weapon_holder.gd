@@ -111,7 +111,6 @@ func simulate(command: InputCommand) -> void:
 		data.stored_cooldown[i] = maxi(0, data.stored_cooldown[i] - 1)
 	bow.cool_down(data)
 	launcher.cool_down(data)
-	pen.cool_down(data)
 	RifleStance.update(self, command)
 	Projectiles.simulate(self)
 	_carry_core(command)
@@ -124,6 +123,10 @@ func simulate(command: InputCommand) -> void:
 		_change_kit(wanted)
 	elif data.carry_ticks != 0:
 		pass  # No weapon, but the moves that come with it still work.
+	elif is_smoking() and data.kit != Kit.SWORD:  # The sword sees to it itself.
+		data.fire_buffer_ticks = 0
+		bow.put_away(data)
+		pen.put_away(data)
 	elif holds_gun():
 		gun().tick(self, command)
 	elif data.kit == Kit.SWORD:
@@ -131,7 +134,7 @@ func simulate(command: InputCommand) -> void:
 	elif data.kit == Kit.BOW:
 		bow.tick(self, command)
 	elif data.kit == Kit.PEN:
-		pen.tick(self, command)
+		pen.tick(self)
 	else:
 		launcher.tick(self, command)
 	motor.data.speed_scale = 1.0
@@ -147,6 +150,16 @@ func simulate(command: InputCommand) -> void:
 ## True while the core or nothing at all is in hand.
 func is_unarmed() -> bool:
 	return data.carry_ticks != 0
+
+
+## Healing takes both hands, so there is no attacking until it is done.
+func is_smoking() -> bool:
+	return motor.abilities.data.smoke_ticks > 0
+
+
+## Out and ready, which is when you run faster.
+func holds_pen() -> bool:
+	return data.kit == Kit.PEN and data.swap_ticks == 0 and data.carry_ticks == 0
 
 
 func has_core() -> bool:

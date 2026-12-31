@@ -95,6 +95,7 @@ func change_build(changes: Dictionary) -> void:
 		build.kits.assign(changes[&"kits"])
 	if changes.has(&"butterfly"):  # The rig passes it on.
 		GameSettings.choose(GameSettings.PEN_STYLE, 1 if changes[&"butterfly"] else 0)
+	build.limit()  # Like every build that a player can make.
 	net.match_.local.use_build(build)
 
 

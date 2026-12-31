@@ -551,14 +551,14 @@ func _refill() -> void:
 	_data().fuel = 0.2
 	_data().fuel_delay_ticks = 100
 	_data().dash_cooldown_ticks = 100
-	_data().speed_shot_cooldown_ticks = 100
+	_data().heal_cooldown_ticks = 100
 	for step: int in 10:
-		_player.use_build(_changed({&"satchels": step % 2 == 0, &"hover": step % 2 == 0, &"speed_shot": step % 2 == 0, &"dash": step % 2 == 0},
+		_player.use_build(_changed({&"satchels": step % 2 == 0, &"hover": step % 2 == 0, &"dash": step % 2 == 0},
 				{&"satchel_charges": 1.0 if step % 2 else 10.0, &"fuel_time": 0.2 if step % 2 else 8.0}))
 		_step(NONE)
 	_check("charges, fuel and cooldowns do not come back", most == 3 and _data().satchel_charges == 0 and _data().fuel <= 0.21
-			and _data().dash_cooldown_ticks == 90 and _data().speed_shot_cooldown_ticks == 90,
-			[_data().satchel_charges, _data().fuel, _data().dash_cooldown_ticks, _data().speed_shot_cooldown_ticks])
+			and _data().dash_cooldown_ticks == 90 and _data().heal_cooldown_ticks == 90,
+			[_data().satchel_charges, _data().fuel, _data().dash_cooldown_ticks, _data().heal_cooldown_ticks])
 
 
 ## Leaving the Avatar in the middle of any move, and coming back.
@@ -612,4 +612,4 @@ func _chaos() -> void:
 			await _load_map(map[0], Vector3(0, 0.02, 29))
 			_become()
 			_chaos_run(map, test_seed, [JUMP, GRAPPLE, POUND, InputCommand.Action.SPRINT], [CROUCH, DASH, BLINK, UPDRAFT, InputCommand.Action.SATCHEL,
-					InputCommand.Action.SPEED_SHOT, InputCommand.Action.FIRE, InputCommand.Action.BLOCK, InputCommand.Action.NEXT_KIT], 0.95)
+					InputCommand.Action.HEAL, InputCommand.Action.FIRE, InputCommand.Action.BLOCK, InputCommand.Action.NEXT_KIT], 0.95)

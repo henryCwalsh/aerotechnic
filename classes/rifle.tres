@@ -10,4 +10,3 @@ moves = 2
 kits = Array[int]([0, 5])
 wall_run = false
 grapple = false
-speed_shot = false

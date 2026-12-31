@@ -28,7 +28,6 @@ enum Moves { BY_WEAPON, NONE, GUN, SWORD, SNIPER }
 @export var head_on_kick: bool = true
 ## Also works with the sniper rifle.
 @export var grapple: bool = true
-@export var speed_shot: bool = true
 
 @export_group("Gun moves")
 @export var blink: bool = true

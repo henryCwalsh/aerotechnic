@@ -13,7 +13,7 @@ const BINDINGS: Dictionary[StringName, int] = {
 	&"grapple": InputCommand.Action.GRAPPLE,
 	&"lean_left": InputCommand.Action.LEAN_LEFT,
 	&"lean_right": InputCommand.Action.LEAN_RIGHT,
-	&"speed_shot": InputCommand.Action.SPEED_SHOT,
+	&"heal": InputCommand.Action.HEAL,
 }
 const WHEEL_ACTIONS: int = InputCommand.Action.NEXT_KIT | InputCommand.Action.LAST_KIT
 ## Classes with satchels: the Q key and the back button on the mouse throw
@@ -36,7 +36,7 @@ const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"avatar_updraft": InputCommand.Action.UPDRAFT,
 	&"avatar_pound": InputCommand.Action.POUND,
 	&"avatar_satchel": InputCommand.Action.SATCHEL,
-	&"avatar_speed_shot": InputCommand.Action.SPEED_SHOT,
+	&"avatar_speed_shot": InputCommand.Action.HEAL,
 	&"avatar_lean_left": InputCommand.Action.LEAN_LEFT,
 	&"avatar_lean_right": InputCommand.Action.LEAN_RIGHT,
 	&"avatar_next_weapon": InputCommand.Action.NEXT_KIT,
@@ -74,8 +74,7 @@ func _ready() -> void:
 	# Only the rifle leans, and only in classes without a move on Q and E.
 	_add_action(&"lean_left", _key(KEY_Q))
 	_add_action(&"lean_right", _key(KEY_E))
-	# Only the Katana class, which does not lean.
-	_add_action(&"speed_shot", _key(KEY_Q))
+	_add_action(&"heal", _key(KEY_G))
 	AvatarKeys.set_up()
 
 
@@ -92,7 +91,6 @@ func use_keys_of(mobility: MobilityClass) -> void:
 		bindings.erase(&"lean_right")
 	if mobility.satchels:
 		bindings.merge(SATCHEL_BINDINGS, true)
-		bindings.erase(&"speed_shot")
 
 
 ## Number keys for the weapons, and keys of moves that are switched off do
@@ -115,8 +113,6 @@ func _add_spare_keys(mobility: MobilityClass) -> void:
 	if not mobility.dash:
 		if mobility.satchels:
 			bindings[&"avatar_dash"] = InputCommand.Action.SATCHEL
-		elif mobility.speed_shot:
-			bindings[&"avatar_dash"] = InputCommand.Action.SPEED_SHOT
 		elif not mobility.grapple:
 			bindings[&"avatar_dash"] = InputCommand.Action.LEAN_LEFT
 			bindings[&"avatar_grapple"] |= InputCommand.Action.LEAN_RIGHT  # Still stabs.

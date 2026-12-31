@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "Katana"
-summary = "Katana and shotgun. Dash, grapple, speed shot, wall run."
+summary = "Katana and shotgun. Dash, grapple, wall run."
 moves = 3
 kits = Array[int]([1, 5])
 blink = false

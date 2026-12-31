@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks the screen where an Avatar is put together, and what shows it in play.
-## Groups: switches sliders presets keys opening bar
+## Groups: slots switches sliders presets keys opening bar
 
 const BUILDER: int = KEY_B
 
@@ -9,7 +9,7 @@ var _screen: Variant
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"switches": _switches, "sliders": _sliders, "presets": _presets, "keys": _keys, "opening": _opening, "bar": _bar}
+	return {"slots": _slots, "switches": _switches, "sliders": _sliders, "presets": _presets, "keys": _keys, "opening": _opening, "bar": _bar}
 
 
 ## A map with an Avatar in it, with the screen open.
@@ -40,6 +40,46 @@ func _press(code: int, down: bool = true) -> void:
 	await process_frame
 
 
+func _on() -> Array:
+	return AvatarBuild.abilities().filter(func(one: StringName) -> bool: return _player.abilities.mobility.get(one))
+
+
+func _slots() -> void:
+	await _begin()
+	_screen.use_preset("All-rounder")
+	var build: AvatarBuild = _player.build
+	_check("a new player has four abilities and nearly every passive", build.slots == [&"dash", &"grapple", &"updraft", &"satchels"] and _on().size() == 4
+			and _screen._cards.keys().all(func(one: StringName) -> bool: return build.switches[one] != (one in [&"always_sprint", &"air_updraft"])), build.slots)
+	_screen._slots[1].pressed.emit()
+	_screen._choices[&"blink"].pressed.emit()
+	build = _player.build
+	_check("a chosen one takes the place of what was there, at once", build.slots == [&"dash", &"blink", &"updraft", &"satchels"]
+			and _player.abilities.mobility.blink and not _player.abilities.mobility.grapple and _on().size() == 4, build.slots)
+	_check("what makes the grapple better waits for it", _screen._cards[&"fast_harpoon"].disabled, "")
+	_screen.choose_slot(0)
+	_screen.choose_ability(&"satchels")
+	_check("one from another slot changes places", _player.build.slots == [&"satchels", &"blink", &"updraft", &"dash"], _player.build.slots)
+	_screen.choose_ability(&"satchels")
+	_check("a second click takes it out", _player.build.slots == [&"", &"blink", &"updraft", &"dash"] and not _player.abilities.mobility.satchels, _player.build.slots)
+	_screen.choose_ability(&"ground_pound")
+	var bar: AbilityBar = _world.get_node(^"TestRig/HudLayer/AbilityBar")
+	var names := bar.read().map(func(status: AbilityBar.Status) -> String: return status.name)
+	names = names.filter(func(one: String) -> bool: return one in ["Pound", "Blink", "Updraft", "Dash", "Heal", "Grapple", "Satchel"])
+	_check("the bar follows the slots, with the heal last", names == ["Pound", "Blink", "Updraft", "Dash", "Heal"], names)
+	_screen.close()
+	_check("the slots are saved", AvatarBuild.load_saved().slots == [&"ground_pound", &"blink", &"updraft", &"dash"], AvatarBuild.load_saved().slots)
+	_screen.open()
+	_check("and still there on opening", _screen.build.slots == [&"ground_pound", &"blink", &"updraft", &"dash"], _screen.build.slots)
+	var cheat := AvatarBuild.new()
+	_check("nobody gets more than four over the network", AvatarBuild.from_wire(cheat.to_wire()).picked().size() == 4 and cheat.picked().size() == 6, "")
+	var old := ConfigFile.new()
+	for line: Array in AvatarBuild.SWITCHES:
+		old.set_value("build", line[0], true)
+	_check("nor with a build from before", AvatarBuild.load_from(old, "build").picked().size() == 4, AvatarBuild.load_from(old, "build").slots)
+	old.set_value("build", "slots", [&"gun", 5, &"dash", &"dash", &"blink"])
+	_check("nonsense in the file does no harm", AvatarBuild.load_from(old, "build").picked().size() == 4 and AvatarBuild.load_from(old, "build").slots[2] == &"dash", AvatarBuild.load_from(old, "build").slots)
+
+
 func _switches() -> void:
 	await _begin()
 	_check("the player is an Avatar", _player.is_avatar(), _player.abilities.mobility.display_name)
@@ -47,14 +87,15 @@ func _switches() -> void:
 	_check("a switch works at once", not _player.abilities.mobility.glide and _player.abilities.mobility.grapple, _player.build.switches[&"glide"])
 	_screen.toggle(&"glide")
 	_check("and goes back on", _player.abilities.mobility.glide, _player.build.switches[&"glide"])
-	for pair: Array in [[&"bunny_hop", &"auto_hop"], [&"grapple", &"fast_harpoon"], [&"sprint", &"power_slide"]]:
+	for pair: Array in [[&"bunny_hop", &"auto_hop"], [&"sprint", &"always_sprint"], [&"sprint", &"power_slide"]]:
 		_screen.toggle(pair[0])
 		var off: bool = _screen._cards[pair[1]].disabled
 		_screen.toggle(pair[0])
 		_check("%s needs %s" % [pair[1], pair[0]], off and not _screen._cards[pair[1]].disabled, off)
 	_check("weapons are not picked here", not _screen._cards.has(&"gun"), "")
-	_screen.switch_moves(false)
-	_check("all moves off keeps the weapons", _player.weapons.allowed_kits().size() == 7 and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
+	_screen.switch_passives(false)
+	_check("all passives off keeps the weapons and abilities", _player.weapons.allowed_kits().size() == 7 and _player.abilities.mobility.dash
+			and not _player.abilities.mobility.glide and not _player.abilities.mobility.wall_run, _player.weapons.allowed_kits())
 
 
 func _sliders() -> void:
@@ -92,9 +133,9 @@ func _presets() -> void:
 		_check("preset %s" % title, known and kept and _player.build.is_same(AvatarPresets.make(title)) and not switches.any(func(one: StringName) -> bool: return not _player.build.switches[one]), _player.weapons.allowed_kits())
 	_screen.use_preset("Falcon")
 	_screen.save_slot(2)
-	_screen.use_preset("Everything")
+	_screen.use_preset("All-rounder")
 	_screen.load_slot(3)
-	_check("an empty slot does nothing", _player.build.is_same(AvatarBuild.new()) and _screen._load_buttons[2].disabled, _screen._load_buttons[2].disabled)
+	_check("an empty slot does nothing", _player.build.is_same(AvatarBuild.starting()) and _screen._load_buttons[2].disabled, _screen._load_buttons[2].disabled)
 	_screen.load_slot(2)
 	_check("a slot brings a build back", _player.build.is_same(AvatarPresets.make("Falcon")), _player.build.switches.values().count(true))
 
@@ -161,17 +202,17 @@ func _bar() -> void:
 	await _begin()
 	var bar: AbilityBar = _world.get_node(^"TestRig/HudLayer/AbilityBar")
 	var names := func() -> Array: return bar.read().map(func(status: AbilityBar.Status) -> String: return status.name)
-	_check("all recharging moves are shown", names.call().size() >= 9, names.call())
+	_check("all recharging moves are shown", names.call().size() >= 8, names.call())
 	_check("each has an icon and a key", bar.read().all(func(status: AbilityBar.Status) -> bool:
 		return AbilityBar.ICONS.has(status.name) and AbilityBar.key_name(status.action) != "?"), "")
 	_screen.use_preset("Falcon")
-	_check("only the chosen ones", names.call() == ["Grapple", "Updraft"], names.call())
+	_check("only the chosen ones", names.call() == ["Grapple", "Updraft", "Heal"], names.call())
 	_screen.use_preset("Junkrat")
 	_player.weapons._change_kit(WeaponHolder.Kit.SNIPER_SHOTGUN)
 	await _frames(25)
 	_check("push shot with the shotgun", names.call()[0] == "Push shot" and _player.weapons.holds_shotgun(), names.call())
 	_check("keys have short names", AbilityBar.key_name(&"avatar_next_weapon") == "Wheel down" and AbilityBar.key_name(&"avatar_swap") == "`", AbilityBar.key_name(&"avatar_swap"))
-	_screen.use_preset("Everything")
+	_screen.use_preset("All-rounder")
 	var weapons := _player.weapons
 	weapons._change_kit(WeaponHolder.Kit.GUN)
 	await _frames(25)

@@ -405,9 +405,7 @@ func _balance() -> void:
 			["30 m open ground, block held", 30.0, true, false, true, 1.0],
 			["12 m, just as the reload starts", 12.0, false, true, true, 1.0],
 			["the same against a head hunter", 12.0, false, true, true, 1.62],
-			["6 m against a head hunter, block held", 6.0, true, false, true, 1.62],
-			["30 m, no block, speed shot running", 30.0, false, false, false, 1.0, true],
-			["30 m, block held, speed shot running", 30.0, true, false, true, 1.0, true]]:
+			["6 m against a head hunter, block held", 6.0, true, false, true, 1.62]]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200))], Vector3(0, 0.02, 0))
 		var gunner := _player
 		var charger := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
@@ -420,8 +418,6 @@ func _balance() -> void:
 			_drive(gunner, NONE, 0, 0.0)
 		if setup[3]:
 			gunner.weapons.data.ammo = 0
-		if setup.size() > 6:
-			charger.abilities.data.speed_shot_ticks = 600
 		await physics_frame
 		await physics_frame
 		var ticks := 0

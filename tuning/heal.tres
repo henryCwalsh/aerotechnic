@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="HealTuning" format=3]
+
+[ext_resource type="Script" path="res://tuning/heal_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+heal = 2.5
+cooldown = 8.0
+smoke_time = 1.2
+buffer_time = 0.4

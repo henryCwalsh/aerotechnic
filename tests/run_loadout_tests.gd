@@ -212,7 +212,7 @@ func _screen() -> void:
 			and keys[&"avatar_dash"] == InputCommand.Action.LEAN_LEFT, "")
 	var bar: Node = _world.get_node(^"TestRig/HudLayer/AbilityBar")
 	_check("the pen has no place on the abilities bar", bar.read().size() > 0 and bar.read().all(func(status: AbilityBar.Status) -> bool: return status.name not in ["Pen", "Butterfly"]), bar.read().size())
-	_check("the bar shows the other weapon", bar.read()[-1].name == "Katana", bar.read()[-1].name)
+	_check("the bar shows the other weapon, then the heal", bar.read()[-2].name == "Katana" and bar.read()[-1].name == "Heal", bar.read()[-2].name)
 	Classes.picked = false
 	AvatarBuild._test_settings.clear()
 
@@ -487,7 +487,7 @@ func _camera() -> void:
 	GameSettings.choose(GameSettings.BULLET_CAMERA, 0)
 
 
-## The third weapon: always there, 2.5 ticks of health for each hit, and two looks.
+## The third weapon: always there, faster on foot, hits only for show, and two looks.
 func _pen() -> void:
 	const TAKE: int = InputCommand.Action.TAKE_PEN
 	await _range(4.0)
@@ -500,22 +500,21 @@ func _pen() -> void:
 	_check("the wheel gets to it", _data().kit == WeaponHolder.Kit.PEN, weapons.kit_name())
 	_player.health.current = 1.0
 	_step(NONE, FIRE)
-	_steps(tuning.works_at() - 2, NONE)
-	_check("nothing before the end of the hit", _player.health.current == 1.0 and _data().pen_tick > 0, [_player.health.current, _data().pen_tick])
-	_step(NONE)
-	_check("then half of all health", _player.health.current == 3.5 and _data().pen_cooldown_ticks > 0, _player.health.current)
-	_steps(Ticks.from_seconds(tuning.cooldown) - 5, NONE, FIRE)
-	_check("not again before it has recharged", _player.health.current == 3.5, _player.health.current)
-	_steps(tuning.works_at() + 10, NONE, FIRE)
-	_check("never above full health", _player.health.current == 5.0, _player.health.current)
-	_steps(Ticks.from_seconds(tuning.cooldown + 1.0), NONE)
-	_player.health.current = 1.0
+	_steps(10, NONE)
+	_check("a click takes a hit", _data().pen_tick > 5, _data().pen_tick)
+	_steps(tuning.hit_ticks(), NONE)
+	_check("which gives nothing back and is over by itself", _player.health.current == 1.0 and _data().pen_tick == 0, [_player.health.current, _data().pen_tick])
 	_step(NONE, FIRE)
-	_steps(30, NONE)
+	_steps(5, NONE)
+	_check("and can be done again at once", _data().pen_tick > 0, _data().pen_tick)
+	_steps(tuning.hit_ticks(), NONE)
+	_steps(60, Vector2(0, -1))
+	_check("20% faster on foot with it out", absf(_speed() - 9.6) < 0.05, "%.2f" % _speed())
 	_step(NONE, SWAP)
-	_steps(90, NONE)
-	_check("putting it away early gives nothing and costs nothing", _player.health.current == 1.0 and _data().pen_cooldown_ticks == 0 and _data().kit == WeaponHolder.Kit.GUN,
-			[_player.health.current, _data().pen_cooldown_ticks, weapons.kit_name()])
+	_steps(30, NONE)
+	_steps(60, Vector2(0, -1))
+	_check("not with a gun", absf(_speed() - 8.0) < 0.05 and _data().kit == WeaponHolder.Kit.GUN, "%.2f" % _speed())
+	_player.motor.teleport(Vector3(0, 0.02, 0))
 	_step(NONE, TAKE)
 	_steps(25, NONE)
 	_step(NONE, AIM)
@@ -531,7 +530,7 @@ func _pen() -> void:
 	_step(NONE, FIRE)
 	_steps(5, NONE)
 	weapons.take_core()
-	_steps(tuning.works_at() + 5, NONE)
+	_steps(tuning.breathes_out_at() + 5, NONE)
 	for i: int in 30:
 		await process_frame
 	_check("the core puts it down before the hit is over", _data().pen_tick == 0 and _player.health.current == 1.0 and not view.visible
@@ -567,7 +566,7 @@ func _pen() -> void:
 		_check("the hand stays on it while running, turning and jumping", off < 0.001, off)
 		_check("and the wrist is nearly straight", bend < deg_to_rad(30.0), rad_to_deg(bend))
 	_step(NONE, FIRE)
-	for i: int in tuning.works_at() + 40:
+	for i: int in tuning.breathes_out_at() + 40:
 		_step(NONE)
 		await process_frame
 	_check("smoke comes out", view._since_hit < 5.0, view._since_hit)

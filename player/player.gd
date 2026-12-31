@@ -19,7 +19,7 @@ var current_tick: int = 0
 var view_error: Vector3 = Vector3.ZERO
 var _spawn: Vector3
 ## What this player's Avatar can do, and the weapons they picked. Change it with use_build().
-var build: AvatarBuild = AvatarBuild.new()
+var build: AvatarBuild = AvatarBuild.starting()
 ## The tuning files as they are, by file name. Avatars play with changed copies.
 var _plain: Dictionary[StringName, Resource] = {}
 var _tuned: bool = false

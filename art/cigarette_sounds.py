@@ -1,4 +1,4 @@
-"""Makes the sounds of the speed shot, a cigarette smoked whole in one puff.
+"""Makes the sounds of the heal, a cigarette smoked whole in one puff.
 Run from the project folder: python3 art/cigarette_sounds.py"""
 import wave
 import numpy as np
@@ -65,16 +65,16 @@ def write(name, sound, peak):
         file.writeframes(np.round(sound * 32767).astype("<i2").tobytes())
 
 
-t = time(0.8)  # Up to the lips, all of it in one breath, and a stop.
+t = time(1.2)  # Up to the lips, all of it in one breath, and a stop.
 rustle = noise(t, 900, 4500) * curve(t, (0, 0), (0.03, 1), (0.07, 0.35), (0.1, 0.9), (0.15, 0.2), (0.18, 0))
 lips = pop(t, 0.165, 380, 900, 0.009)
-burned = (t - 0.2) / 0.52
-breath = curve(t, (0.195, 0), (0.25, 0.4), (0.5, 0.75), (0.7, 1), (0.722, 0))
+burned = (t - 0.2) / 0.92
+breath = curve(t, (0.195, 0), (0.25, 0.4), (0.75, 0.75), (1.1, 1), (1.122, 0))
 air = moving(t, burned, (250, 900), (500, 1700), (900, 3000), (1500, 5000)) * breath
-burning = curve(t, (0.2, 0), (0.24, 0.3), (0.7, 1), (0.722, 0))
+burning = curve(t, (0.2, 0), (0.24, 0.3), (1.1, 1), (1.122, 0))
 sizzle = noise(t, 5000, 12000) * burning ** 2
 snaps = crackle(t, 40 + 500 * np.clip(burned, 0, 1) ** 2, 1500, 9000, 0.0015) * burning
-cork = pop(t, 0.728, 900, 320, 0.013)
+cork = pop(t, 1.128, 900, 320, 0.013)
 write("cigarette_puff", 0.035 * rustle + 0.3 * lips + 0.2 * air + 0.06 * sizzle + 0.55 * snaps + 0.75 * cork, 0.75)
 
 t = time(0.7)  # Aaah. Two soft vowel bands in the breath make it a mouth.
@@ -88,3 +88,9 @@ pat = noise(t, 120, 900) * np.minimum(t / 0.004, 1) * np.exp(-t / 0.022)
 dust = noise(t, 1200, 5000) * np.minimum(t / 0.008, 1) * np.exp(-t / 0.05)
 crumbs = crackle(t, 260 * np.exp(-t / 0.08), 1200, 6000, 0.001) * np.exp(-t / 0.09)
 write("ash_fall", pat + 0.22 * dust + 0.9 * crumbs, 0.45)
+
+t = time(0.7)  # Healed: two warm notes going up, with a little breath in them.
+notes = sum(np.sin(2 * np.pi * pitch * np.clip(t - at, 0, None)) * np.exp(-np.clip(t - at, 0, None) / 0.16)
+            * np.clip((t - at) / 0.012, 0, 1) * loud
+            for pitch, at, loud in [(392, 0, 0.8), (784, 0, 0.15), (587.3, 0.1, 1), (1174.7, 0.1, 0.18)])
+write("healed", notes + 0.03 * noise(t, 1500, 6000) * np.exp(-t / 0.12), 0.45)

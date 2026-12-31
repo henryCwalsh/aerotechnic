@@ -11,7 +11,6 @@ kits = Array[int]([6, 4])
 bunny_hop = false
 wall_run = false
 grapple = false
-speed_shot = false
 blink = false
 hover = false
 satchels = true

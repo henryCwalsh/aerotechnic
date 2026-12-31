@@ -3,7 +3,7 @@ extends Control
 ## The abilities of the weapon in your hands and how far each has recharged,
 ## drawn like the health bar, with only the button to press above it. The
 ## settings tab can hide the buttons. Only reads the simulation.
-## The pen is not on it: everyone always has it.
+## The pen is not on it, because it never has to recharge.
 ## To add an ability, add a line in read() and an icon in ICONS.
 
 ## Icons as line strips in a square from -1 to 1. Down is positive.
@@ -30,7 +30,7 @@ const ICONS: Dictionary[String, Array] = {
 		Vector2(-0.3, 0.1), Vector2(-0.3, -0.55), Vector2(-0.75, -0.55)], [Vector2(0, -0.45), Vector2(0, -0.2)]],
 	"Satchel": [[Vector2(-0.7, -0.15), Vector2(0.7, -0.15), Vector2(0.7, 0.65), Vector2(-0.7, 0.65), Vector2(-0.7, -0.15)],
 		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
-	"Speed shot": [[Vector2(-1, 0.45), Vector2(0.5, 0.05), Vector2(0.64, 0.55), Vector2(-0.86, 0.95), Vector2(-1, 0.45)],
+	"Heal": [[Vector2(-1, 0.45), Vector2(0.5, 0.05), Vector2(0.64, 0.55), Vector2(-0.86, 0.95), Vector2(-1, 0.45)],
 		[Vector2(-0.45, 0.3), Vector2(-0.31, 0.8)], [Vector2(0.72, -0.05), Vector2(0.88, -0.2), Vector2(0.88, -0.36), Vector2(0.74, -0.5),
 		Vector2(0.6, -0.64), Vector2(0.6, -0.8), Vector2(0.76, -0.98)]],
 	"Throw": [[Vector2(-0.75, 0.35), Vector2(-0.6, 0.0), Vector2(-0.25, -0.1), Vector2(0.05, 0.1), Vector2(0.1, 0.45), Vector2(-0.1, 0.75),
@@ -117,6 +117,7 @@ class Status:
 ## What can be done right now. With the core in hand only the moves are left.
 func read() -> Array[Status]:
 	var list := _read_kit()
+	list.append(_heal())
 	if not player.weapons.has_core():
 		return list
 	list = list.filter(func(one: Status) -> bool: return one.name not in NEEDS_WEAPON)
@@ -159,8 +160,6 @@ func _read_kit() -> Array[Status]:
 		list.append(_stabbing(&"grapple"))
 	elif mobility.grapple and moves in [MobilityClass.Moves.SWORD, MobilityClass.Moves.SNIPER]:
 		list.append(_grapple())
-	if mobility.speed_shot and moves == MobilityClass.Moves.SWORD:
-		list.append(_speed_shot())
 	if with_sword:
 		list.append(_block())
 	if mobility.satchels:
@@ -176,33 +175,16 @@ func _read_free() -> Array[Status]:
 	var data := abilities.data
 	var mobility := abilities.mobility
 	var with_sword := player.weapons.data.kit == WeaponHolder.Kit.SWORD
-	var state := player.motor.data.state
 	var list: Array[Status] = []
 	if player.weapons.holds_shotgun():
 		list.append(_push_shot())
 	elif with_sword:
 		list.append(_block())
-	if mobility.dash:
-		list.append(_on_cooldown("Dash", &"avatar_dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
-				state == MovementMotor.StateId.DASH))
-	if with_sword and _shows_stab():
+	for ability: StringName in player.build.picked():
+		if mobility.get(ability):
+			list.append(_ability(ability))
+	if with_sword and _shows_stab() and not mobility.grapple:
 		list.append(_stabbing(&"avatar_grapple"))
-	elif mobility.grapple:
-		list.append(_with_key(_grapple(), &"avatar_grapple"))
-	if mobility.blink:
-		list.append(_on_cooldown("Blink", &"avatar_blink", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
-	if mobility.updraft:
-		var updraft := _on_cooldown("Updraft", &"avatar_updraft", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
-		updraft.ready = updraft.ready and (player.motor.data.grounded or mobility.air_updraft)
-		updraft.flashes = false
-		list.append(updraft)
-	if mobility.ground_pound:
-		list.append(_on_cooldown("Pound", &"avatar_pound", data.pound_cooldown_ticks, abilities.avatar_tuning.pound_cooldown,
-				state == MovementMotor.StateId.POUND))
-	if mobility.satchels:
-		list.append(_with_key(_satchel(), &"avatar_satchel"))
-	if mobility.speed_shot:
-		list.append(_with_key(_speed_shot(), &"avatar_speed_shot"))
 	if mobility.air_jump:
 		var most := abilities.avatar_tuning.air_jump_count
 		var left := maxi(0, most - data.air_jumps_used)
@@ -219,6 +201,32 @@ func _read_free() -> Array[Status]:
 		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"avatar_swap" if mobility.updraft else &"avatar_updraft",
 				1.0, weapon.swap_ticks == 0, false))
 	return list
+
+
+## One of the abilities that take up a slot.
+func _ability(ability: StringName) -> Status:
+	var abilities := player.abilities
+	var data := abilities.data
+	var state := player.motor.data.state
+	match ability:
+		&"dash":
+			return _on_cooldown("Dash", &"avatar_dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
+					state == MovementMotor.StateId.DASH)
+		&"grapple":
+			if player.weapons.data.kit == WeaponHolder.Kit.SWORD and _shows_stab():
+				return _stabbing(&"avatar_grapple")
+			return _with_key(_grapple(), &"avatar_grapple")
+		&"blink":
+			return _on_cooldown("Blink", &"avatar_blink", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false)
+		&"updraft":
+			var updraft := _on_cooldown("Updraft", &"avatar_updraft", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
+			updraft.ready = updraft.ready and (player.motor.data.grounded or abilities.mobility.air_updraft)
+			updraft.flashes = false
+			return updraft
+		&"ground_pound":
+			return _on_cooldown("Pound", &"avatar_pound", data.pound_cooldown_ticks, abilities.avatar_tuning.pound_cooldown,
+					state == MovementMotor.StateId.POUND)
+	return _with_key(_satchel(), &"avatar_satchel")
 
 
 static func _with_key(status: Status, action: StringName) -> Status:
@@ -262,14 +270,13 @@ func _block() -> Status:
 			blocking or stamina.current >= player.weapons.sword.tuning.stamina_to_raise, blocking)
 
 
-## Runs down while it works, then recharges.
-func _speed_shot() -> Status:
-	var data := player.abilities.data
-	var tuning := player.abilities.sword_tuning
-	if data.smoke_ticks > 0 or data.speed_shot_ticks > 0:
-		var total := maxi(1, Ticks.from_seconds(tuning.speed_shot_time))
-		return Status.new("Speed shot", &"speed_shot", 1.0 if data.smoke_ticks > 0 else float(data.speed_shot_ticks) / total, false, true)
-	return _on_cooldown("Speed shot", &"speed_shot", data.speed_shot_cooldown_ticks, tuning.speed_shot_cooldown, false)
+func _heal() -> Status:
+	var abilities := player.abilities
+	var smoking := abilities.data.smoke_ticks > 0
+	var status := _on_cooldown("Heal", &"avatar_speed_shot" if abilities.mobility.free_moves else &"heal",
+			abilities.data.heal_cooldown_ticks, abilities.heal_tuning.cooldown, smoking)
+	status.ready = status.ready and not smoking
+	return status
 
 
 func _grapple() -> Status:
@@ -349,6 +356,15 @@ func _draw() -> void:
 	var left := -(list.size() * TILE.x + (list.size() - 1) * GAP) * 0.5
 	for i: int in list.size():
 		_draw_ability(list[i], Vector2(left + i * (TILE.x + GAP), -TILE.y - LIFT))
+
+
+## The icon as lines around a point, for the abilities screen too.
+static func draw_icon(on: CanvasItem, icon: String, middle: Vector2, half: float, color: Color, width: float) -> void:
+	for strip: Array in ICONS[icon]:
+		var points := PackedVector2Array()
+		for point: Vector2 in strip:
+			points.append(middle + point * half)
+		on.draw_polyline(points, color, width, true)
 
 
 ## Works like the health bar: white as far as it is charged, on black. All white

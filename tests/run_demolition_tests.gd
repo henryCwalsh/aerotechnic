@@ -380,7 +380,7 @@ func _scope() -> void:
 func _keys() -> void:
 	await _flat()
 	var original: MobilityClass = load("res://classes/original.tres")
-	for case: Array in [[_key(KEY_Q), SATCHEL, InputCommand.Action.LEAN_LEFT | InputCommand.Action.SPEED_SHOT], [_mouse(MOUSE_BUTTON_XBUTTON1), SATCHEL, 0], [_key(KEY_F), InputCommand.Action.SWAP_KIT, 0]]:
+	for case: Array in [[_key(KEY_Q), SATCHEL, InputCommand.Action.LEAN_LEFT], [_mouse(MOUSE_BUTTON_XBUTTON1), SATCHEL, 0], [_key(KEY_F), InputCommand.Action.SWAP_KIT, 0]]:
 		var got: Array[int] = []
 		for mobility: MobilityClass in [load(CLASS), original]:
 			_player.set_class(mobility)

@@ -9,7 +9,6 @@ summary = "Sniper rifle. Updraft, and a grapple that builds speed."
 moves = 4
 kits = Array[int]([4, 0])
 bunny_hop = false
-speed_shot = false
 wall_run = false
 blink = false
 hover = false

@@ -1,4 +1,4 @@
-"""Speed shot: a lit cigarette that is smoked down in one puff.
+"""The heal: a lit cigarette that is smoked down in one puff.
 
 It points forward from the mouth end at the origin. The paper shrinks towards
 the filter, the ember follows its front, and six lumps of ash take its place.

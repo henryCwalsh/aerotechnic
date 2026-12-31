@@ -17,12 +17,12 @@ var wall_ticks: int = 0
 var wall_normal: Vector3 = Vector3.ZERO
 var wall_start_height: float = 0.0
 
-var speed_shot_cooldown_ticks: int = 0
-var speed_shot_buffer_ticks: int = 0
-## Counts up from 1 while smoking the cigarette.
+var heal_cooldown_ticks: int = 0
+var heal_buffer_ticks: int = 0
+## Counts up from 1 while smoking the cigarette. The health comes at the end.
 var smoke_ticks: int = 0
-## Time left of the extra speed.
-var speed_shot_ticks: int = 0
+## Counts down while the hand goes back. Only for show.
+var smoked_ticks: int = 0
 
 var grapple_cooldown_ticks: int = 0
 var grapple_ticks: int = 0
@@ -96,10 +96,10 @@ func copy() -> AbilityData:
 	other.wall_ticks = wall_ticks
 	other.wall_normal = wall_normal
 	other.wall_start_height = wall_start_height
-	other.speed_shot_cooldown_ticks = speed_shot_cooldown_ticks
-	other.speed_shot_buffer_ticks = speed_shot_buffer_ticks
+	other.heal_cooldown_ticks = heal_cooldown_ticks
+	other.heal_buffer_ticks = heal_buffer_ticks
 	other.smoke_ticks = smoke_ticks
-	other.speed_shot_ticks = speed_shot_ticks
+	other.smoked_ticks = smoked_ticks
 	other.grapple_cooldown_ticks = grapple_cooldown_ticks
 	other.grapple_ticks = grapple_ticks
 	other.grapple_stuck_ticks = grapple_stuck_ticks

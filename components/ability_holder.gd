@@ -11,8 +11,7 @@ signal grapple_missed
 ## The cooldown just ran out.
 signal grapple_ready
 signal smoking
-signal speed_shot_started
-signal speed_shot_ended
+signal healed
 signal blinked
 signal blink_failed
 signal satchel_thrown
@@ -43,12 +42,15 @@ const MIN_BLINK_DISTANCE: float = 0.5
 ## Between the lines the aim help looks along, in degrees. A floating block is
 ## at least twice this wide at full range.
 const AIM_STEP: float = 1.25
+## How long the hand needs to go back after smoking. Only for show, see SmokeMotion.
+const AFTER_SMOKE_TIME: float = 0.8
 
 @export var sword_tuning: SwordMovementTuning
 @export var gun_tuning: GunMovementTuning
 @export var blast_tuning: BlastMovementTuning
 @export var updraft_tuning: UpdraftTuning
 @export var avatar_tuning: AvatarTuning = preload("res://tuning/avatar.tres")
+@export var heal_tuning: HealTuning = preload("res://tuning/heal.tres")
 ## Which of the moves below this player has.
 @export var mobility: MobilityClass
 
@@ -102,7 +104,7 @@ func simulate(command: InputCommand) -> void:
 	_stop_moves_of_other_kit(command)
 	_stop_moves_of_other_class(command)
 	var pressed := command.buttons & ~_motor.data.previous_buttons
-	_simulate_speed_shot(pressed)
+	_simulate_heal(pressed)
 	if mobility.satchels:
 		Satchel.simulate(self, command, (pressed & InputCommand.Action.SATCHEL) != 0)
 	if _motor.data.state != MovementMotor.StateId.MANTLE:
@@ -119,43 +121,44 @@ func simulate(command: InputCommand) -> void:
 	_simulate_harpoon(command)
 
 
-func _simulate_speed_shot(pressed: int) -> void:
-	data.speed_shot_cooldown_ticks = maxi(0, data.speed_shot_cooldown_ticks - 1)
-	data.speed_shot_buffer_ticks = maxi(0, data.speed_shot_buffer_ticks - 1)
-	if data.speed_shot_ticks > 0:
-		data.speed_shot_ticks -= 1
-		if data.speed_shot_ticks == 0 and (mobility.free_moves or has_sword_moves()):
-			speed_shot_ended.emit()
-	if not mobility.speed_shot or not (mobility.free_moves or has_sword_moves()):
-		if data.smoke_ticks > 0:
-			data.smoke_ticks = 0  # Not used up if the sword was put away first.
-			data.speed_shot_cooldown_ticks = 0
-		return
+## The cigarette, for everyone and with every weapon.
+func _simulate_heal(pressed: int) -> void:
+	data.heal_cooldown_ticks = maxi(0, data.heal_cooldown_ticks - 1)
+	data.heal_buffer_ticks = maxi(0, data.heal_buffer_ticks - 1)
+	data.smoked_ticks = maxi(0, data.smoked_ticks - 1)
 	if data.smoke_ticks > 0:
 		data.smoke_ticks += 1
-		if data.smoke_ticks > Ticks.from_seconds(sword_tuning.speed_shot_smoke_time):
+		if _weapons.data.swap_ticks > 0:
+			data.smoke_ticks = 0  # Put away early, so it is not used up.
+		elif data.smoke_ticks > heal_tuning.works_at():
 			data.smoke_ticks = 0
-			data.speed_shot_ticks = Ticks.from_seconds(sword_tuning.speed_shot_time)
-			speed_shot_started.emit()
+			data.smoked_ticks = Ticks.from_seconds(AFTER_SMOKE_TIME)
+			data.heal_cooldown_ticks = Ticks.from_seconds(heal_tuning.cooldown)
+			_heal()
+			healed.emit()
 		return
-	if pressed & InputCommand.Action.SPEED_SHOT:
-		data.speed_shot_buffer_ticks = Ticks.from_seconds(sword_tuning.speed_shot_buffer_time)
+	if pressed & InputCommand.Action.HEAL:
+		data.heal_buffer_ticks = Ticks.from_seconds(heal_tuning.buffer_time)
+	var weapon := _weapons.data
 	# Both hands must be free.
-	if (data.speed_shot_buffer_ticks > 0 and data.speed_shot_cooldown_ticks == 0
-			and _weapons.data.swing_tick == 0 and _weapons.data.reload_ticks == 0 and data.harpoon == AbilityData.Harpoon.STOWED
-			and _motor.data.state != MovementMotor.StateId.MANTLE):
-		data.speed_shot_buffer_ticks = 0
+	if (data.heal_buffer_ticks > 0 and data.heal_cooldown_ticks == 0 and weapon.swap_ticks == 0
+			and weapon.swing_tick == 0 and weapon.reload_ticks == 0 and weapon.pen_tick == 0
+			and data.harpoon == AbilityData.Harpoon.STOWED and _motor.data.state != MovementMotor.StateId.MANTLE):
+		data.heal_buffer_ticks = 0
 		data.smoke_ticks = 1
-		data.speed_shot_cooldown_ticks = Ticks.from_seconds(sword_tuning.speed_shot_cooldown)
 		smoking.emit()
 
 
-## Multiplies running speed. For classes that change moves with the weapon, only
-## with the katana.
+func _heal() -> void:
+	var health := HealthComponent.of(_body)
+	# In a joined game the host says how much health there is.
+	if health and health.authority and health.is_alive():
+		health.current = maxf(health.current, minf(health.maximum, health.current + heal_tuning.heal))
+
+
+## Multiplies running speed: the pen is light.
 func speed_boost() -> float:
-	var on := (data.speed_shot_ticks > 0 and mobility.speed_shot
-			and (moves_with_any_weapon() or _weapons.data.kit == WeaponHolder.Kit.SWORD))
-	return sword_tuning.speed_shot_multiplier if on else 1.0
+	return _weapons.pen.tuning.run_speed_multiplier if _weapons.holds_pen() else 1.0
 
 
 func _simulate_sword(command: InputCommand, pressed: int) -> void:
@@ -216,7 +219,7 @@ func sword_ready() -> bool:
 	return _weapons.data.kit == WeaponHolder.Kit.SWORD and _weapons.data.swap_ticks == 0
 
 
-## Dash, grapple, speed shot and wall run.
+## Dash, grapple and wall run.
 func has_sword_moves() -> bool:
 	return _has_moves(MobilityClass.Moves.SWORD, WeaponHolder.Kit.SWORD)
 

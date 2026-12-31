@@ -11,7 +11,7 @@ const ALL: Array[Array] = [
 	[&"avatar_pound", "Ground pound", [KEY_V]],
 	[&"avatar_blink", "Blink", [KEY_H, -MOUSE_BUTTON_MIDDLE]],
 	[&"avatar_satchel", "Satchel", [KEY_T, -MOUSE_BUTTON_XBUTTON1]],
-	[&"avatar_speed_shot", "Speed shot", [KEY_G]],
+	[&"avatar_speed_shot", "Heal", [KEY_G]],  # Named after what it was, so that changed keys stay.
 	[&"avatar_lean_left", "Lean left", [KEY_Z]],
 	[&"avatar_lean_right", "Lean right", [KEY_X]],
 	[&"avatar_next_weapon", "Next weapon", [-MOUSE_BUTTON_WHEEL_DOWN]],

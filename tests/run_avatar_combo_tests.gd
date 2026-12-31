@@ -8,10 +8,10 @@ const ARENA: Array = ["res://world/arena.tscn", Vector2(26, 32), 9.0]
 const WEAPONS: Array[int] = [Act.TAKE_GUN, Act.TAKE_SWORD, Act.TAKE_BOW, Act.TAKE_LAUNCHER, Act.TAKE_SHOTGUN, Act.TAKE_SNIPER, Act.TAKE_SNIPER_SHOTGUN]
 ## How each first move begins.
 const FIRST: Array[String] = ["run", "sprint", "slide", "jump", "hop", "air jump", "hover", "glide", "pound", "dash", "blink", "updraft",
-	"grapple", "wall run", "wall climb", "wall kick", "satchel", "speed shot", "charge"]
+	"grapple", "wall run", "wall climb", "wall kick", "satchel", "heal", "charge"]
 const SECOND: Dictionary[String, int] = {
 	"dash": Act.DASH, "blink": Act.BLINK, "updraft": Act.UPDRAFT, "grapple": Act.GRAPPLE, "pound": Act.POUND, "satchel": Act.SATCHEL,
-	"speed shot": Act.SPEED_SHOT, "jump": Act.JUMP, "crouch": Act.CROUCH, "swap": Act.NEXT_KIT}
+	"heal": Act.HEAL, "jump": Act.JUMP, "crouch": Act.CROUCH, "swap": Act.NEXT_KIT}
 
 var _seen: Dictionary[String, int] = {}
 
@@ -66,7 +66,7 @@ func _ready_again() -> void:
 	data.updraft_cooldown_ticks = 0
 	data.grapple_cooldown_ticks = 0
 	data.pound_cooldown_ticks = 0
-	data.speed_shot_cooldown_ticks = 0
+	data.heal_cooldown_ticks = 0
 
 
 func _place(at: Vector3, velocity: Vector3 = Vector3.ZERO) -> void:
@@ -179,10 +179,10 @@ func _begin(first: String) -> bool:
 			_step(FORWARD, Act.SATCHEL)
 			_hold(6, FORWARD)
 			return _move().velocity.y > 5.0
-		"speed shot":
-			_step(FORWARD, Act.SPEED_SHOT)
-			_hold(40, FORWARD)
-			return _player.abilities.speed_boost() > 1.0
+		"heal":
+			_step(FORWARD, Act.HEAL)
+			_hold(80, FORWARD)
+			return _data().heal_cooldown_ticks > 0
 		"charge":
 			_hold(50, NONE, CROUCH)
 			return _data().charge_ticks > 40
@@ -208,7 +208,7 @@ func _missing(first: String, second: String, before: Dictionary) -> String:
 		"pound":
 			happened = _count("pound_started") > before.seen.get("pound_started", 0) or before.grounded or first == "pound" or before.low
 		"satchel": happened = _count("satchel_thrown") > before.seen.get("satchel_thrown", 0)
-		"speed shot": happened = _count("smoking") > before.seen.get("smoking", 0) or first in ["speed shot", "grapple"]
+		"heal": happened = _count("smoking") > before.seen.get("smoking", 0) or first == "grapple"
 		"swap": happened = _player.weapons.data.kit != before.kit
 		"jump": happened = _move().velocity.y > before.rise + 0.5 or first in ["pound", "dash", "updraft", "satchel", "glide", "hover"] or _state("Hover")
 	return "" if happened else "%s did not happen (now %s)" % [second, _player.motor.state_name()]
@@ -289,7 +289,7 @@ func _builds() -> void:
 		_become(_random_build(random, way))
 		print("smallest numbers" if way == 1 else "biggest numbers" if way == 2 else "random build %d" % i)
 		_chaos_run(ARENA, 50 + i, [JUMP, Act.GRAPPLE, Act.POUND, Act.SPRINT], [CROUCH, Act.DASH, Act.BLINK, Act.UPDRAFT, Act.SATCHEL,
-				Act.SPEED_SHOT, Act.FIRE, Act.BLOCK, Act.NEXT_KIT, Act.RELOAD, Act.LEAN_LEFT], _furthest_step(), _player.abilities.gun_tuning.blink_distance + 2.0)
+				Act.HEAL, Act.FIRE, Act.BLOCK, Act.NEXT_KIT, Act.RELOAD, Act.LEAN_LEFT], _furthest_step(), _player.abilities.gun_tuning.blink_distance + 2.0)
 		_place(Vector3(0, 0.02, 29))
 		_hold(200, NONE)
 		_check("and stands still after", _state("Ground") and _speed() < 0.01 and _data().harpoon == AbilityData.Harpoon.STOWED, _player.motor.state_name())
@@ -333,7 +333,7 @@ func _presets() -> void:
 		var run := _speed()
 		var fastest := _hop_and_strafe(420)
 		var has := _player.abilities.mobility
-		var wanted: float = 25.0 if title in ["Bunny hopper", "Speed demon"] else 20.0 if title == "Everything" else 7.5
+		var wanted: float = 25.0 if title in ["Bunny hopper", "Speed demon"] else 20.0 if title == "All-rounder" else 7.5
 		_check("%s: runs %.1f, hops up to" % [title, run], fastest > wanted and run > 7.9, "%.1f m/s" % fastest)
 		_place(Vector3(0, 0.02, 0))
 		_hold(5, NONE)
@@ -542,7 +542,7 @@ func _chains() -> void:
 	_hold(20, FORWARD)
 	_step(FORWARD, JUMP)
 	_hold(20, FORWARD)
-	_step(FORWARD, JUMP | CROUCH | Act.DASH | Act.BLINK | Act.UPDRAFT | Act.GRAPPLE | Act.POUND | Act.SATCHEL | Act.SPEED_SHOT | Act.FIRE | Act.BLOCK | Act.NEXT_KIT)
+	_step(FORWARD, JUMP | CROUCH | Act.DASH | Act.BLINK | Act.UPDRAFT | Act.GRAPPLE | Act.POUND | Act.SATCHEL | Act.HEAL | Act.FIRE | Act.BLOCK | Act.NEXT_KIT)
 	_check("all keys on one tick", _move().velocity.is_finite(), [_seen, _player.motor.state_name(), _move().velocity])
 	_hold(300, NONE)
 	_check("and it all ends", _state("Ground") and _speed() < 0.01 and _move().body_height == 1.8, _player.motor.state_name())

@@ -6,6 +6,12 @@ extends RefCounted
 ## The order is sent over the network; raise Net.PROTOCOL when changing it.
 
 const FILE: String = "user://avatar.cfg"
+## The group of the moves that take up a slot. All other moves are passive: any
+## number of them can be on. The heal is not in here, because everyone has it.
+const ABILITY: String = "Abilities"
+## How many abilities a player can have.
+const SLOTS: int = 4
+const SLOTS_KEY: String = "slots"
 
 ## MobilityClass property, group, label and what it does.
 const SWITCHES: Array[Array] = [
@@ -16,30 +22,29 @@ const SWITCHES: Array[Array] = [
 	[&"shotgun", "Weapons", "Shotgun", "With the push shot and an iron sight"],
 	[&"sniper_shotgun", "Weapons", "Sniper shotgun", "With the push shot and a scope"],
 	[&"sniper", "Weapons", "Sniper rifle", "One hit, one kill"],
-	[&"dash", "Bursts", "Dash", "A quick burst any way, through people"],
-	[&"blink", "Bursts", "Blink", "Teleport a short way"],
-	[&"blink_any_way", "Bursts", "Blink where you move", "Off: always straight back"],
-	[&"speed_shot", "Bursts", "Speed shot", "Everything on foot is faster for a while"],
-	[&"satchels", "Bursts", "Satchels", "Throw, then blow yourself sky high"],
-	[&"grapple", "Height", "Grapple", "Pulls you to what it hits"],
-	[&"fast_harpoon", "Height", "Harpoon grapple", "Falcon's: longer, and faster with every hook. Off: the katana's"],
-	[&"updraft", "Height", "Updraft", "Launches you up from the ground"],
-	[&"air_updraft", "Height", "Updraft in the air", "No need to touch the ground first"],
-	[&"hover", "Height", "Hover", "Press and hold jump in the air"],
-	[&"glide", "Height", "Glide", "Keep holding jump as you fall. Look down to dive"],
+	[&"dash", ABILITY, "Dash", "A quick burst any way, through people"],
+	[&"grapple", ABILITY, "Grapple", "Pulls you to what it hits"],
+	[&"updraft", ABILITY, "Updraft", "Launches you up from the ground"],
+	[&"satchels", ABILITY, "Satchels", "Throw, then blow yourself sky high"],
+	[&"blink", ABILITY, "Blink", "Teleport a short way"],
+	[&"ground_pound", ABILITY, "Ground pound", "Slam down. Then jump to bounce, or crouch to slide"],
+	[&"glide", "In the air", "Glide", "Keep holding jump as you fall. Look down to dive"],
+	[&"hover", "In the air", "Hover", "Press and hold jump in the air"],
+	[&"air_jump", "In the air", "Double jump", "Jump again in the air"],
+	[&"air_strafe", "In the air", "Air strafe", "Hold left or right and turn that way for speed"],
+	[&"charge_jump", "Jumping", "Charged jump", "Crouch still, then jump"],
+	[&"bunny_hop", "Jumping", "Bunny hop", "Jump just as you land to gain speed"],
+	[&"auto_hop", "Jumping", "Auto hop", "Hold jump and every hop is perfect"],
+	[&"wall_run", "Walls", "Wall run", "Run along walls"],
+	[&"wall_kick", "Walls", "Wall kick", "Hit a wall fast to kick off it"],
+	[&"wall_climb", "Walls", "Wall climb", "Hold jump against a wall to run up it"],
 	[&"sprint", "Ground", "Sprint", "Hold to run faster"],
 	[&"always_sprint", "Ground", "Always sprint", "The sprint key walks instead"],
 	[&"power_slide", "Ground", "Power slide", "Slides out of a sprint go further"],
 	[&"slide_jump", "Ground", "Slide jump", "Jump out of a slide to leap forward"],
-	[&"ground_pound", "Ground", "Ground pound", "Slam down. Then jump to bounce, or crouch to slide"],
-	[&"air_jump", "Jumping", "Double jump", "Jump again in the air"],
-	[&"charge_jump", "Jumping", "Charged jump", "Crouch still, then jump"],
-	[&"bunny_hop", "Jumping", "Bunny hop", "Jump just as you land to gain speed"],
-	[&"auto_hop", "Jumping", "Auto hop", "Hold jump and every hop is perfect"],
-	[&"air_strafe", "Jumping", "Air strafe", "Hold left or right and turn that way to gain speed"],
-	[&"wall_run", "Walls", "Wall run", "Run along walls"],
-	[&"wall_kick", "Walls", "Wall kick", "Hit a wall fast to kick off it"],
-	[&"wall_climb", "Walls", "Wall climb", "Hold jump against a wall to run up it"],
+	[&"fast_harpoon", "Better abilities", "Harpoon grapple", "Longer, and faster with every hook"],
+	[&"air_updraft", "Better abilities", "Updraft in the air", "No need to touch the ground first"],
+	[&"blink_any_way", "Better abilities", "Blink where you move", "Any way, not only straight back"],
 ]
 
 ## Tuning file, property, group, label, smallest, biggest, step, start value.
@@ -114,9 +119,6 @@ const SLIDERS: Array[Array] = [
 	[&"sword_movement", &"dash_exit_speed", "Dash and blink", "Speed after a dash", 4.0, 30.0, 0.5, 13.0],
 	[&"gun_movement", &"blink_distance", "Dash and blink", "Blink distance", 2.0, 15.0, 0.5, 7.0],
 	[&"gun_movement", &"blink_cooldown", "Dash and blink", "Blink recharge", 0.2, 15.0, 0.1, 2.0],
-	[&"sword_movement", &"speed_shot_multiplier", "Dash and blink", "Speed shot strength", 1.0, 2.5, 0.05, 1.3],
-	[&"sword_movement", &"speed_shot_time", "Dash and blink", "Speed shot lasts", 1.0, 30.0, 1.0, 10.0],
-	[&"sword_movement", &"speed_shot_cooldown", "Dash and blink", "Speed shot recharge", 1.0, 60.0, 1.0, 15.0],
 
 	[&"sword_movement", &"wall_run_speed", "Walls", "Wall run speed", 5.0, 30.0, 0.5, 12.0],
 	[&"sword_movement", &"wall_run_time", "Walls", "Wall run length", 0.3, 6.0, 0.1, 1.8],
@@ -145,7 +147,11 @@ const SLIDERS: Array[Array] = [
 
 static var _test_settings: ConfigFile = ConfigFile.new()
 
-## Property to on or off, for every line in SWITCHES.
+## The ability in each slot, or "" for an empty one. Only for the order on the
+## screen: what works is in switches. See limit().
+var slots: Array[StringName] = [&"", &"", &"", &""]
+## Property to on or off, for every line in SWITCHES. A new build has them all
+## on, which is more than a player may have.
 var switches: Dictionary[StringName, bool] = {}
 ## "file/property" to number, for every line in SLIDERS.
 var numbers: Dictionary[StringName, float] = {}
@@ -169,8 +175,66 @@ static func key_of(line: Array) -> StringName:
 	return StringName("%s/%s" % [line[0], line[1]])
 
 
+## What a new player begins with.
+static func starting() -> AvatarBuild:
+	var build := AvatarBuild.new()
+	build.limit()
+	return build
+
+
 func copy() -> AvatarBuild:
-	return from_wire(to_wire())
+	var other := AvatarBuild.new()
+	other.switches = switches.duplicate()
+	other.numbers = numbers.duplicate()
+	other.kits = kits.duplicate()
+	other.butterfly = butterfly
+	other.slots = slots.duplicate()
+	return other
+
+
+static func abilities() -> Array[StringName]:
+	var list: Array[StringName] = []
+	for line: Array in SWITCHES:
+		if line[1] == ABILITY:
+			list.append(line[0])
+	return list
+
+
+## Puts every ability that is on in a slot, and switches off what does not fit.
+func limit() -> void:
+	for i: int in SLOTS:
+		if not switches.get(slots[i], false) or slots.find(slots[i]) < i:
+			slots[i] = &""
+	for ability: StringName in abilities():
+		if switches[ability] and not slots.has(ability):
+			var free := slots.find(&"")
+			if free < 0:
+				switches[ability] = false
+			else:
+				slots[free] = ability
+
+
+## Puts an ability in a slot. One that is in another slot changes places, and
+## one that is already there is taken out.
+func pick(slot: int, ability: StringName) -> void:
+	var before := slots.find(ability)
+	if before == slot:
+		slots[slot] = &""
+	else:
+		if before >= 0:
+			slots[before] = slots[slot]
+		slots[slot] = ability
+	for one: StringName in abilities():
+		switches[one] = slots.has(one)
+
+
+## The abilities that are on, by slot.
+func picked() -> Array[StringName]:
+	var list: Array[StringName] = []
+	for ability: StringName in slots + abilities():
+		if switches.get(ability, false) and not list.has(ability):
+			list.append(ability)
+	return list
 
 
 ## Whether something from the network can be a build at all.
@@ -219,11 +283,12 @@ func to_wire() -> PackedFloat32Array:
 	return wire
 
 
-## Nothing in it is trusted: numbers are kept within their sliders.
+## Nothing in it is trusted: numbers are kept within their sliders, and nobody
+## gets more abilities than there are slots.
 static func from_wire(wire: PackedFloat32Array) -> AvatarBuild:
 	var build := AvatarBuild.new()
 	if wire.size() != _wire_size():
-		return build
+		return starting()
 	for i: int in SWITCHES.size():
 		build.switches[SWITCHES[i][0]] = wire[i] > 0.5
 	for i: int in SLIDERS.size():
@@ -234,6 +299,7 @@ static func from_wire(wire: PackedFloat32Array) -> AvatarBuild:
 	if Loadouts.is_valid(picked):
 		build.kits = picked
 	build.butterfly = wire[-1] > 0.5
+	build.limit()
 	return build
 
 
@@ -250,6 +316,7 @@ func save_to(config: ConfigFile, section: String) -> void:
 		config.set_value(section, property, switches[property])
 	for key: StringName in numbers:
 		config.set_value(section, key, numbers[key])
+	config.set_value(section, SLOTS_KEY, slots)
 
 
 static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
@@ -269,6 +336,12 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 			saved = snappedf(saved / 20.0, line[6])
 		if saved is float or saved is int:
 			build.set_number(line, saved)
+	var order: Variant = config.get_value(section, SLOTS_KEY, [])
+	if order is Array:
+		for i: int in mini(SLOTS, (order as Array).size()):
+			if order[i] is StringName and abilities().has(order[i]):
+				build.slots[i] = order[i]
+	build.limit()  # Builds from before there were slots can have too many.
 	return build
 
 

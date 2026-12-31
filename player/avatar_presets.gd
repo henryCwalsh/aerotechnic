@@ -1,6 +1,7 @@
 class_name AvatarPresets
 ## Ready-made builds for the Avatar screen. Each lists what is switched on, and
-## the sliders that differ from where they start. A "class" plays exactly like
+## the sliders that differ from where they start. An empty one is what a new
+## player begins with. A "class" plays exactly like
 ## the class of that name did, so its numbers come from the tuning files.
 ## The weapons in them only matter where no loadout was picked.
 
@@ -16,7 +17,7 @@ const ALL: Dictionary[String, Dictionary] = {
 	},
 	"Katana": {
 		"class": true,
-		"on": [&"sword", &"shotgun", &"dash", &"grapple", &"speed_shot", &"wall_run", &"bunny_hop"],
+		"on": [&"sword", &"shotgun", &"dash", &"grapple", &"wall_run", &"bunny_hop"],
 	},
 	"Junkrat": {
 		"class": true,
@@ -26,7 +27,7 @@ const ALL: Dictionary[String, Dictionary] = {
 		"class": true,
 		"on": [&"sniper", &"gun", &"grapple", &"fast_harpoon", &"updraft"],
 	},
-	"Everything": {},
+	"All-rounder": {},
 	"Bunny hopper": {
 		"on": [&"gun", &"sword", &"shotgun", &"dash", &"blink_any_way", &"sprint", &"power_slide", &"slide_jump", &"air_jump",
 			&"bunny_hop", &"auto_hop", &"air_strafe", &"wall_kick"],
@@ -36,7 +37,7 @@ const ALL: Dictionary[String, Dictionary] = {
 			&"avatar/air_strafe_width": 2.4, &"avatar/air_strafe_speed_cap": 40.0, &"movement/overspeed_deceleration": 3.0},
 	},
 	"Speed demon": {
-		"on": [&"sword", &"shotgun", &"dash", &"blink", &"blink_any_way", &"speed_shot", &"grapple", &"fast_harpoon", &"sprint", &"always_sprint",
+		"on": [&"sword", &"shotgun", &"dash", &"blink", &"blink_any_way", &"grapple", &"fast_harpoon", &"sprint", &"always_sprint",
 			&"power_slide", &"slide_jump", &"ground_pound", &"air_jump", &"bunny_hop", &"auto_hop", &"air_strafe", &"wall_run", &"wall_kick"],
 		"numbers": {
 			&"avatar/sprint_speed": 15.0, &"avatar/sprint_sideways": 0.7, &"movement/overspeed_deceleration": 2.0,
@@ -46,7 +47,7 @@ const ALL: Dictionary[String, Dictionary] = {
 			&"blast_movement/blast_speed_cap": 32.0},
 	},
 	"Aerial": {
-		"on": [&"bow", &"launcher", &"sniper", &"dash", &"satchels", &"grapple", &"fast_harpoon", &"updraft", &"air_updraft", &"hover",
+		"on": [&"bow", &"launcher", &"sniper", &"satchels", &"grapple", &"fast_harpoon", &"updraft", &"air_updraft", &"hover",
 			&"glide", &"sprint", &"ground_pound", &"air_jump", &"charge_jump", &"wall_climb"],
 		"numbers": {
 			&"avatar/air_jump_count": 2.0, &"avatar/charge_jump_height": 9.0, &"avatar/glide_fall_speed": 1.6, &"avatar/glide_speed": 14.0,
@@ -71,4 +72,5 @@ static func make(title: String) -> AvatarBuild:
 				build.set_number(line, numbers[key])
 			elif preset.has("class"):
 				build.set_number(line, (load("res://tuning/%s.tres" % line[0]) as Resource).get(line[1]))
+	build.limit()
 	return build

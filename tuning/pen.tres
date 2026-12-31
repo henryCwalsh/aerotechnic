@@ -4,8 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-heal = 2.5
-cooldown = 8.0
+run_speed_multiplier = 1.2
 raise_time = 0.36
 inhale_time = 0.85
 lower_time = 0.45
