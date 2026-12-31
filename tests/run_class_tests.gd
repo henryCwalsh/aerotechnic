@@ -79,23 +79,23 @@ func _maps() -> void:
 	root.add_child(_world)
 	await physics_frame
 	_player = _world.get_node(^"TestRig/Player")
-	_check("the game starts with the original class", _player.abilities.mobility.wall_run and _player.weapons.rifle is not Shotgun, _player.abilities.mobility.display_name)
+	_check("the game starts with the original class", _player.abilities.mobility.wall_run and _player.weapons.holds_rifle(), _player.abilities.mobility.display_name)
 	# Every card on the class screen leads to its own weapon and moves.
 	for i: int in [2, 1, 3, 0, 2, 3, 0]:
 		Classes.chosen = i
 		await _wait_ticks(60)
 		var wanted: Dictionary = Classes.ALL[i]
 		var data := _player.weapons.data
-		_check("%s card" % wanted.name, data.kit == wanted.kit and _player.weapons.rifle is Shotgun == (i == 2)
+		_check("%s card" % wanted.name, data.kit == Loadouts.default_for(i)[0]
 				and _player.abilities.mobility == Classes.LOADOUTS[wanted.loadout]
 				and data.ammo == _player.weapons.gun().tuning.magazine_size, "%s, %d loaded" % [_player.weapons.kit_name(), data.ammo])
 	Classes.chosen = 2
 	await _wait_ticks(60)
 	_world.get_node(^"TestRig")._reload_tuning()
-	_check("reloading tuning keeps the class", _player.weapons.rifle is Shotgun and _player.abilities.mobility.satchels, _player.abilities.mobility.display_name)
+	_check("reloading tuning keeps the class", _player.weapons.holds_shotgun() and _player.abilities.mobility.satchels, _player.abilities.mobility.display_name)
 	_player.respawn()
 	await _wait_ticks(5)
-	_check("respawning keeps the class", _player.weapons.rifle is Shotgun and _player.weapons.data.ammo == 6, _player.weapons.data.ammo)
+	_check("respawning keeps the class", _player.weapons.holds_shotgun() and _player.weapons.data.ammo == 6, _player.weapons.data.ammo)
 	Classes.chosen = -1
 
 
@@ -113,10 +113,10 @@ func _loadouts() -> void:
 		_steps(25, NONE)
 		_check("original takes out the %s" % _player.weapons.kit_name(), _player.weapons.data.kit == case[1], _player.weapons.kit_name())
 		_use(NEW)
-		_check("the new class puts it away", _player.weapons.data.kit == WeaponHolder.Kit.GUN, _player.weapons.kit_name())
+		_check("the new class puts it away", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN, _player.weapons.kit_name())
 		_steps(25, NONE)
 		_step(NONE, case[0])
-		_check("and cannot take it out", _player.weapons.data.kit == WeaponHolder.Kit.GUN, _player.weapons.kit_name())
+		_check("and cannot take it out", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN, _player.weapons.kit_name())
 	_use(ORIGINAL)
 	_step(NONE, InputCommand.Action.TAKE_SNIPER)
 	_steps(25, NONE)
@@ -125,10 +125,6 @@ func _loadouts() -> void:
 	_step(NONE, SWAP)
 	_steps(25, NONE)
 	_check("swap goes to the sniper rifle", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER, _player.weapons.kit_name())
-
-
-func _use(path: String) -> void:
-	_player.set_class(load(path))
 
 
 func _draw_sword() -> void:

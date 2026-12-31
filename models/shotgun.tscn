@@ -25,10 +25,9 @@ surface_material_override/3 = ExtResource("bright")
 surface_material_override/4 = ExtResource("steel")
 surface_material_override/5 = ExtResource("panel")
 surface_material_override/6 = ExtResource("bead")
-surface_material_override/7 = ExtResource("rubber")
-surface_material_override/8 = ExtResource("glass")
-surface_material_override/9 = ExtResource("brass")
-surface_material_override/10 = ExtResource("shell")
+surface_material_override/7 = ExtResource("brass")
+surface_material_override/8 = ExtResource("shell")
+surface_material_override/9 = ExtResource("rubber")
 
 [node name="Pump" parent="." index="1"]
 layers = 2
@@ -37,13 +36,28 @@ surface_material_override/0 = ExtResource("panel")
 surface_material_override/1 = ExtResource("rubber")
 surface_material_override/2 = ExtResource("bright")
 
-[node name="Shell" parent="." index="2"]
+[node name="Scope" parent="." index="2"]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("receiver")
+surface_material_override/1 = ExtResource("rubber")
+surface_material_override/2 = ExtResource("steel")
+surface_material_override/3 = ExtResource("glass")
+
+[node name="Shell" parent="." index="3"]
 layers = 2
 cast_shadow = 0
 surface_material_override/0 = ExtResource("brass")
 surface_material_override/1 = ExtResource("shell")
 
-[node name="Trigger" parent="." index="3"]
+[node name="Sight" parent="." index="4"]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("receiver")
+surface_material_override/1 = ExtResource("bead")
+surface_material_override/2 = ExtResource("steel")
+
+[node name="Trigger" parent="." index="5"]
 layers = 2
 cast_shadow = 0
 surface_material_override/0 = ExtResource("bright")

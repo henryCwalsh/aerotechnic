@@ -14,6 +14,7 @@ BORE_Z = 0.0850
 TUBE_Z = 0.0565
 FRONT = 0.165
 SCOPE_Z = 0.1400
+SIGHT_Z = 0.1095
 
 
 def shell(y, x, z, axis="Y", way=1):
@@ -73,6 +74,23 @@ def scope():
     return parts
 
 
+def iron_sight():
+    """A notch at the back, for the shotgun without the scope. The bead in front
+    sits in the middle of it, SIGHT_Z high."""
+    base = prism("Base", "receiver", [
+        (-0.0220, 0.1000), (0.0260, 0.1000), (0.0260, 0.1022, 0.001), (0.0100, 0.1046, 0.002), (-0.0200, 0.1046, 0.001), (-0.0220, 0.1030)], -0.0095, 0.0095)
+    parts = [finish(base, 0.0006, 2)]
+    blade = section("Blade", "receiver", [
+        (-0.0125, 0.1030), (0.0125, 0.1030), (0.0125, 0.1125, 0.0015), (0.0100, 0.1150, 0.0015), (0.0034, 0.1150, 0.0006),
+        (0.0034, SIGHT_Z - 0.0010, 0.0016), (0.0018, SIGHT_Z - 0.0030, 0.0012), (-0.0018, SIGHT_Z - 0.0030, 0.0012), (-0.0034, SIGHT_Z - 0.0010, 0.0016),
+        (-0.0034, 0.1150, 0.0006), (-0.0100, 0.1150, 0.0015), (-0.0125, 0.1125, 0.0015)], -0.0150, -0.0110)
+    parts.append(finish(blade, 0.0004, 2))
+    for side in (1, -1):
+        parts.append(finish(turned("Dot", "bead", [(-0.0156, 0.0011), (-0.0149, 0.0011)], (side * 0.0072, SIGHT_Z), sides=20), 0))
+        parts.append(screw(side * 0.0095, 0.002, 0.1022, 0.0016, side))
+    return parts
+
+
 def body():
     parts = grip_parts()
     # Receiver: one solid block, softened at the top, with the port on the right.
@@ -128,10 +146,9 @@ def body():
     parts.append(finish(clamp, 0.0010))
     for side in (1, -1):
         parts.append(screw(side * 0.0135, 0.510, 0.0700, 0.0030, side))
-    # A bright bead in front, and the scope behind.
+    # A bright bead in front.
     parts.append(finish(section("Ramp", "steel", [(-0.0042, 0.096), (0.0042, 0.096), (0.0026, 0.1080), (-0.0026, 0.1080)], 0.574, 0.598), 0.0006, 2))
     parts.append(finish(turned("Bead", "bead", [(0.5760, 0.0010), (0.5765, 0.0024), (0.5930, 0.0024), (0.5940, 0.0010)], (0, 0.1095), sides=24), 0))
-    parts += scope()
 
     # Side saddle with spare shells, on the side you see.
     parts.append(finish(prism("Saddle", "polymer", rect(-0.030, 0.112, 0.0480, 0.0790, 0.004), -0.0262, -0.0215), 0.0010))
@@ -201,4 +218,4 @@ def loose_shell():
 
 
 reset()
-save_gun("shotgun", [body(), pump(), trigger(), loose_shell()])
+save_gun("shotgun", [body(), pump(), trigger(), loose_shell(), join("Scope", scope()), join("Sight", iron_sight())])

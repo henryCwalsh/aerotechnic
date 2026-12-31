@@ -17,6 +17,14 @@ var team: int = 0
 
 ## Whose attack is being worked out right now. Null when playing alone.
 static var acting: HealthComponent
+## Who sent back the bullet that is flying now, if a sword blocked it.
+static var returning: HealthComponent
+## Harm done to others since take_hits(), as [attacker, victim, amount, headshot].
+static var _hits: Array[Array] = []
+const MOST_HITS: int = 128
+## Where the damage numbers come from, above the feet.
+const NUMBER_HEIGHT: float = 1.5
+
 ## After a match nobody gets hurt any more.
 static var peace: bool = false
 
@@ -62,12 +70,41 @@ func follow(value: float) -> void:
 
 
 ## Returns the damage actually dealt.
-func apply_damage(amount: float) -> float:
+func apply_damage(amount: float, headshot: bool = false) -> float:
 	if not authority or not is_alive() or amount <= 0.0 or is_spared():
 		return 0.0
 	var dealt := minf(amount, current)
 	current -= dealt
+	_remember(minf(amount, maximum), headshot)
 	damaged.emit(dealt)
 	if not is_alive():
 		died.emit()
 	return dealt
+
+
+func _remember(amount: float, headshot: bool) -> void:
+	var attacker := returning if returning else acting
+	# Alone there is no attacker to name, and only dummies count.
+	if attacker == self or (attacker == null and guard != null) or _hits.size() >= MOST_HITS:
+		return
+	_hits.append([attacker, self, amount, headshot])
+
+
+## What everyone did since the last call. All hits of one attacker on one victim
+## are one line: [attacker or null, victim, amount, headshot, place]. It counts
+## as a headshot if at least half of the damage was.
+static func take_hits() -> Array[Array]:
+	var sums: Dictionary[Array, Array] = {}
+	for hit: Array in _hits:
+		if not is_instance_valid(hit[1]):
+			continue
+		var sum: Array = sums.get_or_add([hit[0], hit[1]], [0.0, 0.0])
+		sum[0] += hit[2]
+		sum[1] += hit[2] if hit[3] else 0.0
+	_hits.clear()
+	var found: Array[Array] = []
+	for pair: Array in sums:
+		var sum: Array = sums[pair]
+		var place := (pair[1].get_parent() as Node3D).global_position + Vector3.UP * NUMBER_HEIGHT
+		found.append([pair[0], pair[1], maxi(1, roundi(sum[0])), sum[1] >= sum[0] * 0.5, place])
+	return found

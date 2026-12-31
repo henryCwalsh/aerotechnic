@@ -23,6 +23,7 @@ const ALL: Array[Array] = [
 	[&"avatar_launcher", "Grenade launcher", [KEY_4]],
 	[&"avatar_shotgun", "Shotgun", [KEY_5]],
 	[&"avatar_sniper", "Sniper rifle", [KEY_6]],
+	[&"avatar_sniper_shotgun", "Sniper shotgun", [KEY_7]],
 	[&"avatar_builder", "Avatar screen", [KEY_B]],
 ]
 const SECTION: String = "keys"

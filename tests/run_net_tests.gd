@@ -33,7 +33,7 @@ var _logs: Array[String] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
+	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netfalcon": _falcon,
 		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf}
 
 
@@ -563,9 +563,9 @@ func _avatar() -> void:
 	await _wait(0.4)
 	there = await _ask(id)
 	var weapon := _who(id).weapons.data
-	_check("the third gun keeps its ammo", weapon.kit == WeaponHolder.Kit.SNIPER and weapon.ammo == 5 and weapon.shotgun_ammo == 5
-			and weapon.stowed_ammo < 24 and there.shown[id].stowed == weapon.stowed_ammo and there.corrections == 0,
-			"%s: %d, %d, %d, %d corrections" % [_who(id).weapons.kit_name(), weapon.ammo, weapon.shotgun_ammo, weapon.stowed_ammo, there.corrections])
+	_check("the third gun keeps its ammo", weapon.kit == WeaponHolder.Kit.SNIPER and weapon.ammo == 5 and _who(id).weapons.ammo_of(WeaponHolder.Kit.SHOTGUN) == 5
+			and _who(id).weapons.ammo_of(WeaponHolder.Kit.GUN) < 24 and there.shown[id].stowed == _who(id).weapons.ammo_of(WeaponHolder.Kit.GUN) and there.corrections == 0,
+			"%s: %d, %d, %d, %d corrections" % [_who(id).weapons.kit_name(), weapon.ammo, _who(id).weapons.ammo_of(WeaponHolder.Kit.SHOTGUN), _who(id).weapons.ammo_of(WeaponHolder.Kit.GUN), there.corrections])
 
 	# A slider dragged while running, and the gun in hand taken away.
 	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD, "strafe": 20})
@@ -725,7 +725,7 @@ func _shotgun() -> void:
 	var close := _lane + Vector3(4, 0, 0)
 	await _set_up({1: close, id: near}, {1: GUN, id: JUNKRAT})
 	var there := await _ask(id)
-	_check("both computers see the new class", _who(id).weapons.rifle is Shotgun and there.shown[id].shotgun
+	_check("both computers see the new class", _who(id).weapons.holds_shotgun() and there.shown[id].shotgun
 			and there.shown[id].ammo == 6 and not there.shown[1].shotgun, there.shown)
 	_check("changing class is predicted", there.corrections == 0, "%d corrections" % there.corrections)
 
@@ -812,7 +812,59 @@ func _shotgun() -> void:
 	await _wait(1.0)
 	there = await _ask(id)
 	_check("changing class takes the satchel away", there.shown[id].satchel == 0 and not there.shown[id].shotgun
-			and _who(id).weapons.rifle is not Shotgun and there.corrections == 0, there.shown[id])
+			and not _who(id).weapons.holds_shotgun() and there.corrections == 0, there.shown[id])
+	await _finish()
+
+
+## Weapons picked in the loadout menu, the scope's one bullet and damage numbers.
+func _loadout() -> void:
+	await _start(47894, ["Ann"])
+	var id := _client()
+	_find_lane()
+	var near := _lane
+	var close := _lane + Vector3(4, 0, 0)
+	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
+	var there := await _ask(id)
+	_check("starts with the rifle", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN] and there.corrections == 0, _who(id).weapons.allowed_kits())
+	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]})
+	await _wait(0.8)
+	there = await _ask(id)
+	_check("both computers use the picked weapons", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]
+			and there.shown[id].kit == WeaponHolder.Kit.SNIPER_SHOTGUN and _who(id).weapons.data.kit == WeaponHolder.Kit.SNIPER_SHOTGUN
+			and there.shown[id].ammo == 6 and there.corrections <= 1, "%s, %d corrections" % [there.shown[id], there.corrections])
+	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.SWORD]})
+	await _wait(0.6)
+	_check("weapons that are not on offer are refused", _who(id).weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN], _who(id).weapons.allowed_kits())
+	_bench.change_build.rpc_id(id, {&"kits": [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD]})
+	await _wait(0.6)
+
+	# The push shot into the sky first, then through the scope at the host.
+	await _set_up({1: close, id: near}, {1: GUN, id: InputCommand.Action.CLASS_RIFLE})
+	var dealt: Array = []
+	_who(id).weapons.damage_dealt.connect(func(amount: int, headshot: bool, _place: Vector3) -> void: dealt.append([amount, headshot]))
+	_bench.order.rpc_id(id, {"yaw": PI, "pitch": -1.3, "hold": BLOCK})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(1.8)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true})
+	await _wait(0.5)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE, "steady": true})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true})
+	await _wait(0.4)
+	there = await _ask(id)
+	_check("a scoped shot takes 65 from the host", absf(_who(1).health.current - 35.0) < 0.01 and dealt == [[65, false]], "%.1f left, %s" % [_who(1).health.current, dealt])
+	_check("the shooter hears the number, and only they", there.seen.get("%d:damage_dealt" % id, 0) == 1 and there.numbers == [[65, false]], [there.seen, there.numbers])
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK, "steady": true, "height": 1.62})
+	await _wait(0.6)
+	_who(1).health.current = 100.0
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK | FIRE, "steady": true, "height": 1.62})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("one to the head kills", _net.roster[id].kills == 1 and there.numbers[-1] == [100, true], [_net.roster[id].kills, there.numbers])
+	_check("all of it predicted", there.corrections <= 1, "%d corrections" % there.corrections)
 	await _finish()
 
 

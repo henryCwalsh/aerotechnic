@@ -14,7 +14,7 @@ func _groups() -> Dictionary[String, Callable]:
 
 
 func _become() -> void:
-	_player.set_class(load(CLASS))
+	_use(CLASS)
 	_steps(30, NONE)
 
 
@@ -114,7 +114,7 @@ func _aim() -> void:
 	var hook := Vector3(0, 9, -20)
 	for case: Array in [[CLASS, 6.0, true], [CLASS, -9.0, true], [CLASS, 25.0, false], ["res://classes/original.tres", 6.0, false]]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(hook, Vector3(1.5, 1, 1.5))], Vector3(0, 0.02, 0))
-		_player.set_class(load(case[0]))
+		_use(case[0])
 		_step(NONE, InputCommand.Action.TAKE_SWORD)
 		_steps(30, NONE)
 		_step(NONE, GRAPPLE, deg_to_rad(case[1]), 0.4)
@@ -185,7 +185,7 @@ func _ways() -> void:
 func _reach() -> void:
 	for case: Array in [["res://classes/original.tres", false], [CLASS, true]]:
 		await _new_world([_box(Vector3(0, -1, 0), Vector3(200, 1, 200)), _box(Vector3(0, 0, -30.5), Vector3(20, 12, 1))], Vector3(0, 0.02, 0))
-		_player.set_class(load(case[0]))
+		_use(case[0])
 		_step(NONE, InputCommand.Action.TAKE_SWORD)
 		_steps(30, NONE)
 		_step(NONE, GRAPPLE, 0.0, 0.25)
@@ -273,11 +273,11 @@ func _sky() -> void:
 func _loadout() -> void:
 	await _range(30.0)
 	_become()
-	_check("carries only the sniper rifle", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER and _player.weapons.data.ammo == 5, _player.weapons.kit_name())
-	for button: int in [InputCommand.Action.SWAP_KIT, InputCommand.Action.TAKE_GUN, InputCommand.Action.TAKE_SWORD]:
+	_check("starts with the sniper rifle", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER and _player.weapons.data.ammo == 5, _player.weapons.kit_name())
+	for button: int in [InputCommand.Action.SWAP_KIT, InputCommand.Action.TAKE_SHOTGUN, InputCommand.Action.TAKE_SWORD, InputCommand.Action.SWAP_KIT]:
 		_step(NONE, button)
 		_steps(25, NONE)
-	_check("and nothing else", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER, _player.weapons.kit_name())
+	_check("and only has the rifle besides it", _player.weapons.data.kit == WeaponHolder.Kit.SNIPER, _player.weapons.kit_name())
 	_steps(20, NONE, AIM)
 	_step(NONE, AIM | FIRE, 0.0, -0.02)
 	_check("the same 100 damage", _shots.size() == 1 and _shots[0].damage == 100.0, _shots.size())

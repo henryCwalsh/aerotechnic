@@ -14,12 +14,12 @@ var swap_ticks: int = 0
 var ammo: int = 0
 var fire_cooldown_ticks: int = 0
 var reload_ticks: int = 0
-## The same for the gun on the back, for classes with two.
-var stowed_ammo: int = 0
-var stowed_cooldown_ticks: int = 0
-## And for the shotgun, when that is a third gun.
-var shotgun_ammo: int = 0
-var shotgun_cooldown_ticks: int = 0
+## The same for the guns that are put away, in the order of WeaponHolder.GUNS.
+## The place of the gun above is not used.
+var stored_ammo: PackedInt32Array = [0, 0, 0, 0]
+var stored_cooldown: PackedInt32Array = [0, 0, 0, 0]
+## 1 for shotguns whose push shot is used.
+var stored_push: PackedInt32Array = [0, 0, 0, 0]
 var ticks_since_shot: int = 1000
 var burst_shots: int = 0
 var total_shots: int = 0
@@ -33,7 +33,7 @@ var shot_spread: float = 0.0
 ## 1 when looking through the sight.
 var aim: float = 0.0
 ## The push shot works once per reload of the shotgun. After it, the same
-## button scopes in.
+## button aims.
 var push_used: bool = false
 ## A Shotgun.Click: what the button that is down right now is for.
 var push_click: int = 0
@@ -75,10 +75,9 @@ func copy() -> WeaponData:
 	other.ammo = ammo
 	other.fire_cooldown_ticks = fire_cooldown_ticks
 	other.reload_ticks = reload_ticks
-	other.stowed_ammo = stowed_ammo
-	other.stowed_cooldown_ticks = stowed_cooldown_ticks
-	other.shotgun_ammo = shotgun_ammo
-	other.shotgun_cooldown_ticks = shotgun_cooldown_ticks
+	other.stored_ammo = stored_ammo.duplicate()
+	other.stored_cooldown = stored_cooldown.duplicate()
+	other.stored_push = stored_push.duplicate()
 	other.ticks_since_shot = ticks_since_shot
 	other.burst_shots = burst_shots
 	other.total_shots = total_shots

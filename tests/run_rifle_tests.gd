@@ -42,7 +42,6 @@ func _aim_down() -> void:
 	_steps(30, NONE, AIM)
 	_check("the sword blocks with the same button", _data().aim == 0.0 and _data().blocking, _data().aim)
 	_player.set_class(load("res://classes/new_class.tres"))
-	_step(NONE, SWAP)
 	_steps(60, NONE)
 	_steps(30, NONE, AIM | RIGHT)
 	_check("the shotgun does not lean, or aim before its push shot", _data().aim == 0.0 and _move().lean == 0.0, _data().aim)

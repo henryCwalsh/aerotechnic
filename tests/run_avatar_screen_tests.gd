@@ -20,7 +20,7 @@ func _begin() -> void:
 	root.add_child(_world)
 	_player = _world.get_node(^"TestRig/Player")
 	_screen = _world.get_node(^"TestRig/HudLayer/AvatarScreen")
-	Classes.chosen = Classes.LOADOUTS.size()  # The Avatar card.
+	Classes.chosen = 4  # The Avatar card.
 	await _frames(12)
 	Classes.chosen = -1
 	_screen.open()
@@ -51,7 +51,7 @@ func _switches() -> void:
 		var off: bool = _screen._cards[pair[1]].disabled
 		_screen.toggle(pair[0])
 		_check("%s needs %s" % [pair[1], pair[0]], off and not _screen._cards[pair[1]].disabled, off)
-	for property: StringName in [&"gun", &"sword", &"bow", &"launcher", &"second_shotgun"]:
+	for property: StringName in [&"gun", &"sword", &"bow", &"launcher", &"shotgun", &"sniper_shotgun"]:
 		_screen.toggle(property)
 	_check("only the sniper rifle is left", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER], _player.weapons.allowed_kits())
 	_screen.toggle(&"sniper")
@@ -171,7 +171,7 @@ func _bar() -> void:
 	_screen.use_preset("Falcon")
 	_check("only the chosen ones", names.call() == ["Grapple", "Updraft"], names.call())
 	_screen.use_preset("Junkrat")
-	_player.weapons._change_kit(WeaponHolder.Kit.SHOTGUN)
+	_player.weapons._change_kit(WeaponHolder.Kit.SNIPER_SHOTGUN)
 	await _frames(25)
 	_check("push shot with the shotgun", names.call()[0] == "Push shot" and _player.weapons.holds_shotgun(), names.call())
 	_check("keys have short names", AbilityBar.key_name(&"avatar_next_weapon") == "Wheel down" and AbilityBar.key_name(&"avatar_swap") == "`", AbilityBar.key_name(&"avatar_swap"))

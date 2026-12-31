@@ -140,7 +140,8 @@ static func _to_wire(name: StringName, value: Variant) -> Variant:
 			return (value as Array).map(func(id: int) -> int: return peer_of.get(id, 0))
 		&"projectiles":
 			return (value as Array).map(func(one: ProjectileData) -> Array: return pack(one))
-	return value
+	# Or what is remembered would change along with the player.
+	return (value as PackedInt32Array).duplicate() if value is PackedInt32Array else value
 
 
 static func _from_wire(into: Object, name: StringName, value: Variant) -> void:
@@ -153,4 +154,4 @@ static func _from_wire(into: Object, name: StringName, value: Variant) -> void:
 			(into.get(name) as Array).assign((value as Array).map(
 					func(one: Array) -> ProjectileData: return unpack(one, ProjectileData.new())))
 		_:
-			into.set(name, value)
+			into.set(name, (value as PackedInt32Array).duplicate() if value is PackedInt32Array else value)

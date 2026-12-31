@@ -89,6 +89,7 @@ func _new_model(path: String, turned: float, rolled: float) -> Node3D:
 	for empty: NodePath in [^"Shell", ^"Case"]:  # The empty one that flies out.
 		if model.has_node(empty):
 			model.get_node(empty).free()
+	Loadouts.fit(model, WeaponHolder.Kit.SNIPER_SHOTGUN)  # The one Junkrat starts with.
 	model.basis = Basis(Vector3.BACK, deg_to_rad(rolled)) * Basis(Vector3.UP, deg_to_rad(turned)) * model.basis
 	return model
 

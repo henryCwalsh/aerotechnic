@@ -23,7 +23,10 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	player.add_to_group(&"local_player")
 	if not AvatarBuild.is_test():
-		player.use_build(AvatarBuild.load_saved())
+		var build := AvatarBuild.load_saved()
+		if Classes.chosen >= 0:
+			build.kits = Loadouts.saved_for(Classes.chosen)
+		player.use_build(build)
 	if Net.is_online():
 		Net.match_.begin(player)
 		return
@@ -83,9 +86,9 @@ func _reload_tuning() -> void:
 	get_tree().call_group(&"dummies", &"set_tuning", _saved("dummy"))
 	get_tree().call_group(&"shooters", &"set_shooter_tuning", _saved("shooter"), _saved("rifle"))
 	player.weapons.shotgun_tuning = _saved("shotgun")
-	if player.weapons.rifle is Shotgun:
-		player.weapons.rifle.tuning = player.weapons.shotgun_tuning
 	player.weapons.shotgun.tuning = player.weapons.shotgun_tuning
+	player.weapons.sniper_shotgun_tuning = _saved("sniper_shotgun")
+	player.weapons.sniper_shotgun.tuning = player.weapons.sniper_shotgun_tuning
 	player.weapons.sniper_tuning = _saved("sniper")
 	player.weapons.sniper.tuning = player.weapons.sniper_tuning
 	player.abilities.updraft_tuning = _saved("updraft")

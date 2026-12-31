@@ -18,7 +18,7 @@ var current_tick: int = 0
 ## How far the picture is behind a correction from the host. Fades out.
 var view_error: Vector3 = Vector3.ZERO
 var _spawn: Vector3
-## What this player's Avatar can do. Change it with use_build().
+## What this player's Avatar can do, and the weapons they picked. Change it with use_build().
 var build: AvatarBuild = AvatarBuild.new()
 ## The tuning files as they are, by file name. Avatars play with changed copies.
 var _plain: Dictionary[StringName, Resource] = {}
@@ -101,6 +101,7 @@ func _change_class_if_asked(command: InputCommand) -> void:
 			_loadout = i
 			set_class(_class_of(i))
 			abilities.data.satchel_charges = abilities.blast_tuning.satchel_charges
+			weapons.fill_guns()
 			weapons.start_with_first()
 
 
@@ -116,7 +117,7 @@ func follow_loadout() -> void:
 ## with their state, so nothing else changes.
 func show_build(new_build: AvatarBuild) -> void:
 	build = new_build
-	if _loadout == Classes.AVATAR:
+	if _loadout != 0:
 		_follow_class()
 
 
@@ -125,7 +126,6 @@ func _follow_class() -> void:
 	_use_tuning_of(mobility)
 	abilities.mobility = mobility
 	weapons.allow_kits(mobility)
-	weapons.set_gun(mobility.shotgun)
 	input.use_keys_of(mobility)
 
 
@@ -134,7 +134,8 @@ func set_class(mobility: MobilityClass) -> void:
 	_use_tuning_of(mobility)
 	# The two kinds of grapple pull in different ways, so neither can take over.
 	var lets_go := (not mobility.grapple
-			or (mobility.free_moves and mobility.fast_harpoon != abilities.mobility.fast_harpoon))
+			or mobility.fast_harpoon != abilities.mobility.fast_harpoon
+			or mobility.free_moves != abilities.mobility.free_moves)
 	abilities.mobility = mobility
 	if not mobility.satchels:
 		abilities.data.satchel_stage = Satchel.Stage.NONE
@@ -142,20 +143,24 @@ func set_class(mobility: MobilityClass) -> void:
 	if lets_go:
 		abilities.data.harpoon = AbilityData.Harpoon.STOWED
 	weapons.allow_kits(mobility)
-	weapons.carry_shotgun(mobility.shotgun)
 	input.use_keys_of(mobility)
 
 
 func _class_of(loadout: int) -> MobilityClass:
-	return build.mobility() if loadout == Classes.AVATAR else Classes.LOADOUTS[loadout]
+	return build.mobility() if loadout == Classes.AVATAR else Classes.LOADOUTS[loadout].with_kits(build.kits)
 
 
-## Takes over a build, at once if this player is an Avatar now. In a game with
+## Takes over a build and the weapons picked with it, at once. In a game with
 ## others the host must hear about it too, see NetMatch.
 func use_build(new_build: AvatarBuild) -> void:
+	var other_weapons := new_build.kits != build.kits
 	build = new_build
 	if _loadout == Classes.AVATAR:
 		set_class(build.mobility())
+	elif _loadout != 0 and other_weapons:
+		set_class(_class_of(_loadout))
+		weapons.fill_guns()
+		weapons.start_with_first()
 	build_changed.emit()
 
 

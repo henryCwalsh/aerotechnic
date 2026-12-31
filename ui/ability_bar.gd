@@ -24,6 +24,8 @@ const ICONS: Dictionary[String, Array] = {
 	"Scope": [[Vector2(-0.6, 0), Vector2(-0.42, -0.42), Vector2(0, -0.6), Vector2(0.42, -0.42), Vector2(0.6, 0), Vector2(0.42, 0.42),
 		Vector2(0, 0.6), Vector2(-0.42, 0.42), Vector2(-0.6, 0)], [Vector2(-0.85, 0), Vector2(-0.25, 0)], [Vector2(0.25, 0), Vector2(0.85, 0)],
 		[Vector2(0, -0.85), Vector2(0, -0.25)], [Vector2(0, 0.25), Vector2(0, 0.85)]],
+	"Aim": [[Vector2(-0.75, -0.55), Vector2(-0.75, 0.55), Vector2(0.75, 0.55), Vector2(0.75, -0.55), Vector2(0.3, -0.55), Vector2(0.3, 0.1),
+		Vector2(-0.3, 0.1), Vector2(-0.3, -0.55), Vector2(-0.75, -0.55)], [Vector2(0, -0.45), Vector2(0, -0.2)]],
 	"Satchel": [[Vector2(-0.7, -0.15), Vector2(0.7, -0.15), Vector2(0.7, 0.65), Vector2(-0.7, 0.65), Vector2(-0.7, -0.15)],
 		[Vector2(-0.35, -0.15), Vector2(-0.35, -0.6), Vector2(0.35, -0.6), Vector2(0.35, -0.15)], [Vector2(-0.12, 0.25), Vector2(0.12, 0.25)]],
 	"Speed shot": [[Vector2(-0.8, 0.8), Vector2(-0.4, 0.4)], [Vector2(-0.55, 0.25), Vector2(0.15, -0.45), Vector2(0.45, -0.15),
@@ -32,11 +34,20 @@ const ICONS: Dictionary[String, Array] = {
 		[Vector2(-0.8, 0.45), Vector2(-0.45, 0.75), Vector2(0.45, 0.75), Vector2(0.8, 0.45)]],
 	"Air jump": [[Vector2(-0.45, -0.25), Vector2(0, -0.7), Vector2(0.45, -0.25)], [Vector2(0, -0.65), Vector2(0, 0.25)],
 		[Vector2(-0.7, 0.6), Vector2(-0.25, 0.6)], [Vector2(0.25, 0.6), Vector2(0.7, 0.6)]],
-	"Sword": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
+	"Rifle": [[Vector2(-0.85, 0.25), Vector2(-0.8, -0.1), Vector2(0.9, -0.1)], [Vector2(-0.3, -0.05), Vector2(-0.42, 0.45)],
+		[Vector2(0.05, 0.0), Vector2(0.15, 0.55)], [Vector2(-0.25, -0.38), Vector2(0.15, -0.38)]],
+	"Katana": [[Vector2(-0.7, 0.7), Vector2(0.7, -0.7)], [Vector2(-0.55, 0.15), Vector2(-0.1, 0.6)]],
 	"Sniper": [[Vector2(-0.85, 0.4), Vector2(-0.4, 0.1), Vector2(0.9, -0.15)], [Vector2(-0.3, 0.2), Vector2(-0.4, 0.55)],
 		[Vector2(-0.35, -0.25), Vector2(0.2, -0.36)], [Vector2(0.1, 0.05), Vector2(0.12, 0.35)]],
 	"Shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
 		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)]],
+	"Sniper shotgun": [[Vector2(-0.8, 0.45), Vector2(-0.35, 0.0), Vector2(0.8, -0.2)], [Vector2(-0.25, 0.15), Vector2(-0.35, 0.5)],
+		[Vector2(0.1, 0.1), Vector2(0.55, 0.0)], [Vector2(-0.4, -0.42), Vector2(0.25, -0.55)]],
+}
+## The tile for swapping to a weapon.
+const WEAPON_NAMES: Dictionary[int, String] = {
+	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SWORD: "Katana", WeaponHolder.Kit.SNIPER: "Sniper",
+	WeaponHolder.Kit.SHOTGUN: "Shotgun", WeaponHolder.Kit.SNIPER_SHOTGUN: "Sniper shotgun",
 }
 const BUTTON_NAMES: Dictionary[int, String] = {
 	MOUSE_BUTTON_LEFT: "Left click", MOUSE_BUTTON_RIGHT: "Right click", MOUSE_BUTTON_MIDDLE: "Middle click",
@@ -49,6 +60,8 @@ const KEY_NAMES: Dictionary[int, String] = {
 	KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/", KEY_BACKSLASH: "\\",
 }
 const TILE: float = 58.0
+## Above the bottom of the screen, clear of the health bar.
+const LIFT: float = 92.0
 const GAP: float = 26.0
 ## An Avatar can have more than fit nicely. From this many they get smaller.
 const MANY: int = 8
@@ -110,32 +123,39 @@ func read() -> Array[Status]:
 	var mobility := abilities.mobility
 	if mobility.free_moves:
 		return _read_free()
+	var moves := mobility.moves
+	if moves == MobilityClass.Moves.BY_WEAPON:
+		match weapon.kit:
+			WeaponHolder.Kit.GUN: moves = MobilityClass.Moves.GUN
+			WeaponHolder.Kit.SWORD: moves = MobilityClass.Moves.SWORD
+			WeaponHolder.Kit.SNIPER: moves = MobilityClass.Moves.SNIPER
+	var with_sword := weapon.kit == WeaponHolder.Kit.SWORD
 	if player.weapons.holds_shotgun():
 		list.append(_push_shot())
-	elif weapon.kit == WeaponHolder.Kit.GUN:
-		list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
-		list.append(_hover())
-	elif weapon.kit == WeaponHolder.Kit.SNIPER:
-		if mobility.updraft:
-			var updraft := _on_cooldown("Updraft", &"dash", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
-			updraft.ready = updraft.ready and player.motor.data.grounded
-			list.append(updraft)
-		if mobility.grapple:
-			list.append(_grapple())
-	elif weapon.kit == WeaponHolder.Kit.SWORD:
+	if moves == MobilityClass.Moves.GUN:
+		if mobility.blink:
+			list.append(_on_cooldown("Blink", &"dash", data.blink_cooldown_ticks, abilities.gun_tuning.blink_cooldown, false))
+		if mobility.hover:
+			list.append(_hover())
+	elif moves == MobilityClass.Moves.SNIPER and mobility.updraft:
+		var updraft := _on_cooldown("Updraft", &"dash", data.updraft_cooldown_ticks, abilities.updraft_tuning.updraft_cooldown, false)
+		updraft.ready = updraft.ready and player.motor.data.grounded
+		list.append(updraft)
+	elif moves == MobilityClass.Moves.SWORD:
 		list.append(_on_cooldown("Dash", &"dash", data.dash_cooldown_ticks, abilities.sword_tuning.dash_cooldown,
 				state == MovementMotor.StateId.DASH))
-		if _shows_stab():
-			list.append(_stabbing(&"grapple"))
-		elif mobility.grapple:
-			list.append(_grapple())
-		if mobility.speed_shot:
-			list.append(_speed_shot())
+	if with_sword and _shows_stab():
+		list.append(_stabbing(&"grapple"))
+	elif mobility.grapple and moves in [MobilityClass.Moves.SWORD, MobilityClass.Moves.SNIPER]:
+		list.append(_grapple())
+	if mobility.speed_shot and moves == MobilityClass.Moves.SWORD:
+		list.append(_speed_shot())
+	if with_sword:
 		list.append(_block())
 	if mobility.satchels:
 		list.append(_satchel())
-		list.append(Status.new(("Sniper" if mobility.sniper else "Sword") if weapon.kit == WeaponHolder.Kit.GUN else "Shotgun", &"swap_kit_satchel",
-				1.0, weapon.swap_ticks == 0, false))
+	if mobility.kits.size() > 1:
+		list.append(Status.new(WEAPON_NAMES[weapon.previous_kit], &"swap_kit_satchel", 1.0, weapon.swap_ticks == 0, false))
 	return list
 
 
@@ -194,7 +214,8 @@ static func _with_key(status: Status, action: StringName) -> Status:
 func _push_shot() -> Status:
 	var weapon := player.weapons.data
 	if weapon.push_used:
-		return Status.new("Scope", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
+		var scoped := weapon.kit == WeaponHolder.Kit.SNIPER_SHOTGUN
+		return Status.new("Scope" if scoped else "Aim", &"block", 1.0, weapon.reload_ticks == 0, weapon.aim > 0.0)
 	var pump := maxi(1, roundi(Ticks.RATE / player.weapons.gun().tuning.shots_per_second))
 	var loaded := weapon.ammo > 0 and weapon.reload_ticks == 0
 	return Status.new("Push shot", &"block", 1.0 - float(weapon.fire_cooldown_ticks) / pump if loaded else 0.0,
@@ -285,7 +306,7 @@ static func event_name(event: InputEvent) -> String:
 func _physics_process(_delta: float) -> void:
 	_stab = ""
 	var weapons := player.weapons
-	if weapons.data == null or not player.is_node_ready() or player.abilities.data == null or not player.abilities.has_sword_moves():
+	if weapons.data == null or not player.is_node_ready() or player.abilities.data == null or not player.abilities.sword_ready():
 		return
 	var target := weapons.sword.stab_target(weapons, player.input.yaw, player.input.pitch)
 	if target:
@@ -315,7 +336,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2(size.x * 0.5, size.y), 0.0, Vector2.ONE * zoom)
 	var left := -(list.size() * TILE + (list.size() - 1) * GAP) * 0.5
 	for i: int in list.size():
-		_draw_ability(list[i], Vector2(left + i * (TILE + GAP), -TILE - 62.0))
+		_draw_ability(list[i], Vector2(left + i * (TILE + GAP), -TILE - LIFT))
 
 
 func _draw_ability(status: Status, corner: Vector2) -> void:

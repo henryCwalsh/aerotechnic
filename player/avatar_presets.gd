@@ -5,7 +5,7 @@ class_name AvatarPresets
 const ALL: Dictionary[String, Dictionary] = {
 	"Everything": {},
 	"Bunny hopper": {
-		"on": [&"gun", &"sword", &"second_shotgun", &"dash", &"blink_any_way", &"sprint", &"power_slide", &"slide_jump", &"air_jump",
+		"on": [&"gun", &"sword", &"shotgun", &"dash", &"blink_any_way", &"sprint", &"power_slide", &"slide_jump", &"air_jump",
 			&"bunny_hop", &"auto_hop", &"air_strafe", &"wall_kick"],
 		"numbers": {
 			&"movement/bunny_hop_gain": 1.4, &"movement/bunny_hop_speed_cap": 34.0, &"movement/bunny_hop_min_speed": 4.0,
@@ -17,7 +17,7 @@ const ALL: Dictionary[String, Dictionary] = {
 		"numbers": {&"updraft/updraft_cooldown": 5.0, &"avatar/updraft_carry": 0.0},
 	},
 	"Junkrat": {
-		"on": [&"second_shotgun", &"sniper", &"satchels", &"wall_kick"],
+		"on": [&"sniper_shotgun", &"sniper", &"satchels", &"wall_kick"],
 		"numbers": {&"blast_movement/blast_speed_cap": 20.0},
 	},
 	"Katana": {
@@ -28,7 +28,7 @@ const ALL: Dictionary[String, Dictionary] = {
 			&"sword_movement/wall_run_time": 1.5, &"sword_movement/wall_jump_push": 6.0},
 	},
 	"Speed demon": {
-		"on": [&"sword", &"second_shotgun", &"dash", &"blink", &"blink_any_way", &"speed_shot", &"grapple", &"fast_harpoon", &"sprint", &"always_sprint",
+		"on": [&"sword", &"shotgun", &"dash", &"blink", &"blink_any_way", &"speed_shot", &"grapple", &"fast_harpoon", &"sprint", &"always_sprint",
 			&"power_slide", &"slide_jump", &"ground_pound", &"air_jump", &"bunny_hop", &"auto_hop", &"air_strafe", &"wall_run", &"wall_kick"],
 		"numbers": {
 			&"avatar/sprint_speed": 15.0, &"avatar/sprint_sideways": 0.7, &"movement/overspeed_deceleration": 2.0,

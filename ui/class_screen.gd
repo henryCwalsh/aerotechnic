@@ -1,6 +1,7 @@
 class_name ClassScreen
 extends Control
 ## Choose a class. Opens after the start screen, then with Tab.
+## The loadout screen comes next.
 ## Also shows the scores while in a game with others.
 
 const CARD: Vector2 = Vector2(294, 440)
@@ -11,6 +12,7 @@ const ACCENT: Color = Color(1.0, 0.92, 0.2)
 
 @export var player: Player
 @export var menu: MultiplayerMenu
+@export var loadout_screen: LoadoutScreen
 
 var _cards: Array[Button] = []
 ## [label, move] for every key on the cards, because an Avatar's can change.
@@ -85,10 +87,19 @@ func close() -> void:
 	player.input.capture_mouse()
 
 
+## An Avatar has a screen of its own for weapons. Every other class picks two.
 func choose(index: int) -> void:
-	Classes.chosen = index
 	if Classes.ALL[index].loadout == Classes.AVATAR:
 		AvatarScreen.offer()
+		settle(index)
+	else:
+		hide()
+		loadout_screen.open_for(index)
+
+
+## The class and its weapons are chosen.
+func settle(index: int) -> void:
+	Classes.chosen = index
 	if _then.is_valid():
 		var action := _then
 		_then = Callable()

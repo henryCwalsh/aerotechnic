@@ -13,7 +13,8 @@ const SWITCHES: Array[Array] = [
 	[&"sword", "Weapons", "Katana", "Slash, block, stab, and cut people you dash through"],
 	[&"bow", "Weapons", "Bow", "Hold to draw. Two full shots kill"],
 	[&"launcher", "Weapons", "Grenade launcher", "Bouncing grenades"],
-	[&"second_shotgun", "Weapons", "Shotgun", "With the push shot and the scope"],
+	[&"shotgun", "Weapons", "Shotgun", "With the push shot and an iron sight"],
+	[&"sniper_shotgun", "Weapons", "Sniper shotgun", "With the push shot and a scope"],
 	[&"sniper", "Weapons", "Sniper rifle", "One hit, one kill"],
 	[&"dash", "Bursts", "Dash", "A quick burst any way, through people"],
 	[&"blink", "Bursts", "Blink", "Teleport a short way"],
@@ -148,6 +149,9 @@ static var _test_settings: ConfigFile = ConfigFile.new()
 var switches: Dictionary[StringName, bool] = {}
 ## "file/property" to number, for every line in SLIDERS.
 var numbers: Dictionary[StringName, float] = {}
+## The weapons from the loadout menu, for every class but the Avatar. Empty for
+## what the class starts with. Kept by Loadouts, not with the builds.
+var kits: Array[int] = []
 
 
 func _init() -> void:
@@ -168,7 +172,11 @@ func copy() -> AvatarBuild:
 
 ## Whether something from the network can be a build at all.
 static func is_wire(wire: Variant) -> bool:
-	return wire is PackedFloat32Array and (wire as PackedFloat32Array).size() == SWITCHES.size() + SLIDERS.size()
+	return wire is PackedFloat32Array and (wire as PackedFloat32Array).size() == _wire_size()
+
+
+static func _wire_size() -> int:
+	return SWITCHES.size() + SLIDERS.size() + Loadouts.COUNT
 
 
 func is_same(other: AvatarBuild) -> bool:
@@ -193,25 +201,33 @@ func tuned(file: StringName, plain: Resource) -> Resource:
 	return made
 
 
-## Everything in the order of the lists: 1 or 0 for switches, then the numbers.
+## Everything in the order of the lists: 1 or 0 for switches, then the numbers,
+## then the weapons.
 func to_wire() -> PackedFloat32Array:
 	var wire := PackedFloat32Array()
 	for line: Array in SWITCHES:
 		wire.append(1.0 if switches[line[0]] else 0.0)
 	for line: Array in SLIDERS:
 		wire.append(numbers[key_of(line)])
+	for i: int in Loadouts.COUNT:
+		wire.append(kits[i] if i < kits.size() else -1)
 	return wire
 
 
 ## Nothing in it is trusted: numbers are kept within their sliders.
 static func from_wire(wire: PackedFloat32Array) -> AvatarBuild:
 	var build := AvatarBuild.new()
-	if wire.size() != SWITCHES.size() + SLIDERS.size():
+	if wire.size() != _wire_size():
 		return build
 	for i: int in SWITCHES.size():
 		build.switches[SWITCHES[i][0]] = wire[i] > 0.5
 	for i: int in SLIDERS.size():
 		build.set_number(SLIDERS[i], wire[SWITCHES.size() + i])
+	var picked: Array[int] = []
+	for number: float in wire.slice(-Loadouts.COUNT):
+		picked.append(int(number) if is_finite(number) else -1)
+	if Loadouts.is_valid(picked):
+		build.kits = picked
 	return build
 
 
@@ -233,7 +249,11 @@ func save_to(config: ConfigFile, section: String) -> void:
 static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	var build := AvatarBuild.new()
 	for line: Array in SWITCHES:
-		var saved: Variant = config.get_value(section, line[0], build.switches[line[0]])
+		var usual: bool = build.switches[line[0]]
+		if line[0] == &"shotgun" or line[0] == &"sniper_shotgun":
+			# Builds from when there was only one shotgun.
+			usual = config.get_value(section, "second_shotgun", usual) == true
+		var saved: Variant = config.get_value(section, line[0], usual)
 		if saved is bool:
 			build.switches[line[0]] = saved
 	for line: Array in SLIDERS:

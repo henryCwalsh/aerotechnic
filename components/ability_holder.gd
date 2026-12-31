@@ -106,6 +106,8 @@ func simulate(command: InputCommand) -> void:
 	if mobility.satchels:
 		Satchel.simulate(self, command, (pressed & InputCommand.Action.SATCHEL) != 0)
 	if _motor.data.state != MovementMotor.StateId.MANTLE:
+		if pressed & InputCommand.Action.GRAPPLE and _try_stab(command):
+			pressed &= ~InputCommand.Action.GRAPPLE
 		if mobility.free_moves:
 			_simulate_free(command, pressed)
 		elif has_sword_moves():
@@ -148,22 +150,30 @@ func _simulate_speed_shot(pressed: int) -> void:
 		injecting.emit()
 
 
-## Multiplies running speed. Only with the katana, unless the class has free moves.
+## Multiplies running speed. For classes that change moves with the weapon, only
+## with the katana.
 func speed_boost() -> float:
 	var on := (data.speed_shot_ticks > 0 and mobility.speed_shot
-			and (mobility.free_moves or _weapons.data.kit == WeaponHolder.Kit.SWORD))
+			and (moves_with_any_weapon() or _weapons.data.kit == WeaponHolder.Kit.SWORD))
 	return sword_tuning.speed_shot_multiplier if on else 1.0
 
 
 func _simulate_sword(command: InputCommand, pressed: int) -> void:
-	if pressed & InputCommand.Action.GRAPPLE and _weapons.sword.try_stab(_weapons, command):
-		if _motor.data.state == MovementMotor.StateId.GRAPPLE:
-			GrappleState.release(_motor)
-			_motor.change_state(MovementMotor.StateId.AIR, command)
-	elif pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
+	if pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
 		_press_grapple(command)
 	elif pressed & InputCommand.Action.DASH and can_dash():
 		_dash(command)
+
+
+## Any class can stab with the katana in hand. Up close that comes before the
+## grapple, which has the same key.
+func _try_stab(command: InputCommand) -> bool:
+	if not sword_ready() or not _weapons.sword.try_stab(_weapons, command):
+		return false
+	if _motor.data.state == MovementMotor.StateId.GRAPPLE:
+		GrappleState.release(_motor)
+		_motor.change_state(MovementMotor.StateId.AIR, command)
+	return true
 
 
 func _dash(command: InputCommand) -> void:
@@ -175,13 +185,8 @@ func _dash(command: InputCommand) -> void:
 
 ## Every move at once, whatever is in hand. The keys do not overlap.
 func _simulate_free(command: InputCommand, pressed: int) -> void:
-	if pressed & InputCommand.Action.GRAPPLE:
-		if has_sword_moves() and _weapons.sword.try_stab(_weapons, command):
-			if _motor.data.state == MovementMotor.StateId.GRAPPLE:
-				GrappleState.release(_motor)
-				_motor.change_state(MovementMotor.StateId.AIR, command)
-		elif mobility.grapple:
-			_press_grapple(command)
+	if pressed & InputCommand.Action.GRAPPLE and mobility.grapple:
+		_press_grapple(command)
 	if pressed & InputCommand.Action.DASH and mobility.dash and can_dash():
 		_let_go_of_grapple()
 		_dash(command)
@@ -207,19 +212,34 @@ func _updraft() -> void:
 	updrafted.emit()
 
 
-## Sword in hand and ready.
-func has_sword_moves() -> bool:
+func sword_ready() -> bool:
 	return _weapons.data.kit == WeaponHolder.Kit.SWORD and _weapons.data.swap_ticks == 0
 
 
-## Gun in hand and ready.
+## Dash, grapple, speed shot and wall run.
+func has_sword_moves() -> bool:
+	return _has_moves(MobilityClass.Moves.SWORD, WeaponHolder.Kit.SWORD)
+
+
+## Blink and hover.
 func has_gun_moves() -> bool:
-	return _weapons.data.kit == WeaponHolder.Kit.GUN and _weapons.data.swap_ticks == 0
+	return _has_moves(MobilityClass.Moves.GUN, WeaponHolder.Kit.GUN)
 
 
-## Sniper rifle in hand and ready.
+## Updraft and grapple.
 func has_sniper_moves() -> bool:
-	return _weapons.data.kit == WeaponHolder.Kit.SNIPER and _weapons.data.swap_ticks == 0
+	return _has_moves(MobilityClass.Moves.SNIPER, WeaponHolder.Kit.SNIPER)
+
+
+func _has_moves(kind: MobilityClass.Moves, kit: int) -> bool:
+	if mobility.moves != MobilityClass.Moves.BY_WEAPON:
+		return mobility.moves == kind
+	return _weapons.data.kit == kit and _weapons.data.swap_ticks == 0
+
+
+## Whether the moves stay the same whatever weapon is in hand.
+func moves_with_any_weapon() -> bool:
+	return mobility.free_moves or mobility.moves != MobilityClass.Moves.BY_WEAPON
 
 
 func can_grapple() -> bool:
@@ -240,7 +260,7 @@ func can_updraft() -> bool:
 
 ## Called for every tick of a dash, with where it began. Only the sword cuts.
 func dash_moved(from: Vector3) -> void:
-	if has_sword_moves():
+	if sword_ready():
 		_weapons.sword.cut_through(_weapons, from, _motor.body_position())
 
 

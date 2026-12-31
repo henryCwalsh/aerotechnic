@@ -4,9 +4,19 @@ extends Resource
 ## Turning something off only stops it from starting; its code and tuning stay
 ## in place for the classes that use it. The defaults are the original class.
 
+## Which weapon the class's moves come with. BY_WEAPON changes them with what is
+## in hand; the others keep one set whatever weapon the player picked.
+enum Moves { BY_WEAPON, NONE, GUN, SWORD, SNIPER }
+
 @export var display_name: String = ""
 ## One line for the class menu.
 @export var summary: String = ""
+
+@export var moves: Moves = Moves.BY_WEAPON
+## The weapons it starts with, as WeaponHolder.Kit numbers, the first in hand.
+## The loadout menu changes them. Empty for classes that use the switches under
+## Weapons and Demolition instead.
+@export var kits: Array[int] = []
 
 @export_group("Movement")
 ## Jumping just as you land keeps and builds speed. See movement.tres.
@@ -25,16 +35,18 @@ extends Resource
 @export var hover: bool = true
 
 @export_group("Weapons")
-## The rifle, or the shotgun for classes that have it.
+## The rifle.
 @export var gun: bool = true
 @export var bow: bool = true
 @export var launcher: bool = true
+@export var sword: bool = false
+## The shotgun with an iron sight.
+@export var shotgun: bool = false
+## The one with a scope.
+@export var sniper_shotgun: bool = false
+@export var sniper: bool = false
 
 @export_group("Demolition")
-## Carries a shotgun in place of the rifle.
-@export var shotgun: bool = false
-## Carries a sniper rifle in place of the sword.
-@export var sniper: bool = false
 ## Satchels take over the swap key, and swapping moves to F.
 @export var satchels: bool = false
 ## Kicks off any wall hit in the air.
@@ -51,9 +63,6 @@ extends Resource
 ## Every move works with every weapon and has its own key, and any number of
 ## weapons can be carried. Everything below only matters with this.
 @export var free_moves: bool = false
-## Weapons besides the ones above. The shotgun here has its own place.
-@export var sword: bool = false
-@export var second_shotgun: bool = false
 @export var dash: bool = false
 ## The updraft also works in the air.
 @export var air_updraft: bool = false
@@ -80,3 +89,12 @@ extends Resource
 @export var glide: bool = false
 ## Hold jump against a wall to run up it.
 @export var wall_climb: bool = false
+
+
+## The same class with other weapons.
+func with_kits(wanted: Array[int]) -> MobilityClass:
+	if wanted.is_empty() or wanted == kits or kits.is_empty():
+		return self
+	var made := duplicate() as MobilityClass
+	made.kits = wanted
+	return made

@@ -57,9 +57,10 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"],
 	[&"abilities", &"air_jumped"], [&"abilities", &"charge_jumped"], [&"abilities", &"slide_jumped"],
 	[&"abilities", &"power_slid"], [&"abilities", &"pound_started"], [&"abilities", &"pounded"],
-	[&"abilities", &"pound_bounced"], [&"health", &"died"]]
+	[&"abilities", &"pound_bounced"], [&"health", &"died"], [&"weapons", &"damage_dealt"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
+const DAMAGE_DEALT: int = 41
 
 ## What others need to draw a player, as [component data, variables].
 const SHOWN: Array[Array] = [
@@ -176,6 +177,7 @@ func end() -> void:
 		store.clear()
 	HealthComponent.acting = null
 	HealthComponent.peace = false
+	HealthComponent.take_hits()
 	_build_due = false
 	tick = 0
 	_clock = 0
@@ -407,6 +409,7 @@ func _host_tick() -> void:
 	_set_acting(local_id)
 	local.simulate_tick(local.input.sample(local.current_tick))
 	_set_acting(0)
+	_tell_damage()
 	rules.host_tick(players)
 	_tell_rules()
 	for id: int in players:
@@ -419,6 +422,14 @@ func _host_tick() -> void:
 	_bring_back()
 	_send_snapshots()
 	tick_usec = Time.get_ticks_usec() - started
+
+
+## Each attacker hears how much harm they did, and nobody else.
+func _tell_damage() -> void:
+	for hit: Array in HealthComponent.take_hits():
+		for id: int in players:
+			if players[id].health == hit[0]:
+				players[id].weapons.damage_dealt.emit(hit[2], hit[3], hit[4])
 
 
 func _set_acting(id: int) -> void:
@@ -592,7 +603,7 @@ func _send_snapshots() -> void:
 		var news := _outbox.filter(func(one: Array) -> bool:
 			if one[0] == id:
 				return not one[3]
-			return one[1] != HIT_CONFIRMED)
+			return one[1] != HIT_CONFIRMED and one[1] != DAMAGE_DEALT)
 		if not news.is_empty():
 			_receive_events.rpc_id(id, var_to_bytes([tick, news, Net.round_number]))
 	_outbox.clear()

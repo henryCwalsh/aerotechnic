@@ -109,9 +109,10 @@ func _draw() -> void:
 			_draw_grapple_ring(center)
 		else:
 			_draw_bow_ring(center)
-	if crosshair < 1.0 and player.weapons.holds_shotgun():
-		# On the glass, so you see how wide the pellets go.
-		draw_arc(center, _gap, 0.0, TAU, 64, Color(0.02, 0.02, 0.02, 0.85 * (1.0 - crosshair)), 1.6, true)
+	if crosshair < 1.0 and kit == WeaponHolder.Kit.SHOTGUN:
+		# Around the iron sight, so you see how wide the pellets go.
+		draw_arc(center, _gap, 0.0, TAU, 64, Color(0, 0, 0, 0.3 * (1.0 - crosshair)), 3.2, true)
+		draw_arc(center, _gap, 0.0, TAU, 64, Color(1, 1, 1, 0.55 * (1.0 - crosshair)), 1.4, true)
 	if _hit_time_left > 0.0:
 		for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 			_line(center + direction * 9.0, center + direction * (22.0 if _hit_head else 17.0), _hit_color)
@@ -183,7 +184,7 @@ func _draw_grapple_ring(center: Vector2) -> void:
 
 ## Stamina with the sword, hover fuel with the gun. Hidden while full.
 func _draw_bar(center: Vector2) -> void:
-	if not player.abilities.mobility.free_moves and player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD]:
+	if not player.abilities.moves_with_any_weapon() and player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD]:
 		return
 	var share := player.abilities.data.fuel / player.abilities.gun_tuning.fuel_time
 	var low := share < 0.2

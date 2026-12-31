@@ -16,12 +16,6 @@ extends RifleTuning
 ## a full blast costs about three bullets.
 @export_range(0.0, 1.0) var pellet_block_cost: float = 0.2
 
-@export_group("Scope")
-## Vertical field of view through the scope. 34 is about 2.5 times closer.
-@export_range(10.0, 70.0) var scope_field_of_view: float = 34.0
-## 1 moves things under the crosshair as fast as without the zoom.
-@export_range(0.1, 2.0) var scope_sensitivity: float = 1.0
-
 @export_group("Push shot")
 ## Speed added away from where you aim, in m/s.
 @export var push_speed: float = 7.0

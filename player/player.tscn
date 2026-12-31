@@ -61,6 +61,7 @@
 [ext_resource type="Resource" path="res://classes/original.tres" id="60"]
 [ext_resource type="Resource" path="res://tuning/blast_movement.tres" id="61"]
 [ext_resource type="Resource" path="res://tuning/shotgun.tres" id="62"]
+[ext_resource type="Resource" path="res://tuning/sniper_shotgun.tres" id="sniper_shotgun"]
 [ext_resource type="Script" path="res://player/view/demolition_view.gd" id="63"]
 [ext_resource type="AudioStream" path="res://audio/shotgun.wav" id="64"]
 [ext_resource type="AudioStream" path="res://audio/shotgun_pump.wav" id="65"]
@@ -221,6 +222,7 @@ sword_tuning = ExtResource("17")
 bow_tuning = ExtResource("37")
 launcher_tuning = ExtResource("38")
 shotgun_tuning = ExtResource("62")
+sniper_shotgun_tuning = ExtResource("sniper_shotgun")
 sniper_tuning = ExtResource("80")
 
 [node name="Abilities" type="Node" parent="."]

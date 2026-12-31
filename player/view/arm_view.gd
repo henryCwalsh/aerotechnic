@@ -118,10 +118,10 @@ func _process(delta: float) -> void:
 		_on_bolt = 0.0
 		close_hand(_right, right_poses[right_grip], right_grip)
 		close_hand(_left, left_poses[grip], grip)
-	var free := (grip in [&"katana", &"sniper"] or _player.abilities.mobility.free_moves) and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+	var free := (grip in [&"katana", &"sniper"] or _player.abilities.moves_with_any_weapon()) and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 	_aiming = lerpf(_aiming, 1.0 if free else 0.0, 1.0 - exp(-(26.0 if free else 11.0) * delta))
 	var aiming := smoothstep(0.0, 1.0, _aiming * (1.0 - _sword.left_arm_busy))
-	if _player.abilities.mobility.free_moves:
+	if _player.abilities.moves_with_any_weapon():
 		aiming *= 1.0 - _reload.grab  # The hand finishes the reload first.
 	var right := weapon.global_transform * right_poses[right_grip].hand
 	var right_from := (_sword.elbows[0] if grip == &"katana" else RIGHT_ELBOW).lerp(RIGHT_ELBOW_AIM, _view.aim)

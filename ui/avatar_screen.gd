@@ -134,7 +134,7 @@ func _put_away() -> void:
 
 ## No other screen is open.
 func _is_free() -> bool:
-	return not visible and not class_screen.visible and not menu.is_open()
+	return not visible and not class_screen.visible and not class_screen.loadout_screen.visible and not menu.is_open()
 
 
 # --- Changing the build ---

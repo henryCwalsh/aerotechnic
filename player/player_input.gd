@@ -1,7 +1,7 @@
 class_name PlayerInput
 extends Node
 ## Turns keyboard and mouse into one InputCommand per tick.
-## Weapons have no keys of their own: they come with the class, see Classes.
+## Weapons have no keys of their own: two come with the class, and F swaps them.
 
 const BINDINGS: Dictionary[StringName, int] = {
 	&"jump": InputCommand.Action.JUMP,
@@ -17,11 +17,10 @@ const BINDINGS: Dictionary[StringName, int] = {
 }
 const WHEEL_ACTIONS: int = InputCommand.Action.NEXT_KIT | InputCommand.Action.LAST_KIT
 ## Classes with satchels: the Q key and the back button on the mouse throw
-## one and set it off, and F swaps between the shotgun and the sniper rifle.
+## one and set it off.
 const SATCHEL_BINDINGS: Dictionary[StringName, int] = {
 	&"swap_kit": InputCommand.Action.SATCHEL,
 	&"satchel": InputCommand.Action.SATCHEL,
-	&"swap_kit_satchel": InputCommand.Action.SWAP_KIT,
 }
 ## The Avatar has a key for everything. See AvatarKeys for which.
 const AVATAR_BINDINGS: Dictionary[StringName, int] = {
@@ -49,6 +48,7 @@ const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"avatar_launcher": InputCommand.Action.TAKE_LAUNCHER,
 	&"avatar_shotgun": InputCommand.Action.TAKE_SHOTGUN,
 	&"avatar_sniper": InputCommand.Action.TAKE_SNIPER,
+	&"avatar_sniper_shotgun": InputCommand.Action.TAKE_SNIPER_SHOTGUN,
 }
 const MAX_PITCH: float = deg_to_rad(89.0)
 
@@ -71,10 +71,10 @@ func _ready() -> void:
 	back.button_index = MOUSE_BUTTON_XBUTTON1
 	_add_action(&"satchel", back)
 	_add_action(&"swap_kit_satchel", _key(KEY_F))
-	# Only the rifle leans, and Q and E do nothing else while holding it.
+	# Only the rifle leans, and only in classes without a move on Q and E.
 	_add_action(&"lean_left", _key(KEY_Q))
 	_add_action(&"lean_right", _key(KEY_E))
-	# Only with the katana, which does not lean.
+	# Only the Katana class, which does not lean.
 	_add_action(&"speed_shot", _key(KEY_Q))
 	AvatarKeys.set_up()
 
@@ -84,10 +84,13 @@ func use_keys_of(mobility: MobilityClass) -> void:
 		bindings = AVATAR_BINDINGS.duplicate()
 		return
 	bindings = BINDINGS.duplicate()
+	if mobility.kits.size() > 1:
+		bindings[&"swap_kit_satchel"] = InputCommand.Action.SWAP_KIT
+	if mobility.moves not in [MobilityClass.Moves.BY_WEAPON, MobilityClass.Moves.GUN]:
+		bindings.erase(&"lean_left")  # These have a move on the same keys.
+		bindings.erase(&"lean_right")
 	if mobility.satchels:
 		bindings.merge(SATCHEL_BINDINGS, true)
-		bindings.erase(&"lean_left")  # Same key as the satchel, and there is no rifle.
-		bindings.erase(&"lean_right")
 		bindings.erase(&"speed_shot")
 
 
