@@ -93,9 +93,7 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	var pitch := clampf(command.pitch + data.recoil.y, -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
 	var aim := Basis.from_euler(Vector3(pitch, command.yaw + data.recoil.x, 0.0))
 	var volley := _blast(holder, aim, random)
-	data.recoil += Vector2(
-			deg_to_rad(tuning.recoil_side) * random.randf_range(-1.0, 1.0), deg_to_rad(tuning.recoil_up))
-	data.recoil.y = minf(data.recoil.y, deg_to_rad(tuning.recoil_max_up))
+	_kick(data, Vector2(tuning.recoil_side * random.randf_range(-1.0, 1.0), tuning.recoil_up))
 	holder.volley_fired.emit(volley)
 
 

@@ -154,6 +154,10 @@ var kits: Array[int] = []
 ## The third weapon is the butterfly knife and not the plain pen. Follows
 ## GameSettings.PEN_STYLE, and is only in here so that the others see it too.
 var butterfly: bool = false
+## How hard each gun kicks, 1 is as it was made. In the order of
+## WeaponHolder.GUNS. Follows GameSettings.RECOIL, and is in here because the
+## host works out the same shots.
+var recoil: PackedFloat32Array = [1.0, 1.0, 1.0, 1.0]
 
 
 func _init() -> void:
@@ -178,7 +182,7 @@ static func is_wire(wire: Variant) -> bool:
 
 
 static func _wire_size() -> int:
-	return SWITCHES.size() + SLIDERS.size() + Loadouts.COUNT + 1
+	return SWITCHES.size() + SLIDERS.size() + Loadouts.COUNT + 1 + WeaponHolder.GUNS.size()
 
 
 func is_same(other: AvatarBuild) -> bool:
@@ -205,7 +209,7 @@ func tuned(file: StringName, plain: Resource) -> Resource:
 
 
 ## Everything in the order of the lists: 1 or 0 for switches, then the numbers,
-## then the weapons and the look of the pen.
+## then the weapons, the look of the pen and the recoil.
 func to_wire() -> PackedFloat32Array:
 	var wire := PackedFloat32Array()
 	for line: Array in SWITCHES:
@@ -215,6 +219,7 @@ func to_wire() -> PackedFloat32Array:
 	for i: int in Loadouts.COUNT:
 		wire.append(kits[i] if i < kits.size() else -1)
 	wire.append(1.0 if butterfly else 0.0)
+	wire.append_array(recoil)
 	return wire
 
 
@@ -228,11 +233,17 @@ static func from_wire(wire: PackedFloat32Array) -> AvatarBuild:
 	for i: int in SLIDERS.size():
 		build.set_number(SLIDERS[i], wire[SWITCHES.size() + i])
 	var picked: Array[int] = []
-	for number: float in wire.slice(-Loadouts.COUNT - 1, -1):
+	var at := SWITCHES.size() + SLIDERS.size()
+	for number: float in wire.slice(at, at + Loadouts.COUNT):
 		picked.append(int(number) if is_finite(number) else -1)
 	if Loadouts.is_valid(picked):
 		build.kits = picked
-	build.butterfly = wire[-1] > 0.5
+	at += Loadouts.COUNT
+	build.butterfly = wire[at] > 0.5
+	for i: int in build.recoil.size():
+		var share := wire[at + 1 + i]
+		if is_finite(share):
+			build.recoil[i] = clampf(share, 0.0, GameSettings.MOST_RECOIL / 100.0)
 	return build
 
 
