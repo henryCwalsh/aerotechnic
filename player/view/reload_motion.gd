@@ -9,13 +9,12 @@ extends RefCounted
 ## Changing a magazine, loading shells one by one, or a magazine and then the bolt.
 enum Way { MAGAZINE, SHELLS, BOLT_ACTION }
 
-## Middle of what the left hand holds.
-const MAGAZINE: Vector3 = Vector3(0.0, -0.108, -0.131)
-const BOLT_KNOB: Vector3 = Vector3(-0.037, 0.069, -0.151)
+## How the left hand holds each thing: the magazine and the bolt handle in the
+## space of the rifle, and a shell in its own.
+const ON_MAGAZINE: ArmPose = preload("res://models/arm_poses/magazine_left.tres")
+const ON_BOLT: ArmPose = preload("res://models/arm_poses/bolt_left.tres")
+const ON_SHELL: ArmPose = preload("res://models/arm_poses/shell_left.tres")
 const LOADING_PORT: Vector3 = Vector3(0.0, 0.028, -0.135)
-## The pistol grip the right hand was fitted to: its middle, and how far it leans.
-const GRIP_MIDDLE: Vector3 = Vector3(0.0, -0.05, 0.028)
-const GRIP_LEAN: float = deg_to_rad(21.0)
 const BOLT_TRAVEL: float = 0.055
 const SHELLS: int = 4
 const FIRST_SHELL: float = 0.08
@@ -28,8 +27,6 @@ const BOX_UP: Vector3 = Vector3(0.0, 0.026, 0.0)
 const BOX_CLICKS: Array[float] = [0.165, 0.505]
 const BOLT_FROM: float = 0.60
 const BOLT_UNTIL: float = 0.98
-## Where the held shell is, seen from the left hand.
-const SHELL_IN_HAND: Vector3 = Vector3(0.012, -0.048, -0.105)
 
 var active: bool = false
 ## 0 to 1: the weapon is turned so you can see what happens.
@@ -37,8 +34,12 @@ var tilt: float = 0.0
 ## 0 is the usual place of the left hand, 1 is hand.
 var grab: float = 0.0
 var hand: Transform3D = Transform3D.IDENTITY
-## 0 is the usual grip of the fingers, 1 is closed around something.
-var closed: float = 0.0
+## What the left fingers are around: ON_MAGAZINE, or a shell.
+var holds: ArmPose = ON_MAGAZINE
+## 0 to 1: they are on their way to the bolt handle instead.
+var to_bolt: float = 0.0
+## 0 to 1: the left fingers are open, before they take something and after.
+var open: float = 0.0
 var magazine: Vector3 = Vector3.ZERO
 var bolt: float = 0.0
 ## 0 to 1, all the way back.
@@ -53,21 +54,7 @@ var jolt: float = 0.0
 ## How many clicks there have been so far in this reload.
 var clicks: int = 0
 
-var _on_magazine: Transform3D
-var _on_bolt: Transform3D
-var _on_port: Transform3D
-
-
-## right_grip is how the right hand holds the pistol grip. A magazine is about
-## as thick, so the left hand takes it the same way, mirrored.
-func _init(right_grip: Transform3D) -> void:
-	var mirror := Basis.from_scale(Vector3(-1, 1, 1))
-	var left := Transform3D(mirror * right_grip.basis * mirror, right_grip.origin * Vector3(-1, 1, 1))
-	_on_magazine = Transform3D(Basis(Vector3.RIGHT, GRIP_LEAN), MAGAZINE) * Transform3D(Basis.IDENTITY, -GRIP_MIDDLE) * left
-	var sideways := Basis(Vector3.BACK, PI / 2)
-	_on_bolt = Transform3D(sideways, BOLT_KNOB - sideways * Vector3(0.0, -0.030, -0.080))
-	var under := Basis.from_euler(Vector3(deg_to_rad(24.0), deg_to_rad(-20.0), deg_to_rad(165.0)))
-	_on_port = Transform3D(under, LOADING_PORT - under * SHELL_IN_HAND)
+var _on_port: Transform3D = ON_SHELL.hand.translated(LOADING_PORT)
 
 
 ## share goes from 0 to 1 over the reload. Below 0 there is none.
@@ -75,7 +62,9 @@ func update(share: float, way: Way) -> void:
 	active = share >= 0.0
 	tilt = 0.0
 	grab = 0.0
-	closed = 0.0
+	holds = ON_MAGAZINE
+	to_bolt = 0.0
+	open = 0.0
 	magazine = Vector3.ZERO
 	bolt = 0.0
 	pump = 0.0
@@ -106,8 +95,8 @@ func _change_magazine(t: float) -> void:
 	magazine = Vector3(-0.14 * maxf(0.0, gone - 0.35), -0.36 * gone, 0.12 * maxf(0.0, gone - 0.35))
 	bolt = BOLT_TRAVEL * smoothstep(0.735, 0.80, t) * (1.0 - smoothstep(0.815, 0.835, t))
 	jolt = _pulse(t, 0.555) + 0.7 * _pulse(t, 0.835) + 0.4 * _pulse(t, 0.185)
-	var held := _on_magazine.translated(magazine)
-	var pulled := _on_bolt.translated(Vector3.BACK * BOLT_TRAVEL * smoothstep(0.735, 0.80, t))
+	var held := ON_MAGAZINE.hand.translated(magazine)
+	var pulled := ON_BOLT.hand.translated(Vector3.BACK * BOLT_TRAVEL * smoothstep(0.735, 0.80, t))
 	if t < 0.60:
 		grab = smoothstep(0.02, 0.16, t)
 		hand = held.translated(Vector3(-0.05, -0.05, 0.0) * sin(grab * PI))
@@ -118,7 +107,11 @@ func _change_magazine(t: float) -> void:
 	else:
 		grab = 1.0 - smoothstep(0.835, 0.98, t)
 		hand = pulled.translated(Vector3(-0.05, 0.0, 0.0) * sin(grab * PI))
-	closed = grab
+	to_bolt = smoothstep(0.605, 0.68, t)
+	# Open on the way, and closed right when there is something to hold.
+	open = smoothstep(0.02, 0.09, t) * (1.0 - smoothstep(0.11, 0.165, t))
+	open += smoothstep(0.565, 0.61, t) * (1.0 - smoothstep(0.67, 0.73, t))
+	open += smoothstep(0.835, 0.87, t) * (1.0 - smoothstep(0.90, 0.99, t))
 
 
 func _change_box(t: float) -> void:
@@ -127,8 +120,9 @@ func _change_box(t: float) -> void:
 	magazine = Vector3(-0.14 * maxf(0.0, gone - 0.35), -0.36 * gone, 0.12 * maxf(0.0, gone - 0.35))
 	jolt = _pulse(t, 0.51) + 0.4 * _pulse(t, 0.17)
 	grab = smoothstep(0.02, 0.15, t) * (1.0 - smoothstep(0.54, 0.68, t))
-	hand = _on_magazine.translated(BOX_UP + magazine).translated(Vector3(-0.05, -0.05, 0.0) * sin(grab * PI))
-	closed = grab
+	hand = ON_MAGAZINE.hand.translated(BOX_UP + magazine).translated(Vector3(-0.05, -0.05, 0.0) * sin(grab * PI))
+	open = smoothstep(0.02, 0.08, t) * (1.0 - smoothstep(0.10, 0.155, t))
+	open += smoothstep(0.52, 0.56, t) * (1.0 - smoothstep(0.60, 0.70, t))
 	if t > BOLT_FROM and t < BOLT_UNTIL:
 		bolt_work = inverse_lerp(BOLT_FROM, BOLT_UNTIL, t)
 
@@ -146,22 +140,16 @@ func _load_shells(t: float) -> void:
 		grab = smoothstep(0.0, start + each * 0.3, t) if first else 1.0
 		hand = _on_port.translated(Vector3(-0.10, -0.24, 0.08) * (1.0 - near) + Vector3(0.0, 0.012, -0.035) * pushed)
 		shell_shown = t >= start and u < 0.70
-		shell = Transform3D(Basis.IDENTITY, hand * SHELL_IN_HAND)
+		shell = hand * _on_port.affine_inverse().translated_local(LOADING_PORT)
+		# Lets go of the shell once it is in, and reaches for the next one.
+		open = maxf(smoothstep(0.66, 0.74, u) * (1.0 - smoothstep(0.90, 1.0, u)), 1.0 - smoothstep(0.0, 0.12, t))
 		jolt = 0.5 * _pulse(u, 0.68)
 	else:
 		grab = 1.0 - smoothstep(0.78, 0.855, t)
 		hand = _on_port.translated(Vector3(-0.10, -0.24, 0.08))
-	closed = grab * 0.75
+		open = 1.0 - smoothstep(0.80, 0.86, t)
+	holds = ON_SHELL
 
 
 static func _pulse(t: float, at: float) -> float:
 	return exp(-(t - at) * 38.0) if t >= at else 0.0
-
-
-## The left hand closed like the right one, with the index finger closed too.
-static func closed_hand(right: ArmPose) -> ArmPose:
-	var pose := ArmPose.new()
-	for bone: String in right.turns:
-		var from := right.turns[bone.replace("index", "middle")]
-		pose.turns[bone] = Quaternion(from.x, -from.y, -from.z, from.w)
-	return pose

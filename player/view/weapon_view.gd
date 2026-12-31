@@ -19,7 +19,6 @@ const SHOTGUN_RELIEF: float = 0.16
 const PORT: Vector3 = Vector3(0.024, 0.069, -0.087)
 ## The last ones of the rifle click higher and higher.
 const LAST_BULLETS: int = 4
-const RIGHT_GRIP: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
 ## Bow string, in the bow's own space.
 const LIMB_TIP: Vector3 = Vector3(0, 0.48, 0.1)
 const STRING_REST: Vector3 = Vector3(0, 0, 0.1)
@@ -27,7 +26,7 @@ const STRING_DRAWN: Vector3 = Vector3(0, 0, 0.45)
 
 ## How the body carries the weapon.
 var motion: WeaponMotion = WeaponMotion.new()
-var reload: ReloadMotion = ReloadMotion.new(RIGHT_GRIP.hand)
+var reload: ReloadMotion = ReloadMotion.new()
 var climb: ClimbMotion = ClimbMotion.new()
 var smoke: SmokeMotion = SmokeMotion.new()
 var core: CoreMotion = CoreMotion.new()

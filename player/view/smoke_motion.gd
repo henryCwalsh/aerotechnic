@@ -112,7 +112,7 @@ static func grip() -> Transform3D:
 	return Transform3D(seen, Vector3(0, 0, -HELD_AT) - seen * IN_HAND)
 
 
-## The first two fingers out, the others curled.
+## The first two fingers out, the others curled loosely, more towards the little one.
 static func holding_hand(closed: ArmPose) -> ArmPose:
 	var pose := ArmPose.new()
 	for bone: String in closed.turns:
@@ -123,5 +123,6 @@ static func holding_hand(closed: ArmPose) -> ArmPose:
 			var side := 3.0 if bone == "index_1" else -3.0 if bone == "middle_1" else 0.0
 			pose.turns[bone] = Quaternion(Vector3.UP, deg_to_rad(side)) * Quaternion(Vector3.RIGHT, -deg_to_rad(bend))
 		else:
-			pose.turns[bone] = closed.turns[bone]
+			var curl: float = 0.62 if bone.begins_with("ring") else 0.74 if bone.begins_with("little") else 0.45
+			pose.turns[bone] = Quaternion.IDENTITY.slerp(closed.turns[bone], curl)
 	return pose

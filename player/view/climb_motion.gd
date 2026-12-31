@@ -9,7 +9,8 @@ extends RefCounted
 const EDGE_BEFORE_END: float = 0.45
 const HAND_PAST_EDGE: float = 0.06
 const HAND_TO_SIDE: float = 0.19
-const HAND_ABOVE: float = 0.034
+## The palm and the fingertips on the top of the edge, see art/grips.py.
+const ON_LEDGE: ArmPose = preload("res://models/arm_poses/ledge_left.tres")
 ## The fingers point inwards a little.
 const HAND_TURN: float = deg_to_rad(-20.0)
 ## The hand lets go after this share of the climb.
@@ -60,14 +61,4 @@ func _plant(player: Player) -> void:
 		ahead = Basis(Vector3.UP, player.input.yaw) * Vector3.FORWARD
 	var right := ahead.cross(Vector3.UP)
 	var place := Basis(right, Vector3.UP, -ahead).rotated(Vector3.UP, HAND_TURN)
-	planted = Transform3D(place, move.mantle_to - ahead * (EDGE_BEFORE_END - HAND_PAST_EDGE) - right * HAND_TO_SIDE + Vector3.UP * HAND_ABOVE)
-
-
-## An open hand, from the slightly bent fingers of the arm model.
-static func open_hand(like: ArmPose) -> ArmPose:
-	var pose := ArmPose.new()
-	for bone: String in like.turns:
-		var joint := int(bone.right(1))
-		var bend: float = 0.0 if bone.begins_with("thumb") else [14.0, 34.0, 44.0][joint - 1]
-		pose.turns[bone] = Quaternion(Vector3.RIGHT, deg_to_rad(bend))
-	return pose
+	planted = Transform3D(place, move.mantle_to - ahead * (EDGE_BEFORE_END - HAND_PAST_EDGE) - right * HAND_TO_SIDE) * ON_LEDGE.hand

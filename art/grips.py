@@ -478,10 +478,11 @@ def bolt_handle(knob, wall, gun):
     # That bone points down, its inside looks back, and the thumb is next to the gun.
     there = np.eye(4)
     there[:3, :3] = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]])
-    turned = there[:3, :3] @ b[:3, :3].T
+    # Leaning out a little, so the arm does not lie over the gun.
+    turned = H.turn("y", 20)[:3, :3] @ there[:3, :3] @ b[:3, :3].T
     m = np.eye(4)
     m[:3, :3] = turned
-    middle = np.array([wall + r[1] + 0.5, *knob.middle[1:]])
+    middle = np.array([wall + r[1] + 3.0, *knob.middle[1:]])
     m[:3, 3] = middle - turned @ (b @ inner)[:3]
     reach(Both(knob, gun), m, pose, "thumb", middle + (8, -knob.radius, 0), (0, 1, 0), (0, 0, 0, 30, 30), (14, 14, 14, 10, 10), THUMB_LIMITS)
     return m, pose
