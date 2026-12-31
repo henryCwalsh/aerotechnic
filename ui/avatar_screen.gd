@@ -1,8 +1,8 @@
 class_name AvatarScreen
 extends Control
 ## The abilities screen, opened with B: what you can do, how that feels and
-## which keys do it. Up to four abilities go in slots, which start empty. The
-## heal is always there, and passive moves are switched on and off beside them.
+## which keys do it. Up to four abilities go in slots, which are empty
+## at the start of every game. The heal is always there, and passive moves are switched on and off beside them.
 ## The weapons are picked on the loadout screen. Everything shown comes from
 ## AvatarBuild and AvatarKeys, and the look from MenuStyle. Every change works at
 ## once and is saved on closing.
@@ -55,10 +55,9 @@ class Icon:
 @export var menu: MultiplayerMenu
 @export var loadout_screen: LoadoutScreen
 
-## Opens by itself the first time somebody plays. Kept here
-## because the choice can load the map again.
-static var _offered: bool = false
-static var _asked: bool = false
+## Opens by itself once in every game, because the slots start empty. Each game
+## loads the map and this screen again.
+var _offered: bool = true
 
 var build: AvatarBuild = AvatarBuild.new()
 var _stage: Control
@@ -86,14 +85,6 @@ var _waiting: StringName = &""
 var _apply_in: float = 0.0
 ## While the controls are being set from the build, not by the player.
 var _filling: bool = false
-
-
-## Called when weapons were picked. Whoever has no abilities yet gets to pick
-## them, once each time the game runs.
-static func offer() -> void:
-	if not AvatarBuild.has_saved() or not _asked and AvatarBuild.load_saved().picked().is_empty():
-		_offered = true
-	_asked = true
 
 
 func _ready() -> void:
@@ -216,10 +207,6 @@ func set_number(line: Array, number: float) -> void:
 	_show_number(AvatarBuild.key_of(line))
 	if _apply_in <= 0.0:
 		_apply_in = APPLY_EVERY
-
-
-func use_preset(title: String) -> void:
-	_use(AvatarPresets.make(title), "%s abilities. Your weapons stay." % title)
 
 
 ## Every passive move on or off.
@@ -433,16 +420,10 @@ func _build_screen() -> void:
 	done.custom_minimum_size = Vector2(150, 44)
 	MenuStyle.fill(done, true)
 
-	var presets := _line(rows, 10)
-	_text(presets, "Start from", 16, MenuStyle.QUIET)
-	for title: String in AvatarPresets.ALL:
-		_button(presets, title, use_preset.bind(title))
-	var push := Control.new()
-	push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	presets.add_child(push)
-	_text(presets, "Your own", 16, MenuStyle.QUIET)
+	var saves := _line(rows, 10)
+	_text(saves, "Your builds", 16, MenuStyle.QUIET)
 	for i: int in range(1, SAVES + 1):
-		var pair := _line(presets, 5)
+		var pair := _line(saves, 5)
 		var load_button := _button(pair, "Saved %d" % i, load_slot.bind(i))
 		load_button.tooltip_text = "Use this one"
 		_load_buttons.append(load_button)
@@ -479,7 +460,7 @@ func _moves_page() -> Control:
 	(heal.get_meta(&"title") as Label).text = "Heal"
 	(heal.get_meta(&"icon") as Icon).show_icon(HEAL_ICON, Color.WHITE)
 	_heal_key = heal.get_meta(&"key")
-	_text(left, "Pick up to four: click a slot, then an ability below. Click it again to take it out.", 16, MenuStyle.QUIET)
+	_text(left, "Pick up to four for this game: click a slot, then an ability below. Click it again to take it out.", 16, MenuStyle.QUIET)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
 	left.add_child(gap)

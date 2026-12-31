@@ -93,7 +93,6 @@ func confirm() -> void:
 	build.kits = picks.duplicate()
 	player.use_build(build)
 	_leave()
-	AvatarScreen.offer()
 	if _then.is_valid():
 		var action := _then
 		_then = Callable()

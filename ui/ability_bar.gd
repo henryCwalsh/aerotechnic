@@ -44,8 +44,7 @@ const FRAME: float = 3.0
 const ICON: float = 14.0
 const LINE: float = 2.2
 ## The heal, from the lower left corner. Its bottom is level with the ammo.
-const HEAL_TILE: Rect2 = Rect2(46, -80, 84, 46)
-const HEAL_ICON: float = 19.0
+const HEAL_TILE: Rect2 = Rect2(Vector2(46, -34 - TILE.y), TILE)
 const FLASH_TIME: float = 0.3
 
 @export var player: Player
@@ -259,24 +258,7 @@ func _draw() -> void:
 	for i: int in list.size():
 		_draw_ability(list[i], Rect2(Vector2(left + i * (TILE.x + GAP), -TILE.y - LIFT), TILE), ICON, HealthBar.FULL)
 	draw_set_transform(Vector2(0.0, size.y), 0.0, Vector2.ONE * size.y / 900.0)
-	_draw_heal(read_heal())
-
-
-## Green, with a cross and its name beside it, so nobody takes it for an ability.
-func _draw_heal(status: Status) -> void:
-	_draw_ability(status, HEAL_TILE, HEAL_ICON, Hud.HEALED)
-	var usable := status.ready or status.active
-	var color := Color(Hud.HEALED, 1.0 if usable else 0.5)
-	var cross := Vector2(HEAL_TILE.end.x + 30.0, HEAL_TILE.get_center().y)
-	for part: Vector2 in [Vector2(20, 7), Vector2(7, 20)]:
-		draw_rect(Rect2(cross - part * 0.5, part).grow(2.0), HealthBar.BACK)
-	for part: Vector2 in [Vector2(20, 7), Vector2(7, 20)]:
-		draw_rect(Rect2(cross - part * 0.5, part), Color(Hud.HEALED if usable else Hud.HEALED.darkened(0.5)))
-	var words := "Heal" if usable else "%d s" % ceili(status.seconds_left)
-	var font := get_theme_default_font()
-	var at := cross + Vector2(20.0, 8.0)
-	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.75))
-	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, color if usable else Color(1, 1, 1, 0.8))
+	_draw_ability(read_heal(), HEAL_TILE, ICON, HealthBar.FULL)
 
 
 ## The icon as lines around a point, for the abilities screen too.

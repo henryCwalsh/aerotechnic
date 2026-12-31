@@ -188,7 +188,7 @@ func _screen() -> void:
 	_check("remembered for next time", Loadouts.saved() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD], Loadouts.saved())
 
 	# From one screen to the other, with the keys.
-	abilities.use_preset("Falcon")
+	abilities._use(AvatarPresets.make("Falcon"), "")
 	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER_SHOTGUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _player.abilities.mobility.updraft and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
@@ -205,7 +205,7 @@ func _screen() -> void:
 	_check("3 takes the pen", keys[&"avatar_weapon_3"] == InputCommand.Action.TAKE_PEN, "")
 	_check("1 and 2 take the picked weapons", keys[&"avatar_weapon_1"] == InputCommand.Action.TAKE_SNIPER and keys[&"avatar_weapon_2"] == InputCommand.Action.TAKE_SWORD, "")
 	abilities.open()
-	abilities.use_preset("Rifle")
+	abilities._use(AvatarPresets.make("Rifle"), "")
 	abilities.close()
 	keys = _player.input.bindings
 	_check("the first slot's key does what is in it", keys[&"avatar_ability_1"] == InputCommand.Action.BLINK and not keys.has(&"avatar_ability_2"), keys)

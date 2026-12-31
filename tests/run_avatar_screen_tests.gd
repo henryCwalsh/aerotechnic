@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks the screen where an Avatar is put together, and what shows it in play.
-## Groups: slots switches sliders presets keys opening bar
+## Groups: slots switches sliders saves keys opening bar
 
 const BUILDER: int = KEY_B
 
@@ -9,7 +9,7 @@ var _screen: Variant
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slots": _slots, "switches": _switches, "sliders": _sliders, "presets": _presets, "keys": _keys, "opening": _opening, "bar": _bar}
+	return {"slots": _slots, "switches": _switches, "sliders": _sliders, "saves": _saves, "keys": _keys, "opening": _opening, "bar": _bar}
 
 
 ## A map with an Avatar in it, with the screen open.
@@ -70,9 +70,10 @@ func _slots() -> void:
 	var names := bar.read().map(func(status: AbilityBar.Status) -> String: return status.name)
 	_check("the bar follows the slots", names == ["Pound", "Blink", "Updraft", "Dash"], names)
 	_screen.close()
-	_check("the slots are saved", AvatarBuild.load_saved().slots == [&"ground_pound", &"blink", &"updraft", &"dash"], AvatarBuild.load_saved().slots)
+	_check("the next game starts with empty slots, and the same passives", AvatarBuild.has_saved() and AvatarBuild.load_saved().picked().is_empty()
+			and AvatarBuild.load_saved().switches[&"glide"], AvatarBuild.load_saved().slots)
 	_screen.open()
-	_check("and still there on opening", _screen.build.slots == [&"ground_pound", &"blink", &"updraft", &"dash"], _screen.build.slots)
+	_check("but in this one they stay", _screen.build.slots == [&"ground_pound", &"blink", &"updraft", &"dash"], _screen.build.slots)
 	var cheat := AvatarBuild.new()
 	_check("nobody gets more than four over the network", AvatarBuild.from_wire(cheat.to_wire()).picked().size() == 4 and cheat.picked().size() == 6, "")
 	var old := ConfigFile.new()
@@ -123,7 +124,7 @@ func _sliders() -> void:
 			_check("%s can show its start value" % each[3], false, "%s, not %s" % [one.value, each[7]])
 
 
-func _presets() -> void:
+func _saves() -> void:
 	await _begin()
 	for title: String in AvatarPresets.ALL:
 		var numbers: Dictionary = AvatarPresets.ALL[title].get("numbers", {})
@@ -132,11 +133,11 @@ func _presets() -> void:
 		known = known and switches.all(func(property: StringName) -> bool: return AvatarBuild.new().switches.has(property))
 		var kept: bool = numbers.keys().all(func(key: StringName) -> bool:
 			return is_equal_approx(AvatarPresets.make(title).numbers[key], numbers[key]))
-		_screen.use_preset(title)
-		_check("preset %s" % title, known and kept and _player.build.is_same(AvatarPresets.make(title)) and not switches.any(func(one: StringName) -> bool: return not _player.build.switches[one]), _player.weapons.allowed_kits())
-	_screen.use_preset("Falcon")
+		_screen._use(AvatarPresets.make(title), "")
+		_check("build %s" % title, known and kept and _player.build.is_same(AvatarPresets.make(title)) and not switches.any(func(one: StringName) -> bool: return not _player.build.switches[one]), _player.weapons.allowed_kits())
+	_screen._use(AvatarPresets.make("Falcon"), "")
 	_screen.save_slot(2)
-	_screen.use_preset("All-rounder")
+	_screen._use(AvatarPresets.make("All-rounder"), "")
 	_screen.load_slot(3)
 	_check("an empty slot does nothing", _player.build.is_same(AvatarPresets.make("All-rounder")) and _screen._load_buttons[2].disabled, _screen._load_buttons[2].disabled)
 	_screen.load_slot(2)
@@ -210,25 +211,30 @@ func _opening() -> void:
 	await _press(BUILDER)
 	_check("only for Avatars", not _screen.visible, _screen.visible)
 
-	AvatarBuild._test_settings.clear()
-	Classes.picked = true
-	weapons.open()
-	weapons.confirm()
-	await _frames(20)
-	_check("opens by itself the first time", _screen.visible and _player.is_avatar(), _player.is_avatar())
-	_screen.close()
-	weapons.open()
-	weapons.confirm()
-	await _frames(20)
-	_check("but only then", not _screen.visible, _screen.visible)
-	_player.use_build(AvatarBuild.starting())
-	_player.build.save()
-	(_screen.get_script() as GDScript).set(&"_asked", false)  # By name, as the tests load before the game does.
-	weapons.open()
-	weapons.confirm()
-	await _frames(20)
-	_check("and the next time the game runs, if nothing was picked", _screen.visible, _screen.visible)
-	_screen.close()
+	# Every game loads the map again, and the screen with it.
+	for title: String in ["opens by itself in a game", "and again in the next one"]:
+		_clear()
+		_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
+		root.add_child(_world)
+		_player = _world.get_node(^"TestRig/Player")
+		_screen = _world.get_node(^"TestRig/HudLayer/AvatarScreen")
+		weapons = _screen.loadout_screen
+		root.get_node(^"Net").started = false
+		Classes.picked = true
+		await _frames(20)
+		var early: bool = _screen.visible
+		_screen.menu.close()
+		root.get_node(^"Net").started = true
+		weapons.open()
+		weapons.confirm()
+		await _frames(20)
+		_check(title, not early and _screen.visible and _player.is_avatar() and _player.build.picked().is_empty(), _player.build.slots)
+		_screen.choose_ability(&"dash")
+		_screen.close()
+		weapons.open()
+		weapons.confirm()
+		await _frames(20)
+		_check("but only once, and new weapons keep the abilities", not _screen.visible and _player.build.slots[0] == &"dash", _player.build.slots)
 	Classes.picked = false
 
 
@@ -239,14 +245,14 @@ func _bar() -> void:
 	_check("only the four abilities are shown", names.call() == ["Dash", "Grapple", "Updraft", "Satchel"], names.call())
 	_check("each has an icon and a key", bar.read().all(func(status: AbilityBar.Status) -> bool:
 		return AbilityBar.ICONS.has(status.name) and AbilityBar.key_name(status.action) != "?"), "")
-	_screen.use_preset("Falcon")
+	_screen._use(AvatarPresets.make("Falcon"), "")
 	_check("only the chosen ones", names.call() == ["Grapple", "Updraft"], names.call())
-	_screen.use_preset("Junkrat")
+	_screen._use(AvatarPresets.make("Junkrat"), "")
 	_player.weapons._change_kit(WeaponHolder.Kit.SNIPER_SHOTGUN)
 	await _frames(25)
 	_check("nothing for the shotgun", names.call() == ["Satchel"] and _player.weapons.holds_shotgun(), names.call())
 	_check("keys have short names", AbilityBar.key_name(&"avatar_next_weapon") == "Wheel down" and AbilityBar.key_name(&"avatar_swap") == "`", AbilityBar.key_name(&"avatar_swap"))
-	_screen.use_preset("All-rounder")
+	_screen._use(AvatarPresets.make("All-rounder"), "")
 	var weapons := _player.weapons
 	weapons._change_kit(WeaponHolder.Kit.GUN)
 	await _frames(25)

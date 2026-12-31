@@ -1,5 +1,5 @@
 class_name AvatarPresets
-## Ready-made builds for the Avatar screen. Each lists what is switched on, and
+## Ready-made builds to test with. Players cannot pick them. Each lists what is switched on, and
 ## the sliders that differ from where they start. Without a
 ## list, all passive moves stay as a new player has them. A "class" plays exactly like
 ## the class of that name did, so its numbers come from the tuning files.

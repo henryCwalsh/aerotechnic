@@ -360,9 +360,12 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	return build
 
 
-## The build this computer's player used last.
+## What this computer's player used last, but with empty slots: the abilities are
+## picked anew every game.
 static func load_saved() -> AvatarBuild:
-	return load_from(settings(), "build")
+	var build := load_from(settings(), "build")
+	build.set_slots([])
+	return build
 
 
 func save() -> void:
