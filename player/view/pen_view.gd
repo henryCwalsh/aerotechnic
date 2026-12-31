@@ -5,19 +5,18 @@ extends Node3D
 ## the ticks in WeaponData, so other players look the same.
 ## Only reads the simulation and never changes it.
 
-## Poses as [middle of the fist, where the mouthpiece points, where the knuckles
-## point], in camera space.
-const REST: Array[Vector3] = [Vector3(0.175, -0.175, -0.40), Vector3(-0.42, 0.80, -0.42), Vector3(0.55, 0.0, -0.80)]
-const KNIFE_REST: Array[Vector3] = [Vector3(0.175, -0.185, -0.40), Vector3(-0.30, 0.86, -0.42), Vector3(0.80, 0.0, -0.60)]
-## Held up to the eyes with its flat side for a twirl.
-const KNIFE_SHOW: Array[Vector3] = [Vector3(0.125, -0.135, -0.40), Vector3(-0.16, 0.98, -0.12), Vector3(0.96, 0.0, -0.28)]
-## The way it points at the mouth. Where the fist is then follows from how long it is.
-const AT_MOUTH: Array[Vector3] = [Vector3(-0.44, 0.12, 0.88), Vector3(-0.30, 0.90, -0.10)]
+## Poses as [middle of the fist, where the mouthpiece points, the elbow], in
+## camera space. The knuckles always face away from the elbow, so the wrist
+## never breaks to the side.
+const REST: Array[Vector3] = [Vector3(0.165, -0.185, -0.41), Vector3(-0.20, 0.97, -0.06), Vector3(0.28, -0.50, -0.12)]
+const KNIFE_REST: Array[Vector3] = [Vector3(0.165, -0.200, -0.41), Vector3(-0.16, 0.98, -0.06), Vector3(0.28, -0.51, -0.12)]
+## Held up to the eyes for a twirl.
+const KNIFE_SHOW: Array[Vector3] = [Vector3(0.125, -0.150, -0.41), Vector3(-0.10, 0.99, -0.02), Vector3(0.30, -0.45, -0.13)]
+## The way it points at the mouth, and the elbow then. Where the fist is follows from how long it is.
+const AT_MOUTH: Array[Vector3] = [Vector3(-0.30, 0.25, 0.92), Vector3(0.40, -0.41, -0.32)]
 const MOUTH: Vector3 = Vector3(0.005, -0.082, -0.085)
 ## Down beside the leg while climbing.
-const CLIMB: Array[Vector3] = [Vector3(0.26, -0.52, -0.30), Vector3(-0.1, 0.4, -0.9), Vector3(0.5, -0.6, -0.4)]
-const REST_ELBOW: Vector3 = ArmView.RIGHT_ELBOW
-const MOUTH_ELBOW: Vector3 = Vector3(0.36, -0.44, -0.20)
+const CLIMB: Array[Vector3] = [Vector3(0.26, -0.52, -0.30), Vector3(-0.1, 0.4, -0.9), Vector3(0.34, -0.80, -0.05)]
 ## From the middle of the fist to the mouthpiece.
 const PEN_REACH: float = 0.198
 const KNIFE_REACH: float = 0.196
@@ -30,8 +29,6 @@ const TOP: float = 0.048
 const BUTTON_TURN: float = deg_to_rad(-125.0)
 ## At the mouth it is on top.
 const BUTTON_UP: float = deg_to_rad(-235.0)
-## The pen is thinner than the grip was made for, so it lies further back in the palm.
-const PEN_BACK: float = 0.012
 const DRAW_TIME: float = 0.42
 
 ## The smoke leaves the mouth this long after the health came.
@@ -47,13 +44,14 @@ const MOST_PUFFS: int = 64
 var raised: float = 0.0
 ## 0 to 1: the fingers have let go.
 var fingers: float = 0.0
-## Where the right arm comes from, in camera space.
-var elbow: Vector3 = REST_ELBOW
-## Where the right hand goes, in the world.
-var hand_place: Transform3D
+## Where the right hand goes and where its arm comes from. In the space of this
+## node, so they stay with the pen wherever the body's movement takes it.
+var hand: Transform3D
+var elbow: Vector3
 
-## The grip fits the katana's handle, this far below its guard.
-var _hand: Transform3D
+## How the hand holds each one, from its own middle of the fist.
+var _pen_hand: Transform3D
+var _knife_hand: Transform3D
 var _was_tick: int = 0
 var _was_flip: int = 0
 ## Counts up from taking it out.
@@ -84,8 +82,9 @@ class Puff:
 
 
 func _ready() -> void:
-	_hand = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.085, -0.0044)) * (_view.get_node(^"Camera3D/Arms") as ArmView).right_poses[&"katana"].hand
-	_plain.position.z = PEN_BACK
+	var grips := (_view.get_node(^"Camera3D/Arms") as ArmView).right_poses
+	_pen_hand = grips[&"pen"].hand
+	_knife_hand = grips[&"butterfly"].hand.translated(Vector3(0.0, KNIFE_UP, 0.0))
 	_knife.position.y = KNIFE_UP
 	for still: NodePath in [^"Handle", ^"Button", ^"Light"]:
 		(_knife.get_node(still) as Node3D).position = Vector3(0.0, TOP, -PIVOT)
@@ -130,39 +129,39 @@ func pose(in_hand: bool, delta: float) -> void:
 
 
 func _place(butterfly: bool, flip: float) -> void:
-	var rest := KNIFE_REST if butterfly else REST
-	var place := _held(rest)
-	place = place.interpolate_with(_held(CLIMB), _weapon.climb.away)
-	var way := AT_MOUTH[0].normalized()
-	var mouth := _held([MOUTH - way * (KNIFE_REACH if butterfly else PEN_REACH), way, AT_MOUTH[1]])
-	# A little outwards on the way, or it would go through the picture.
-	place = place.interpolate_with(mouth, raised).translated(Vector3(0.05, -0.03, -0.03) * sin(raised * PI))
-	elbow = REST_ELBOW.lerp(MOUTH_ELBOW, raised)
-	_plain.rotation.y = lerpf(BUTTON_TURN, BUTTON_UP, raised)
-	fingers = 0.0
-	var apart := Transform3D.IDENTITY
+	var now := _between(KNIFE_REST if butterfly else REST, CLIMB, _weapon.climb.away)
 	if butterfly:
-		place = _swing(place, flip)
-	elif flip >= 0.0:
+		now = _between(now, KNIFE_SHOW, _swing(flip))
+	var way := AT_MOUTH[0].normalized()
+	now = _between(now, [MOUTH - way * (KNIFE_REACH if butterfly else PEN_REACH), way, AT_MOUTH[1]], raised)
+	# A little outwards on the way, or it would go through the picture.
+	now[0] += Vector3(0.05, -0.03, -0.03) * sin(raised * PI)
+	_plain.rotation.y = lerpf(BUTTON_TURN, BUTTON_UP, raised)
+	var apart := Transform3D.IDENTITY
+	if not butterfly:
+		fingers = 0.0
+	if not butterfly and flip >= 0.0:
 		# Up in the air, once around, and caught.
 		var air := clampf(inverse_lerp(0.18, 0.78, flip), 0.0, 1.0)
 		var up := 4.0 * air * (1.0 - air)
 		fingers = smoothstep(0.10, 0.22, flip) * (1.0 - smoothstep(0.72, 0.82, flip))
 		var dip := -0.030 * sin(clampf(flip / 0.18, 0.0, 1.0) * PI) - 0.022 * sin(clampf((flip - 0.76) / 0.24, 0.0, 1.0) * PI)
-		place = place.translated(Vector3(0.0, dip, 0.0))
+		now[0].y += dip
 		apart = Transform3D(Basis(Vector3.RIGHT, -TAU * air), Vector3(0.0, 0.20 * up, -0.05 * up))
 	# Local places are measured from where WeaponView holds things.
+	var place := _held(now)
 	place.origin -= WeaponView.REST
+	elbow = now[2] - WeaponView.REST
+	hand = place * (_knife_hand if butterfly else _pen_hand)
 	_model.transform = place
-	hand_place = _model.global_transform * _hand
 	if apart != Transform3D.IDENTITY:
 		_model.transform = Transform3D(place.basis, Vector3.ZERO) * Transform3D(apart.basis, Vector3.ZERO)
 		_model.position = place.origin + apart.origin
 
 
 ## The butterfly knife opens when it is taken out, and closes and opens again
-## for a twirl. Returns where the hand goes, which rolls along.
-func _swing(place: Transform3D, flip: float) -> Transform3D:
+## for a twirl. Returns how far it is held up, from 0 to 1.
+func _swing(flip: float) -> float:
 	var closed := 0.0
 	var moving := 0.0
 	if flip >= 0.0:
@@ -179,9 +178,7 @@ func _swing(place: Transform3D, flip: float) -> Transform3D:
 	for part: NodePath in [^"Blade", ^"Oil", ^"Glass"]:
 		(_knife.get_node(part) as Node3D).transform = hinge
 	(_knife.get_node(^"Swinging") as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, handle), hinge * Vector3(0.0, 0.0, 2.0 * PIVOT))
-	place = place.interpolate_with(_held(KNIFE_SHOW), smoothstep(0.0, 0.45, moving))
-	var roll := Basis(Vector3.BACK, 0.30 * moving * (1.0 - 2.0 * closed))
-	return Transform3D(roll * place.basis, place.origin)
+	return smoothstep(0.0, 0.45, moving)
 
 
 ## The moments when something is heard, and when the smoke starts.
@@ -261,8 +258,14 @@ func _stop_sounds() -> void:
 		$Inhale.stop()
 
 
-## The model with the fist here, and the mouthpiece and the knuckles pointing these ways.
-static func _held(pose_now: Array[Vector3]) -> Transform3D:
-	var along := pose_now[1].normalized()
-	var front := (pose_now[2] - along * pose_now[2].dot(along)).normalized()
-	return Transform3D(Basis(along.cross(-front), along, -front), pose_now[0])
+static func _between(from: Array[Vector3], to: Array[Vector3], share: float) -> Array[Vector3]:
+	return [from[0].lerp(to[0], share), from[1].normalized().lerp(to[1].normalized(), share), from[2].lerp(to[2], share)]
+
+
+## The model with the fist here and the mouthpiece pointing there, turned so the
+## forearm comes straight out of the back of the fist.
+static func _held(now: Array[Vector3]) -> Transform3D:
+	var along := now[1].normalized()
+	var front := now[0] - now[2]
+	front = (front - along * front.dot(along)).normalized()
+	return Transform3D(Basis(along.cross(-front), along, -front), now[0])
