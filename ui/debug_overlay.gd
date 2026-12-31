@@ -1,6 +1,7 @@
 class_name DebugOverlay
 extends CanvasLayer
-## Live player values for testing. Only reads the simulation.
+## Live player values for testing, off until the settings tab or its key turns
+## it on. Only reads the simulation.
 ## To add a row, call _show() with a new name in _refresh().
 
 const EMPTY_COLOR: Color = Color(1, 1, 1, 0.35)
@@ -13,14 +14,19 @@ var _top_speed: float = 0.0
 @onready var _rows: GridContainer = %Rows
 
 
+func _ready() -> void:
+	visible = GameSettings.is_on(GameSettings.DEBUG_MENU)
+
+
 func _process(_delta: float) -> void:
+	visible = GameSettings.is_on(GameSettings.DEBUG_MENU)
 	if visible:
 		_refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_debug"):
-		visible = not visible
+		GameSettings.turn(GameSettings.DEBUG_MENU, not GameSettings.is_on(GameSettings.DEBUG_MENU))
 	elif event.is_action_pressed(&"respawn"):
 		_top_speed = 0.0
 

@@ -1,7 +1,7 @@
 class_name MultiplayerMenu
 extends Control
 ## The start screen: join a game nearby or online, host one or play alone.
-## Later it opens with M or Esc.
+## Later it opens with M or Esc. A second tab holds the settings.
 
 const WIDTH: float = 420.0
 
@@ -25,6 +25,9 @@ var _pickers: Array[Array] = []
 var _title: Label
 var _back: ColorRect
 var _play: Button
+var _tabs: Array[Button] = []
+var _settings: VBoxContainer
+var _in_settings: bool = false
 
 
 func _ready() -> void:
@@ -64,7 +67,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Only an Avatar has a screen of its own.
 func show_avatar_key(on: bool) -> void:
-	_hint.text = "M  Play with others     Tab  Change class"
+	_hint.text = "M  Menu     Tab  Change class"
 	if on:
 		_hint.text += "     %s  Avatar screen" % AbilityBar.key_name(&"avatar_builder")
 	if _hint.is_inside_tree():
@@ -74,6 +77,7 @@ func show_avatar_key(on: bool) -> void:
 func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_panel.show()
+	_in_settings = false
 	_hint.hide()
 	# Automatic tests should not call out on the network.
 	if not Net.is_online() and DisplayServer.get_name() != "headless":
@@ -135,6 +139,13 @@ func _build() -> void:
 	var rows := _column(_panel)
 	rows.custom_minimum_size.x = WIDTH
 	_title = _text(rows, "", 26)
+	var tabs := HBoxContainer.new()
+	rows.add_child(tabs)
+	for title: String in ["Play", "Settings"]:
+		var tab := _button(tabs, title, show_settings.bind(title == "Settings"))
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_tabs.append(tab)
+	_build_settings(rows)
 
 	_alone = _column(rows)
 	_text(_alone, "Your name")
@@ -179,9 +190,44 @@ func _build() -> void:
 	_status.modulate = Color(1.0, 0.85, 0.4)
 
 
+func show_settings(on: bool) -> void:
+	if on and not _in_settings:
+		# As tall as the other tab, so the tabs stay under the mouse.
+		_settings.custom_minimum_size.y = (_alone if _alone.visible else _together).size.y
+	_in_settings = on
+	_refresh()
+
+
+## One button for each switch, with its state on the right.
+func _build_settings(parent: Node) -> void:
+	_settings = _column(parent)
+	for setting: StringName in GameSettings.SWITCHES:
+		var words: Array = GameSettings.SWITCHES[setting]
+		var button := _button(_settings, words[0], Callable())
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var state := _text(button, "")
+		state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var show_state := func() -> void:
+			state.text = "On" if GameSettings.is_on(setting) else "Off"
+			state.modulate.a = 1.0 if GameSettings.is_on(setting) else 0.5
+		button.pressed.connect(func() -> void:
+			GameSettings.turn(setting, not GameSettings.is_on(setting))
+			show_state.call())
+		# Its own key may have changed it since.
+		_settings.visibility_changed.connect(show_state)
+		show_state.call()
+		_text(_settings, words[1], 14).modulate.a = 0.7
+
+
 func _refresh() -> void:
-	_alone.visible = not Net.is_online() and not Net.rejoining
-	_together.visible = not _alone.visible
+	var alone := not Net.is_online() and not Net.rejoining
+	_settings.visible = _in_settings
+	_alone.visible = alone and not _in_settings
+	_together.visible = not alone and not _in_settings
+	for i: int in _tabs.size():
+		_tabs[i].modulate.a = 1.0 if (i == 1) == _in_settings else 0.5
 	_show_hint()
 	_title.text = "Multiplayer" if Net.started else "AEROTECHNIC"
 	_title.add_theme_font_size_override(&"font_size", 26 if Net.started else 44)
@@ -250,7 +296,7 @@ func _about_door(local: String) -> String:
 
 ## The line at the top while playing.
 func _show_hint() -> void:
-	_hint.text = "M  Play with others     Tab  Change class"
+	_hint.text = "M  Menu     Tab  Change class"
 	if Net.is_host():
 		match Net.door.status:
 			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"
@@ -328,6 +374,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 		back.set_corner_radius_all(5)
 		back.set_content_margin_all(8)
 		button.add_theme_stylebox_override(state[0], back)
-	button.pressed.connect(action)
+	if action.is_valid():
+		button.pressed.connect(action)
 	parent.add_child(button)
 	return button

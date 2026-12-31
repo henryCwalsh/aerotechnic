@@ -1,7 +1,8 @@
 class_name AbilityBar
 extends Control
-## The abilities of the weapon in your hands: icon, button and how far each has
-## recharged. Only reads the simulation.
+## The abilities of the weapon in your hands and how far each has recharged,
+## drawn like the health bar and without words. The settings tab can add the
+## buttons. Only reads the simulation.
 ## To add an ability, add a line in read() and an icon in ICONS.
 
 ## Icons as line strips in a square from -1 to 1. Down is positive.
@@ -59,20 +60,14 @@ const KEY_NAMES: Dictionary[int, String] = {
 	KEY_QUOTELEFT: "`", KEY_MINUS: "-", KEY_EQUAL: "=", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_SEMICOLON: ";",
 	KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/", KEY_BACKSLASH: "\\",
 }
-const TILE: float = 58.0
+const TILE: Vector2 = Vector2(62, 34)
 ## Above the bottom of the screen, clear of the health bar.
-const LIFT: float = 92.0
-const GAP: float = 26.0
-## An Avatar can have more than fit nicely. From this many they get smaller.
-const MANY: int = 8
-const MANY_SCALE: float = 0.84
+const LIFT: float = 66.0
+const GAP: float = 13.0
+const FRAME: float = 3.0
+const ICON: float = 14.0
+const LINE: float = 2.2
 const FLASH_TIME: float = 0.3
-## Only waits longer than this show a number. For shorter ones the fill is enough.
-const NUMBER_FROM: float = 3.0
-const READY: Color = Color(1, 1, 1)
-const CHARGING: Color = Color(0.6, 0.88, 1.0)
-const ACTIVE: Color = Color(1.0, 0.92, 0.2)
-const EMPTY: Color = Color(0.95, 0.4, 0.3)
 
 @export var player: Player
 
@@ -94,7 +89,7 @@ class Status:
 	var active: bool
 	## 0 for abilities that run on fuel or stamina.
 	var seconds_left: float
-	## Shown in the corner if there can be more than one.
+	## How many are left, if there can be more than one.
 	var count: String = ""
 	## How many of them there can be, and how far the next one has recharged.
 	var most: int = 0
@@ -330,86 +325,88 @@ func _draw() -> void:
 		return
 	var list := read()
 	# The same size on screen at every resolution.
-	var zoom := size.y / 900.0
-	if list.size() >= MANY:
-		zoom *= MANY_SCALE
-	draw_set_transform(Vector2(size.x * 0.5, size.y), 0.0, Vector2.ONE * zoom)
-	var left := -(list.size() * TILE + (list.size() - 1) * GAP) * 0.5
+	draw_set_transform(Vector2(size.x * 0.5, size.y), 0.0, Vector2.ONE * size.y / 900.0)
+	var left := -(list.size() * TILE.x + (list.size() - 1) * GAP) * 0.5
 	for i: int in list.size():
-		_draw_ability(list[i], Vector2(left + i * (TILE + GAP), -TILE - LIFT))
+		_draw_ability(list[i], Vector2(left + i * (TILE.x + GAP), -TILE.y - LIFT))
 
 
+## Works like the health bar: white as far as it is charged, on black. All white
+## means ready. The icon is dark where the white is behind it.
 func _draw_ability(status: Status, corner: Vector2) -> void:
-	var tile := Rect2(corner, Vector2.ONE * TILE)
-	var color := READY
-	if status.active:
-		color = ACTIVE
-	elif not status.ready:
-		color = CHARGING if status.seconds_left > 0.0 else EMPTY if status.flashes else READY
-	var full := status.share >= 1.0
+	var tile := Rect2(corner, TILE)
 	var share := status.share
-	var total := 0.0
 	if status.seconds_left > 0.0:
 		# The simulation moves in steps. Frames in between keep it smooth.
-		total = status.seconds_left / maxf(1.0 - share, 0.001)
+		var total := status.seconds_left / maxf(1.0 - share, 0.001)
 		share = minf(1.0, share + Engine.get_physics_interpolation_fraction() * Ticks.DELTA / total)
-	draw_style_box(_box(Color(0.06, 0.07, 0.09, 0.68), Color(color, 0.95 if status.ready else 0.45)), tile)
-	if not full:
-		# Rises from the bottom as it recharges, or falls as it is used up.
-		var fill := tile.grow(-3.0)
-		var height := fill.size.y * share
-		fill.position.y += fill.size.y - height
-		fill.size.y = height
-		draw_rect(fill, Color(color, 0.3))
+	var usable := status.ready or status.active
+	var tired := not usable and status.seconds_left <= 0.0 and status.flashes
+	var color := HealthBar.LOW if tired else HealthBar.FULL
+	draw_colored_polygon(_slanted(tile, 0.0, 1.0, FRAME), HealthBar.BACK)
+	var charged := _slanted(tile, 0.0, share)
+	if share > 0.01:
+		draw_colored_polygon(charged, Color(color, 1.0 if usable else 0.26))
 	var middle := tile.get_center()
-	var icon_color := Color(color, 1.0 if status.ready else 0.35)
 	for strip: Array in ICONS[status.name]:
 		var points := PackedVector2Array()
 		for point: Vector2 in strip:
-			points.append(middle + point * TILE * 0.27)
-		draw_polyline(points, icon_color, 3.0, true)
-	if status.count:
-		_text(status.count, Vector2(tile.end.x - 9.0, tile.position.y + 18.0), 16, Color.WHITE)
+			points.append(middle + point * ICON)
+		if not usable or share <= 0.01:
+			draw_polyline(points, Color(color, 0.6), LINE, true)
+			continue
+		for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(points, charged):
+			draw_polyline(part, HealthBar.BACK, LINE, true)
+		for part: PackedVector2Array in Geometry2D.clip_polyline_with_polygon(points, charged):
+			draw_polyline(part, color, LINE, true)
+	_outline(_slanted(tile, 0.0, 1.0, FRAME), Color(color, 0.22), 1.2)
+	if status.active:
+		_outline(_slanted(tile, 0.0, 1.0, FRAME + 3.0), Color.WHITE, 1.8)
 	for i: int in status.most:
 		_draw_charge(tile, i, status)
-	if total > NUMBER_FROM:
-		_text(str(ceili(status.seconds_left)), middle + Vector2(0, 9), 25, Color.WHITE)
 	var flash: float = _flashes.get(status.name, 0.0) / FLASH_TIME
 	if flash > 0.0:
-		draw_style_box(_box(Color(1, 1, 1, 0.5 * flash * flash), Color(1, 1, 1, flash)), tile.grow(4.0 * (1.0 - flash)))
-
-	_text(status.name, Vector2(middle.x, corner.y - 8.0), 14, Color(1, 1, 1, 0.9))
-	var key := key_name(status.action)
-	var width := maxf(26.0, get_theme_default_font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0)
-	var cap := Rect2(middle.x - width * 0.5, tile.end.y + 8.0, width, 24.0)
-	draw_style_box(_box(Color(0.92, 0.93, 0.95, 0.92), Color(0.5, 0.52, 0.56)), cap)
-	_text(key, cap.get_center() + Vector2(0, 5), 14, Color(0.08, 0.09, 0.1), false)
+		_outline(_slanted(tile, 0.0, 1.0, FRAME + 7.0 * (1.0 - flash)), Color(1, 1, 1, flash), 1.8)
+	if GameSettings.is_on(GameSettings.ABILITY_KEYS):
+		_key(key_name(status.action), Vector2(middle.x + _lean(TILE.y), corner.y - 11.0))
 
 
-## A short bar for each one you can hold. The next to come back fills up.
+## A short piece below the tile for each one you can hold. The next to come back
+## fills up.
 func _draw_charge(tile: Rect2, index: int, status: Status) -> void:
 	var held := int(status.count)
-	var width := (tile.size.x - 12.0 - (status.most - 1) * 3.0) / status.most
-	var slot := Rect2(tile.position.x + 6.0 + index * (width + 3.0), tile.end.y - 10.0, width, 4.0)
-	draw_rect(slot, Color(1, 1, 1, 0.22))
-	slot.size.x *= 1.0 if index < held else status.next if index == held else 0.0
-	draw_rect(slot, Color.WHITE if index < held else CHARGING)
+	var width := (tile.size.x - (status.most - 1) * 4.0) / status.most
+	var slot := Rect2(tile.position.x + index * (width + 4.0) - _lean(TILE.y + 14.0), tile.end.y + 7.0, width, 3.5)
+	draw_colored_polygon(_slanted(slot, 0.0, 1.0, 1.5), HealthBar.BACK)
+	var share := 1.0 if index < held else status.next if index == held else 0.0
+	if share > 0.01:
+		draw_colored_polygon(_slanted(slot, 0.0, share), Color(1, 1, 1, 1.0 if index < held else 0.45))
+
+
+## Half of how far something this high leans, at the angle of the health bar.
+static func _lean(height: float) -> float:
+	return height * HealthBar.SLANT / HealthBar.BAR.y * 0.5
+
+
+## A slanted piece of a box between two shares, or a little around it.
+static func _slanted(box: Rect2, from: float, to: float, more: float = 0.0) -> PackedVector2Array:
+	var top := box.position.y - more
+	var bottom := box.end.y + more
+	var left := box.position.x + box.size.x * from - more * 1.3
+	var right := box.position.x + box.size.x * to + more * 1.3
+	var lean := _lean(bottom - top)
+	return PackedVector2Array([Vector2(left - lean, bottom), Vector2(right - lean, bottom),
+			Vector2(right + lean, top), Vector2(left + lean, top)])
+
+
+func _outline(corners: PackedVector2Array, color: Color, width: float) -> void:
+	corners.append(corners[0])
+	draw_polyline(corners, color, width, true)
 
 
 ## Centered on at.x, with at.y on the baseline.
-func _text(text: String, at: Vector2, font_size: int, color: Color, outlined: bool = true) -> void:
+func _key(text: String, at: Vector2) -> void:
 	var font := get_theme_default_font()
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var start := at - Vector2(width * 0.5, 0)
-	if outlined:
-		draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.75))
-	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
-
-
-static func _box(fill: Color, border: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = border
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(7)
-	return box
+	var start := at - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5, 0)
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.6))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.9))

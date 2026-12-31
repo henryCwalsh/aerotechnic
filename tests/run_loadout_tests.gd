@@ -1,6 +1,7 @@
 extends GameTest
-## Checks both shotguns, picking weapons, the damage numbers and the health bar.
-## Groups: slug iron classes picks screen numbers health
+## Checks both shotguns, picking weapons, the damage numbers, the health bar
+## and the settings tab.
+## Groups: slug iron classes picks screen numbers health settings
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -15,7 +16,7 @@ const FALCON: int = 3
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health}
+	return {"slug": _slug, "iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -235,3 +236,38 @@ func _health() -> void:
 	for i: int in 60:
 		bar._process(0.03)
 	_check("full and white again", bar._shown > 0.99 and bar._redness < 0.05, bar._shown)
+
+
+func _settings() -> void:
+	_clear()
+	GameSettings._config = null
+	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
+	root.add_child(_world)
+	_player = _world.get_node(^"TestRig/Player")
+	var debug: CanvasLayer = _world.get_node(^"TestRig/DebugOverlay")
+	# Without its type: "Net", which it uses, does not exist yet when this script is read.
+	var menu: Variant = _world.get_node(^"TestRig/HudLayer/MultiplayerMenu")
+	await process_frame
+	await process_frame
+	_check("debug menu and ability keys start off", not debug.visible and not GameSettings.is_on(GameSettings.ABILITY_KEYS), debug.visible)
+	menu.open()
+	_check("the menu opens on playing", menu._alone.visible and not menu._settings.visible, menu._settings.visible)
+	menu._tabs[1].pressed.emit()
+	_check("the settings have their own tab", menu._settings.visible and not menu._alone.visible and not menu._together.visible, menu._settings.visible)
+	var button: Button = menu._settings.get_child(0)
+	button.pressed.emit()
+	await process_frame
+	await process_frame
+	_check("a click shows the debug menu", debug.visible and (button.get_child(0) as Label).text == "On", (button.get_child(0) as Label).text)
+	button.pressed.emit()
+	await process_frame
+	await process_frame
+	_check("and hides it", not debug.visible and (button.get_child(0) as Label).text == "Off", (button.get_child(0) as Label).text)
+	var key := InputEventAction.new()
+	key.action = &"toggle_debug"
+	key.pressed = true
+	debug._unhandled_input(key)
+	await process_frame
+	await process_frame
+	_check("its key still works", debug.visible and GameSettings.is_on(GameSettings.DEBUG_MENU), debug.visible)
+	GameSettings._config = null
