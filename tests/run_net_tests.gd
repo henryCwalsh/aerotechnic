@@ -1189,7 +1189,7 @@ func _core() -> void:
 	await _wait(0.8)
 	_check("picks it up again", core.holder == ann, core.stage)
 	_net.match_._set_acting(1 if _net.team_of(1) != _net.team_of(ann) else bob)
-	_who(ann).health.apply_damage(2.5)
+	_who(ann).health.apply_damage(2.0)
 	_net.match_._set_acting(0)
 	_put(ann, _net.match_.points.home_spawns(_net.team_of(ann))[2])
 	await _wait(0.6)

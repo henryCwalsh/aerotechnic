@@ -35,8 +35,8 @@ extends Resource
 
 @export_group("Knocked loose")
 ## This much damage, in ticks of health, within this many seconds makes the
-## carrier drop the core. Half of the health bar.
-@export var drop_damage: float = 2.5
+## carrier drop the core. The health bar has 5.
+@export var drop_damage: float = 2.0
 @export var drop_window: float = 2.0
 ## How fast it pops up out of the hands.
 @export var drop_pop: float = 4.0
