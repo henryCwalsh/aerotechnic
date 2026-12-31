@@ -26,6 +26,8 @@ CUFF = -36.0
 GRIPS = ("katana", "rifle", "sniper")
 # The left hand has nothing to do with these.
 RIGHT_GRIPS = ("pen", "butterfly")
+# What the left hand holds during a reload, how it aims the launcher, and a ledge.
+LEFT_GRIPS = ("magazine", "bolt", "shell", "fist", "ledge")
 # Where the open knife's handles hang, see player/view/pen_view.gd.
 KNIFE_PARTS = {"Handle": (0, 0.0083, 0.048), "Swinging": (0, -0.0083, 0.048)}
 MIRROR = np.diag([-1.0, 1, 1, 1])
@@ -202,8 +204,9 @@ def rounded(values):
     return ", ".join("%.6g" % v for v in values)
 
 
-def write_pose(name, side, m, rest, bones):
-    """Turns are how far each bone rotates from rest, in the axes of the arm model."""
+def write_pose(name, side, m, rest, bones, variations):
+    """Turns are how far each bone rotates from rest, in the axes of the arm model.
+    variations are other finger poses of the same grip."""
     flip = MIRROR if side == "left" else np.eye(4)
     to_godot = GODOT @ flip
     place = to_godot @ m @ np.linalg.inv(to_godot)
@@ -211,13 +214,15 @@ def write_pose(name, side, m, rest, bones):
     lines = ['[gd_resource type="Resource" script_class="ArmPose" format=3]', "",
              '[ext_resource type="Script" path="res://player/view/arm_pose.gd" id="1"]', "", "[resource]",
              'script = ExtResource("1")',
-             "hand = Transform3D(%s, %s)" % (rounded(b.ravel()), rounded(place[:3, 3] / 1000)), "turns = {"]
-    rows = []
-    for bone in H.BONES[2:]:
-        change = to_godot @ bones[bone] @ np.linalg.inv(rest[bone]) @ np.linalg.inv(to_godot)
-        q = Matrix(change[:3, :3].tolist()).to_quaternion()
-        rows.append('"%s": Quaternion(%s)' % (bone, rounded((q.x, q.y, q.z, q.w))))
-    lines += [",\n".join(rows), "}", ""]
+             "hand = Transform3D(%s, %s)" % (rounded(b.ravel()), rounded(place[:3, 3] / 1000))]
+    for title, shown in {"turns": bones, **{k: H.bones(v) for k, v in variations.items()}}.items():
+        rows = []
+        for bone in H.BONES[2:]:
+            change = to_godot @ shown[bone] @ np.linalg.inv(rest[bone]) @ np.linalg.inv(to_godot)
+            q = Matrix(change[:3, :3].tolist()).to_quaternion()
+            rows.append('"%s": Quaternion(%s)' % (bone, rounded((q.x, q.y, q.z, q.w))))
+        lines += [title + " = {", ",\n".join(rows), "}"]
+    lines.append("")
     folder = os.path.join(ROOT, "models", "arm_poses")
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, f"{name}_{side}.tres"), "w", newline="\n") as f:
@@ -275,6 +280,11 @@ def make_arm(side, parts, w, side_value, light, shapes):
 
 
 def weapon_parts(name):
+    if name in grips.SOURCES:
+        if grips.SOURCES[name] is None:
+            return []
+        name, wanted_parts = grips.SOURCES[name]
+        return [o for o in weapon_parts(name) if o.name.split(".")[0] in wanted_parts]
     with bpy.data.libraries.load(os.path.join(ROOT, "art", name + ".blend")) as (source, wanted):
         wanted.objects = source.objects
     parts = [o for o in wanted.objects if o.type == "MESH" and o.name != "Case"]
@@ -353,14 +363,14 @@ def main():
     probe = lambda reach: np.clip(H.hand(verts + normals * reach, rest) / reach, 0, 1)
     light = np.where(verts[:, 1] > -30, 0.25 + 0.75 * probe(7.0), 1.0)
     links = neighbours(faces, len(verts))
-    weapons = {name: weapon_parts(name) for name in GRIPS + RIGHT_GRIPS}
+    weapons = {name: weapon_parts(name) for name in GRIPS + RIGHT_GRIPS + LEFT_GRIPS}
     out = []
     for side in ("right", "left"):
         shapes = {}
-        for name in GRIPS + (RIGHT_GRIPS if side == "right" else ()):
+        for name in GRIPS + (RIGHT_GRIPS if side == "right" else LEFT_GRIPS):
             m, pose, solids = grips.solve(name, side, weapons[name])
             bones = H.bones(pose)
-            write_pose(name, side, m, rest, bones)
+            write_pose(name, side, m, rest, bones, grips.variations(name, side, m, pose, solids, weapons[name]))
             posed, mixed = H.deform(verts, w, full_rest, {"wrist": m, "hand": m, **{b: m @ x for b, x in bones.items()}})
             offsets = corrected(posed, mixed, w, m, bones, solids, faces, is_glove, links)
             shapes[name] = carried(verts, offsets, is_glove, rigid)

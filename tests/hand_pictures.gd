@@ -30,7 +30,7 @@ const MOMENTS: Dictionary[String, Dictionary] = {
 	"shotgun": {"idle": [[40, 0]], "fire": [[30, 0], [2, FIRE]], "pump": [[30, 0], [2, FIRE], [26, 0]], "aim": [[40, AIM]],
 		"shell": [[1, RELOAD], [0.17, 0]]},
 	"katana": {"idle": [[40, 0]], "swing": [[30, 0], [1, FIRE], [6, 0]], "back": [[30, 0], [1, FIRE], [28, 0], [1, FIRE], [7, 0]],
-		"block": [[40, AIM]], "stab": [[30, 0], [1, STAB], [12, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "smoke": [], "climb": [], "core": []},
+		"block": [[40, AIM]], "stab": [[30, 0], [1, STAB], [9, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "smoke": [], "climb": [], "core": []},
 	"pen": {"idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "toss": [[30, 0], [1, AIM], [12, 0]]},
 	"knife": {"idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "flip": [[30, 0], [1, AIM], [12, 0]]},
 }
@@ -80,7 +80,14 @@ func _show(weapon: String, moment: String) -> void:
 	_player.motor.teleport(Vector3(0, FLOOR + 0.02, 0))
 	_player.motor.data.velocity = Vector3.ZERO
 	_step(NONE, Classes.LOADOUT_ACTIONS[Classes.AVATAR])
+	_player.use_build(build)  # The first time only the class was picked.
+	_player.abilities.reset()
+	_player.weapons.data.reload_ticks = 0
+	_player.weapons.data.push_used = true
 	await _play(1, 0)
+	if moment == "swap":  # Coming from another weapon.
+		await _play(1, InputCommand.Action.TAKE_PEN)
+		await _play(50, 0)
 	await _play(1, TAKE[KITS[weapon]])
 	if moment != "swap":
 		await _play(50, 0)
@@ -88,7 +95,7 @@ func _show(weapon: String, moment: String) -> void:
 		"climb":
 			_player.motor.teleport(Vector3(0, FLOOR + 0.02, -15.0))
 			var ticks := 0
-			while ticks < 200 and not (_state("Mantle") and _player.motor.data.mantle_tick > _player.motor.data.mantle_total_ticks * 0.4):
+			while ticks < 200 and not (_state("Mantle") and _player.motor.data.mantle_tick > _player.motor.data.mantle_total_ticks * 0.2):
 				ticks += 1
 				await _play(1, JUMP if ticks == 5 else _climb(), 1)
 		"wall":
@@ -102,6 +109,12 @@ func _show(weapon: String, moment: String) -> void:
 			_player.health.current = 1.0
 			await _play(1, InputCommand.Action.HEAL)
 			await _play(24, 0)
+	var dummy: TargetDummy = null
+	if moment == "stab":  # Only goes off with somebody there.
+		dummy = (load("res://world/target_dummy.tscn") as PackedScene).instantiate()
+		dummy.position = Vector3(0, FLOOR + 0.01, -2.2)
+		_world.add_child(dummy)
+		await _play(3, 0)
 	for part: Array in MOMENTS[weapon][moment]:
 		var ticks: float = part[0]
 		if part[0] is float:  # A share of the reload.
@@ -114,12 +127,14 @@ func _show(weapon: String, moment: String) -> void:
 		_player.weapons.lose_core()
 		await _play(60, 0)
 	_player.weapons.data.ammo = 5
+	if dummy:
+		dummy.free()
 
 
 func _play(ticks: int, buttons: int, forward: float = 0.0) -> void:
 	for i: int in ticks:
 		_player.input.yaw = 0.0
-		_player.input.pitch = 0.0
+		_player.input.pitch = -0.6 if _state("Mantle") else 0.0
 		if _player.weapons.gun() and _player.weapons.data.ammo == 5 and buttons & RELOAD:
 			_player.weapons.data.ammo = 3
 		_step(Vector2(0, forward), buttons)

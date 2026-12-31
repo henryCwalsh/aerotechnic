@@ -8,6 +8,10 @@ from mathutils.bvhtree import BVHTree
 
 import hand as H
 
+# Grips that hold only a part of a weapon: its file, and the parts that matter.
+SOURCES = {"magazine": ("rifle", ("Magazine",)), "bolt": ("rifle", ("Bolt", "Body")), "shell": ("shotgun", ("Shell",)),
+           "fist": None, "ledge": None}
+
 
 class Weapon:
     """Surface of a weapon in millimetres. mirror flips it for the left hand."""
@@ -50,6 +54,30 @@ class Weapon:
     def distance(self, p):
         found = self.tree.find_nearest(Vector(p))
         return -found[3] if self.inside(p) else found[3]
+
+
+class Floor:
+    """Everything below z = 0 is solid."""
+
+    def distance(self, p):
+        return float(p[2])
+
+
+class Both:
+    """Two surfaces at once."""
+
+    def __init__(self, *parts):
+        self.parts = parts
+
+    def distance(self, p):
+        return min(part.distance(p) for part in self.parts)
+
+
+class Nothing:
+    """For a hand that only holds itself."""
+
+    def distance(self, p):
+        return 1000.0
 
 
 def place(axis, toward, center, slant, depth, along=68.0, across=2.0):
@@ -143,7 +171,8 @@ def fit(weapon, m, pose, name, splay, press=0.8, seeds=((70, 70, 45), (50, 80, 5
             if i == 2:
                 local = pts @ inv[:3, :3].T + inv[:3, 3]
                 total += max(0, -1.0 - (H.palm(local) - r).min()) ** 2 * 8
-        return total + max(0, x[2] - x[1] - 5) ** 2 * 0.3
+        # The last joint follows the middle one: no tendon bends it alone.
+        return total + max(0, x[2] - x[1] - 5) ** 2 * 0.3 + (x[2] - x[1] * 0.45) ** 2 * 0.004
 
     best = min((search(cost, seed, (12, 12, 10), 220) for seed in seeds), key=lambda r: r[1])
     pose[name] = (splay, *best[0])
@@ -214,6 +243,30 @@ def reach(weapon, m, pose, name, target, facing, start, spread, limits, press=0.
     return value
 
 
+def close_thumb(weapon, m, pose, spots):
+    """Tries several places for the thumb, as (point, where the pad looks), and
+    several ways to get there. It stays at the best one."""
+    best = None
+    for point, facing in spots:
+        for start in ((0, 0, 0, 20, 25), (20, 0, 0, 15, 20), (0, -25, 10, 25, 25), (0, 25, 20, 15, 20)):
+            left = reach(weapon, m, pose, "thumb", point, facing, start, (14, 14, 14, 10, 10), THUMB_LIMITS, rounds=500)
+            if best is None or left < best[0]:
+                best = (left, pose["thumb"], point)
+    left, pose["thumb"], point = best
+    print("THUMB", round(float(left), 1), [round(float(v)) for v in point])
+
+
+def over_fingers(m, pose):
+    """Places on the outside of the first fingers, where a closed thumb ends up."""
+    b, out = H.bones(pose), []
+    for bone, share in (("index_3", 0.35), ("middle_3", 0.35), ("middle_3", 0.7), ("index_2", 0.8), ("middle_2", 0.85)):
+        f, i = bone.split("_")
+        lengths, r = H.SHAPE[f][1:]
+        at = m @ b[bone]
+        out.append(((at @ np.array([0, lengths[int(i) - 1] * share, r[int(i)], 1]))[:3], -at[:3, 2]))
+    return out
+
+
 # --- The grips. All are solved as a right hand. ---
 
 def katana(weapon, low, high, forearm, slants=(10, 38)):
@@ -224,41 +277,62 @@ def katana(weapon, low, high, forearm, slants=(10, 38)):
     middle = lambda z: float(np.interp(z, zs, ys))
     axis = np.array([0, middle(mid + 30) - middle(mid - 30), 60.0])
     best = None
-    for along in (66, 74, 82):
+    for along in (54, 60, 66, 72, 78):
         m = press_palm(weapon, aim(axis, forearm, (0, middle(mid), mid), 29, along, slants=slants), 1.6)
         pose = H.rest_pose()
-        left = sum(fit(weapon, m, pose, f, splay) for f, splay in zip(H.FINGERS, (2, 0.5, -1.5, -4)))
+        left = sum(fit(weapon, m, pose, f, splay) for f, splay in zip(H.FINGERS, (4, 1, -2, -6)))
+        # Deep in the hand, with the web of the thumb close behind it.
+        left += 0.12 * max(0.0, clearance(weapon, H.bones(pose), m, "thumb_1")) ** 2
         if best is None or left < best[0]:
             best = (left, m, pose, along)
     print("FIT", [round(float(best[0]), 1), best[3]])
     _, m, pose, _ = best
-    # The thumb wraps the other way and rests on top of the middle finger's tip.
-    side = -m[:3, 2]
-    back = m[:3, 1] * -1
-    top = mid + 24
-    guess = np.array([0, middle(top), top]) + side * 15 + back * 7
-    reach(weapon, m, pose, "thumb", guess, -side, (0, 0, 0, 20, 25), (14, 14, 14, 10, 10), THUMB_LIMITS)
+    # The thumb wraps the other way, onto the handle or over the first fingers.
+    side, top = -m[:3, 2], mid + 24
+    guess = np.array([0, middle(top), top]) + side * 15 - m[:3, 1] * 7
+    close_thumb(weapon, m, pose, [(guess, -side)] + over_fingers(m, pose))
     return m, pose
 
 
 THUMB_LIMITS = (np.array([-45, -45, -50, -5, -5]), np.array([45, 45, 50, 60, 75]))
 
 
-def rifle_grip(weapon, forearm):
+def rifle_grip(weapon, forearm, trigger):
+    """High on the grip, so the index finger reaches the trigger straight ahead."""
     axis = np.array([0, 40.0, 104.0])
+    up = axis / np.linalg.norm(axis)
     best = None
     for along in (52, 60, 68, 76):
-        m = press_palm(weapon, aim(axis, forearm, (0, -36, -58), 34, along, 7, (4, 30)), 1.6)
+        low, high = -12.0, 40.0
+        for _ in range(8):
+            mid = (low + high) / 2
+            m = press_palm(weapon, aim(axis, forearm, np.array([0, -36, -58]) + up * mid, 34, along, 7, (4, 30)), 1.6)
+            knuckle = m[:3, :3] @ np.array(H.SHAPE["index"][0]) + m[:3, 3]
+            low, high = (mid, high) if knuckle[2] < FINGER_HEIGHT - KNUCKLE_BELOW else (low, mid)
         pose = H.rest_pose()
         left = sum(fit(weapon, m, pose, f, splay) for f, splay in zip(H.FINGERS[1:], (0.5, -1.5, -4)))
         if best is None or left < best[0]:
-            best = (left, m, pose, along)
-    print("FIT", [round(float(best[0]), 1), best[3]])
-    _, m, pose, _ = best
-    reach(weapon, m, pose, "index", (1.0, 44.0, -9.0), (0, -1, 0), (6, 30, 45, 20), (6, 12, 14, 10),
-          (np.array([-8, -10, 0, 0]), np.array([18, 80, 100, 60])), press=0.4)
-    reach(weapon, m, pose, "thumb", (-16, -6, -10), (1, 0, 0), (0, 0, 0, 15, 15), (14, 14, 14, 10, 10), THUMB_LIMITS)
+            best = (left, m, pose, along, low)
+    print("FIT", [round(float(v), 1) for v in (best[0], *best[3:])])
+    _, m, pose, _, _ = best
+    pull_trigger(weapon, m, pose, trigger, 0.0, (6, 30, 45, 20))
+    reach(weapon, m, pose, "thumb", (-16, 2, -20), (1, 0, 0), (0, 0, 0, 15, 15), (14, 14, 14, 10, 10), THUMB_LIMITS)
     return m, pose
+
+
+# Where the finger is on the trigger, and how far below that its knuckle is.
+FINGER_HEIGHT = -9.0
+KNUCKLE_BELOW = 10.0
+# How far the trigger moves in the game, and how much the finger gives.
+TRIGGER_TRAVEL = 4.0
+FINGER_GIVES = 1.5
+
+
+def pull_trigger(weapon, m, pose, trigger, back, start):
+    """The pad of the index finger on the front of the trigger, pulled back this far."""
+    front = max(v[1] for v in trigger if abs(v[2] - FINGER_HEIGHT) < 4)
+    return reach(weapon, m, pose, "index", (1.0, front - 0.5 - back, FINGER_HEIGHT), (0, -1, 0), start, (6, 12, 14, 10),
+                 (np.array([-8, -10, 0, 0]), np.array([18, 80, 100, 60])), press=0.4)
 
 
 def rifle_support(weapon):
@@ -302,7 +376,7 @@ KNOB = np.array([56.0, -6.0, 50.0])
 KNOB_RADIUS = 10.5
 
 
-def bolt_knob(forearm):
+def bolt_knob(forearm, gun):
     """Right hand around the bolt knob: index and middle finger hook in front of
     it, the thumb closes over them. The knob is short, so the fingers close on a
     round stick with the knob at its upper end."""
@@ -328,7 +402,7 @@ def bolt_knob(forearm):
     _, m, pose, _ = best
     side = -m[:3, 2]
     guess = center + axis * 24 + side * 15 - m[:3, 1] * 7
-    reach(stick, m, pose, "thumb", guess, -side, (0, 0, 0, 20, 25), (14, 14, 14, 10, 10), THUMB_LIMITS)
+    close_thumb(Both(stick, gun), m, pose, [(guess, -side)] + over_fingers(m, pose))
     return m, pose, [stick]
 
 
@@ -369,6 +443,159 @@ def pen_grip(weapon, middle, width, thumb_up=0.0):
     return m, pose
 
 
+# --- The left hand during a reload, and hands that hold nothing ---
+
+def magazine(weapon, forearm):
+    """Palm on the near side, fingers around the front edge, thumb around the back."""
+    best = None
+    for along in (56, 64, 72, 80):
+        for tilt in (0.0, 0.2):
+            m = press_palm(weapon, aim((0, tilt, 1), forearm, (0, 137, -96), 30, along, slants=(0, 26)), 1.6)
+            pose = H.rest_pose()
+            left = sum(fit(weapon, m, pose, f, splay, seeds=((30, 60, 40), (50, 70, 30)))
+                       for f, splay in zip(H.FINGERS, (3, 1, -1.5, -4)))
+            if best is None or left < best[0]:
+                best = (left, m, pose, along, tilt)
+    print("FIT", [round(float(v), 1) for v in (best[0], *best[3:])])
+    _, m, pose, _, _ = best
+    back = weapon.tree.ray_cast(Vector((0, 0, -72)), Vector((0, 1, 0)))[0]
+    reach(weapon, m, pose, "thumb", (2, back.y, -72), (0, 1, 0), (0, 0, 0, 20, 25), (14, 14, 14, 10, 10), THUMB_LIMITS)
+    return m, pose
+
+
+# How far the fingers are bent around the bolt handle, and around a shell. The
+# ones that do not hold anything curl up more, each a little further.
+HOOKED = {"index": (3, 34, 80, 38), "middle": (0, 42, 84, 42), "ring": (-3, 56, 88, 48), "little": (-7, 62, 84, 50)}
+PINCHED = {"index": (5, 46, 46, 26), "middle": (0, 50, 50, 28), "ring": (-3, 82, 96, 55), "little": (-7, 86, 94, 52)}
+
+
+def bolt_handle(knob, wall, gun):
+    """The index finger hooks in front of the handle, the thumb is behind it."""
+    pose = {**H.rest_pose(), **HOOKED}
+    b = H.bones(pose)["index_2"]
+    r = H.SHAPE["index"][2]
+    inner = np.array([0, H.SHAPE["index"][1][1] * 0.5, -(r[1] + r[2]) / 2 - knob.radius + 0.8, 1])
+    # That bone points down, its inside looks back, and the thumb is next to the gun.
+    there = np.eye(4)
+    there[:3, :3] = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]])
+    turned = there[:3, :3] @ b[:3, :3].T
+    m = np.eye(4)
+    m[:3, :3] = turned
+    middle = np.array([wall + r[1] + 0.5, *knob.middle[1:]])
+    m[:3, 3] = middle - turned @ (b @ inner)[:3]
+    reach(Both(knob, gun), m, pose, "thumb", middle + (8, -knob.radius, 0), (0, 1, 0), (0, 0, 0, 30, 30), (14, 14, 14, 10, 10), THUMB_LIMITS)
+    return m, pose
+
+
+def pinch(shell, forearm, radius, slant=28.0):
+    """A shell along +Y between the thumb and the first two fingers. How the hand
+    is turned around it follows from where the forearm comes from."""
+    pose = {**H.rest_pose(), **PINCHED}
+    b = H.bones(pose)
+    pads, out = [], []
+    for f in ("index", "middle"):
+        tip = b[f + "_3"]
+        pads.append((tip @ np.array([0, H.SHAPE[f][1][2] * 0.5, -H.SHAPE[f][2][3], 1]))[:3])
+        out.append(-tip[:3, 2])
+    n = sum(out) / np.linalg.norm(sum(out))
+    center = sum(pads) / 2 + n * (radius - 0.8)
+    x = np.array([1.0, 0, 0]) - n * n[0]
+    x /= np.linalg.norm(x)
+    s = math.radians(slant)
+    best = None
+    for way in (1, -1):
+        along = (x * math.cos(s) + np.cross(n, x) * math.sin(s) * way) * way
+        here = np.stack([along, n, np.cross(along, n)], 1)
+        for roll in range(0, 360, 5):
+            c, k = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+            a, t = np.array([0, 1.0, 0]), np.array([c, 0, k])
+            turned = np.stack([a, t, np.cross(a, t)], 1) @ here.T
+            # And the palm up: it comes from below.
+            fits = (turned @ np.array([0, -1.0, 0])).dot(forearm) - 0.8 * turned[2, 2]
+            if best is None or fits > best[0]:
+                best = (fits, turned, t)
+    fits, turned, t = best
+    print("FIT", [round(float(fits), 2)])
+    m = np.eye(4)
+    m[:3, :3] = turned
+    m[:3, 3] = -turned @ center
+    reach(shell, m, pose, "thumb", t * radius, -t, (0, 0, 0, 20, 20), (14, 14, 14, 10, 10), THUMB_LIMITS)
+    return m, pose
+
+
+def fist():
+    """Every finger rolls up until its tip is on the palm. The thumb lies across them."""
+    pose = H.rest_pose()
+    for f, splay, first in zip(H.FINGERS, (3, 0.5, -2, -5), (66, 72, 76, 78)):
+        low, high = 0.5, 1.2
+        for _ in range(14):
+            mid = (low + high) / 2
+            pose[f] = (splay, first * mid, 98 * mid, 62 * mid)
+            pts, r = _samples(H.bones(pose), np.eye(4), f + "_3")
+            low, high = (mid, high) if (H.palm(pts) - r).min() > -1.0 else (low, mid)
+    b = H.bones(pose)
+    over = [b[f + "_2"] @ np.array([0, H.SHAPE[f][1][1] * 0.55, H.SHAPE[f][2][1], 1]) for f in ("index", "middle")]
+    target = (over[0] * 0.45 + over[1] * 0.55)[:3]
+    reach(Nothing(), np.eye(4), pose, "thumb", target, -b["index_2"][:3, 2], (0, 0, 0, 40, 40), (14, 14, 14, 10, 10), THUMB_LIMITS)
+    return np.eye(4), pose
+
+
+def ledge():
+    """A hand planted on a flat edge: the palm carries, the fingers are spread and
+    a little arched, each on its tip."""
+    m = turn_down = H.turn("x", -5)
+    low = (palm_points() @ turn_down[:3, :3].T)[:, 2].min()
+    m = H.move((0, 0, -low - 1.5)) @ turn_down
+    pose = H.rest_pose()
+    for f, splay, arch in zip(H.FINGERS, (13, 4, -6, -18), (17, 21, 24, 19)):
+        low, high = -25.0, 40.0
+        for _ in range(16):
+            mid = (low + high) / 2
+            pose[f] = (splay, mid, arch, arch * 0.5)
+            low, high = (mid, high) if clearance(Floor(), H.bones(pose), m, f + "_3") > -1.0 else (low, mid)
+    reach(Floor(), m, pose, "thumb", (-66, 60, 0), (0.2, 0, -1), (0, 0, 0, 8, 10), (14, 14, 14, 6, 6),
+          (THUMB_LIMITS[0], np.array([45, 45, 50, 20, 24])))
+    return m, pose
+
+
+# --- Small changes of a grip while it holds on ---
+
+# How far each finger opens in a looser grip, joint by joint, in degrees.
+LOOSER = {"index": (7, 10, 6), "middle": (3, 7, 4), "ring": (3, 5, 4), "little": (6, 9, 5)}
+
+
+def looser(weapon, m, pose):
+    """The same grip with the fingers lifted off, for a hand at ease."""
+    out = dict(pose)
+    for f, less in LOOSER.items():
+        out[f] = (pose[f][0], *(a - l for a, l in zip(pose[f][1:], less)))
+    a, b, c, bend2, bend3 = pose["thumb"]
+    best = None
+    for turned in ((6, 0, 0), (-6, 0, 0), (0, 0, 6), (0, 0, -6), (4, 0, 4), (-4, 0, 4), (4, 0, -4), (-4, 0, -4)):
+        out["thumb"] = (a + turned[0], b + turned[1], c + turned[2], bend2 - 4, bend3 - 7)
+        bones = H.bones(out)
+        clear = min(clearance(weapon, bones, m, "thumb_%d" % i) for i in (2, 3))
+        if best is None or clear > best[0]:
+            best = (clear, out["thumb"])
+    out["thumb"] = best[1]
+    return out
+
+
+def variations(name, side, m, pose, solids, objects):
+    """Other finger poses to write next to a grip, see ArmPose."""
+    out = {"loose": looser(solids[0] if solids else Nothing(), m, pose)}
+    if name == "rifle" and side == "right":
+        pulled = dict(pose)
+        still = Weapon([o for o in objects if not o.name.startswith("Trigger")], False)
+        pull_trigger(still, m, pulled, trigger_points(objects), TRIGGER_TRAVEL + FINGER_GIVES, pose["index"])
+        out["squeeze"] = pulled
+    return out
+
+
+def trigger_points(objects):
+    return [np.array(v.co) * 1000 for o in objects if o.name.startswith("Trigger") for v in o.data.vertices]
+
+
 # --- Where the forearms come from ---
 
 def _view(weapon):
@@ -390,11 +617,51 @@ def forearm_direction(weapon, side, near):
     return way * (-1, 1, 1) if side == "left" else way
 
 
+# Where shells go into the shotgun, in millimetres. LOADING_PORT in reload_motion.gd.
+PORT = (0, 135, 28)
+
+
+class Knob:
+    """A round handle along X, longer than it is, so more than one finger fits."""
+
+    def __init__(self, middle, radius):
+        self.middle, self.radius = np.array(middle, float), radius
+
+    def distance(self, p):
+        return float(np.hypot(p[1] - self.middle[1], p[2] - self.middle[2])) - self.radius
+
+
+def _knob(objects):
+    """The rifle's bolt handle as the mirrored hand meets it, and how far out the gun is there."""
+    bolt = np.array([v.co for o in objects if o.name.startswith("Bolt") for v in o.data.vertices]) * 1000 * (-1, 1, 1)
+    end = bolt[bolt[:, 0] > bolt[:, 0].max() - 14]
+    low, high = end.min(0), end.max(0)
+    middle = (low + high) / 2
+    body = np.array([v.co for o in objects if o.name.startswith("Body") for v in o.data.vertices]) * 1000 * (-1, 1, 1)
+    near = body[(abs(body[:, 1] - middle[1]) < 60) & (abs(body[:, 2] - middle[2]) < 14)]
+    return Knob(middle, (high[2] - low[2]) / 2), near[:, 0].max()
+
+
 def solve(name, side, objects):
     """Hand matrix and finger angles, and the surfaces the glove must stay out of."""
     left = side == "left"
     if name == "sniper" and not left:  # Its pistol grip is the rifle's.
-        return bolt_knob(forearm_direction(name, side, KNOB))
+        body = Weapon([o for o in objects if o.name.startswith("Body")], False)
+        return bolt_knob(forearm_direction(name, side, KNOB), body)
+    if name == "fist":
+        return *fist(), []
+    if name == "ledge":
+        return *ledge(), []
+    if name == "magazine":
+        solid = Weapon(objects, left, ((-30, 80, -150), (30, 200, -45)))
+        return *magazine(solid, forearm_direction("rifle", side, (0, 137, -96))), [solid]
+    if name == "shell":
+        solid = Weapon(objects, left)
+        radius = max(abs(v.co.x) * 1000 for v in objects[0].data.vertices)
+        return *pinch(solid, forearm_direction("rifle", side, PORT), radius), [solid]
+    if name == "bolt":
+        solid = Weapon(objects, left)
+        return *bolt_handle(*_knob(objects), solid), [solid]
     if name == "pen":
         solid = Weapon(objects, False)
         return *pen_grip(solid, 0.0, 22.8, 40.0), [solid]
@@ -414,4 +681,4 @@ def solve(name, side, objects):
     if left:
         skin = Weapon(objects, True, ((-40, 228, 20), (40, 432, 97)))
         return *rifle_support(skin), [skin, solid]
-    return *rifle_grip(solid, forearm_direction(name, side, (0, -40, -50))), [solid]
+    return *rifle_grip(solid, forearm_direction(name, side, (0, -40, -50)), trigger_points(objects)), [solid]
