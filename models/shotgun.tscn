@@ -4,6 +4,7 @@
 [ext_resource type="Material" path="res://models/materials/gun_bead.tres" id="bead"]
 [ext_resource type="Material" path="res://models/materials/gun_brass.tres" id="brass"]
 [ext_resource type="Material" path="res://models/materials/gun_bright.tres" id="bright"]
+[ext_resource type="Material" path="res://models/materials/gun_glass.tres" id="glass"]
 [ext_resource type="Material" path="res://models/materials/gun_grip.tres" id="grip"]
 [ext_resource type="Material" path="res://models/materials/gun_panel.tres" id="panel"]
 [ext_resource type="Material" path="res://models/materials/gun_polymer.tres" id="polymer"]
@@ -24,9 +25,10 @@ surface_material_override/3 = ExtResource("bright")
 surface_material_override/4 = ExtResource("steel")
 surface_material_override/5 = ExtResource("panel")
 surface_material_override/6 = ExtResource("bead")
-surface_material_override/7 = ExtResource("brass")
-surface_material_override/8 = ExtResource("shell")
-surface_material_override/9 = ExtResource("rubber")
+surface_material_override/7 = ExtResource("rubber")
+surface_material_override/8 = ExtResource("glass")
+surface_material_override/9 = ExtResource("brass")
+surface_material_override/10 = ExtResource("shell")
 
 [node name="Pump" parent="." index="1"]
 layers = 2

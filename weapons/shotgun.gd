@@ -4,16 +4,40 @@ extends Rifle
 ## rifle's; only the shot itself is different.
 
 
-## The block button fires a normal shell that also pushes you backwards.
+## NONE also covers a button that was already down when a reload ended: that
+## should not fire by surprise. SPENT fired, and must be let go before it scopes.
+enum Click { NONE, PUSH, SPENT }
+
+
+## The first click of the block button after a reload fires a normal shell that
+## also pushes you backwards. Later clicks scope in, see RifleStance.
 func tick(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
+	var reloading := data.reload_ticks > 0
 	var ready := data.reload_ticks == 0 and data.ammo > 0 and data.fire_cooldown_ticks == 0
-	if (ready and command.is_held(InputCommand.Action.BLOCK)
+	if (ready and data.push_click == Click.PUSH
 			and holder.motor.data.state != MovementMotor.StateId.MANTLE):
 		_fire(holder, command)
 		_push(holder, command)
+		data.push_used = true
+		data.push_click = Click.SPENT
 		return
 	super(holder, command)
+	if reloading and data.reload_ticks == 0:
+		data.push_used = false
+
+
+## Runs every tick, also while the shotgun is put away.
+static func read_click(holder: WeaponHolder, command: InputCommand, in_hand: bool) -> void:
+	var data := holder.data
+	if not in_hand or data.reload_ticks > 0 or not command.is_held(InputCommand.Action.BLOCK):
+		data.push_click = Click.NONE
+	elif holder.was_pressed(InputCommand.Action.BLOCK) and not data.push_used:
+		data.push_click = Click.PUSH
+
+
+static func can_scope(data: WeaponData) -> bool:
+	return data.push_used and data.push_click == Click.NONE
 
 
 ## Adds to the speed you have, so it can stretch, bend or brake a satchel launch.
@@ -50,9 +74,10 @@ func _pellet_tuning() -> ShotgunTuning:
 	return tuning as ShotgunTuning
 
 
-## The pattern does not change with movement, so the crosshair stays put.
-func spread(_data: WeaponData, _motor: MovementMotor) -> float:
-	return _pellet_tuning().pellet_spread
+## The pattern does not change with movement, so the crosshair stays put. Only
+## the scope makes it tighter.
+func spread(data: WeaponData, _motor: MovementMotor) -> float:
+	return _pellet_tuning().pellet_spread * lerpf(1.0, tuning.aim_spread_multiplier, data.aim)
 
 
 func _fire(holder: WeaponHolder, command: InputCommand) -> void:
@@ -68,7 +93,7 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	var pitch := clampf(command.pitch + data.recoil.y, -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
 	var aim := Basis.from_euler(Vector3(pitch, command.yaw + data.recoil.x, 0.0))
 	var volley: Array[ShotResult] = []
-	for offset: Vector2 in pattern(random):
+	for offset: Vector2 in pattern(random, spread(data, holder.motor)):
 		var direction := aim * Vector3(offset.x, offset.y, -1.0).normalized()
 		volley.append(Hitscan.fire(
 				holder.body, holder.motor.eye_position(), direction, tuning.max_range, damage_at,
@@ -82,9 +107,9 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 
 ## Where each pellet goes, as sideways and upward slopes from the aim.
 ## Rings keep it even: never a hole in the middle, never one lucky clump.
-func pattern(random: RandomNumberGenerator) -> Array[Vector2]:
+func pattern(random: RandomNumberGenerator, half_angle: float) -> Array[Vector2]:
 	var values := _pellet_tuning()
-	var edge := tan(deg_to_rad(values.pellet_spread))
+	var edge := tan(deg_to_rad(half_angle))
 	var inner := maxi(0, roundi((values.pellets - 1) / 3.0))
 	var outer := maxi(0, values.pellets - 1 - inner)
 	var turn := random.randf() * TAU

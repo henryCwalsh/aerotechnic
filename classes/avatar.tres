@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MobilityClass" format=3]
+
+[ext_resource type="Script" path="res://classes/mobility_class.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Avatar"
+summary = "Every weapon and every move. Pick your own on the Avatar screen."
+free_moves = true
+sword = true
+bow = true
+launcher = true
+second_shotgun = true
+sniper = true
+dash = true
+satchels = true
+wall_kick = true
+updraft = true
+fast_harpoon = true
+blink_any_way = true
+sprint = true
+power_slide = true
+slide_jump = true
+air_jump = true
+charge_jump = true
+auto_hop = true
+air_strafe = true
+ground_pound = true
+glide = true
+wall_climb = true

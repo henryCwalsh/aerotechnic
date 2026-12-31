@@ -66,8 +66,14 @@ func _process(delta: float) -> void:
 
 ## Rushing air that gets louder and higher the faster you go.
 func _blow_wind(delta: float) -> void:
-	var speed := _player.motor.data.velocity.length() if _player.abilities.mobility.satchels else 0.0
+	var mobility := _player.abilities.mobility
+	var speed := _player.motor.data.velocity.length() if mobility.satchels or mobility.free_moves else 0.0
 	var wanted := clampf(inverse_lerp(9.0, _player.abilities.blast_tuning.speed_cap(), speed), 0.0, 1.0)
+	if mobility.free_moves:
+		# Fast is normal here, so it starts later and stays quieter.
+		wanted = clampf(inverse_lerp(14.0, 34.0, speed), 0.0, 1.0) * 0.6
+		if _player.motor.data.state == MovementMotor.StateId.GLIDE:
+			wanted = maxf(wanted, 0.22)
 	_wind = lerpf(_wind, wanted, 1.0 - exp(-8.0 * delta))
 	if (_wind > 0.02) != $Wind.playing:
 		$Wind.playing = _wind > 0.02
@@ -76,8 +82,7 @@ func _blow_wind(delta: float) -> void:
 
 
 func _pose_shotgun(delta: float) -> void:
-	_shotgun.visible = (_player.weapons.data.kit == WeaponHolder.Kit.GUN
-			and _player.weapons.rifle is Shotgun and not _sword.visible)
+	_shotgun.visible = ($"../WeaponView" as WeaponView).holds_shotgun() and not _view.in_scope()
 	_since_shot += delta
 	# Comes back slower than the rifle does, which is most of what makes it heavy.
 	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-7.0 * delta))
@@ -160,7 +165,8 @@ func _on_volley_fired(shots: Array[ShotResult]) -> void:
 	$Shotgun.pitch_scale = randf_range(0.95, 1.03)
 	$Shotgun.play()
 	_shake(1.2, 3.0)
-	($"../WeaponView" as WeaponView).effects.flash(_muzzle, 1.7)
+	if not _view.in_scope():
+		($"../WeaponView" as WeaponView).effects.flash(_muzzle, 1.7)
 	for shot: ShotResult in shots:
 		BulletEffects.show(self, _muzzle.global_position, shot)
 	if shots.any(func(shot: ShotResult) -> bool: return shot.damage > 0.0):

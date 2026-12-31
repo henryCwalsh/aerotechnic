@@ -1,17 +1,19 @@
 class_name Classes
 ## The classes a player can choose, and the choice made on this computer.
 ## To add one: make its MobilityClass in the classes folder, list it in
-## LOADOUTS, add a line to ALL, and make its picture with art/class_pictures.gd.
+## LOADOUTS and LOADOUT_ACTIONS, add a line to ALL, and make its picture with art/class_pictures.gd.
 ## The bow and the launcher still work but are left out of ALL for now.
 
 ## What a class can do, by WeaponData.loadout. The order is sent over the
 ## network, so add new ones at the end.
 const LOADOUTS: Array[MobilityClass] = [
 	preload("res://classes/original.tres"), preload("res://classes/new_class.tres"),
-	preload("res://classes/falcon.tres")]
+	preload("res://classes/falcon.tres"), preload("res://classes/avatar.tres")]
+## This one is only what an Avatar starts from: each player has a build of their own.
+const AVATAR: int = 3
 ## The button that changes to each loadout.
 const LOADOUT_ACTIONS: Array[int] = [InputCommand.Action.CLASS_ORIGINAL, InputCommand.Action.CLASS_JUNKRAT,
-	InputCommand.Action.CLASS_FALCON]
+	InputCommand.Action.CLASS_FALCON, InputCommand.Action.CLASS_AVATAR]
 
 ## A move is its key, what it does and perhaps a second key.
 ## "take" is the button for the class's only weapon, or 0 if it may swap.
@@ -33,7 +35,7 @@ const ALL: Array[Dictionary] = [
 	{
 		"name": "Junkrat", "loadout": 1, "kit": WeaponHolder.Kit.GUN, "take": 0,
 		"about": "Shotgun, sniper rifle, satchels",
-		"moves": [[&"fire", "Shoot"], [&"block", "Push shot or scope"], [&"swap_kit", "Throw or blow up satchel"],
+		"moves": [[&"fire", "Shoot"], [&"block", "Push shot, then scope"], [&"swap_kit", "Throw or blow up satchel"],
 			[&"swap_kit_satchel", "Swap to the sniper rifle"]],
 		"picture": "res://ui/class_pictures/junkrat.png",
 	},
@@ -43,6 +45,14 @@ const ALL: Array[Dictionary] = [
 		"moves": [[&"fire", "Shoot"], [&"block", "Scope"], [&"reload", "Reload"],
 			[&"dash", "Updraft from the ground"], [&"grapple", "Grapple to build speed"]],
 		"picture": "res://ui/class_pictures/falcon.png",
+	},
+	{
+		# No kit: any weapon of the build will do.
+		"name": "Avatar", "loadout": AVATAR, "kit": -1, "take": 0,
+		"about": "Every weapon and every move",
+		"moves": [[&"avatar_builder", "Choose your abilities"], [&"avatar_sprint", "Sprint"],
+			[&"crouch", "Slide"], [&"avatar_pound", "Ground pound"], [&"avatar_dash", "Dash"]],
+		"picture": "res://ui/class_pictures/avatar.png",
 	},
 ]
 
@@ -58,4 +68,4 @@ static func button_for(data: WeaponData) -> int:
 	var wanted: Dictionary = ALL[chosen]
 	if data.loadout != wanted.loadout:
 		return LOADOUT_ACTIONS[wanted.loadout]
-	return wanted.take if data.kit != wanted.kit else 0
+	return wanted.take if wanted.kit >= 0 and data.kit != wanted.kit else 0

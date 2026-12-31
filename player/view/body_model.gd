@@ -32,6 +32,16 @@ var wall: float = 0.0
 ## Speed upwards.
 var rise: float = 0.0
 
+## Moves only the Avatar has. Set these before animate().
+var gliding: bool = false
+var pounding: bool = false
+var climbing: bool = false
+var sprinting: bool = false
+
+var _glide: float = 0.0
+var _pound: float = 0.0
+var _climb: float = 0.0
+var _sprint: float = 0.0
 var _stride: float = 0.0
 ## Eased from 0 to 1.
 var _walking: float = 0.0
@@ -105,7 +115,12 @@ func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, s
 	_sliding = _ease(_sliding, 1.0 if sliding else 0.0, 12.0, delta)
 	_in_air = _ease(_in_air, 0.0 if on_foot else 1.0, 10.0, delta)
 	_walking = _ease(_walking, clampf(pace.length() / 6.0, 0.0, 1.0) if on_foot and not sliding else 0.0, 12.0, delta)
-	_stride = fposmod(_stride + pace.length() * delta / lerpf(STRIDE, STRIDE * 0.6, _low), 1.0)
+	_glide = _ease(_glide, 1.0 if gliding else 0.0, 9.0, delta)
+	_pound = _ease(_pound, 1.0 if pounding else 0.0, 18.0, delta)
+	_climb = _ease(_climb, 1.0 if climbing else 0.0, 14.0, delta)
+	_sprint = _ease(_sprint, 1.0 if sprinting else 0.0, 9.0, delta)
+	var steps := pace.length() / lerpf(STRIDE, STRIDE * 0.6, _low) / (1.0 + 0.25 * _sprint)
+	_stride = fposmod(_stride + maxf(steps, 2.6 * _climb) * delta, 1.0)
 	_pose(pitch)
 
 
@@ -180,6 +195,7 @@ func _pose(pitch: float) -> void:
 	bend += deg_to_rad(10.0) * _walking * clampf(-_pace.z / 6.0, -0.6, 1.6) - 0.18 * pitch
 	bend += deg_to_rad(11.0) * _in_air * clampf(-_pace.z / 8.0, -0.8, 1.6) * (1.0 - _sliding)
 	bend += -deg_to_rad(34.0) * _dash.z - deg_to_rad(14.0) * _jolt - 1.6 * _dip
+	bend += deg_to_rad(12.0) * _sprint + deg_to_rad(62.0) * _glide + deg_to_rad(20.0) * _pound - deg_to_rad(6.0) * _climb
 	var sideways := -deg_to_rad(6.0) * _walking * clampf(_pace.x / 6.0, -1.0, 1.0) - LEAN_ANGLE * _lean
 	sideways += deg_to_rad(17.0) * _wall - deg_to_rad(26.0) * _dash.x
 	var twist := 0.10 * sin(_stride * TAU) * _walking
@@ -227,6 +243,15 @@ func _pose_leg(side: int, hips: Transform3D) -> void:
 	var dashing := minf(_dash.length(), 1.0)
 	foot = foot.lerp(trailing, dashing)
 	toes = lerpf(toes, -0.8, dashing)
+	# Gliding: both legs trail behind. Slamming down: both feet first, knees
+	# a little bent. On a wall: stepping up it.
+	foot = foot.lerp(hip + Vector3(0.03 * side, -0.30, 0.74 + 0.03 * side), _glide)
+	toes = lerpf(toes, -1.35, _glide)
+	foot = foot.lerp(hip + Vector3(0.06 * side, -0.70, -0.24 - 0.05 * side), _pound)
+	toes = lerpf(toes, 0.15, _pound)
+	var lift := 0.5 + 0.5 * sin(phase * TAU)
+	foot = foot.lerp(hip + Vector3(0.04 * side, lerpf(-0.72, -0.28, lift), -0.36), _climb)
+	toes = lerpf(toes, 0.9, _climb)
 	# Sliding: one leg out in front, the other folded under.
 	var out := Vector3(0.10 * side, ANKLE + 0.02, hips.origin.z - (0.76 if side > 0 else 0.30))
 	foot = foot.lerp(out, _sliding)

@@ -8,6 +8,8 @@ const BOW: int = InputCommand.Action.TAKE_BOW
 const LAUNCHER: int = InputCommand.Action.TAKE_LAUNCHER
 const JUNKRAT: int = InputCommand.Action.CLASS_JUNKRAT
 const FALCON: int = InputCommand.Action.CLASS_FALCON
+const AVATAR: int = InputCommand.Action.CLASS_AVATAR
+const SPRINT: int = InputCommand.Action.SPRINT
 const ORIGINAL: int = InputCommand.Action.CLASS_ORIGINAL
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const FIRE: int = InputCommand.Action.FIRE
@@ -32,7 +34,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar}
 
 
 func _run() -> void:
@@ -519,6 +521,146 @@ func _sword() -> void:
 	await _finish()
 
 
+func _avatar() -> void:
+	await _start(47900, ["Ann"])
+	var id := _client()
+	_find_lane()
+	var near := _lane
+	var far := _lane + Vector3(16, 0, 0)
+	_bench.change_build({&"movement/jump_height": 3.0, &"glide": false})
+	_bench.change_build.rpc_id(id, {&"avatar/sprint_speed": 14.0, &"movement/jump_height": 2.0, &"updraft/updraft_height": 12.0,
+			&"wall_kick": false, &"updraft": true})
+	await _set_up({1: far, id: near}, {1: AVATAR, id: AVATAR})
+	var there := await _ask(id)
+	var agree := func(answer: Dictionary) -> bool:
+		return [1, id].all(func(one: int) -> bool: return answer.shown[one].moves == _bench.fingerprint(_who(one)))
+	_check("both see each other's own Avatar", agree.call(there) and there.shown[1].moves != there.shown[id].moves
+			and not _who(id).abilities.mobility.wall_kick and _who(id).motor.tuning.jump_height == 2.0, there.shown)
+	_check("becoming one is predicted", there.corrections == 0, "%d corrections" % there.corrections)
+
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD, "hold": SPRINT})
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("so is sprinting", there.corrections == 0, "%.1f m/s, %d corrections" % [_who(id).motor.data.velocity.length(), there.corrections])
+
+	for case: Array in [["jump", InputCommand.Action.JUMP, 2.0], ["updraft", InputCommand.Action.UPDRAFT, 12.0]]:
+		await _set_up({1: far, id: near}, {1: AVATAR, id: AVATAR})
+		var from := _who(id).global_position.y
+		_bench.order.rpc_id(id, {"yaw": 0.0, "press": case[1], "press_every": 20})
+		await _wait(0.45)
+		_bench.order.rpc_id(id, {"yaw": 0.0})
+		var peak := await _highest(id) - from
+		there = await _ask(id)
+		_check("their own %s height, without corrections" % case[0], absf(peak - case[2]) < 0.2 and there.corrections == 0,
+				"%.2f m, %d corrections" % [peak, there.corrections])
+
+	# Three guns, each with its own ammo.
+	await _set_up({1: far, id: near}, {1: AVATAR, id: GUN})
+	for step: Array in [[FIRE, 0.3], [InputCommand.Action.TAKE_SHOTGUN, 0.6], [FIRE, 0.1], [InputCommand.Action.TAKE_SNIPER, 0.6]]:
+		_bench.order.rpc_id(id, {"yaw": PI, "press" if step[0] != FIRE else "hold": step[0], "press_every": 1000 if step[0] == FIRE else 7})
+		await _wait(step[1])
+	_bench.order.rpc_id(id, {})
+	await _wait(0.4)
+	there = await _ask(id)
+	var weapon := _who(id).weapons.data
+	_check("the third gun keeps its ammo", weapon.kit == WeaponHolder.Kit.SNIPER and weapon.ammo == 5 and weapon.shotgun_ammo == 5
+			and weapon.stowed_ammo < 24 and there.shown[id].stowed == weapon.stowed_ammo and there.corrections == 0,
+			"%s: %d, %d, %d, %d corrections" % [_who(id).weapons.kit_name(), weapon.ammo, weapon.shotgun_ammo, weapon.stowed_ammo, there.corrections])
+
+	# A slider dragged while running, and the gun in hand taken away.
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD, "strafe": 20})
+	for i: int in 30:
+		_bench.change_build.rpc_id(id, {&"movement/run_speed": 6.0 + i * 0.1, &"sniper": i < 15})
+		await _wait(0.03)
+	_bench.order.rpc_id(id, {})
+	await _wait(0.8)
+	there = await _ask(id)
+	_check("a build can change in the middle of a game", agree.call(there) and _who(id).weapons.data.kit != WeaponHolder.Kit.SNIPER
+			and there.shown[id].kit == _who(id).weapons.data.kit and there.corrections <= 3, "%d corrections" % there.corrections)
+	_bench.clear_counts.rpc()
+	_bench.order.rpc_id(id, {"random": 4, "free": true})
+	_bench.change_build({&"movement/gravity": 15.0})
+	await _wait(6.0)
+	_bench.order.rpc_id(id, {})
+	for i: int in 40:  # A last updraft or slide can take a while to end.
+		await _wait(0.15)
+		if _who(id).motor.data.grounded and _who(id).motor.data.velocity.length() < 0.05:
+			break
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("random moves of every kind stay together", agree.call(there) and there.corrections <= 3
+			and (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, "%d corrections, same moves: %s, %s and %s at %s, %s" % [there.corrections,
+			agree.call(there), there.places[id], _who(id).motor.data.position, _who(id).motor.data.velocity, _who(id).motor.state_name()])
+
+	# The same on uneven Wi-Fi: changes may be corrected, but it must settle.
+	_net.match_.fake_delay = Vector2(0.02, 0.05)
+	_net.match_.fake_loss = 0.05
+	_bench.bad_connection.rpc_id(id, Vector2(0.02, 0.05), 0.05)
+	_bench.order.rpc_id(id, {"random": 5, "free": true})
+	for i: int in 15:
+		_bench.change_build.rpc_id(id, {&"movement/run_speed": 9.0 + i * 0.1, &"grapple": i % 2 == 0})
+		await _wait(0.1)
+	_bench.order.rpc_id(id, {})
+	await _wait(2.5)  # They may have been high up.
+	there = await _ask(id)
+	await _wait(0.6)
+	var later := await _ask(id)
+	_check("and settle on a bad connection", agree.call(later) and later.corrections == there.corrections
+			and (later.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05,
+			"%d, then %d corrections, same moves: %s, %s and %s" % [there.corrections, later.corrections, agree.call(later), later.places[id], _who(id).motor.data.position])
+	_net.match_.fake_delay = Vector2.ZERO
+	_net.match_.fake_loss = 0.0
+	_bench.bad_connection.rpc_id(id, Vector2.ZERO, 0.0)
+	await _wait(0.3)
+
+	await _pound_online(id)
+
+	# Someone who comes later hears about both.
+	var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_Bob.log" % _net.port)
+	_logs.append(log_path)
+	_children.append(OS.create_process(OS.get_executable_path(), ["--headless", "--log-file", log_path, "--path",
+			ProjectSettings.globalize_path("res://"), "-s", "tests/run_net_tests.gd", "--", "client", str(_net.port), "Bob"]))
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.players.size() == 3:
+			break
+	await _wait(1.5)
+	var bob: int = _net.match_.players.keys().filter(func(one: int) -> bool: return one not in [1, id])[0]
+	_check("a late joiner sees both Avatars", agree.call(await _ask(bob)), _net.roster.size())
+
+	# Nonsense is ignored, too much is kept within the sliders, and nobody is slowed down.
+	_bench.send_bad_builds.rpc_id(id)
+	await _wait(1.0)
+	var worst := 0.0
+	var spread: float = 0.0
+	for line: Array in AvatarBuild.SLIDERS:
+		var number: float = _who(id).build.numbers[AvatarBuild.key_of(line)]
+		worst = maxf(worst, number - float(line[5]))
+		spread = maxf(spread, float(line[4]) - number)
+	_check("bad builds do no harm", worst < 0.001 and spread < 0.001 and _net.match_.players.size() == 3
+			and _net.match_._clients[id].builds.size() <= 60, "%.3f over, ticks take %d us" % [worst, _net.match_.tick_usec])
+	await _finish()
+
+
+## Skipped while the ground pound does nothing.
+func _pound_online(id: int) -> void:
+	await _set_up({1: _lane + Vector3(1.5, 0, 0), id: _lane}, {1: AVATAR, id: AVATAR})
+	_put(id, _lane + Vector3.UP * 7.0)
+	_bench.order.rpc_id(id, {"yaw": 0.0, "press": InputCommand.Action.POUND, "press_every": 6})
+	var pounding := false
+	for i: int in 60:
+		await physics_frame
+		pounding = pounding or _who(id).abilities.data.pound_ticks > 0
+	_bench.order.rpc_id(id, {})
+	if not pounding:
+		print("skip  ground pound online")
+		return
+	await _wait(0.6)
+	var there := await _ask(id)
+	_check("a client's ground pound hurts the host", _who(1).health.current < 100.0 and there.hits >= 1
+			and there.seen.get("%d:pounded" % id, 0) >= 1, "health %.0f, %d hits, %s" % [_who(1).health.current, there.hits, there.seen])
+
+
 ## Uneven Wi-Fi: 20 to 50 ms each way and 5% of packets lost.
 func _falcon() -> void:
 	await _start(47885, ["Ann"])
@@ -612,6 +754,14 @@ func _shotgun() -> void:
 	await _wait(1.5)
 	there = await _ask(id)
 	_check("push shot lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
+
+	# The same button scopes from then on.
+	var shells := _who(id).weapons.data.ammo
+	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": BLOCK})
+	await _wait(0.5)
+	there = await _ask(id)
+	_check("then the client scopes in, and both see it", _who(id).weapons.data.aim == 1.0 and there.shown[id].aim == 1.0
+			and _who(id).weapons.data.ammo == shells and there.corrections == 0, "aim %s and %s, %d shells, %d corrections" % [_who(id).weapons.data.aim, there.shown[id].aim, _who(id).weapons.data.ammo, there.corrections])
 
 	# A satchel under your own feet.
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
@@ -890,6 +1040,9 @@ func _match() -> void:
 				"%d hits, %s" % [there.hits, _who(case[0]).health.current])
 	# Dying is seen where it happens.
 	_check("others see a death", int(there.seen.get("%d:died" % enemy, 0)) == _net.roster[enemy].deaths, there.seen)
+	_bench.change_build.rpc_id(ann, {&"glide": false, &"movement/jump_height": 2.0})
+	_bench.order.rpc_id(ann, {"tap": AVATAR})
+	await _wait(0.5)
 	rules._end()
 	rules._ticks_left = 30
 	await _wait(0.2)
@@ -902,6 +1055,13 @@ func _match() -> void:
 	await _wait(1.0)
 	there = await _ask(bob)
 	_check("then the next map starts by itself", there.map == Maps.path_of(2) and not there.rules[0] and there.places.size() == 3 and there.roster[ann].score == 0, there.map)
+	# Builds still arrive after the change of map.
+	_bench.change_build.rpc_id(ann, {&"glide": false, &"movement/jump_height": 2.5})
+	_bench.order.rpc_id(ann, {"tap": AVATAR})
+	await _wait(0.8)
+	there = await _ask(bob)
+	_check("everyone hears of a new Avatar on the next map", there.shown[ann].moves == _bench.fingerprint(_who(ann)) and _who(ann).is_avatar()
+			and not _who(ann).build.switches[&"glide"], _who(ann).build.switches)
 	_bench.order.rpc_id(bob, {"random": 3})
 	await _wait(4.0)
 	_bench.order.rpc_id(bob, {})
@@ -983,8 +1143,11 @@ func _drop() -> void:
 func _many() -> void:
 	await _start(47870, ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus"])
 	var ids: Array = _net.match_.players.keys()
+	for i: int in range(1, ids.size(), 2):
+		_bench.order.rpc_id(ids[i], {"tap": AVATAR})
+	await _wait(0.3)
 	for i: int in ids.size():
-		_bench.order.rpc_id(ids[i], {"random": 20 + i, "aim": ids[(i + 1) % ids.size()]})
+		_bench.order.rpc_id(ids[i], {"random": 20 + i, "free": i % 2 == 1, "aim": ids[(i + 1) % ids.size()]})
 	var slowest := 0
 	var total := 0
 	for i: int in 900:

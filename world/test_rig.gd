@@ -22,6 +22,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	player.add_to_group(&"local_player")
+	if not AvatarBuild.is_test():
+		player.use_build(AvatarBuild.load_saved())
 	if Net.is_online():
 		Net.match_.begin(player)
 		return
@@ -60,7 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_group(&"shooters", &"toggle")
 	elif event.is_action_pressed(&"reload_tuning"):
 		_reload_tuning()
-	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
+	elif event is InputEventKey and event.is_pressed() and not player.is_avatar() and not event.is_echo():
 		if (event as InputEventKey).physical_keycode == FEEL_KEY:
 			_feel = (player.abilities.blast_tuning.speed_feel + 1) % BlastMovementTuning.SpeedFeel.size()
 			_load_blast_tuning()
@@ -73,6 +75,7 @@ func _toggle_fullscreen() -> void:
 
 ## Loads the saved .tres files again, so inspector edits apply without a restart.
 func _reload_tuning() -> void:
+	player.before_new_tuning()
 	player.set_tuning(_saved("movement"), _saved("player"),
 			_saved("rifle"), _saved("sword"), _saved("sword_movement"), _saved("gun_movement"),
 			_saved("bow"), _saved("launcher"))
@@ -82,18 +85,22 @@ func _reload_tuning() -> void:
 	player.weapons.shotgun_tuning = _saved("shotgun")
 	if player.weapons.rifle is Shotgun:
 		player.weapons.rifle.tuning = player.weapons.shotgun_tuning
+	player.weapons.shotgun.tuning = player.weapons.shotgun_tuning
 	player.weapons.sniper_tuning = _saved("sniper")
 	player.weapons.sniper.tuning = player.weapons.sniper_tuning
 	player.abilities.updraft_tuning = _saved("updraft")
+	player.abilities.avatar_tuning = _saved("avatar")
 	_load_blast_tuning()
 	print("Tuning reloaded")
 
 
 ## A fresh copy, so a trial speed feel never leaks into a game with others.
 func _load_blast_tuning() -> void:
+	player.before_new_tuning()
 	player.abilities.blast_tuning = _saved("blast_movement")
 	if _feel >= 0:
 		player.abilities.blast_tuning.speed_feel = _feel as BlastMovementTuning.SpeedFeel
+	player.after_new_tuning()
 
 
 func _saved(tuning_name: String) -> Resource:

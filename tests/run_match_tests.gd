@@ -116,6 +116,21 @@ func _teams() -> void:
 	_put(friend, Vector3(14, 0, 16))
 	await _wait(3)
 	_check("but for an enemy", me.weapons.sword.stab_target(me.weapons, 0.0, 0.0) == _who(enemy), "")
+	# An Avatar slams down between a friend and an enemy.
+	me.set_class(AvatarBuild.new().mobility())
+	_put(1, Vector3(0, 0, 0))
+	_put(friend, Vector3(1.2, 0, 0))
+	_put(enemy, Vector3(-1.2, 0, 0))
+	await _wait(3)
+	var hurt := [false]
+	me.abilities.pounded.connect(func(_center: Vector3, hit: bool, _killed: bool) -> void: hurt[0] = hit, CONNECT_ONE_SHOT)
+	_net.match_._set_acting(1)
+	PoundState._blast(me.motor, 1.0)
+	_net.match_._set_acting(0)
+	_check("a ground pound spares friends", _who(friend).health.current == 100.0 and _who(enemy).health.current < 100.0 and hurt[0],
+			[_who(friend).health.current, _who(enemy).health.current])
+	me.set_class(Classes.LOADOUTS[0])
+	await _wait(40)
 	_hit(1, enemy)
 	await _wait(3)
 	_check("a kill counts for the team", _rules.team_scores[_net.team_of(1)] == 1 and _net.roster[1].score == 1, _rules.team_scores)

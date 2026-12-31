@@ -75,6 +75,47 @@ func clear_counts() -> void:
 	net.match_.corrections = 0
 
 
+## Changes lines of this player's Avatar: switches by property, numbers by "file/property".
+@rpc("authority", "call_local", "reliable")
+func change_build(changes: Dictionary) -> void:
+	var build: AvatarBuild = net.match_.local.build.copy()
+	for key: StringName in changes:
+		if build.switches.has(key):
+			build.switches[key] = changes[key]
+		for line: Array in AvatarBuild.SLIDERS:
+			if AvatarBuild.key_of(line) == key:
+				build.set_number(line, changes[key])
+	net.match_.local.use_build(build)
+
+
+## What a broken or cheating copy of the game might send.
+@rpc("authority", "call_remote", "reliable")
+func send_bad_builds() -> void:
+	var game: NetMatch = net.match_
+	var now := game.local.current_tick
+	var huge := game.local.build.to_wire()
+	huge.fill(1e30)
+	var broken := huge.duplicate()
+	broken.fill(NAN)
+	for bad: Variant in [null, 5, "x", [], [1, 2], PackedFloat32Array(), PackedFloat32Array([1, 2, 3]), broken]:
+		game._change_build.rpc_id(1, now, bad)
+	game._change_build.rpc_id(1, "soon", huge)
+	for i: int in 500:
+		game._change_build.rpc_id(1, now, huge)
+
+
+## The same number on two computers if they play this Avatar in exactly the same way.
+static func fingerprint(player: Player) -> int:
+	var abilities := player.abilities
+	var all: Array = []
+	for file: Resource in [abilities.mobility, player.motor.tuning, abilities.sword_tuning, abilities.gun_tuning,
+			abilities.blast_tuning, abilities.updraft_tuning, abilities.avatar_tuning]:
+		for property: Dictionary in file.get_script().get_script_property_list():
+			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				all.append(file.get(property.name))
+	return hash(var_to_bytes(all))
+
+
 @rpc("authority", "call_remote", "reliable")
 func bad_connection(delay: Vector2, loss: float) -> void:
 	net.match_.fake_delay = delay
@@ -103,6 +144,7 @@ func describe() -> Dictionary:
 				"satchel": player.abilities.data.satchel_stage, "health": player.health.current,
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0,
+				"moves": fingerprint(player), "stowed": player.weapons.data.stowed_ammo,
 				"aim": player.weapons.data.aim, "lean": player.motor.data.lean}
 	return {"map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "seen": seen,

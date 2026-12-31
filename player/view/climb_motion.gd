@@ -40,7 +40,7 @@ func update(player: Player, delta: float) -> void:
 	var climbing := move.state == MovementMotor.StateId.MANTLE
 	started = climbing and not _climbing
 	_climbing = climbing
-	var shooting := weapon.swing_tick > 0 or (weapon.kit == WeaponHolder.Kit.GUN and weapon.total_shots > 0
+	var shooting := weapon.swing_tick > 0 or (weapon.kit in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN] and weapon.total_shots > 0
 			and weapon.ticks_since_shot < Ticks.from_seconds(SHOOTING_TIME))
 	if climbing:
 		_plant(player)

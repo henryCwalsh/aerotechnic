@@ -46,3 +46,37 @@ extends Resource
 ## A longer, quicker grapple that builds speed with every hook and helps you
 ## aim, with a bunny hop after. See updraft.tres.
 @export var fast_harpoon: bool = false
+
+@export_group("Avatar")
+## Every move works with every weapon and has its own key, and any number of
+## weapons can be carried. Everything below only matters with this.
+@export var free_moves: bool = false
+## Weapons besides the ones above. The shotgun here has its own place.
+@export var sword: bool = false
+@export var second_shotgun: bool = false
+@export var dash: bool = false
+## The updraft also works in the air.
+@export var air_updraft: bool = false
+## Blink goes the way you are moving instead of straight back.
+@export var blink_any_way: bool = false
+@export_subgroup("Running and sliding")
+@export var sprint: bool = false
+## Sprints without holding the key. The key walks instead.
+@export var always_sprint: bool = false
+## Sliding out of a sprint starts faster and lasts longer.
+@export var power_slide: bool = false
+## Jumping out of a slide throws you forward.
+@export var slide_jump: bool = false
+@export_subgroup("Jumping")
+@export var air_jump: bool = false
+## Crouch on the ground to charge a high jump.
+@export var charge_jump: bool = false
+## Holding jump hops every time you land, perfectly timed. Needs bunny_hop.
+@export var auto_hop: bool = false
+## Strafing and turning in the air builds speed.
+@export var air_strafe: bool = false
+@export_subgroup("In the air")
+@export var ground_pound: bool = false
+@export var glide: bool = false
+## Hold jump against a wall to run up it.
+@export var wall_climb: bool = false

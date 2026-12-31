@@ -19,7 +19,7 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if player.weapons.data == null or player.weapons.data.kit not in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SNIPER]:
+	if player.weapons.data == null or not player.weapons.holds_gun():
 		return
 	var data := player.weapons.data
 	var tuning := player.weapons.gun().tuning
@@ -30,7 +30,7 @@ func _draw() -> void:
 	if data.kit == WeaponHolder.Kit.SNIPER:
 		for i: int in tuning.magazine_size:
 			_draw_round(Vector2(-34 - (tuning.magazine_size - i) * 19.0 + 6.0, -126), i < data.ammo)
-	elif player.weapons.rifle is Shotgun:
+	elif player.weapons.holds_shotgun():
 		for i: int in tuning.magazine_size:
 			var corner := Vector2(-34 - (tuning.magazine_size - i) * (SHELL_SIZE.x + 6.0) + 6.0, -116)
 			_draw_shell(corner, i < data.ammo)

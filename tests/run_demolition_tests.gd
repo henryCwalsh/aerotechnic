@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks satchels, the bunny hop, the wall kick, the shotgun and their keys.
-## Groups: satchel reach hop wallkick kicklimit speedcap shotgun push keys chaos
+## Groups: satchel reach hop wallkick kicklimit speedcap shotgun push scope keys chaos
 
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const BLOCK: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ const DOWN: float = -1.5
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "kicklimit": _kick_limit, "speedcap": _speed_cap, "shotgun": _shotgun, "push": _push, "keys": _keys, "chaos": _chaos}
+	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "kicklimit": _kick_limit, "speedcap": _speed_cap, "shotgun": _shotgun, "push": _push, "scope": _scope, "keys": _keys, "chaos": _chaos}
 
 
 func _data() -> AbilityData:
@@ -335,6 +335,45 @@ func _push() -> void:
 	_steps(60, NONE)
 	_step(NONE, BLOCK)
 	_check("the rifle has no push", _state("Ground") and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
+
+
+## Right click: one push shot per reload, and the scope after it.
+func _scope() -> void:
+	await _flat()
+	var weapon := _player.weapons
+	var pushes := [0]
+	weapon.push_fired.connect(func() -> void: pushes[0] += 1)
+	_step(NONE, BLOCK)
+	_steps(80, NONE, BLOCK)
+	_check("holding on after the push shot does not scope", pushes[0] == 1 and weapon.data.aim == 0.0 and weapon.data.ammo == 5, weapon.data.aim)
+	_step(NONE)
+	var hip := weapon.gun().spread(weapon.data, _player.motor)
+	_steps(12, NONE, BLOCK)
+	_check("the next right click scopes in", pushes[0] == 1 and weapon.data.aim == 1.0 and weapon.data.ammo == 5, weapon.data.aim)
+	_check("the scope halves the spread", absf(weapon.gun().spread(weapon.data, _player.motor) - hip * 0.5) < 0.01, "%.2f -> %.2f degrees" % [hip, weapon.gun().spread(weapon.data, _player.motor)])
+	_step(NONE, BLOCK | FIRE)
+	_check("and it shoots normally from there", pushes[0] == 1 and weapon.data.ammo == 4 and _state("Ground"), weapon.data.ammo)
+
+	_step(NONE, InputCommand.Action.SWAP_KIT)
+	_steps(60, NONE)
+	weapon.data.ammo = 1
+	_step(NONE, InputCommand.Action.RELOAD)
+	_steps(200, NONE)
+	_step(NONE, InputCommand.Action.SWAP_KIT)
+	_steps(60, NONE)
+	_check("swapping guns, or reloading the sniper rifle, does not bring it back", weapon.data.kit == WeaponHolder.Kit.GUN and weapon.data.push_used, weapon.kit_name())
+
+	_step(NONE, InputCommand.Action.RELOAD)
+	_steps(60, NONE)
+	_check("half a reload does not either", weapon.data.push_used and weapon.data.reload_ticks > 0, weapon.data.reload_ticks)
+	_steps(90, NONE, BLOCK)
+	_check("a full one does, without firing by itself", not weapon.data.push_used and weapon.data.ammo == 6 and pushes[0] == 1 and weapon.data.aim == 0.0, pushes[0])
+	_step(NONE)
+	_step(NONE, FIRE)
+	_step(NONE)
+	_step(NONE, BLOCK)
+	_steps(60, NONE, BLOCK)
+	_check("a click during the pump fires as soon as it is ready", pushes[0] == 2 and weapon.data.ammo == 4, "%d pushes" % pushes[0])
 
 
 func _keys() -> void:

@@ -73,6 +73,11 @@
 [ext_resource type="AudioStream" path="res://audio/speed_shot_off.wav" id="speed_shot_off"]
 [ext_resource type="AudioStream" path="res://audio/climb.wav" id="climb"]
 [ext_resource type="PackedScene" path="res://models/injector.tscn" id="injector"]
+[ext_resource type="Script" path="res://player/view/moves_view.gd" id="moves_view"]
+[ext_resource type="AudioStream" path="res://audio/foot_slide.wav" id="foot_slide"]
+[ext_resource type="AudioStream" path="res://audio/pound.wav" id="pound"]
+[ext_resource type="AudioStream" path="res://audio/foot_step.wav" id="foot_step"]
+[ext_resource type="AudioStream" path="res://audio/charged.wav" id="charged"]
 [ext_resource type="AudioStream" path="res://audio/wall_kick.wav" id="70"]
 [ext_resource type="AudioStream" path="res://audio/wind.wav" id="71"]
 [ext_resource type="Resource" path="res://tuning/sniper.tres" id="80"]
@@ -96,23 +101,35 @@ height = 1.8
 [sub_resource type="StandardMaterial3D" id="dark"]
 albedo_color = Color(0.2, 0.21, 0.23, 1)
 roughness = 0.7
+use_z_clip_scale = true
+z_clip_scale = 0.3
 
 [sub_resource type="StandardMaterial3D" id="light"]
 albedo_color = Color(0.66, 0.68, 0.7, 1)
 roughness = 0.6
+use_z_clip_scale = true
+z_clip_scale = 0.3
+
+[sub_resource type="StandardMaterial3D" id="rope_dark"]
+albedo_color = Color(0.2, 0.21, 0.23, 1)
+roughness = 0.7
 
 [sub_resource type="BoxMesh" id="rope"]
-material = SubResource("dark")
+material = SubResource("rope_dark")
 size = Vector3(0.005, 0.005, 1)
 
 [sub_resource type="StandardMaterial3D" id="steel"]
 albedo_color = Color(0.72, 0.73, 0.75, 1)
 metallic = 0.85
 roughness = 0.3
+use_z_clip_scale = true
+z_clip_scale = 0.3
 
 [sub_resource type="StandardMaterial3D" id="plain_wood"]
 albedo_color = Color(0.36, 0.23, 0.14, 1)
 roughness = 0.7
+use_z_clip_scale = true
+z_clip_scale = 0.3
 
 [sub_resource type="BoxMesh" id="bow_grip"]
 material = SubResource("dark")
@@ -623,7 +640,7 @@ volume_db = -60.0
 script = ExtResource("foot_sounds")
 
 [node name="Step" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
-stream = ExtResource("step")
+stream = ExtResource("foot_step")
 volume_db = -20.0
 max_polyphony = 3
 
@@ -633,5 +650,33 @@ volume_db = -14.0
 max_polyphony = 2
 
 [node name="Slide" type="AudioStreamPlayer" parent="PlayerView/FootSounds"]
-stream = ExtResource("slide")
+stream = ExtResource("foot_slide")
 volume_db = -17.0
+
+[node name="MovesView" type="Node3D" parent="PlayerView/Camera3D"]
+script = ExtResource("moves_view")
+
+[node name="Hop" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("69")
+volume_db = -15.0
+max_polyphony = 1
+
+[node name="Slide" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("slide")
+volume_db = -14.0
+max_polyphony = 1
+
+[node name="Pound" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("pound")
+volume_db = -6.0
+max_polyphony = 1
+
+[node name="Step" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("step")
+volume_db = -15.0
+max_polyphony = 2
+
+[node name="Charged" type="AudioStreamPlayer" parent="PlayerView/Camera3D/MovesView"]
+stream = ExtResource("charged")
+volume_db = -16.0
+max_polyphony = 1

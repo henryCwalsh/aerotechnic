@@ -29,7 +29,7 @@ var _play: Button
 
 func _ready() -> void:
 	_hint = Label.new()
-	_hint.text = "M  Play with others     Tab  Change class"
+	show_avatar_key(false)
 	_hint.modulate.a = 0.6
 	add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
@@ -60,6 +60,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		# A click beside the panel.
 		close()
 		get_viewport().set_input_as_handled()
+
+
+## Only an Avatar has a screen of its own.
+func show_avatar_key(on: bool) -> void:
+	_hint.text = "M  Play with others     Tab  Change class"
+	if on:
+		_hint.text += "     %s  Avatar screen" % AbilityBar.key_name(&"avatar_builder")
+	if _hint.is_inside_tree():
+		_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 
 
 func open() -> void:

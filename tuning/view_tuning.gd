@@ -29,6 +29,12 @@ extends Resource
 @export_range(0.0, 2.0) var weapon_sway: float = 1.0
 ## Camera leans away from the wall during a wall run.
 @export var wall_run_roll_degrees: float = 9.0
+## Extra field of view while sprinting, and while slamming down.
+@export var sprint_fov_bonus: float = 3.0
+@export var pound_fov_bonus: float = 7.0
+## The view leans into turns while gliding, and rocks a little on a wall climb.
+@export var glide_roll_degrees: float = 12.0
+@export var wall_climb_roll_degrees: float = 1.6
 ## The view tips to the side while climbing a ledge. Never moves the aim.
 @export var climb_roll_degrees: float = 3.0
 ## Camera lean in the direction of a katana cut. Never moves the aim. 0 is off.

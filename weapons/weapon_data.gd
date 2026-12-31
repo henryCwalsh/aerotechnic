@@ -17,6 +17,9 @@ var reload_ticks: int = 0
 ## The same for the gun on the back, for classes with two.
 var stowed_ammo: int = 0
 var stowed_cooldown_ticks: int = 0
+## And for the shotgun, when that is a third gun.
+var shotgun_ammo: int = 0
+var shotgun_cooldown_ticks: int = 0
 var ticks_since_shot: int = 1000
 var burst_shots: int = 0
 var total_shots: int = 0
@@ -29,6 +32,11 @@ var recoil_kept: Vector2 = Vector2.ZERO
 var shot_spread: float = 0.0
 ## 1 when looking through the sight.
 var aim: float = 0.0
+## The push shot works once per reload of the shotgun. After it, the same
+## button scopes in.
+var push_used: bool = false
+## A Shotgun.Click: what the button that is down right now is for.
+var push_click: int = 0
 ## A click that came just before the rifle was ready.
 var fire_buffer_ticks: int = 0
 
@@ -69,6 +77,8 @@ func copy() -> WeaponData:
 	other.reload_ticks = reload_ticks
 	other.stowed_ammo = stowed_ammo
 	other.stowed_cooldown_ticks = stowed_cooldown_ticks
+	other.shotgun_ammo = shotgun_ammo
+	other.shotgun_cooldown_ticks = shotgun_cooldown_ticks
 	other.ticks_since_shot = ticks_since_shot
 	other.burst_shots = burst_shots
 	other.total_shots = total_shots
@@ -76,6 +86,8 @@ func copy() -> WeaponData:
 	other.recoil_kept = recoil_kept
 	other.shot_spread = shot_spread
 	other.aim = aim
+	other.push_used = push_used
+	other.push_click = push_click
 	other.fire_buffer_ticks = fire_buffer_ticks
 	other.facing_yaw = facing_yaw
 	other.facing_pitch = facing_pitch

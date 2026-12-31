@@ -63,6 +63,11 @@ func _process(delta: float) -> void:
 	_body.dash = turned * MovementMotor.flatten(move.velocity).normalized() if dashing else Vector3.ZERO
 	_body.wall = -signf((turned * _player.abilities.data.wall_normal).x) if move.state == MovementMotor.StateId.WALL_RUN else 0.0
 	_body.rise = move.velocity.y
+	var state := move.state
+	_body.gliding = state == MovementMotor.StateId.GLIDE
+	_body.pounding = state == MovementMotor.StateId.POUND
+	_body.climbing = state == MovementMotor.StateId.WALL_CLIMB
+	_body.sprinting = WeaponMotion.is_sprinting(_player, MovementMotor.flatten(move.velocity).length())
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
 			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch,

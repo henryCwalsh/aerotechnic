@@ -21,14 +21,15 @@ func _physics_process(_delta: float) -> void:
 	var move := _player.motor.data
 	var speed := MovementMotor.flatten(move.velocity).length()
 	var sliding := move.state == MovementMotor.StateId.SLIDE
-	if sliding and not _was_sliding:
+	# The power slide and the ground pound have sounds of their own, see MovesView.
+	if sliding and not _was_sliding and not _player.abilities.data.power_sliding:
 		_play(^"Slide", 1.0, 0.0)
 	_was_sliding = sliding
 	if move.grounded and not _was_grounded and _fall > LANDING_FROM:
 		_play(^"Land", 1.0, lerpf(-8.0, 2.0, clampf(inverse_lerp(LANDING_FROM, 16.0, _fall), 0.0, 1.0)))
 		_walked = 0.0
 	_was_grounded = move.grounded
-	_fall = 0.0 if move.grounded else maxf(0.0, -move.velocity.y)
+	_fall = 0.0 if move.grounded or move.state == MovementMotor.StateId.POUND else maxf(0.0, -move.velocity.y)
 	if move.state in [MovementMotor.StateId.GROUND, MovementMotor.StateId.WALL_RUN] and speed > QUIET_BELOW:
 		_walked += speed * Ticks.DELTA
 		if _walked >= STEP_LENGTH:

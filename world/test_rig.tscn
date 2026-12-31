@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/class_screen.gd" id="class_screen"]
+[ext_resource type="Script" path="res://ui/avatar_screen.gd" id="avatar_screen"]
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
 [ext_resource type="Script" path="res://ui/match_hud.gd" id="match_hud"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
@@ -99,3 +100,12 @@ anchor_bottom = 1.0
 script = ExtResource("class_screen")
 player = NodePath("../../Player")
 menu = NodePath("../MultiplayerMenu")
+
+[node name="AvatarScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "class_screen")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("avatar_screen")
+player = NodePath("../../Player")
+menu = NodePath("../MultiplayerMenu")
+class_screen = NodePath("../ClassScreen")

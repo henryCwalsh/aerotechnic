@@ -65,6 +65,26 @@ var boost_chain: int = 0
 ## The strong lift from a push shot works once, until you touch the ground.
 var push_lift_used: bool = false
 
+# Only for classes with free moves, see AvatarTuning.
+## Since last touching the ground or a wall.
+var air_jumps_used: int = 0
+## The jump button is still down from a press in the air. Only that one glides.
+var glide_armed: bool = false
+var charge_ticks: int = 0
+## Bunny hops in a row.
+var hop_chain: int = 0
+var power_sliding: bool = false
+var pound_cooldown_ticks: int = 0
+## Counts up from 1 while hanging in the air before the fall.
+var pound_ticks: int = 0
+var pound_start_height: float = 0.0
+## How far the latest pound fell, and the time left to bounce off it.
+var pound_fallen: float = 0.0
+var pound_window_ticks: int = 0
+var climb_ticks: int = 0
+## Running up walls works once until you touch the ground.
+var climb_used: bool = false
+
 
 func copy() -> AbilityData:
 	var other := AbilityData.new()
@@ -109,4 +129,16 @@ func copy() -> AbilityData:
 	other.pull_goal = pull_goal
 	other.boost_chain = boost_chain
 	other.push_lift_used = push_lift_used
+	other.air_jumps_used = air_jumps_used
+	other.glide_armed = glide_armed
+	other.charge_ticks = charge_ticks
+	other.hop_chain = hop_chain
+	other.power_sliding = power_sliding
+	other.pound_cooldown_ticks = pound_cooldown_ticks
+	other.pound_ticks = pound_ticks
+	other.pound_start_height = pound_start_height
+	other.pound_fallen = pound_fallen
+	other.pound_window_ticks = pound_window_ticks
+	other.climb_ticks = climb_ticks
+	other.climb_used = climb_used
 	return other
