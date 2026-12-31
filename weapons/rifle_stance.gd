@@ -14,9 +14,9 @@ static func update(holder: WeaponHolder, command: InputCommand) -> void:
 	move.look_yaw = command.yaw
 	var with_rifle := holder.holds_rifle()
 	var with_shotgun := holder.holds_shotgun()
-	Shotgun.read_click(holder, command, with_shotgun and data.swap_ticks == 0)
+	Shotgun.read_click(holder, command, with_shotgun and data.swap_ticks == 0 and data.carry_ticks == 0)
 	var can_aim := with_rifle or data.kit == WeaponHolder.Kit.SNIPER or (with_shotgun and Shotgun.can_aim(data))
-	var ready := can_aim and data.swap_ticks == 0
+	var ready := can_aim and data.swap_ticks == 0 and data.carry_ticks == 0
 	var busy := move.state in [MovementMotor.StateId.MANTLE, MovementMotor.StateId.DASH]
 	var aims := ready and not busy and data.reload_ticks == 0 and command.is_held(InputCommand.Action.BLOCK)
 	data.aim = move_toward(data.aim, 1.0 if aims else 0.0, _step(holder.gun().tuning.aim_time))

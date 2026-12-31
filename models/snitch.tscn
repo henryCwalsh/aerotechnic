@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/snitch.glb" id="1"]
+[ext_resource type="Material" path="res://models/materials/core_glow.tres" id="glow"]
+[ext_resource type="Material" path="res://models/materials/core_gold.tres" id="gold"]
+[ext_resource type="Material" path="res://models/materials/core_gold_deep.tres" id="gold_deep"]
+[ext_resource type="Material" path="res://models/materials/core_wing.tres" id="wing"]
+[ext_resource type="Material" path="res://models/materials/core_wing_arm.tres" id="wing_arm"]
+[ext_resource type="Material" path="res://models/materials/core_halo.tres" id="halo"]
+
+[sub_resource type="QuadMesh" id="square"]
+material = ExtResource("halo")
+size = Vector2(2, 2)
+
+[node name="SnitchModel" instance=ExtResource("1")]
+
+[node name="Ball" parent="." index="0"]
+surface_material_override/0 = ExtResource("gold_deep")
+surface_material_override/1 = ExtResource("gold")
+surface_material_override/2 = ExtResource("glow")
+
+[node name="Wings" parent="." index="1"]
+surface_material_override/0 = ExtResource("wing")
+surface_material_override/1 = ExtResource("wing_arm")
+
+[node name="Halo" type="MeshInstance3D" parent="." index="2"]
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("square")

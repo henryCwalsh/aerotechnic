@@ -33,6 +33,8 @@ const ICONS: Dictionary[String, Array] = {
 	"Speed shot": [[Vector2(-1, 0.45), Vector2(0.5, 0.05), Vector2(0.64, 0.55), Vector2(-0.86, 0.95), Vector2(-1, 0.45)],
 		[Vector2(-0.45, 0.3), Vector2(-0.31, 0.8)], [Vector2(0.72, -0.05), Vector2(0.88, -0.2), Vector2(0.88, -0.36), Vector2(0.74, -0.5),
 		Vector2(0.6, -0.64), Vector2(0.6, -0.8), Vector2(0.76, -0.98)]],
+	"Throw": [[Vector2(-0.75, 0.35), Vector2(-0.6, 0.0), Vector2(-0.25, -0.1), Vector2(0.05, 0.1), Vector2(0.1, 0.45), Vector2(-0.1, 0.75),
+		Vector2(-0.45, 0.8), Vector2(-0.7, 0.6), Vector2(-0.75, 0.35)], [Vector2(0.2, -0.2), Vector2(0.8, -0.8)], [Vector2(0.35, -0.8), Vector2(0.8, -0.8), Vector2(0.8, -0.35)]],
 	"Pound": [[Vector2(0, -0.8), Vector2(0, 0.35)], [Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0.4, 0)],
 		[Vector2(-0.8, 0.45), Vector2(-0.45, 0.75), Vector2(0.45, 0.75), Vector2(0.8, 0.45)]],
 	"Air jump": [[Vector2(-0.45, -0.25), Vector2(0, -0.7), Vector2(0.45, -0.25)], [Vector2(0, -0.65), Vector2(0, 0.25)],
@@ -52,6 +54,8 @@ const WEAPON_NAMES: Dictionary[int, String] = {
 	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SWORD: "Katana", WeaponHolder.Kit.SNIPER: "Sniper",
 	WeaponHolder.Kit.SHOTGUN: "Shotgun", WeaponHolder.Kit.SNIPER_SHOTGUN: "Sniper shotgun",
 }
+## Not while carrying the core.
+const NEEDS_WEAPON: Array[String] = ["Stab", "Backstab", "Block", "Push shot", "Scope", "Aim"]
 const BUTTON_NAMES: Dictionary[int, String] = {
 	MOUSE_BUTTON_LEFT: "Left click", MOUSE_BUTTON_RIGHT: "Right click", MOUSE_BUTTON_MIDDLE: "Middle click",
 	MOUSE_BUTTON_WHEEL_UP: "Wheel up", MOUSE_BUTTON_WHEEL_DOWN: "Wheel down",
@@ -110,8 +114,18 @@ class Status:
 		seconds_left = wait
 
 
-## The abilities of the current class and weapon. Empty for the bow and the launcher.
+## What can be done right now. With the core in hand only the moves are left.
 func read() -> Array[Status]:
+	var list := _read_kit()
+	if not player.weapons.has_core():
+		return list
+	list = list.filter(func(one: Status) -> bool: return one.name not in NEEDS_WEAPON)
+	list.push_front(Status.new("Throw", &"fire", 1.0, true, false))
+	return list
+
+
+## The abilities of the current class and weapon. Empty for the bow and the launcher.
+func _read_kit() -> Array[Status]:
 	var abilities := player.abilities
 	var data := abilities.data
 	var weapon := player.weapons.data

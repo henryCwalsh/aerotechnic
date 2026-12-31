@@ -64,9 +64,14 @@ func is_alive() -> bool:
 	return current > 0.0
 
 
-## True if whoever attacks now is on this side, or the match is over.
+## True if whoever attacks now is on this side or carries the core, or the match
+## is over.
 func is_spared() -> bool:
-	return acting != null and (peace or (acting != self and is_friend_of(acting)))
+	return acting != null and (peace or (acting != self and (is_friend_of(acting) or acting._has_core())))
+
+
+func _has_core() -> bool:
+	return guard != null and guard.has_core()
 
 
 func is_friend_of(other: HealthComponent) -> bool:

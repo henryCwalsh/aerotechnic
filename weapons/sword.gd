@@ -43,7 +43,7 @@ func put_away(data: WeaponData) -> void:
 ## The stab key. False if nobody is close enough, so the key is free for the grapple.
 func try_stab(holder: WeaponHolder, command: InputCommand) -> bool:
 	var ability := holder.motor.abilities.data
-	if (ability.smoke_ticks > 0 or holder.motor.data.state == MovementMotor.StateId.MANTLE
+	if (ability.smoke_ticks > 0 or holder.is_unarmed() or holder.motor.data.state == MovementMotor.StateId.MANTLE
 			or ability.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.STUCK]
 			or stab_target(holder, command.yaw, command.pitch) == null):
 		return false
@@ -177,7 +177,7 @@ func _strike(holder: WeaponHolder, command: InputCommand) -> void:
 ## Cuts everyone on the way of one tick of a dash, each once per dash.
 func cut_through(holder: WeaponHolder, from: Vector3, to: Vector3) -> void:
 	var way := MovementMotor.flatten(to - from)
-	if way.length() < 0.001 or holder.motor.abilities.data.smoke_ticks > 0:
+	if way.length() < 0.001 or holder.motor.abilities.data.smoke_ticks > 0 or holder.is_unarmed():
 		return  # Hardly moved, or the sword is held aside.
 	var height := holder.motor.body_height()
 	var radius := holder.motor.tuning.body_radius

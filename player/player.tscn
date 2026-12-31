@@ -10,6 +10,10 @@
 [ext_resource type="Script" path="res://components/health_component.gd" id="8"]
 [ext_resource type="Script" path="res://components/weapon_holder.gd" id="9"]
 [ext_resource type="Script" path="res://player/view/weapon_view.gd" id="10"]
+[ext_resource type="Script" path="res://player/view/held_core.gd" id="held_core"]
+[ext_resource type="AudioStream" path="res://audio/core_catch.wav" id="core_catch"]
+[ext_resource type="AudioStream" path="res://audio/core_throw.wav" id="core_throw"]
+[ext_resource type="AudioStream" path="res://audio/core_lost.wav" id="core_lost"]
 [ext_resource type="AudioStream" path="res://audio/shot.wav" id="11"]
 [ext_resource type="AudioStream" path="res://audio/hit.wav" id="12"]
 [ext_resource type="AudioStream" path="res://audio/kill.wav" id="13"]
@@ -546,6 +550,26 @@ script = ExtResource("cigarette_script")
 [node name="Exhale" type="AudioStreamPlayer" parent="PlayerView/Camera3D/Arms/Cigarette"]
 stream = ExtResource("cigarette_exhale")
 volume_db = -9.0
+
+[node name="HeldCore" type="Node3D" parent="PlayerView/Camera3D/Arms"]
+visible = false
+top_level = true
+script = ExtResource("held_core")
+
+[node name="Catch" type="AudioStreamPlayer" parent="PlayerView/Camera3D/Arms/HeldCore"]
+stream = ExtResource("core_catch")
+volume_db = -6.0
+max_polyphony = 1
+
+[node name="Throw" type="AudioStreamPlayer" parent="PlayerView/Camera3D/Arms/HeldCore"]
+stream = ExtResource("core_throw")
+volume_db = -5.0
+max_polyphony = 1
+
+[node name="Lost" type="AudioStreamPlayer" parent="PlayerView/Camera3D/Arms/HeldCore"]
+stream = ExtResource("core_lost")
+volume_db = -5.0
+max_polyphony = 1
 
 [node name="AbilityView" type="Node3D" parent="PlayerView/Camera3D"]
 script = ExtResource("26")

@@ -67,7 +67,7 @@ func fire(shot: ShotResult) -> void:
 ## Called by WeaponView every frame, after ReloadMotion.
 func pose(delta: float) -> void:
 	var data := _player.weapons.data
-	shown = data.kit == WeaponHolder.Kit.SNIPER and not _sword.visible
+	shown = data.kit == WeaponHolder.Kit.SNIPER and not _sword.visible and not _weapon.core.weapon_hidden
 	visible = shown and not _view.in_scope()
 	_since_shot += delta
 	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-9.0 * delta))

@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://models/core_halo.gdshader" id="1"]
+
+[resource]
+resource_name = "core_halo"
+shader = ExtResource("1")
+shader_parameter/z_clip = 1.0

@@ -1,8 +1,8 @@
 class_name MatchHud
 extends Control
-## The match on screen: score, clock, markers for the hill and the flags, who
-## got you, and the result. KillFeed shows everyone else, and LoadoutScreen has
-## the full table.
+## The match on screen: score, clock, markers for the hill, the flags and the
+## core, who got you, and the result. KillFeed shows everyone else, and
+## LoadoutScreen has the full table.
 ## Draws nothing when playing alone.
 
 const BEATEN_TIME: float = 2.0
@@ -10,6 +10,7 @@ const NEWS_TIME: float = 3.0
 const SHADOW: Color = Color(0, 0, 0, 0.7)
 const PANEL: Color = Color(0.07, 0.08, 0.1, 0.62)
 const TOP: float = 40.0
+const CORE_COLOR: Color = Color(1.0, 0.86, 0.5)
 ## Markers stay this far from the edge of the screen.
 const EDGE: float = 60.0
 
@@ -45,6 +46,8 @@ func _draw() -> void:
 	var rules := Net.match_.rules
 	_draw_markers(rules)
 	_draw_score(rules)
+	if rules.mode == MatchRules.Mode.CORE and not rules.over:
+		_draw_core(rules.core)
 	if rules.over:
 		_draw_result(rules)
 		return
@@ -128,6 +131,44 @@ func _draw_markers(rules: MatchRules) -> void:
 			elif flag[0] == MatchRules.FlagState.DROPPED:
 				text = "Return" if team == own else "Pick up"
 			_mark(Objectives.flag_place(rules, team) + Vector3.UP * 2.9, text, color)
+	elif rules.mode == MatchRules.Mode.CORE and not rules.over:
+		_mark_core(rules.core)
+
+
+## Who has the core, and which ring is whose.
+func _mark_core(core: CoreRun) -> void:
+	var own := Net.team_of(Net.match_.local_id)
+	var has_it := core.stage == CoreRun.Stage.CARRIED and core.holder == Net.match_.local_id
+	for team: int in core.hoops:
+		if core.stage != CoreRun.Stage.SCORED:
+			_mark(core.hoops[team].global_position, "Defend" if team == own else "Score", MatchRules.TEAM_COLORS[team].lightened(0.2))
+	if core.is_loose():
+		if core.stage == CoreRun.Stage.LOOSE:
+			_mark(core.shown_place() + Vector3.UP * 0.8, "Core", CORE_COLOR)
+	elif not has_it and Net.match_.players.has(core.holder):
+		var carrier := Net.match_.players[core.holder]
+		var at := carrier.previous_position.lerp(carrier.global_position, Engine.get_physics_interpolation_fraction())
+		var side := Net.team_of(core.holder)
+		_mark(at + Vector3.UP * 2.6, "Protect" if side == own else "Stop", MatchRules.TEAM_COLORS[side].lightened(0.35))
+
+
+## The countdown, the goal, and what to do with the core.
+func _draw_core(core: CoreRun) -> void:
+	var middle := size.x * 0.5
+	match core.stage:
+		CoreRun.Stage.WAITING:
+			if core.is_kickoff and core.ticks_left > 0:
+				_center(Vector2(middle, size.y * 0.34), str(ceili(core.ticks_left * Ticks.DELTA)), 72, Color.WHITE)
+		CoreRun.Stage.CARRIED:
+			if core.holder == Net.match_.local_id:
+				_center(Vector2(middle, TOP + 122.0), "You have the core. Carry it through their ring for 2, throw it for 1", 20, CORE_COLOR)
+		CoreRun.Stage.SCORED:
+			var color := MatchRules.TEAM_COLORS[core.scoring_team].lightened(0.25)
+			_center(Vector2(middle, size.y * 0.3), "%s scores  +%d" % [MatchRules.TEAM_NAMES[core.scoring_team], core.goal_points], 52, color)
+			var how := "carried in by %s" if core.goal_points > core.tuning.throw_points else "thrown in by %s"
+			if Net.team_of(core.scorer) == 3 - core.scoring_team:
+				how = "own goal by %s"
+			_center(Vector2(middle, size.y * 0.3 + 34.0), how % Net.name_of(core.scorer), 20, Color(1, 1, 1, 0.85))
 
 
 ## A small diamond over a place, kept on the screen when it is outside.
@@ -159,9 +200,9 @@ func _mark(place: Vector3, text: String, color: Color) -> void:
 
 func _center(at: Vector2, text: String, font_size: int, color: Color) -> void:
 	var font := get_theme_default_font()
-	var start := at - Vector2(300.0, 0.0)
-	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, 600.0, font_size, 4, Color(SHADOW, SHADOW.a * color.a))
-	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, 600.0, font_size, color)
+	var start := at - Vector2(500.0, 0.0)
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, font_size, 4, Color(SHADOW, SHADOW.a * color.a))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, font_size, color)
 
 
 func _write(at: Vector2, text: String, font_size: int, alpha: float, width: float = -1.0,

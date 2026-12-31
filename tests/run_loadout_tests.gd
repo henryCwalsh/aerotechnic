@@ -526,6 +526,22 @@ func _pen() -> void:
 
 	# What is drawn.
 	var view: Node3D = _player.get_node(^"PlayerView/Camera3D/WeaponView/Pen")
+	# The core of Core Run takes its place in the hand.
+	_player.health.current = 1.0
+	_step(NONE, FIRE)
+	_steps(5, NONE)
+	weapons.take_core()
+	_steps(tuning.works_at() + 5, NONE)
+	for i: int in 30:
+		await process_frame
+	_check("the core puts it down before the hit is over", _data().pen_tick == 0 and _player.health.current == 1.0 and not view.visible
+			and (_player.get_node(^"PlayerView/Camera3D/Arms/HeldCore") as Node3D).visible, [_data().pen_tick, _player.health.current, view.visible])
+	weapons.lose_core()
+	_steps(40, NONE)
+	for i: int in 30:
+		await process_frame
+	_check("and it comes back after", view.visible and _data().kit == WeaponHolder.Kit.PEN, view.visible)
+	_player.health.current = 5.0
 	for butterfly: bool in [false, true]:
 		var build := _player.build.copy()
 		build.butterfly = butterfly

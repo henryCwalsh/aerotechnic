@@ -84,6 +84,7 @@ var _trail_mesh: ImmediateMesh = ImmediateMesh.new()
 @onready var _model: Node3D = $Model
 @onready var _trail: MeshInstance3D = $"../SwordTrail"
 @onready var _climb: ClimbMotion = (get_parent() as WeaponView).climb
+@onready var _core: CoreMotion = (get_parent() as WeaponView).core
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
 
 
@@ -112,7 +113,7 @@ func _process(delta: float) -> void:
 	var leaving := not in_hand and _is_leaving(data)
 	if in_hand and not visible:
 		transform = _pose(AWAY)
-	visible = in_hand or leaving
+	visible = (in_hand or leaving) and not _core.weapon_hidden
 	if _dash_time >= 0.0:
 		_dash_time += delta
 		if _dash_time > _player.weapons.sword.tuning.swing_time:
@@ -136,6 +137,9 @@ func _process(delta: float) -> void:
 		elif leaving:
 			goal = AWAY
 			speed = 14.0
+		elif _core.has_core:
+			goal = AWAY
+			speed = 24.0
 		elif _climb.stowed:
 			goal = CLIMB
 			speed = 22.0

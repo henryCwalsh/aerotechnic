@@ -69,6 +69,9 @@ var pen_tick: int = 0
 var pen_cooldown_ticks: int = 0
 ## The same for twirling the pen or the butterfly knife, only for show.
 var flip_tick: int = 0
+## Counts up from 1 while carrying the core of Core Run, with no weapon in hand.
+## Below 0 the core is gone and the weapon is on its way back up.
+var carry_ticks: int = 0
 
 
 func copy() -> WeaponData:
@@ -113,4 +116,5 @@ func copy() -> WeaponData:
 	other.pen_tick = pen_tick
 	other.pen_cooldown_ticks = pen_cooldown_ticks
 	other.flip_tick = flip_tick
+	other.carry_ticks = carry_ticks
 	return other

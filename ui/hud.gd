@@ -67,7 +67,7 @@ func _physics_process(_delta: float) -> void:
 	if player.motor == null:
 		return
 	var weapons := player.weapons
-	_enemy_in_reach = (weapons.data.kit == WeaponHolder.Kit.SWORD and weapons.data.swap_ticks == 0
+	_enemy_in_reach = (weapons.data.kit == WeaponHolder.Kit.SWORD and weapons.data.swap_ticks == 0 and not weapons.is_unarmed()
 			and weapons.sword.enemy_in_reach(weapons, player.input.yaw, player.input.pitch))
 
 
@@ -85,7 +85,9 @@ func _draw() -> void:
 	var center := (size * 0.5).round()
 	var kit := player.weapons.data.kit
 	var crosshair := 1.0 - smoothstep(0.35, 0.75, player.weapons.data.aim)
-	if crosshair <= 0.0:
+	if player.weapons.is_unarmed():
+		_draw_core_aim(center)
+	elif crosshair <= 0.0:
 		pass
 	else:
 		var color := Crosshair.picked_color()
@@ -120,6 +122,15 @@ func _draw() -> void:
 	if _hurt_time_left > 0.0 and GameSettings.is_on(GameSettings.HURT_FLASH):
 		var edge := Color(0.8, 0.1, 0.08, 0.45 * _hurt_time_left / HURT_TIME)
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 60.0)
+
+
+## A circle as wide as the core, for whoever has it.
+func _draw_core_aim(center: Vector2) -> void:
+	draw_circle(center, 3.0, OUTLINE)
+	draw_circle(center, 1.7, Color.WHITE)
+	if player.weapons.has_core():
+		draw_arc(center, 13.0, 0.0, TAU, 48, OUTLINE, 4.0, true)
+		draw_arc(center, 13.0, 0.0, TAU, 48, RUSH, 2.0, true)
 
 
 ## Fills while drawing and turns yellow at full power.
