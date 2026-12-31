@@ -4,7 +4,25 @@ extends SettingsPage
 
 
 func _fill() -> void:
-	var column := _column()
+	_fill_general(_column())
+	_fill_snitch(_column())
+
+
+## Help with passing in Core Run.
+func _fill_snitch(column: Node) -> void:
+	_title(column, "Snitch")
+	# Online the host decides for everyone.
+	var usable := func() -> bool: return not Net.is_online() or Net.is_host()
+	_switch(column, GameSettings.AUTO_CATCH, usable)
+	_slider(column, GameSettings.CATCH_REACH, func() -> bool: return usable.call() and GameSettings.is_on(GameSettings.AUTO_CATCH))
+	_switch(column, GameSettings.PASS_LOCK, usable)
+	for setting: StringName in [GameSettings.LOCK_ANGLE, GameSettings.PASS_CURVE]:
+		_slider(column, setting, func() -> bool: return usable.call() and GameSettings.is_on(GameSettings.PASS_LOCK))
+	_switch(column, GameSettings.GRAPPLE_SNITCH, usable)
+	MenuStyle.text(column, "Online, the host's choices count for everyone.", 15, MenuStyle.QUIET)
+
+
+func _fill_general(column: Node) -> void:
 	_switch(column, GameSettings.ABILITY_KEYS)
 	_choice(column, GameSettings.PEN_STYLE, "Everyone carries it. You run faster with it out.")
 	_switch(column, GameSettings.DEBUG_MENU)

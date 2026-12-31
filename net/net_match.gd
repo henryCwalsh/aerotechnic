@@ -107,13 +107,14 @@ var _build_due: bool = false
 var _untold: Array[int] = []
 var _clients: Dictionary[int, ClientInput] = {}
 var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, yaw]}.
+var _core_past: Dictionary[int, Vector3] = {}  # Tick to where the grapple could take it, or INF.
 var _fallen: Array[int] = []  # Died this tick.
 var _acting: int = 0
 var _outbox: Array = []
 var _told: Array = []  # What the others know about the rules.
 
 # Clients.
-var _commands: Array[Array] = []  # [command, view tick], oldest first.
+var _commands: Array[Array] = []  # [command, view tick, where the core was to grapple], oldest first.
 var _predicted: Dictionary[int, Array] = {}
 var _snapshots: Array[Dictionary] = []
 var _newest_own: Array = []
@@ -180,7 +181,7 @@ func end() -> void:
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold]:
+			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past]:
 		store.clear()
 	HealthComponent.acting = null
 	HealthComponent.peace = false
@@ -252,12 +253,14 @@ func _register(id: int, player: Player) -> void:
 		_past[id] = {}
 		player.health.died.connect(_on_died.bind(id))
 		player.weapons.core_thrown.connect(rules.core.on_thrown.bind(id))
+		player.abilities.core_hooked.connect(rules.core.on_hooked.bind(id))
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
 			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> void:
 				_on_event(id, i, [a, b, c, d].filter(func(value: Variant) -> bool: return value != null)))
 	elif id == local_id:
 		player.weapons.core_thrown.connect(rules.core.guess_throw)
+		player.abilities.core_hooked.connect(rules.core.guess_haul.bind(player))
 
 
 func _add_player(id: int) -> void:
@@ -429,6 +432,8 @@ func _host_tick() -> void:
 	_set_acting(0)
 	_tell_damage()
 	rules.host_tick(players)
+	_core_past[tick] = _core_to_grapple()
+	_core_past.erase(tick - MOST_REWIND - 2)
 	_tell_rules()
 	for id: int in players:
 		var player := players[id]
@@ -452,6 +457,8 @@ func _tell_damage() -> void:
 func _set_acting(id: int) -> void:
 	_acting = id
 	HealthComponent.acting = players[id].health if id else null
+	if id:
+		players[id].abilities.core_at = _core_to_grapple()
 
 
 ## Only sent when it changed, which is about once a second.
@@ -516,6 +523,7 @@ func _run_client(id: int, client: ClientInput) -> void:
 		_set_acting(id)
 		_use_build_for(id, client, number)
 		_rewind(id, sent[1])
+		player.abilities.core_at = _core_seen_at(sent[1])
 		player.simulate_tick(command)
 		_undo_rewind(id)
 		look[1] = Vector2(command.yaw, command.pitch)
@@ -541,6 +549,19 @@ func _rewind(shooter: int, view_tick: float) -> void:
 		if not a.is_empty():
 			players[id].motor.place_now((a[0] as Vector3).lerp(b[0], at - early), a[1],
 					lerp_angle(a[2], b[2], at - early))
+
+
+func _core_to_grapple() -> Vector3:
+	return rules.core.place_to_grapple() if rules.mode == MatchRules.Mode.CORE else Vector3.INF
+
+
+## Where a client saw the core, worked out as CoreRun.follow() does.
+func _core_seen_at(view_tick: float) -> Vector3:
+	var at := clampf(view_tick, tick - MOST_REWIND, tick - 1)
+	var early := floori(at)
+	var a: Vector3 = _core_past.get(early, Vector3.INF)
+	var b: Vector3 = _core_past.get(early + 1, a)
+	return a.lerp(b, at - early) if a.is_finite() and b.is_finite() and a.distance_to(b) < CoreRun.JUMP else a
 
 
 func _undo_rewind(shooter: int) -> void:
@@ -774,7 +795,8 @@ func _client_tick() -> void:
 		_build_due = false
 		_change_build.rpc_id(1, local.current_tick, local.build.to_wire())
 	var command := NetState.as_sent(local.input.sample(local.current_tick))
-	_commands.append([command, _view_tick])
+	local.abilities.core_at = _core_to_grapple()
+	_commands.append([command, _view_tick, local.abilities.core_at])
 	if _commands.size() > MOST_UNANSWERED:
 		_commands.pop_front()
 	local.simulate_tick(command)
@@ -813,6 +835,7 @@ func _correct(own: Array) -> void:
 	local.previous_position = local.global_position
 	local.current_tick = done + 1
 	for sent: Array in _commands:
+		local.abilities.core_at = sent[2]
 		local.simulate_tick(sent[0])
 		_predicted[(sent[0] as InputCommand).tick] = NetState.save(local)
 	local.weapons.set_block_signals(false)

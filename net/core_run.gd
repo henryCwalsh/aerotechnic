@@ -18,6 +18,17 @@ const BODY_SPARE: float = 0.3
 const CHEST: float = 1.1
 ## A thrower's own picture goes over to the host's this fast.
 const BLEND: float = 9.0
+## Further than this between two snapshots is not a flight.
+const JUMP: float = 6.0
+## Looking over someone's head counts this much less against the lock-on than
+## looking past them, because far throws have to go up.
+const ARC_SHARE: float = 0.35
+## How fast a core on a harpoon catches up with it, and what it keeps of that
+## speed when it comes off.
+const HAUL_CATCH_UP: float = 80.0
+const HAUL_LEFT: float = 8.0
+## Seconds the picture waits for the host to say that a hauled core arrived.
+const HAUL_WAIT: float = 0.4
 
 var tuning: CoreTuning = preload("res://tuning/core.tres")
 var points: MatchPoints
@@ -38,6 +49,15 @@ var scorer: int = 0
 var scoring_team: int = 0
 var goal_points: int = 0
 
+## Help with passing. The host's settings count for everyone, see read_help().
+## How far from the core a teammate still catches a pass, or 0 for no help.
+var catch_reach: float = 0.0
+## Degrees off a teammate that still lock on, or 0 for no lock-on.
+var lock_angle: float = 0.0
+## Share of the most curve.
+var curve: float = 0.0
+var can_grapple: bool = false
+
 ## Where it was a tick ago, for a smooth picture.
 var previous_position: Vector3 = Vector3.ZERO
 
@@ -48,12 +68,21 @@ var _waits: Dictionary[int, int] = {}  # Peer id to ticks until they may catch i
 var _alone_ticks: int = 0
 var _carrier_was: Vector3
 var _health_was: float = 0.0
+var _pass_ticks: int = 0  # Left of a throw that teammates catch from further away.
+var _receiver: int = 0  # Who the throw bends to, or 0.
+var _hooked_by: int = 0  # Whose harpoon has it, or 0.
 var _hurt: Array[Vector2] = []  # Damage taken lately, as (ticks left, amount).
 
 # On the computer of whoever threw it.
 var _guess: CoreBall = null
 var _guess_was: Vector3
 var _guess_ticks: int = 0
+var _guess_receiver: int = 0
+# The same for whoever has it on their harpoon.
+var _hauler: Player = null
+var _haul_was: Vector3
+var _haul_now: Vector3
+var _haul_wait: int = 0
 var _error: Vector3 = Vector3.ZERO
 
 
@@ -68,8 +97,11 @@ func start(new_points: MatchPoints) -> void:
 	goal_points = 0
 	_touched_by = 0
 	_guess = null
+	_hauler = null
 	_error = Vector3.ZERO
 	_waits.clear()
+	if Net.is_host():
+		read_help()
 	_send_down(tuning.kickoff_time, true)
 
 
@@ -84,14 +116,74 @@ func follow(a: Array, b: Array, share: float) -> void:
 	holder = a[1]
 	var from: Vector3 = a[2]
 	var to: Vector3 = b[2]
-	position = from.lerp(to, share) if b[0] == stage and from.distance_to(to) < 6.0 else from
-	if previous_position.distance_to(position) > 6.0:
+	position = from.lerp(to, share) if b[0] == stage and from.distance_to(to) < JUMP else from
+	if previous_position.distance_to(position) > JUMP:
 		previous_position = position
 	ticks_left = a[3]
 	is_kickoff = a[4]
 	scorer = a[5]
 	scoring_team = a[6]
 	goal_points = a[7]
+
+
+## Every tick, so the host can change it in the middle of a match.
+func read_help() -> void:
+	catch_reach = GameSettings.value(GameSettings.CATCH_REACH) if GameSettings.is_on(GameSettings.AUTO_CATCH) else 0.0
+	lock_angle = GameSettings.value(GameSettings.LOCK_ANGLE) if GameSettings.is_on(GameSettings.PASS_LOCK) else 0.0
+	curve = GameSettings.value(GameSettings.PASS_CURVE) / 100.0
+	can_grapple = GameSettings.is_on(GameSettings.GRAPPLE_SNITCH)
+
+
+func pack_help() -> Array:
+	return [catch_reach, lock_angle, curve, can_grapple]
+
+
+func follow_help(sent: Array) -> void:
+	catch_reach = sent[0]
+	lock_angle = sent[1]
+	curve = sent[2]
+	can_grapple = sent[3]
+
+
+## INF if the grapple can't take it now.
+func place_to_grapple() -> Vector3:
+	return position if can_grapple and stage == Stage.LOOSE else Vector3.INF
+
+
+## The teammate a throw this way would bend to, or 0. The host asks while
+## everyone stands where the thrower saw them.
+func find_receiver(id: int, from: Vector3, direction: Vector3) -> int:
+	var team := Net.team_of(id)
+	direction = direction.normalized()
+	if lock_angle <= 0.0 or team == 0 or absf(direction.y) > 0.99:
+		return 0
+	var look := Basis.looking_at(direction)
+	var best := 0
+	var closest := deg_to_rad(lock_angle)
+	for other: int in Net.match_.players:
+		var player := Net.match_.players[other]
+		if other == id or Net.team_of(other) != team or not player.health.is_alive() or not player.collision_layer:
+			continue
+		var chest := _chest(player)
+		var way := (chest - from) * look  # As seen by the thrower.
+		if way.z > -0.5 or way.length() > tuning.lock_range:
+			continue
+		var above := atan2(way.y, -way.z)
+		var off := Vector2(atan2(way.x, -way.z), above * ARC_SHARE if above < 0.0 else above).length()
+		if off < closest and _sees(from, chest):
+			closest = off
+			best = other
+	return best
+
+
+func _chest(player: Player) -> Vector3:
+	return player.global_position + Vector3.UP * minf(CHEST, player.motor.data.body_height * 0.65)
+
+
+func _bend(ball: CoreBall, receiver: int) -> void:
+	var player: Player = Net.match_.players.get(receiver)
+	if player and player.health.is_alive():
+		ball.steer(_chest(player), deg_to_rad(tuning.most_curve) * curve * Ticks.DELTA)
 
 
 ## Nobody gets hurt while a goal is celebrated.
@@ -121,6 +213,8 @@ func shown_place() -> Vector3:
 	var share := Engine.get_physics_interpolation_fraction()
 	if _guess:
 		return _guess_was.lerp(_guess.position, share)
+	if _hauler:
+		return _haul_was.lerp(_haul_now, share)
 	return previous_position.lerp(position, share) + _error
 
 
@@ -129,15 +223,46 @@ func guess_throw(from: Vector3, velocity: Vector3) -> void:
 	_guess = CoreBall.new()
 	_guess.throw(from, velocity, tuning.straight_time)
 	_guess_was = from
+	_guess_receiver = find_receiver(Net.match_.local_id, from, velocity)
+	_hauler = null
 	_guess_ticks = Ticks.from_seconds(1.0)
+
+
+## The local player's harpoon just caught it. The host's word comes later, so
+## until then the core is shown on the hook.
+func guess_haul(player: Player) -> void:
+	_hauler = player
+	_haul_now = player.abilities.data.harpoon_position
+	_haul_was = _haul_now
+	_haul_wait = Ticks.from_seconds(HAUL_WAIT)
+	_guess = null
+
+
+func _tick_haul() -> void:
+	_haul_was = _haul_now
+	var on_hook := _hauler.abilities.data.harpoon == AbilityData.Harpoon.HAULING
+	if not on_hook:
+		_haul_wait -= 1
+	if stage != Stage.LOOSE or _haul_wait <= 0:
+		_error = _haul_now - position if stage == Stage.LOOSE else Vector3.ZERO
+		_hauler = null
+		return
+	# Not closer than where it is caught, or it would fill the screen.
+	var eye := _hauler.motor.eye_position()
+	var way := (_hauler.abilities.data.harpoon_position if on_hook else _haul_now) - eye
+	var left := way.length() if on_hook else 0.0
+	_haul_now = eye + way.normalized() * maxf(left, tuning.reach)
 
 
 ## Runs every tick on the other computers, after follow().
 func tick_guess(own_id: int) -> void:
 	_error *= exp(-BLEND * Ticks.DELTA)
+	if _hauler:
+		_tick_haul()
 	if _guess == null:
 		return
 	_guess_was = _guess.position
+	_bend(_guess, _guess_receiver)
 	_guess.tick(points.get_world_3d().direct_space_state, tuning)
 	_guess_ticks -= 1
 	if stage != Stage.CARRIED or holder != own_id:
@@ -151,6 +276,7 @@ func tick_guess(own_id: int) -> void:
 
 func host_tick(players: Dictionary[int, Player]) -> void:
 	previous_position = position
+	read_help()
 	for id: int in _waits.keys():
 		_waits[id] -= 1
 		if _waits[id] <= 0:
@@ -175,6 +301,18 @@ func on_thrown(from: Vector3, velocity: Vector3, id: int) -> void:
 	if stage != Stage.CARRIED or holder != id:
 		return
 	_let_loose(from, velocity, tuning.straight_time, tuning.thrower_wait)
+	_pass_ticks = Ticks.from_seconds(tuning.pass_time)
+	_receiver = find_receiver(id, from, velocity)
+
+
+## A harpoon caught it, so it comes along. Others can still take it on the way.
+func on_hooked(id: int) -> void:
+	if stage != Stage.LOOSE or not can_grapple:
+		return
+	_forget_throw()
+	_hooked_by = id
+	_touched_by = id
+	_waits.erase(id)
 
 
 ## Whoever dies, leaves or changes sides leaves the core behind.
@@ -183,7 +321,14 @@ func on_gone(id: int, at: Vector3) -> void:
 		_let_loose(at + Vector3.UP * CHEST, Vector3.UP * tuning.drop_pop, 0.0, 0.0)
 
 
+func _forget_throw() -> void:
+	_pass_ticks = 0
+	_receiver = 0
+	_hooked_by = 0
+
+
 func _send_down(seconds: float, for_everyone: bool) -> void:
+	_forget_throw()
 	stage = Stage.WAITING
 	holder = 0
 	is_kickoff = for_everyone
@@ -208,6 +353,7 @@ func _come_down() -> void:
 
 
 func _let_loose(from: Vector3, velocity: Vector3, straight: float, wait: float) -> void:
+	_forget_throw()
 	_touched_by = holder
 	if wait > 0.0:
 		_waits[holder] = Ticks.from_seconds(wait)
@@ -221,7 +367,10 @@ func _let_loose(from: Vector3, velocity: Vector3, straight: float, wait: float) 
 
 func _fly(players: Dictionary[int, Player]) -> void:
 	var before := _ball.position
-	_ball.tick(points.get_world_3d().direct_space_state, tuning)
+	_pass_ticks = maxi(0, _pass_ticks - 1)
+	if not _haul(players.get(_hooked_by)):
+		_bend(_ball, _receiver)
+		_ball.tick(points.get_world_3d().direct_space_state, tuning)
 	position = _ball.position
 	for team: int in hoops:
 		if hoops[team].is_passed(before, position):
@@ -237,10 +386,24 @@ func _fly(players: Dictionary[int, Player]) -> void:
 		_catch(catcher, players[catcher])
 
 
+## Moves the core along with the harpoon. False if it is not on one.
+func _haul(player: Player) -> bool:
+	if _hooked_by == 0:
+		return false
+	if player and player.health.is_alive() and player.abilities.data.harpoon == AbilityData.Harpoon.HAULING:
+		var motion := (player.abilities.data.harpoon_position - _ball.position).limit_length(HAUL_CATCH_UP * Ticks.DELTA)
+		if _sees(_ball.position, _ball.position + motion):
+			_ball.throw(_ball.position + motion, motion / Ticks.DELTA)
+			return true
+	_hooked_by = 0
+	_ball.velocity = _ball.velocity.limit_length(HAUL_LEFT)
+	return false
+
+
 ## Whoever is closest to the way of the core, or 0 if nobody reaches it.
 func _nearest(players: Dictionary[int, Player], from: Vector3, to: Vector3) -> int:
 	var best := 0
-	var closest := tuning.reach
+	var closest := INF
 	for id: int in players:
 		var player := players[id]
 		if _waits.has(id) or not player.health.is_alive() or not player.collision_layer:
@@ -249,10 +412,20 @@ func _nearest(players: Dictionary[int, Player], from: Vector3, to: Vector3) -> i
 		var pair := Geometry3D.get_closest_points_between_segments(from, to + Vector3.UP * 0.001,
 				feet + Vector3.UP * 0.3, feet + Vector3.UP * maxf(0.5, player.motor.data.body_height - 0.2))
 		var distance := pair[0].distance_to(pair[1])
+		if distance >= tuning.reach and not _is_passed_to(id, player, distance, pair[1] - pair[0]):
+			continue
 		if distance < closest and _sees(pair[1], pair[0]):
 			closest = distance
 			best = id
 	return best
+
+
+## True for a teammate the pass comes near. Only once it gets no closer, so it
+## is seen to arrive.
+func _is_passed_to(id: int, player: Player, distance: float, way: Vector3) -> bool:
+	if _pass_ticks == 0 or id == _touched_by or distance >= catch_reach or Net.team_of(id) != Net.team_of(_touched_by):
+		return false
+	return way.normalized().dot(_ball.velocity - player.motor.data.velocity) < 1.0
 
 
 ## Nobody picks it up through a wall.
@@ -263,6 +436,7 @@ func _sees(from: Vector3, to: Vector3) -> bool:
 
 func _catch(id: int, player: Player) -> void:
 	var stolen := _touched_by and Net.team_of(_touched_by) != Net.team_of(id) and _ball.velocity.length() > 4.0
+	_forget_throw()
 	stage = Stage.CARRIED
 	holder = id
 	_touched_by = id

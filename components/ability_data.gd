@@ -3,7 +3,8 @@ extends RefCounted
 ## The complete state of one player's movement abilities. Like MoveData, it can
 ## be saved and restored for network prediction.
 
-enum Harpoon { STOWED, FLYING, STUCK, PULLING, REELING }
+## HAULING: on its way back with the core of Core Run.
+enum Harpoon { STOWED, FLYING, STUCK, PULLING, REELING, HAULING }
 
 var dash_cooldown_ticks: int = 0
 var dash_ticks: int = 0

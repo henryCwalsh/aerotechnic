@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing}
 
 
 func _run() -> void:
@@ -1227,6 +1227,78 @@ func _core() -> void:
 	await _wait(1.0)
 	there = await _ask(ann)
 	_check("and run off together, predicted", there.places[ann].distance_to(_who(ann).motor.data.position) < 0.01 and there.corrections <= 2, "%d corrections" % there.corrections)
+	_net.next_mode = 0
+	_net.next_map = 0
+	await _finish()
+
+
+## Changing sides, a pass to a friend and the grapple, over a slow connection.
+func _passing() -> void:
+	await _start(48030, ["Ann", "Bob"])
+	_net.start_match(Mode.CORE, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3:
+			break
+	var ann := _client(0)
+	var bob := _client(1)
+	var core: Object = _net.match_.rules.core
+	GameSettings.slide(GameSettings.CATCH_REACH, 4.0)
+	_bench.change_build.rpc_id(ann, {})
+	_bench.order.rpc_id(ann, {"tap": AVATAR})
+	for i: int in 400:
+		await physics_frame
+		if core.stage == Stage.LOOSE:
+			break
+	# All three on one side, asked for by the clients themselves.
+	for id: int in [ann, bob]:
+		if _net.team_of(id) != _net.team_of(1):
+			_bench.switch_team.rpc_id(id)
+	await _wait(0.6)
+	var there := await _ask(ann)
+	_check("clients change sides, all on one", [ann, bob].all(func(id: int) -> bool: return _net.team_of(id) == _net.team_of(1)) and there.team == _net.team_of(1), there.team)
+	_check("the host's settings reach them", there.rules[9] == core.pack_help() and there.rules[9][0] == 4.0, there.rules[9])
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	# A big floor in the sky, the same for everyone.
+	_bench.add_floor.rpc(Vector3(0, 59, 0), Vector3(120, 1, 120))
+	var field := Vector3(0, 60.03, 0)
+	_put(1, field + Vector3(40, 0, 40))
+	_put(bob, field + Vector3(3.5, 0, -14))
+	_put(ann, field)
+	core._let_loose(field + Vector3.UP, Vector3.ZERO, 0.0, 0.0)
+	await _wait(1.0)
+	_check("ann has it", core.holder == ann, core.holder)
+	_bench.order.rpc_id(ann, {"yaw": -0.08, "pitch": 0.08})
+	await _wait(0.4)
+	_bench.clear_counts.rpc()
+	await _wait(0.2)
+	_bench.order.rpc_id(ann, {"tap": FIRE, "yaw": -0.08, "pitch": 0.08})
+	await _wait(0.15)
+	_bench.order.rpc_id(ann, {"yaw": -0.08, "pitch": 0.08})
+	await _wait(1.2)
+	there = await _ask(ann)
+	_check("a pass well beside bob is caught", core.holder == bob and there.core[1] == bob, [core.holder, core.position])
+	_check("the thrower needs no corrections", there.corrections <= 1, there.corrections)
+	# Bob loses it, and ann's grapple brings it.
+	core.on_gone(bob, field)
+	_who(bob).weapons.lose_core()
+	_put(bob, field + Vector3(-40, 0, 40))
+	core._let_loose(field + Vector3(0, 0.3, -14), Vector3.ZERO, 0.0, 0.0)
+	await _wait(1.0)
+	_bench.clear_counts.rpc()
+	await _wait(0.2)
+	var aim := {"at": core.position}
+	_bench.order.rpc_id(ann, aim)
+	await _wait(0.2)
+	_bench.order.rpc_id(ann, aim.merged({"tap": GRAPPLE}))
+	await _wait(0.1)
+	_bench.order.rpc_id(ann, aim)
+	await _wait(1.2)
+	there = await _ask(ann)
+	_check("the grapple brings the core to a client", core.holder == ann and there.core[3] > 0, [core.holder, core.position])
+	_check("who saw it at once", there.seen.get("%d:core_hooked" % ann, 0) == 1 and there.corrections <= 2, [there.seen, there.corrections])
+	_check("and stayed where they were", _who(ann).motor.data.position.distance_to(field) < 0.5, _who(ann).motor.data.position)
+	GameSettings._config = null
 	_net.next_mode = 0
 	_net.next_map = 0
 	await _finish()

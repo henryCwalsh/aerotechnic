@@ -572,8 +572,8 @@ func _recoil() -> void:
 	await process_frame
 	menu.open()
 	menu.show_settings(true)
-	# The volume sliders stand above them.
-	var sliders: Array[Node] = menu._general.find_children("*", "HSlider", true, false).slice(-WeaponHolder.GUNS.size())
+	# The volume sliders stand above them, the three for the snitch come after.
+	var sliders: Array[Node] = menu._general.find_children("*", "HSlider", true, false).slice(-WeaponHolder.GUNS.size() - 3, -3)
 	_check("a slider for each gun, at 100", sliders.size() == WeaponHolder.GUNS.size() and sliders.all(func(one: HSlider) -> bool: return one.value == 100.0), sliders.size())
 	var plain := _kicks()
 	_check("every gun kicks", plain.min() > 0.0, plain)

@@ -42,6 +42,10 @@ extends Resource
 @export var harpoon_speed: float = 100.0
 ## How fast it comes back. You cannot fire again until it has.
 @export var harpoon_reel_speed: float = 120.0
+## The same with the core of Core Run on the hook, and how close to the core
+## the harpoon has to come.
+@export var core_haul_speed: float = 45.0
+@export var grapple_core_assist: float = 0.75
 ## How fast it pulls you.
 @export var grapple_speed: float = 30.0
 @export var grapple_acceleration: float = 90.0

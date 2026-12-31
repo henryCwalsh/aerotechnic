@@ -69,6 +69,19 @@ func order(orders: Dictionary) -> void:
 		(player.input as BotInput).give(orders)
 
 
+@rpc("authority", "call_remote", "reliable")
+func switch_team() -> void:
+	net.switch_team()
+
+
+@rpc("authority", "call_local", "reliable")
+func add_floor(at: Vector3, size: Vector3) -> void:
+	var block := GrayboxBlock.new()
+	block.position = at
+	block.size = size
+	get_tree().current_scene.add_child(block)
+
+
 @rpc("authority", "call_local", "reliable")
 func clear_counts() -> void:
 	hits = 0

@@ -8,6 +8,8 @@ signal dashed
 signal grapple_fired
 signal grapple_hit
 signal grapple_missed
+## Comes along with grapple_hit. The host then brings the core.
+signal core_hooked
 ## The cooldown just ran out.
 signal grapple_ready
 signal smoking
@@ -55,6 +57,9 @@ const AFTER_SMOKE_TIME: float = 0.8
 @export var mobility: MobilityClass
 
 var data: AbilityData = AbilityData.new()
+## Where this player sees a core that the grapple can take, or INF. NetMatch
+## sets it before every tick.
+var core_at: Vector3 = Vector3.INF
 
 var _body: CharacterBody3D
 var _motor: MovementMotor
@@ -283,10 +288,25 @@ func can_dash() -> bool:
 
 
 ## What the grapple would grab: {} for nothing, otherwise "point" and "enemy",
-## where enemy is an instance id or 0 for a surface.
+## where enemy is an instance id or 0 for a surface. "core" is there if that is it.
 func find_grapple_target(yaw: float, pitch: float) -> Dictionary:
 	var direction := Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
+	if is_core_on_way(_motor.eye_position(), direction, grapple_range()):
+		return {"point": core_at, "enemy": 0, "core": true}
 	return _find_hook(_motor.eye_position(), direction, grapple_range())
+
+
+## Whether a harpoon on this path catches the core before an enemy or a wall.
+func is_core_on_way(from: Vector3, direction: Vector3, distance: float) -> bool:
+	if not core_at.is_finite():
+		return false
+	var along := clampf((core_at - from).dot(direction), 0.0, distance)
+	if core_at.distance_to(from + direction * along) > sword_tuning.grapple_core_assist:
+		return false
+	var sight := PhysicsRayQueryParameters3D.create(from, core_at, MovementMotor.WORLD_MASK)
+	if not _body.get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+		return false
+	return along < 0.01 or _find_hook(from, direction, along).get("enemy", 0) == 0
 
 
 ## The first thing a harpoon would catch on a straight path.
@@ -576,6 +596,8 @@ func _press_grapple(command: InputCommand) -> void:
 func _help_aim(look: Basis) -> Vector3:
 	var ahead := look * Vector3.FORWARD
 	var from := _motor.eye_position()
+	if is_core_on_way(from, ahead, grapple_range()):
+		return ahead
 	if not mobility.fast_harpoon or not _find_hook(from, ahead, grapple_range()).is_empty():
 		return ahead
 	var space := _body.get_world_3d().direct_space_state
@@ -611,10 +633,10 @@ func _simulate_harpoon(command: InputCommand) -> void:
 	match data.harpoon:
 		AbilityData.Harpoon.FLYING:
 			_fly_harpoon()
-		AbilityData.Harpoon.REELING:
+		AbilityData.Harpoon.REELING, AbilityData.Harpoon.HAULING:
 			var hand := _motor.eye_position()
-			data.harpoon_position = data.harpoon_position.move_toward(
-					hand, sword_tuning.harpoon_reel_speed * Ticks.DELTA)
+			var speed := sword_tuning.harpoon_reel_speed if data.harpoon == AbilityData.Harpoon.REELING else sword_tuning.core_haul_speed
+			data.harpoon_position = data.harpoon_position.move_toward(hand, speed * Ticks.DELTA)
 			if data.harpoon_position.is_equal_approx(hand):
 				data.harpoon = AbilityData.Harpoon.STOWED
 
@@ -627,16 +649,20 @@ func _simulate_harpoon(command: InputCommand) -> void:
 func _fly_harpoon() -> void:
 	data.harpoon_ticks += 1
 	var step := minf(sword_tuning.harpoon_speed * Ticks.DELTA, grapple_range() - data.harpoon_distance)
+	if is_core_on_way(data.harpoon_position, data.harpoon_direction, step):
+		data.harpoon_position = core_at
+		data.harpoon = AbilityData.Harpoon.HAULING
+		_start_grapple_cooldown()
+		grapple_hit.emit()
+		core_hooked.emit()
+		return
 	var hook := _find_hook(data.harpoon_position, data.harpoon_direction, step)
 	if not hook.is_empty():
 		data.grapple_point = hook.point
 		data.grapple_enemy = hook.enemy
 		data.harpoon_position = hook.point
 		data.harpoon = AbilityData.Harpoon.STUCK
-		# Only a hit costs the cooldown, and it counts from the shot.
-		if grapple_cooldown() > 0.0:
-			data.grapple_cooldown_ticks = maxi(
-					1, Ticks.from_seconds(grapple_cooldown()) - data.harpoon_ticks)
+		_start_grapple_cooldown()
 		grapple_hit.emit()
 		return
 	data.harpoon_position += data.harpoon_direction * step
@@ -644,6 +670,12 @@ func _fly_harpoon() -> void:
 	if data.harpoon_distance >= grapple_range() - 0.001:
 		data.harpoon = AbilityData.Harpoon.REELING
 		grapple_missed.emit()
+
+
+## Only a hit costs the cooldown, and it counts from the shot.
+func _start_grapple_cooldown() -> void:
+	if grapple_cooldown() > 0.0:
+		data.grapple_cooldown_ticks = maxi(1, Ticks.from_seconds(grapple_cooldown()) - data.harpoon_ticks)
 
 
 static func _is_enemy(node: Node) -> bool:
