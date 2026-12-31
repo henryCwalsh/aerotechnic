@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://models/materials/gun_steel.tres" id="1"]
+
+[sub_resource type="BoxMesh" id="box"]
+size = Vector3(0.04, 0.2, 0.32)
+
+[node name="UziModel" type="Node3D"]
+
+[node name="Body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.05)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("box")
+surface_material_override/0 = ExtResource("1")

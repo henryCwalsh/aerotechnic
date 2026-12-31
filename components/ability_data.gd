@@ -88,6 +88,11 @@ var climb_ticks: int = 0
 ## Running up walls works once until you touch the ground.
 var climb_used: bool = false
 
+## Counts down while a bola is around the legs: slow, and none of the moves above.
+var bola_ticks: int = 0
+## Counts down after that. Until then no other bola works.
+var bola_immune_ticks: int = 0
+
 
 func copy() -> AbilityData:
 	var other := AbilityData.new()
@@ -145,4 +150,6 @@ func copy() -> AbilityData:
 	other.pound_window_ticks = pound_window_ticks
 	other.climb_ticks = climb_ticks
 	other.climb_used = climb_used
+	other.bola_ticks = bola_ticks
+	other.bola_immune_ticks = bola_immune_ticks
 	return other

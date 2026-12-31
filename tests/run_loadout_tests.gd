@@ -149,10 +149,11 @@ func _screen() -> void:
 	_check("one model at a time", screen._models.values().filter(func(one: Node3D) -> bool: return one.visible).size() == 1, "")
 	var seen: Array[int] = []
 	await _press(KEY_2)
-	for i: int in 3:
+	var others := Loadouts.WEAPONS.size() - 1
+	for i: int in others:
 		seen.append(screen.picks[1])
 		await _press(KEY_RIGHT)
-	_check("scrolling shows all but the other pick", seen.size() == 3 and not seen.has(WeaponHolder.Kit.GUN) and screen.picks[1] == seen[0], seen)
+	_check("scrolling shows all but the other pick", seen.size() == others and not seen.has(WeaponHolder.Kit.GUN) and screen.picks[1] == seen[0], seen)
 	screen._look = Vector2.ONE
 	await process_frame
 	_check("the model only tilts a little", absf(screen._pivot.rotation_degrees.y) <= 20.0 and absf(screen._pivot.rotation_degrees.x) <= 12.0, screen._pivot.rotation_degrees)
@@ -611,10 +612,10 @@ func _recoil() -> void:
 	var plain := _kicks()
 	_check("every gun kicks", plain.min() > 0.0, plain)
 	for i: int in sliders.size():
-		(sliders[i] as HSlider).value = [0.0, 50.0, 300.0][i]
+		(sliders[i] as HSlider).value = [0.0, 50.0, 300.0][i] if i < 3 else 200.0
 	for i: int in 3:
 		await physics_frame
-	var shares: PackedFloat32Array = [0.0, 0.5, 3.0]
+	var shares: PackedFloat32Array = [0.0, 0.5, 3.0, 2.0, 2.0, 2.0, 2.0]
 	_check("the player follows the sliders", _player.build.recoil == shares, _player.build.recoil)
 	_check("the host hears the same", AvatarBuild.from_wire(_player.build.to_wire()).recoil == shares, "")
 	var kicks := _kicks()
@@ -628,7 +629,7 @@ func _recoil() -> void:
 		GameSettings._config.set_value(GameSettings.SECTION, GameSettings.OLD_RECOIL.keys()[case[0]], case[1])
 		GameSettings._keep_recoil()
 		_check("gun %d's old %d%% is now %d%%" % case, GameSettings.value(GameSettings.RECOIL[case[0]]) == case[2], GameSettings.value(GameSettings.RECOIL[case[0]]))
-	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
+	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([0.0, 0.5, 3.0, 2.0, 3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
 	GameSettings._config = null
 
 
@@ -647,7 +648,7 @@ func _kicks() -> Array[float]:
 
 ## Every gun leaves holes, also with the nose at the wall.
 func _holes() -> void:
-	for kit: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SNIPER]:
+	for kit: int in WeaponHolder.GUNS.filter(func(one: int) -> bool: return one != WeaponHolder.Kit.RAILGUN):  # It has to charge first.
 		for gap: float in [0.0, 0.5, 6.0]:
 			await _new_world([_box(Vector3(0, -1, 0), Vector3(100, 1, 100)), _box(Vector3(0, 0, -1.5 - gap), Vector3(40, 20, 1))], Vector3(0, 0.02, 0))
 			_play(RIFLE, [kit, WeaponHolder.Kit.GUN if kit != WeaponHolder.Kit.GUN else WeaponHolder.Kit.SNIPER])

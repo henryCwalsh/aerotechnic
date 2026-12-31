@@ -9,6 +9,9 @@ const NAMES: Dictionary[int, String] = {
 	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SHOTGUN: "Shotgun",
 	WeaponHolder.Kit.SNIPER: "Sniper rifle", WeaponHolder.Kit.SWORD: "Katana", WeaponHolder.Kit.BOW: "Bow",
 	WeaponHolder.Kit.LAUNCHER: "Grenade launcher", WeaponHolder.Kit.PEN: "Pen",
+	WeaponHolder.Kit.DEAGLE: "Deagle", WeaponHolder.Kit.UZIS: "Uzis", WeaponHolder.Kit.RAILGUN: "Railgun",
+	WeaponHolder.Kit.GOLDEN: "Golden gun", WeaponHolder.Kit.GRIMOIRE: "Grimoire", WeaponHolder.Kit.SHURIKEN: "Shuriken",
+	WeaponHolder.Kit.BOLA: "Bola",
 }
 
 var preview: VisualPreview = VisualPreview.new()

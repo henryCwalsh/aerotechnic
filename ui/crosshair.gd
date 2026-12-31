@@ -34,11 +34,12 @@ static func draw(on: CanvasItem, kit: WeaponHolder.Kit, center: Vector2, spread:
 	var style := GameSettings.crosshair(kit) as Style
 	var zoom := GameSettings.value(GameSettings.CROSSHAIR_SIZE)
 	var pellets := kit == WeaponHolder.Kit.SHOTGUN
-	var bullets := kit == WeaponHolder.Kit.GUN or kit == WeaponHolder.Kit.SNIPER
+	var bullets := kit in WeaponHolder.GUNS and not pellets
 	var usual := style == Style.USUAL
 	if usual:
 		style = (Style.CIRCLE_DOT if pellets else Style.CROSS if bullets or kit == WeaponHolder.Kit.LAUNCHER
-				else Style.BLADES if kit == WeaponHolder.Kit.SWORD else Style.DOT)
+				else Style.BLADES if kit == WeaponHolder.Kit.SWORD
+				else Style.CIRCLE if kit == WeaponHolder.Kit.BOLA else Style.DOT)
 	var gap := STILL_GAP * zoom
 	if kit == WeaponHolder.Kit.LAUNCHER:
 		gap = LAUNCHER_GAP

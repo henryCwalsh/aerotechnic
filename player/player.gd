@@ -51,6 +51,7 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	simulate_tick(input.sample(current_tick))
+	health.burn_tick()
 
 
 func simulate_tick(command: InputCommand) -> void:
@@ -66,7 +67,7 @@ func simulate_tick(command: InputCommand) -> void:
 		return
 	_change_class_if_asked(command)
 	abilities.simulate(command)
-	motor.simulate(command)
+	motor.simulate(abilities.for_legs(command))
 	stamina.simulate()
 	weapons.simulate(command)
 	current_tick += 1

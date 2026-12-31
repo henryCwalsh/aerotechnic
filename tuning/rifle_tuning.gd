@@ -14,6 +14,10 @@ extends Resource
 @export var max_range: float = 120.0
 ## A kill takes 10 hits to the body or 5 to the head.
 @export_range(1.0, 3.0) var headshot_multiplier: float = 2.0
+## Stamina a sword block pays for one, as a share of a rifle bullet.
+@export_range(0.0, 10.0) var block_cost: float = 1.0
+## A sword block does not stop it at all.
+@export var goes_through_blocks: bool = false
 
 @export_group("Fire and reload")
 ## Rounds to whole ticks: 60 divided by this. 10, 12 and 15 are exact.
@@ -23,8 +27,13 @@ extends Resource
 @export var reload_time: float = 2.2
 ## A click this long before the next bullet is ready still fires it.
 @export var fire_buffer_time: float = 0.1
+## Keeps firing while the button is down. Otherwise every shot is a click.
+@export var automatic: bool = true
+## One in each hand, taking turns. The right one starts. See ShotResult.left.
+@export var is_pair: bool = false
 
 @export_group("Aiming")
+@export var can_aim: bool = true
 ## Seconds to bring the sight up to the eye, and to take it down.
 @export var aim_time: float = 0.16
 @export_range(0.0, 1.0) var aim_speed_multiplier: float = 0.65

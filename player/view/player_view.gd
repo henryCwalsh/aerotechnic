@@ -164,7 +164,7 @@ func _feel_what_happens() -> void:
 		_kick(force.shotgun, force.shotgun_push, force.shotgun_view))
 	weapons.push_fired.connect(func() -> void: _kick(force.shotgun, force.shotgun_push, 5.0))
 	weapons.projectile_launched.connect(func(kind: ProjectileData.Kind) -> void:
-		if kind != ProjectileData.Kind.ARROW:
+		if kind == ProjectileData.Kind.GRENADE:
 			_kick(force.launcher, force.launcher_push, 0.0))
 	weapons.melee_hit.connect(func(_hit: MeleeHit) -> void: feel.shake(force.sword_hit))
 	weapons.bullet_blocked.connect(func() -> void: _kick(force.block, force.block_push, 0.0))

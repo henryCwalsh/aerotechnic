@@ -247,7 +247,7 @@ func _speed_cap() -> void:
 
 
 func _shotgun() -> void:
-	for case: Array in [[3.0, 3.5, 4.5], [12.0, 0.5, 3.0], [25.0, 0.0, 0.5]]:
+	for case: Array in [[3.0, 4.5, 5.0], [12.0, 0.5, 4.0], [25.0, 0.0, 1.0]]:
 		await _range(case[0])
 		_use(CLASS)
 		var volleys: Array = []
@@ -256,21 +256,22 @@ func _shotgun() -> void:
 		var dealt := 5.0 - _dummy().health.current
 		_check("%d m: damage" % case[0], volleys.size() == 1 and (volleys[0] as Array).size() == 14 and dealt >= case[1] and dealt <= case[2]
 				and is_zero_approx(fposmod(dealt, 0.5)), dealt)
-	# [distance, height aimed at, kills every time]. The pattern fits in the head up to about 1.5 m.
-	for case: Array in [[1.0, 1.62, true], [1.4, 1.62, true], [1.4, 1.2, false], [2.5, 1.62, false], [4.0, 1.62, false]]:
+	# [distance, height aimed at, kills every time]. It takes all 14 pellets to the body, or a few less with some to the head.
+	for case: Array in [[1.0, 1.62, true], [1.4, 1.62, true], [1.4, 1.2, true], [3.5, 1.2, true], [4.0, 1.75, false], [8.0, 1.2, false]]:
 		var kills := 0
 		var full := 0
 		for i: int in 12:
 			await _range(case[0])
 			_use(CLASS)
 			_steps(3 + i, NONE)
-			var heads := [0]
+			var sum := [0.0]
 			_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void:
-				heads[0] = shots.filter(func(shot: ShotResult) -> bool: return shot.headshot).size())
+				for shot: ShotResult in shots:
+					sum[0] += 0.0 if shot.victim == null else 1.25 if shot.headshot else 1.0)
 			_step(NONE, FIRE, 0.0, atan2(float(case[1]) - _player.motor.eye_position().y, case[0]))
 			kills += int(not _dummy().health.is_alive())
-			full += int(heads[0] == 14)
-		_check("%.1f m, aimed %.2f m high -> one-shot %s" % case, kills == full and kills == (12 if case[2] else 0), "%d of 12, all pellets in the head %d" % [kills, full])
+			full += int(sum[0] * 5.0 / 14.0 >= 4.75)
+		_check("%.1f m, aimed %.2f m high -> one-shot %s" % case, kills == full and (kills == 12) == case[2], "%d of 12, enough pellets hit %d" % [kills, full])
 	await _range(25.0)
 	_use(CLASS)
 	_step(NONE, FIRE)
