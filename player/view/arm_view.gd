@@ -10,6 +10,9 @@ const LEFT_ELBOW: Vector3 = Vector3(-0.20, -0.55, -0.02)
 ## While the right hand works a bolt.
 const RIGHT_ELBOW_BOLT: Vector3 = Vector3(0.36, -0.42, 0.10)
 const FOREARM: float = 0.43
+## Out to the side while the left hand pulls the rifle's bolt, so the launcher on
+## that arm does not cover the gun.
+const LEFT_ELBOW_BOLT: Vector3 = Vector3(-0.27, -0.52, -0.06)
 ## Tucked in while looking through the rifle's sight.
 const RIGHT_ELBOW_AIM: Vector3 = Vector3(0.17, -0.50, 0.06)
 const LEFT_ELBOW_AIM: Vector3 = Vector3(-0.14, -0.52, -0.08)
@@ -24,6 +27,9 @@ const LEFT_ELBOW_CLIMB: Vector3 = Vector3(-0.30, -0.90, -0.42)
 ## From here the arm reaches this far to the wrist.
 const LEFT_SHOULDER: Vector3 = Vector3(-0.20, -0.22, 0.08)
 const REACH: float = 0.95
+## The sleeve above the elbow, seen while climbing. Its material has the folds.
+const UPPER_SLEEVE: float = 0.054
+const SLEEVE: Material = preload("res://models/materials/arm_sleeve.tres")
 ## Where the rope starts while no arms are shown, in camera space.
 const LAUNCHER_ALONE: Vector3 = Vector3(-0.26, -0.30, -0.35)
 ## The launcher sits on the back of the left forearm.
@@ -35,6 +41,14 @@ const LEFT_IDLE_ELBOW: Vector3 = Vector3(-0.32, -0.80, 0.08)
 const ARM_REACH: float = 0.71
 ## A wrist does not bend further than this.
 const MOST_BEND: float = deg_to_rad(75.0)
+
+## A closed hand around nothing, for aiming the launcher.
+const FIST: ArmPose = preload("res://models/arm_poses/fist_left.tres")
+## How far a trigger goes back, see WeaponView.
+const TRIGGER_TRAVEL: float = 0.004
+## The left hand comes from here to a gun that was just taken out, in this time.
+const ARRIVES_FROM: Vector3 = Vector3(-0.045, -0.075, 0.055)
+const ARRIVE_TIME: float = 0.24
 
 ## Grip name to pose. The mesh has a shape with the same name.
 @export var right_poses: Dictionary[StringName, ArmPose]
@@ -50,19 +64,14 @@ var launcher_place: Transform3D = Transform3D.IDENTITY
 var shoulders: Array[Vector3] = [Vector3(0.0, -0.27, 0.0), Vector3(0.0, -0.27, 0.0)]
 
 var _grip: StringName = &""
-## The right hand works the sniper rifle's bolt. Its fingers are between two poses.
-var _on_bolt: float = 0.0
-## The same for letting go of the pen.
-var _let_go: float = -1.0
 ## 1 while the left hand has let go of the katana to aim the launcher.
 var _aiming: float = 0.0
-
-## How the left fingers are shown now: closed to a fist, and opened flat.
-var _fist: float = 0.0
-var _open: float = 0.0
-var _smoking: float = 0.0
-## How far the right fingers are around the core, or spread after it is gone.
-var _on_core: float = 0.0
+## 1 right after changing guns, while the left hand is still on its way to it.
+var _arriving: float = 0.0
+## From the left elbow to the shoulder. Only your own arm needs it: others have a body.
+var _upper_sleeve: MeshInstance3D
+## The sword was moving a moment ago.
+var _was_cutting: bool = false
 
 @onready var _player: Player = owner
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
@@ -72,12 +81,12 @@ var _on_core: float = 0.0
 @onready var _core: CoreMotion = ($"../WeaponView" as WeaponView).core
 @onready var _cigarette: Cigarette = $Cigarette
 @onready var _held_core: HeldCore = $HeldCore
-@onready var _closed_left: ArmPose = ReloadMotion.closed_hand(right_poses[&"rifle"])
-@onready var _open_left: ArmPose = ClimbMotion.open_hand(right_poses[&"rifle"])
-@onready var _holding_left: ArmPose = SmokeMotion.holding_hand(_closed_left)
+@onready var _holding_left: ArmPose = SmokeMotion.holding_hand(FIST)
 
 @onready var _right: Skeleton3D = $Model/RightRig/Skeleton3D
 @onready var _left: Skeleton3D = $Model/LeftRig/Skeleton3D
+@onready var _right_fingers: HandFingers = HandFingers.new(_right)
+@onready var _left_fingers: HandFingers = HandFingers.new(_left)
 @onready var _core_size: float = 1.0 if _view.is_remote else CoreMotion.OWN_SCALE
 @onready var _core_right: ArmPose = CoreMotion.spread_hand(_right, CoreMotion.RADIUS * _core_size)
 @onready var _spread_right: ArmPose = CoreMotion.spread_hand(_right, 0.8)
@@ -90,11 +99,37 @@ var _on_core: float = 0.0
 @onready var _sniper_model: Node3D = $"../WeaponView/Sniper/Model"
 @onready var _pen: PenView = $"../WeaponView/Pen"
 @onready var _pump: Node3D = $"../WeaponView/Shotgun/Model/Pump"
+@onready var _triggers: Array[Node3D] = [$"../WeaponView/Gun/Model/Trigger", $"../WeaponView/Shotgun/Model/Trigger",
+		$"../WeaponView/Sniper/Model/Trigger"]
 
 
 func _ready() -> void:
 	# After the weapons have moved this frame.
 	process_priority = 10
+	if _view.is_remote:
+		return
+	var tube := CylinderMesh.new()
+	tube.height = 1.0
+	tube.top_radius = UPPER_SLEEVE * 1.15
+	tube.bottom_radius = UPPER_SLEEVE
+	tube.material = SLEEVE
+	var ball := SphereMesh.new()
+	ball.radius = UPPER_SLEEVE
+	ball.height = UPPER_SLEEVE * 2.0
+	ball.material = SLEEVE
+	_upper_sleeve = MeshInstance3D.new()
+	_upper_sleeve.mesh = tube
+	var joint := MeshInstance3D.new()
+	joint.name = "Elbow"
+	joint.mesh = ball
+	_upper_sleeve.add_child(joint)
+	joint.top_level = true
+	for part: MeshInstance3D in [_upper_sleeve, joint]:
+		part.layers = 2
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_upper_sleeve.top_level = true
+	_upper_sleeve.visible = false
+	add_child(_upper_sleeve)
 
 
 func _process(delta: float) -> void:
@@ -132,14 +167,14 @@ func _process(delta: float) -> void:
 	var left_grip := &"rifle" if holds_pen else grip
 	if grip != _grip:
 		_grip = grip
-		_fist = 0.0
-		_open = 0.0
-		_smoking = 0.0
-		_on_bolt = 0.0
-		_let_go = -1.0
-		_on_core = 0.0
-		close_hand(_right, right_poses[right_grip], right_grip)
-		close_hand(_left, left_poses[left_grip], left_grip)
+		_right_fingers.take_hold()
+		_left_fingers.take_hold()
+		_arriving = 1.0 if grip in [&"rifle", &"sniper"] else 0.0
+	_arriving = maxf(0.0, _arriving - delta / ARRIVE_TIME)
+	_right_fingers.start(right_poses[right_grip], right_grip)
+	_left_fingers.start(left_poses[left_grip], left_grip)
+	# How far the right hand has let go of what it holds.
+	var let_go := 0.0
 	var free := (holds_pen or grip in [&"katana", &"sniper"] or _core.active or _player.abilities.moves_with_any_weapon()) and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 	_aiming = lerpf(_aiming, 1.0 if free else 0.0, 1.0 - exp(-(26.0 if free else 11.0) * delta))
 	var aiming := smoothstep(0.0, 1.0, _aiming * (1.0 - _sword.left_arm_busy))
@@ -147,57 +182,70 @@ func _process(delta: float) -> void:
 		aiming *= 1.0 - _reload.grab  # The hand finishes the reload first.
 	var right := weapon.global_transform * right_poses[right_grip].hand if weapon else Transform3D.IDENTITY
 	var right_from := (_sword.elbows[0] if grip == &"katana" else RIGHT_ELBOW).lerp(RIGHT_ELBOW_AIM, _view.aim)
-	if grip == &"sniper" and (_sniper.bolt_grab > 0.0 or _on_bolt > 0.0):
-		_on_bolt = _sniper.bolt_grab
+	if grip == &"sniper" and _sniper.bolt_grab > 0.0:
+		var on_bolt := _sniper.bolt_grab
 		var knob := weapon.global_transform * _sniper.on_knob(right_poses[&"sniper"].hand)
 		# Around the trigger guard, not through it.
-		right = right.interpolate_with(knob, _on_bolt).translated(weapon.global_basis * Vector3(0.035, 0.0, 0.01) * sin(_on_bolt * PI))
-		right_from = right_from.lerp(RIGHT_ELBOW_BOLT, _on_bolt)
-		_change_fingers(_right, right_poses[&"rifle"], right_poses[&"sniper"], &"rifle", &"sniper", _on_bolt)
+		right = right.interpolate_with(knob, on_bolt).translated(weapon.global_basis * Vector3(0.035, 0.0, 0.01) * sin(on_bolt * PI))
+		right_from = right_from.lerp(RIGHT_ELBOW_BOLT, on_bolt)
+		_right_fingers.mix(right_poses[&"sniper"], smoothstep(0.3, 0.9, on_bolt), &"sniper")
+		let_go = 0.8 * sin(on_bolt * PI)
 	elif holds_pen:
 		right = _pen.global_transform * _pen.hand
 		right_from = global_transform.affine_inverse() * _pen.global_transform * _pen.elbow
-		_open_right(right_grip, _pen.fingers)
+		let_go = _pen.fingers
 	if _core.active:
 		var on_core := _hand_with_core()
 		var from_core := _elbow_with_core(on_core)
 		right = right.interpolate_with(on_core, _core.hand) if weapon else on_core
 		right_from = right_from.lerp(from_core, _core.hand) if weapon else from_core
-	if _core.active or _on_core > 0.0:
-		_shape_right(right_grip, (_core.hand if weapon else 1.0) if _core.active else 0.0)
+		# The glove has no shape of its own for the core.
+		var share := _core.hand if weapon else 1.0
+		_right_fingers.mix(_core_right, share)
+		_right_fingers.mix(_spread_right, share * _core.open)
+	_move_right_fingers(grip, let_go, delta)
 	var right_bend := place_arm(_right, right, global_transform * right_from)
 	right_elbow = forearm_end(_right, right_bend)
 	var left := Transform3D.IDENTITY
 	if weapon:
 		left = (left_weapon if left_weapon else weapon).global_transform * left_poses[left_grip].hand
 	var fist := 0.0
+	var reload_elbow := 0.0
 	if grip in [&"rifle", &"sniper"]:
 		if weapon:
 			left = left.interpolate_with(weapon.global_transform * _reload.hand, _reload.grab)
-		# The launcher is aimed with a fist.
-		fist = maxf(_reload.closed, aiming)
+			_left_fingers.mix(_reload.holds, _reload.grab, &"shell" if _reload.holds == ReloadMotion.ON_SHELL else &"magazine")
+			_left_fingers.mix(ReloadMotion.ON_BOLT, _reload.grab * _reload.to_bolt, &"bolt")
+			reload_elbow = _reload.grab * _reload.to_bolt
+			left.origin += global_basis * ARRIVES_FROM * smoothstep(0.0, 1.0, _arriving)
 	elif holds_pen:
 		left = global_transform * HANGING
 		fist = 1.0
+	# The launcher is aimed with a fist.
+	fist = maxf(fist, aiming)
 	var left_rest := _sword.elbows[1] if grip == &"katana" else HANGING_ELBOW if holds_pen else LEFT_ELBOW
 	if _core.active:
 		var idle := _idle_left()
 		var share := _core.hand if weapon else 1.0
 		left = left.interpolate_with(idle, share) if weapon else idle
 		left_rest = left_rest.lerp(_idle_left_elbow(idle), share)
-		if grip in [&"rifle", &"sniper"]:
-			fist = maxf(fist, 0.7 * share)
+		fist = maxf(fist, 0.6 * share)
 	left = left.interpolate_with(global_transform * AIMING, aiming)
-	var left_from := left_rest.lerp(AIMING_ELBOW, aiming).lerp(LEFT_ELBOW_AIM, _view.aim)
+	var left_from := left_rest.lerp(LEFT_ELBOW_BOLT, reload_elbow).lerp(AIMING_ELBOW, aiming).lerp(LEFT_ELBOW_AIM, _view.aim)
 	if _smoke.active:
 		left = left.interpolate_with(global_transform * _smoke.place() * SmokeMotion.grip(), _smoke.hand)
 		left_from = left_from.lerp(SmokeMotion.ELBOW, _smoke.hand)
 	if _climb.hand > 0.0:
 		left = left.interpolate_with(_on_ledge(), _climb.hand)
 		left_from = left_from.lerp(LEFT_ELBOW_CLIMB, _climb.hand)
-	_shape_left(left_grip, fist, _climb.hand, _smoke.hand * (1.0 - _climb.hand))
+	_left_fingers.mix(FIST, fist, &"fist")
+	_left_fingers.mix(_holding_left, _smoke.hand)
+	_left_fingers.mix(ClimbMotion.ON_LEDGE, _climb.hand, &"ledge")
+	_move_left_fingers(grip, fist, delta)
 	var left_bend := place_arm(_left, left, global_transform * left_from)
 	left_elbow = forearm_end(_left, left_bend)
+	if _upper_sleeve:
+		_show_upper_sleeve()
 	var wrist := _left.global_transform
 	launcher_place = Transform3D(wrist.basis * Basis(left_bend), wrist * (left_bend * LAUNCHER_ON_ARM))
 
@@ -248,18 +296,48 @@ func _idle_left_elbow(hand: Transform3D) -> Vector3:
 	return global_transform.affine_inverse() * CoreMotion.elbow_between(global_position + shoulders[1], hand.origin, pole)
 
 
-## Right fingers between the weapon and the core. The glove has no shape of its
-## own for the core.
-func _shape_right(grip: StringName, share: float) -> void:
-	_on_core = share
-	var between := ArmPose.new()
-	var from := right_poses[grip]
-	for bone: String in from.turns:
-		var around := _core_right.turns[bone].slerp(_spread_right.turns[bone], _core.open)
-		between.turns[bone] = from.turns[bone].slerp(around, share)
-	close_hand(_right, between, grip)
-	var mesh := _right.get_child(0) as MeshInstance3D
-	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(grip), 1.0 - share)
+## The trigger finger follows the trigger, and the hand holds on tight while the
+## weapon does something.
+func _move_right_fingers(grip: StringName, let_go: float, delta: float) -> void:
+	var tight := 0.0
+	var pulled := 0.0
+	if grip == &"katana":
+		tight = _sword_effort()
+	elif grip in [&"rifle", &"sniper"]:
+		var trigger := _triggers[2 if grip == &"sniper" else 1 if _shotgun.visible else 0]
+		pulled = clampf(trigger.position.z / TRIGGER_TRAVEL, 0.0, 1.0) * (1.0 - _sniper.bolt_grab)
+		tight = maxf(0.7 * _view.aim, 1.0 if pulled > 0.05 else 0.6 if _reload.active else 0.0)
+	else:
+		tight = _pen.raised
+	if _core.active:
+		tight = 1.0
+	_right_fingers.squeeze = pulled
+	_right_fingers.settle(tight, let_go, not _view.is_remote, delta)
+	_right_fingers.finish()
+
+
+func _move_left_fingers(grip: StringName, fist: float, delta: float) -> void:
+	var tight := fist
+	var let_go := _reload.open * _reload.grab
+	if grip == &"katana":
+		tight = maxf(tight, _sword_effort())
+	else:
+		# Holding on while it pumps, and against the kick.
+		var pumping := _shotgun.visible and _pump.position.z > DemolitionView.PUMP_REST + 0.004
+		tight = maxf(tight, maxf(0.6 * _view.aim, 1.0 if pumping or _right_fingers.squeeze > 0.05 else _reload.grab))
+	tight = maxf(tight, maxf(_climb.hand, _smoke.hand))
+	_left_fingers.settle(tight, let_go, not _view.is_remote, delta)
+	_left_fingers.finish()
+
+
+## 1 while the sword cuts, stabs or blocks. After a cut the hands settle again.
+func _sword_effort() -> float:
+	var cutting := _sword.left_arm_busy > 0.5
+	if _was_cutting and not cutting and not _view.is_remote:
+		_right_fingers.regrip()
+		_left_fingers.regrip()
+	_was_cutting = cutting
+	return maxf(_sword.left_arm_busy, 1.0 if _player.weapons.data.blocking else 0.0)
 
 
 static func close_hand(arm: Skeleton3D, pose: ArmPose, grip: StringName) -> void:
@@ -284,50 +362,16 @@ func _on_ledge() -> Transform3D:
 	return place
 
 
-## Fingers between holding the weapon, a fist, an open hand and the cigarette. The glove has a
-## shape for each weapon; the one for the katana's handle also fits a fist.
-func _shape_left(grip: StringName, fist: float, open: float, smoking: float) -> void:
-	if is_equal_approx(fist, _fist) and is_equal_approx(open, _open) and is_equal_approx(smoking, _smoking):
+## Climbing stretches the arm out in front of you, and it has to come from somewhere.
+func _show_upper_sleeve() -> void:
+	_upper_sleeve.visible = _climb.hand > 0.01
+	if not _upper_sleeve.visible:
 		return
-	_fist = fist
-	_open = open
-	_smoking = smoking
-	var between := ArmPose.new()
-	var from := left_poses[grip]
-	for bone: String in from.turns:
-		between.turns[bone] = from.turns[bone].slerp(_closed_left.turns[bone], fist).slerp(_open_left.turns[bone], open).slerp(_holding_left.turns[bone], smoking)
-	close_hand(_left, between, grip)
-	var mesh := _left.get_child(0) as MeshInstance3D
-	for shape: StringName in left_poses:
-		var share := (1.0 - fist if shape == grip else 0.0) + (fist if shape == &"katana" else 0.0)
-		mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(shape), share * (1.0 - open) * (1.0 - smoking))
-
-
-## The right hand opens for something it threw or lets swing. 1 is all the way.
-func _open_right(grip: StringName, share: float) -> void:
-	if is_equal_approx(share, _let_go):
-		return
-	_let_go = share
-	var loose := ArmPose.new()
-	var from := right_poses[grip]
-	for bone: String in from.turns:
-		loose.turns[bone] = from.turns[bone].slerp(Quaternion.IDENTITY, share * 0.7)
-	close_hand(_right, loose, grip)
-	# The glove is only pressed flat while it holds on.
-	var mesh := _right.get_child(0) as MeshInstance3D
-	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(grip), 1.0 - share)
-
-
-## Between two ways to hold the fingers, each with its own shape of the glove.
-static func _change_fingers(arm: Skeleton3D, from: ArmPose, to: ArmPose,
-		from_shape: StringName, to_shape: StringName, share: float) -> void:
-	var between := ArmPose.new()
-	for bone: String in from.turns:
-		between.turns[bone] = from.turns[bone].slerp(to.turns[bone], share)
-	close_hand(arm, between, from_shape)
-	var mesh := arm.get_child(0) as MeshInstance3D
-	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(from_shape), 1.0 - share)
-	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(to_shape), share)
+	var shoulder := global_position + Basis(Vector3.UP, _player.input.yaw) * LEFT_SHOULDER
+	var way := shoulder - left_elbow
+	var side := way.cross(global_basis.z).normalized()
+	_upper_sleeve.global_transform = Transform3D(Basis(side, way, side.cross(way).normalized()), (shoulder + left_elbow) * 0.5)
+	(_upper_sleeve.get_child(0) as Node3D).global_position = left_elbow
 
 
 ## Puts a hand somewhere in the world and bends the wrist so the forearm runs to
