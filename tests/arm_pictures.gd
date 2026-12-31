@@ -44,6 +44,7 @@ func _go() -> void:
 	for layer: Node in root.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
 	_player = current_scene.get_node(^"TestRig/Player")
+	current_scene.get_node(^"TestRig").set_physics_process(false)  # It takes the knife or pen from the settings.
 	_player.set_physics_process(false)
 	for word: String in words:
 		var parts := word.split(":")
@@ -84,8 +85,12 @@ func _hold(what: String) -> void:
 	for i: int in 70:
 		_tick()
 		await process_frame
+	_player.build.butterfly = what == "butterfly"
+	for i: int in 20:
+		await process_frame
 	var data := _player.weapons.data
 	data.carry_ticks = 0
+	_player.abilities.data.smoke_ticks = 0
 	if what in ["swing", "stab"]:
 		_tick(InputCommand.Action.FIRE if what == "swing" else InputCommand.Action.GRAPPLE)
 		for i: int in 8:
@@ -103,6 +108,11 @@ func _hold(what: String) -> void:
 		for i: int in 28:
 			_tick()
 			await process_frame
+	elif what == "smoke":
+		_player.abilities.data.smoke_ticks = 1
+		for i: int in 34:
+			await process_frame
+			_player.abilities.data.smoke_ticks = mini(30, i * 2 + 2)
 	elif what == "aim":
 		for i: int in 40:
 			_tick(InputCommand.Action.BLOCK)

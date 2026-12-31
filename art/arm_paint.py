@@ -319,6 +319,7 @@ def paint_glove(p, n, level, chain, across, finger):
             continue
         c, l, a, k = chain[here], level[here], across[here], wobble[here]
         h, o, fo = np.zeros(len(c)), np.ones(len(c)), np.zeros(len(c))
+        stiff = 1 - 0.75 * step(1.5, -1.5, patch[here])  # Two layers fold less.
         for at, inner, outer in ((lengths[0], ((-1.7, 0.55), (1.6, 0.45), (4.6, 0.2)), 3), (lengths[0] + lengths[1], ((0.0, 0.5), (2.6, 0.25)), 1)):
             for off, depth in inner:
                 d = c - at - off - k * 0.8 + 0.018 * a ** 2
@@ -332,9 +333,9 @@ def paint_glove(p, n, level, chain, across, finger):
                 h -= 0.55 * strength * line(d, 0.75)
                 o *= 1 - 0.45 * strength * line(d, 0.8)
             fo = np.maximum(fo, step(11, 5, np.abs(c - at)))
-        out.height[here] += h
-        out.open[here] *= o
-        out.fold[here] = fo
+        out.height[here] += h * stiff
+        out.open[here] *= 1 - (1 - o) * stiff
+        out.fold[here] = fo * stiff
     palm = under & (y > 5)
     for path, depth in ((np.hypot((x + 30) / 0.92, y - 30) - 37 + wobble * 1.4, 0.55), (y - 66 + 0.10 * x + 0.004 * x * x + wobble * 1.5, 0.45), (y - 57 - 0.35 * x + wobble * 1.5, 0.35)):
         mark = np.where(palm & (heel > 0.5) & (patch > 0.5), step(2, 14, np.abs(heel)) * step(-34, -26, x), 0)
