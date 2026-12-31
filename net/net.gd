@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 14
+const PROTOCOL: int = 15
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -144,6 +144,7 @@ func host(first_port: int = PORT) -> bool:
 	started = true
 	_tell("")
 	game_mode = next_mode
+	next_map = Maps.fitting(next_map, MatchRules.needs_hoops(next_mode))
 	map = next_map
 	round_number = 0
 	roster = {1: _new_entry(player_name)}
@@ -205,6 +206,7 @@ func play_alone() -> void:
 func start_match(new_mode: int, new_map: int) -> void:
 	if not is_host():
 		return
+	new_map = Maps.fitting(new_map, MatchRules.needs_hoops(new_mode))
 	game_mode = new_mode
 	map = new_map
 	next_mode = new_mode
@@ -223,7 +225,7 @@ func start_match(new_mode: int, new_map: int) -> void:
 ## The same mode on the next map, unless the host chose something else meanwhile.
 func _play_next() -> void:
 	var chosen := next_mode != game_mode or next_map != map
-	start_match.call_deferred(next_mode, next_map if chosen else Maps.after(map))
+	start_match.call_deferred(next_mode, next_map if chosen else Maps.after(map, MatchRules.needs_hoops(next_mode)))
 
 
 ## People who left can leave one team short.

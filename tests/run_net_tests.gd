@@ -18,7 +18,8 @@ const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
 const CONTESTED: int = -1
 
@@ -34,7 +35,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netlean": _lean, "netsword": _sword, "netshotgun": _shotgun, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core}
 
 
 func _run() -> void:
@@ -1037,6 +1038,85 @@ func _surf() -> void:
 	var after := await _ask(id)
 	_check("a curved ramp is predicted", top > 7.0 and after.corrections <= 1 and after.places[id].distance_to(_who(id).motor.data.position) < 0.01,
 			"%.1f m up, %d corrections" % [top, after.corrections])
+	_net.next_map = 0
+	await _finish()
+
+
+## Core Run over a slow connection: kickoff, catching, throwing and goals.
+func _core() -> void:
+	await _start(48010, ["Ann", "Bob"])
+	_net.start_match(Mode.CORE, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3:
+			break
+	var ann := _client(0)
+	var bob := _client(1)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	var rules: Object = _net.match_.rules
+	var core: Object = rules.core
+	var middle: Vector3 = _net.match_.points.core_start
+	for i: int in 400:
+		await physics_frame
+		if core.stage == Stage.LOOSE:
+			break
+	for id: int in [1, bob]:
+		_put(id, _net.match_.points.home_spawns(_net.team_of(id))[0])
+	await _wait(0.6)
+	var there := await _ask(ann)
+	_check("a client sees the core lie there", there.core[0] == Stage.LOOSE and there.core[2].distance_to(core.position) < 0.05, there.core)
+	_put(ann, middle)
+	await _wait(0.6)
+	there = await _ask(ann)
+	var other := await _ask(bob)
+	_check("takes it, and everyone knows", core.holder == ann and there.core[3] > 0 and other.core[1] == ann and not other.core[4], [there.core, other.core])
+	_check("both hear it", there.seen.get("%d:core_taken" % ann, 0) == 1 and other.seen.get("%d:core_taken" % ann, 0) == 1, there.seen)
+	_put(ann, _net.match_.points.home_spawns(_net.team_of(ann))[1])
+	await _wait(0.6)
+	_bench.clear_counts.rpc()
+	await _wait(0.2)
+	_bench.order.rpc_id(ann, {"tap": FIRE, "yaw": 0.4})
+	await _wait(0.25)
+	_bench.order.rpc_id(ann, {"yaw": 0.4})
+	await _wait(2.6)
+	there = await _ask(ann)
+	other = await _ask(bob)
+	_check("throws it, predicted", core.holder != ann or core.stage != Stage.CARRIED or there.seen.get("%d:core_thrown" % ann, 0) == 1, there.core)
+	_check("without corrections", there.corrections <= 1, there.corrections)
+	_check("others see the throw", other.seen.get("%d:core_thrown" % ann, 0) == 1, other.seen)
+	_check("it lies in the same place for all", there.core[2].distance_to(core.position) < 0.1 and other.core[2].distance_to(core.position) < 0.1, [core.position, there.core[2], other.core[2]])
+	# Knocked out of the hands, then a goal by someone else.
+	_put(ann, core.position - Vector3.UP * 0.25)
+	await _wait(0.8)
+	_check("picks it up again", core.holder == ann, core.stage)
+	_net.match_._set_acting(1 if _net.team_of(1) != _net.team_of(ann) else bob)
+	_who(ann).health.apply_damage(50.0)
+	_net.match_._set_acting(0)
+	_put(ann, _net.match_.points.home_spawns(_net.team_of(ann))[2])
+	await _wait(0.6)
+	there = await _ask(ann)
+	_check("a hit takes it away on their screen too", there.core[3] <= 0 and there.seen.get("%d:core_lost" % ann, 0) == 1 and there.core[0] == Stage.LOOSE, there.core)
+	_put(bob, core.position - Vector3.UP * 0.25)
+	await _wait(0.5)
+	_check("bob has it", core.holder == bob, core.holder)
+	var ring: Node3D = core.hoop_to_score_in(_net.team_of(bob))
+	core.on_thrown(ring.global_position - Vector3(0, 0, signf(ring.global_position.z) * 6.0), Vector3(0, 0, signf(ring.global_position.z) * 36.0), bob)
+	_who(bob).weapons.lose_core()
+	await _wait(0.7)
+	there = await _ask(ann)
+	_check("a goal is seen by all", core.stage == Stage.SCORED and there.core[0] == Stage.SCORED and there.rules[4][_net.team_of(bob)] == 1 and there.roster[bob].score == 1, there.rules)
+	_bench.order.rpc_id(ann, {"move": Vector2(0, 1)})
+	await _wait(3.0)
+	there = await _ask(ann)
+	var home: Array = _net.match_.points.home_spawns(_net.team_of(ann))
+	_check("then they wait at home, even with a key held", core.stage == Stage.WAITING and home.any(func(spot: Vector3) -> bool: return spot.distance_to(there.places[ann]) < 0.3), there.places[ann])
+	_bench.clear_counts.rpc()
+	await _wait(4.0)
+	_bench.order.rpc_id(ann, {})
+	await _wait(1.0)
+	there = await _ask(ann)
+	_check("and run off together, predicted", there.places[ann].distance_to(_who(ann).motor.data.position) < 0.01 and there.corrections <= 2, "%d corrections" % there.corrections)
+	_net.next_mode = 0
 	_net.next_map = 0
 	await _finish()
 

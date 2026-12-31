@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://models/core_wing.gdshader" id="1"]
+
+[resource]
+resource_name = "core_wing"
+shader = ExtResource("1")
+shader_parameter/z_clip = 1.0
+shader_parameter/finish_metallic = 0.35
+shader_parameter/finish_roughness = 0.34
+shader_parameter/color = Color(0.86, 0.76, 0.58, 1)
+shader_parameter/vein_color = Color(0.95, 0.7, 0.32, 1)

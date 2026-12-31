@@ -1,6 +1,6 @@
 class_name MatchPoints
 extends Node3D
-## Where things happen on a map: spawns, hills and flags. Each map has one.
+## Where things happen on a map: spawns, hills, flags and the core. Each map has one.
 ## Team 1 (red) lives at +Z, team 2 (blue) at -Z.
 
 @export var spawns: Array[Vector3] = []
@@ -11,6 +11,8 @@ extends Node3D
 @export var hills: Array[Vector3] = []
 @export var flag_1: Vector3
 @export var flag_2: Vector3
+## The floor under the core at a kickoff. The goals are CoreHoops.
+@export var core_start: Vector3
 
 
 func _enter_tree() -> void:

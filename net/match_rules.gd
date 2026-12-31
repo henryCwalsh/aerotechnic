@@ -1,6 +1,6 @@
 class_name MatchRules
 extends RefCounted
-## The game modes: scores, the clock, hills and flags. The host decides all of
+## The game modes: scores, the clock, hills and flags. CoreRun has the core. The host decides all of
 ## it. Everybody else gets pack() whenever something changed and only shows it.
 
 ## Something worth telling everyone, such as a flag that was taken.
@@ -8,7 +8,7 @@ signal news(text: String)
 ## The result has been shown long enough.
 signal finished
 
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
 enum FlagState { HOME, CARRIED, DROPPED }
 
 ## The number in this list is sent to the others.
@@ -17,6 +17,7 @@ const MODES: Array[Dictionary] = [
 	{"name": "Team fight", "teams": true, "about": "Red against blue, every kill counts"},
 	{"name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves"},
 	{"name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
+	{"name": "Core Run", "teams": true, "hoops": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
 ]
 const TEAM_NAMES: Array[String] = ["", "Red", "Blue"]
 const TEAM_COLORS: Array[Color] = [Color(0.62, 0.64, 0.68), Color(0.84, 0.30, 0.24), Color(0.26, 0.50, 0.86)]
@@ -27,6 +28,7 @@ const LOST_BELOW: float = -3.0
 var mode: Mode = Mode.FREE_FOR_ALL
 var tuning: MatchTuning = preload("res://tuning/match.tres")
 var points: MatchPoints
+var core: CoreRun = CoreRun.new()
 
 # Everything below is sent to the others.
 var over: bool = false
@@ -49,6 +51,20 @@ var _held: Dictionary[int, int] = {}
 var _flag_ticks: Array[int] = [0, 0, 0]
 
 
+func _init() -> void:
+	core.news.connect(func(text: String) -> void: news.emit(text))
+	core.scored.connect(_on_core_goal)
+
+
+static func needs_hoops(of_mode: int) -> bool:
+	return MODES[of_mode].has("hoops")
+
+
+## Nobody gets hurt after the match, or while a goal is celebrated.
+func is_peaceful() -> bool:
+	return over or (mode == Mode.CORE and core.is_peaceful())
+
+
 func has_teams() -> bool:
 	return MODES[mode].teams
 
@@ -58,6 +74,7 @@ func goal() -> int:
 		Mode.TEAM_FIGHT: return tuning.team_kills
 		Mode.HILL: return tuning.hill_seconds
 		Mode.FLAGS: return tuning.flag_captures
+		Mode.CORE: return tuning.core_points
 	return tuning.free_for_all_kills
 
 
@@ -81,6 +98,8 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 	_held.clear()
 	for team: int in [1, 2]:
 		flags[team] = [FlagState.HOME, 0, points.flag(team)]
+	if mode == Mode.CORE:
+		core.start(points)
 
 
 func pack() -> Array:
@@ -113,6 +132,8 @@ func host_tick(players: Dictionary[int, Player]) -> void:
 		_run_hill(players)
 	elif mode == Mode.FLAGS:
 		_run_flags(players)
+	elif mode == Mode.CORE:
+		core.host_tick(players)
 	if _ticks_left <= 0:
 		_end()
 
@@ -129,6 +150,9 @@ func on_kill(killer: int, victim: int) -> void:
 
 ## Before the player is anywhere else.
 func on_gone(id: int, at: Vector3) -> void:
+	if mode == Mode.CORE:
+		core.on_gone(id, at)
+		return
 	for team: int in [1, 2]:
 		if flags[team][0] == FlagState.CARRIED and flags[team][1] == id:
 			_drop(team, at)
@@ -141,8 +165,14 @@ func add_score(id: int, amount: int) -> void:
 		_end()
 
 
-func _add_team_score(team: int) -> void:
-	team_scores[team] += 1
+func _on_core_goal(by: int, team: int, worth: int, own_goal: bool) -> void:
+	if Net.roster.has(by) and not own_goal:
+		add_score(by, worth)
+	_add_team_score(team, worth)
+
+
+func _add_team_score(team: int, amount: int = 1) -> void:
+	team_scores[team] += amount
 	if team_scores[team] >= goal():
 		_end()
 

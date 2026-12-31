@@ -43,6 +43,9 @@ var mantle_to: Vector3 = Vector3.ZERO
 var mantle_tick: int = 0
 var mantle_total_ticks: int = 1
 
+## Until a kickoff. Before it you can only look around.
+var held_ticks: int = 0
+
 
 func copy() -> MoveData:
 	var other := MoveData.new()
@@ -71,4 +74,5 @@ func copy() -> MoveData:
 	other.mantle_to = mantle_to
 	other.mantle_tick = mantle_tick
 	other.mantle_total_ticks = mantle_total_ticks
+	other.held_ticks = held_ticks
 	return other

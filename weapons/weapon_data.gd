@@ -64,6 +64,10 @@ var launcher_cooldown_ticks: int = 0
 var projectiles: Array[ProjectileData] = []
 var next_projectile_id: int = 1
 
+## Counts up from 1 while carrying the core of Core Run, with no weapon in hand.
+## Below 0 the core is gone and the weapon is on its way back up.
+var carry_ticks: int = 0
+
 
 func copy() -> WeaponData:
 	var other := WeaponData.new()
@@ -105,4 +109,5 @@ func copy() -> WeaponData:
 	for projectile: ProjectileData in projectiles:
 		other.projectiles.append(projectile.copy())
 	other.next_projectile_id = next_projectile_id
+	other.carry_ticks = carry_ticks
 	return other

@@ -57,7 +57,8 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"stabbed"], [&"abilities", &"updrafted"], [&"weapons", &"dash_cut"],
 	[&"abilities", &"air_jumped"], [&"abilities", &"charge_jumped"], [&"abilities", &"slide_jumped"],
 	[&"abilities", &"power_slid"], [&"abilities", &"pound_started"], [&"abilities", &"pounded"],
-	[&"abilities", &"pound_bounced"], [&"health", &"died"]]
+	[&"abilities", &"pound_bounced"], [&"health", &"died"],
+	[&"weapons", &"core_taken"], [&"weapons", &"core_lost"], [&"weapons", &"core_thrown"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 
@@ -66,7 +67,7 @@ const SHOWN: Array[Array] = [
 	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"lean", &"look_yaw",
 		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
 	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
-		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles"]],
+		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"carry_ticks"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
 		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal",
@@ -144,6 +145,7 @@ func _ready() -> void:
 	# Before the views, which read what happened this tick.
 	process_physics_priority = -10
 	process_priority = -10
+	rules.core.kickoff.connect(_kick_off)
 
 
 ## Called by the map once it is loaded.
@@ -156,6 +158,8 @@ func begin(own_player: Player) -> void:
 	rules.start(Net.game_mode as MatchRules.Mode, points)
 	if Net.game_mode in [MatchRules.Mode.HILL, MatchRules.Mode.FLAGS]:
 		points.add_child(Objectives.new())
+	elif rules.mode == MatchRules.Mode.CORE:
+		points.add_child(load("res://world/core_view.gd").new())
 	_register(local_id, local)
 	_builds[local_id] = local.build.to_wire()
 	local.build_changed.connect(func() -> void: _build_due = true)
@@ -209,7 +213,7 @@ func remove_player(id: int) -> void:
 func _physics_process(_delta: float) -> void:
 	if not running or not is_instance_valid(local):
 		return
-	HealthComponent.peace = rules.over
+	HealthComponent.peace = rules.is_peaceful()
 	for id: int in players:
 		players[id].health.team = Net.team_of(id)
 	if Net.is_host():
@@ -242,10 +246,13 @@ func _register(id: int, player: Player) -> void:
 	if Net.is_host():
 		_past[id] = {}
 		player.health.died.connect(_on_died.bind(id))
+		player.weapons.core_thrown.connect(rules.core.on_thrown.bind(id))
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
 			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null) -> void:
 				_on_event(id, i, [a, b, c].filter(func(value: Variant) -> bool: return value != null)))
+	elif id == local_id:
+		player.weapons.core_thrown.connect(rules.core.guess_throw)
 
 
 func _add_player(id: int) -> void:
@@ -263,7 +270,13 @@ func _add_player(id: int) -> void:
 
 func _spawn_point(for_id: int) -> Vector3:
 	var team := Net.team_of(for_id)
-	var spots := points.home_spawns(team) if rules.mode == MatchRules.Mode.FLAGS else points.spawns
+	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE]
+	var spots := points.home_spawns(team) if at_home else points.spawns
+	if rules.mode == MatchRules.Mode.CORE and rules.core.ticks_to_wait() > 0:
+		# Everyone starts at once, so each gets a place of their own.
+		var side := players.keys().filter(func(id: int) -> bool: return Net.team_of(id) == team)
+		side.sort()
+		return spots[side.find(for_id) % spots.size()]
 	if rules.mode == MatchRules.Mode.HILL:
 		spots = spots.filter(func(spot: Vector3) -> bool:
 			return MovementMotor.flatten(spot - rules.hill_place()).length() > SPAWN_OFF_HILL)
@@ -291,6 +304,8 @@ func _place_at_spawn(id: int) -> void:
 	var player := players[id]
 	player.respawn_at(_spawn_point(id))
 	player.collision_layer = 2
+	if rules.mode == MatchRules.Mode.CORE:
+		player.motor.data.held_ticks = rules.core.ticks_to_wait()
 	_past[id].clear()
 	# Face the middle of the map.
 	var to_middle := -player.global_position
@@ -536,6 +551,13 @@ func _on_died(id: int) -> void:
 	Net.count_kill.call_deferred(killer, id)
 
 
+## Core Run: everyone goes home and waits for the core to come down.
+func _kick_off() -> void:
+	for id: int in players:
+		if not _clients.has(id) or not _clients[id].away:
+			_place_at_spawn(id)
+
+
 ## Free for all: everyone who died this tick is back at once, far from the others.
 func _bring_back() -> void:
 	for id: int in _fallen:
@@ -583,7 +605,7 @@ func _send_snapshots() -> void:
 	for id: int in players:
 		everyone[id] = _describe(id)
 	# The same for everybody, so it is only packed once.
-	var snapshot := _squeeze([tick, everyone, Net.round_number])
+	var snapshot := _squeeze([tick, everyone, Net.round_number, rules.core.pack() if rules.mode == MatchRules.Mode.CORE else []])
 	for id: int in _clients:
 		var player := players[id]
 		_send(id, &"_receive_snapshot", snapshot)
@@ -656,7 +678,7 @@ func _receive_snapshot(bytes: PackedByteArray) -> void:
 		_offsets.pop_front()
 	if _snapshots.any(func(one: Dictionary) -> bool: return one.tick == number):
 		return
-	_snapshots.append({"tick": number, "players": sent[1]})
+	_snapshots.append({"tick": number, "players": sent[1], "core": sent[3]})
 	_snapshots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick)
 	if number > tick:
 		tick = number
@@ -795,6 +817,9 @@ func _show_others() -> void:
 		if not players.has(id):
 			_add_player(id)
 		_show(id, early.players[id], (late.players as Dictionary).get(id, early.players[id]), share)
+	if early.core:
+		rules.core.follow(early.core, late.core, share)
+		rules.core.tick_guess(local_id)
 
 
 func _show(id: int, a: Array, b: Array, share: float) -> void:

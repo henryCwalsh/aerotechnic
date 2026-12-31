@@ -19,7 +19,7 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if player.weapons.data == null or not player.weapons.holds_gun():
+	if player.weapons.data == null or not player.weapons.holds_gun() or player.weapons.has_core():
 		return
 	var data := player.weapons.data
 	var tuning := player.weapons.gun().tuning

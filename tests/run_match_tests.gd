@@ -4,7 +4,9 @@ extends GameTest
 
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+## The same for CoreRun.
+enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
 const CONTESTED: int = -1
 
@@ -16,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "next": _next, "surf": _surf, "fling": _fling, "points": _points}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "next": _next, "surf": _surf, "fling": _fling, "points": _points}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -239,6 +241,241 @@ func _flags() -> void:
 	await _wait(3)
 	_check("someone who leaves drops it", _rules.flags[mine][0] == FlagState.DROPPED, _rules.flags[mine])
 	await _stop()
+
+
+## Skips the kickoff and leaves the core lying in the middle.
+func _core_down() -> void:
+	for i: int in 400:
+		await physics_frame
+		if _rules.core.stage == Stage.LOOSE:
+			break
+
+
+## One command for whoever has no computer of their own.
+func _press(id: int, buttons: int, yaw: float = 0.0, pitch: float = 0.0) -> void:
+	for pressed: int in [0, buttons]:
+		var command := InputCommand.new()
+		command.tick = _who(id).current_tick
+		command.yaw = yaw
+		command.pitch = pitch
+		command.buttons = pressed
+		_net.match_._set_acting(id)
+		_who(id).simulate_tick(command)
+		_net.match_._set_acting(0)
+
+
+func _core() -> void:
+	await _host(Mode.CORE, 0, 3)
+	var core: Object = _rules.core
+	var middle: Vector3 = _net.match_.points.core_start
+	_check("only on a map with rings", Maps.ALL[_net.map].has("hoops") and core.hoops.size() == 2, Maps.ALL[_net.map].name)
+	var mine: int = _net.team_of(1)
+	var friend: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == mine)[0]
+	var enemy: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) != mine)[0]
+	var far: Vector3 = _net.match_.points.home_spawns(mine)[0]
+	_check("the core comes down first", core.stage == Stage.WAITING and core.position.y > middle.y + 5.0, core.position)
+	var from := _who(2).motor.data.position
+	for i: int in 20:
+		_press(2, InputCommand.Action.JUMP)
+	_check("nobody moves before that", _who(2).motor.data.position.distance_to(from) < 0.1 and _who(2).motor.data.held_ticks > 0, _who(2).motor.data.held_ticks)
+	await _core_down()
+	_check("then it lies in the middle", core.position.distance_to(middle) < 0.4, core.position)
+	_put(enemy, middle + Vector3(1.0, 0, 0))
+	await _wait(3)
+	_check("whoever gets there has it", core.stage == Stage.CARRIED and core.holder == enemy and _who(enemy).weapons.has_core(), core.holder)
+	_put(1, middle + Vector3(4.0, 0, 0))
+	var health: float = _who(1).health.current
+	_who(enemy).weapons.data.kit = WeaponHolder.Kit.SWORD
+	for i: int in 30:
+		_press(enemy, InputCommand.Action.BLOCK, -PI * 0.5)
+	_check("no weapon while carrying", not _who(enemy).weapons.data.blocking and _hit(enemy, 1, 10.0) == 0.0 and _who(1).health.current == health, _who(1).health.current)
+	_who(enemy).abilities.simulate(InputCommand.new())
+	_check("but the moves stay", _who(enemy).abilities.has_sword_moves() and _who(enemy).abilities.can_grapple(), "")
+
+	# Knocked loose.
+	_hit(1, enemy, 25.0)
+	await _wait(130)
+	_hit(1, enemy, 25.0)
+	await _wait(3)
+	_check("50 damage over a long time is not enough", core.holder == enemy, core.holder)
+	_hit(1, enemy, 22.0)
+	await _wait(2)
+	_check("45 damage in 2 seconds is", core.stage == Stage.LOOSE and not _who(enemy).weapons.has_core() and _who(enemy).health.is_alive(), _who(enemy).health.current)
+	_put(1, far)
+	await _wait(40)
+	_check("it falls to the ground", core.stage == Stage.LOOSE and core.position.y < _who(enemy).motor.data.position.y + 0.7, core.position)
+	await _wait(60)
+	_check("whoever lost it can take it again after a second", core.holder == enemy, core.holder)
+	_hit(1, enemy)
+	await _wait(2)
+	_check("the dead drop it", core.stage == Stage.LOOSE and _who(enemy).health.is_alive() and not _who(enemy).weapons.has_core(), core.stage)
+
+	# Passing.
+	_put(enemy, _net.match_.points.home_spawns(3 - mine)[0])
+	_put(friend, middle)
+	await _wait(60)
+	_put(friend, core.position - Vector3.UP * 0.28)
+	await _wait(3)
+	_check("a teammate picks it up", core.holder == friend, core.holder)
+	_put(friend, middle)
+	_put(1, middle + Vector3(0, 0, 9))
+	await _wait(16)
+	for i: int in 8:
+		_press(friend, 0, PI)  # Nobody runs their ticks for them.
+	_press(friend, InputCommand.Action.FIRE, PI)
+	_check("thrown", core.stage == Stage.LOOSE and _who(friend).weapons.data.carry_ticks < 0, core.stage)
+	await _wait(25)
+	_check("and caught 9 m away", core.holder == 1, [core.holder, core.position])
+	await _wait(30)
+	for i: int in 12:
+		_press(friend, 0, PI)
+	_check("the weapon comes back", _who(friend).weapons.data.carry_ticks == 0, _who(friend).weapons.data.carry_ticks)
+	core.on_gone(1, _who(1).motor.data.position)
+	_who(1).weapons.lose_core()
+	_put(1, far)
+	core._ball.throw(Vector3(0, -10, 0), Vector3.ZERO)
+	await _wait(2)
+	_check("a core out of reach comes back to the middle", core.stage == Stage.WAITING and not core.is_kickoff, core.stage)
+	await _core_down()
+	_check("without a new kickoff", _who(1).motor.data.held_ticks == 0 and core.position.distance_to(middle) < 0.4, core.position)
+	_net._remove(enemy)
+	await _stop()
+	_check("the rules end with the match", HealthComponent.peace == false, "")
+
+
+func _core_goals() -> void:
+	await _host(Mode.CORE, 0, 3)
+	var core: Object = _rules.core
+	var middle: Vector3 = _net.match_.points.core_start
+	var mine: int = _net.team_of(1)
+	var theirs := 3 - mine
+	var enemy: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == theirs)[0]
+	var ring: CoreHoop = core.hoops[theirs]
+	var own: CoreHoop = core.hoops[mine]
+	var inwards: Vector3 = MovementMotor.flatten(-ring.global_position).normalized()
+	await _core_down()
+	# Thrown in from the floor in front of the ring.
+	_put(2, middle)
+	await _wait(3)
+	var thrower: int = core.holder
+	var team: int = _net.team_of(thrower)
+	ring = core.hoops[3 - team]
+	inwards = MovementMotor.flatten(-ring.global_position).normalized()
+	core.on_thrown(ring.global_position + inwards * 8.0, -inwards * 36.0, thrower)
+	_who(thrower).weapons.lose_core()
+	await _wait(20)
+	_check("a throw through the ring is 1", core.stage == Stage.SCORED and core.goal_points == 1 and _rules.team_scores[team] == 1 and _net.roster[thrower].score == 1, _rules.team_scores)
+	_check("nobody is hurt while they celebrate", _hit(1, enemy, 10.0) == 0.0, _who(enemy).health.current)
+	await _wait(152)
+	var homes: Array = _net.match_.players.keys().map(func(id: int) -> bool:
+		return _net.match_.points.home_spawns(_net.team_of(id)).any(func(spot: Vector3) -> bool: return spot.distance_to(_who(id).motor.data.position) < 0.3))
+	_check("then everyone is back at a spawn", core.stage == Stage.WAITING and core.is_kickoff and homes.count(true) == 4, homes)
+	var apart := INF
+	for a: int in _net.match_.players:
+		for b: int in _net.match_.players:
+			if a < b:
+				apart = minf(apart, _who(a).motor.data.position.distance_to(_who(b).motor.data.position))
+	_check("each at their own, and waits", apart > 1.5 and _who(2).motor.data.held_ticks > 100, "%.1f m" % apart)
+
+	# Carried through, from the front and too low.
+	await _core_down()
+	_put(1, middle)
+	await _wait(3)
+	ring = core.hoops[theirs]
+	inwards = MovementMotor.flatten(-ring.global_position).normalized()
+	var me := _who(1)
+	for way: Array in [[-ring.radius - 2.0, false], [0.0, true]]:
+		me.motor.teleport(ring.global_position + inwards * 1.5 + Vector3.UP * (float(way[0]) - 0.9))
+		core._carrier_was = core._middle(me)
+		me.motor.data.velocity = -inwards * 20.0
+		me.motor.data.grounded = false
+		await _wait(12)
+		_check("carried %s" % ("through the ring is 2" if way[1] else "under the ring is nothing"),
+				(core.stage == Stage.SCORED) == way[1] and _net.roster[1].score == (2 + (1 if thrower == 1 else 0) if way[1] else (1 if thrower == 1 else 0)), [core.stage, _rules.team_scores])
+	_check("and the core is gone", not me.weapons.has_core() and core.goal_points == 2, core.goal_points)
+	await _wait(155)
+
+	# Through your own ring.
+	await _core_down()
+	_put(1, middle)
+	await _wait(3)
+	var before: Array = _rules.team_scores.duplicate()
+	inwards = MovementMotor.flatten(-own.global_position).normalized()
+	me.motor.teleport(own.global_position + inwards * 1.5 + Vector3.DOWN * 0.9)
+	core._carrier_was = core._middle(me)
+	me.motor.data.velocity = -inwards * 20.0
+	await _wait(12)
+	_check("carrying it through your own ring is nothing", core.stage == Stage.CARRIED and _rules.team_scores == before, core.stage)
+	var score: int = _net.roster[1].score
+	core.on_thrown(own.global_position + inwards * 6.0, -inwards * 36.0, 1)
+	me.weapons.lose_core()
+	await _wait(15)
+	_check("throwing it in there is a point for them", _rules.team_scores[theirs] == before[theirs] + 1 and _net.roster[1].score == score, _rules.team_scores)
+	_rules.team_scores[mine] = _rules.goal() - 1
+	await _wait(155)
+	await _core_down()
+	_put(1, middle)
+	await _wait(3)
+	ring = core.hoops[theirs]
+	inwards = MovementMotor.flatten(-ring.global_position).normalized()
+	core.on_thrown(ring.global_position + inwards * 6.0, -inwards * 36.0, 1)
+	me.weapons.lose_core()
+	await _wait(15)
+	_check("7 points win", _rules.over and _rules.winner_team == mine, _rules.team_scores)
+	_rules._ticks_left = 2
+	await _wait(3)
+	await _loaded()
+	await _wait(5)
+	_check("and the next match needs a ring too", Maps.ALL[_net.map].has("hoops") and _rules.mode == Mode.CORE and _rules.team_scores == [0, 0, 0], _net.map)
+	_net.next_mode = 0
+	_net.next_map = 0
+	await _stop()
+
+
+## How the core flies: where you look, fast, and not far.
+func _core_ball() -> void:
+	await _flat_world()
+	var tuning: CoreTuning = load("res://tuning/core.tres")
+	var space := _player.get_world_3d().direct_space_state
+	var ball := CoreBall.new()
+	ball.throw(Vector3(0, 1.6, 0), Vector3.FORWARD * tuning.throw_speed, tuning.straight_time)
+	for i: int in 16:
+		ball.tick(space, tuning)
+	_check("10 m straight ahead in a quarter of a second", absf(ball.position.y - 1.6) < 0.05 and ball.position.z < -9.0, ball.position)
+	var longest := 0.0
+	var ring := 0.0
+	for degrees: int in range(0, 80, 5):
+		var way := Vector3.FORWARD.rotated(Vector3.RIGHT, deg_to_rad(degrees))
+		ball.throw(Vector3(0, 1.6, 0), way * tuning.throw_speed, tuning.straight_time)
+		for i: int in 400:
+			ball.tick(space, tuning)
+			if ball.position.y > 11.0:
+				ring = maxf(ring, -ball.position.z)
+			if ball.position.y < tuning.radius + 0.1:
+				break
+		longest = maxf(longest, -ball.position.z)
+	_check("no throw goes far", longest > 18.0 and longest < 30.0, "%.1f m" % longest)
+	_check("a ring 11 m up is only in reach from close by", ring > 12.0 and ring < 22.0, "%.1f m" % ring)
+	for i: int in 400:
+		ball.tick(space, tuning)
+	_check("it comes to rest on the floor", ball.velocity.length() < 0.01 and absf(ball.position.y - tuning.radius) < 0.05, ball.position)
+	# Out of the hand, by a real press.
+	_player.weapons.take_core()
+	_step(NONE, InputCommand.Action.FIRE)
+	_check("a click from before the catch is not a throw", _player.weapons.has_core(), _player.weapons.data.carry_ticks)
+	_steps(20, NONE)
+	var out := [Vector3.ZERO]
+	_player.weapons.core_thrown.connect(func(_from: Vector3, velocity: Vector3) -> void: out[0] = velocity)
+	_step(NONE, InputCommand.Action.FIRE, 0.3)
+	_check("fire throws it where you look", out[0].normalized().dot(Basis(Vector3.UP, 0.3) * Vector3.FORWARD) > 0.999 and not _player.weapons.has_core(), out[0])
+	var before: int = _player.weapons.data.ammo
+	_steps(18, NONE)
+	_step(NONE, InputCommand.Action.FIRE)
+	_check("no shot until the weapon is back", _player.weapons.data.ammo == before, _player.weapons.data.carry_ticks)
+	_steps(6, NONE)
+	_step(NONE, InputCommand.Action.FIRE)
+	_steps(2, NONE)
+	_check("then it shoots again", _player.weapons.data.ammo == before - 1, _player.weapons.data.ammo)
 
 
 ## The clock, the result and the next match.

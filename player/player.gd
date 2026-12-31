@@ -55,6 +55,9 @@ func _physics_process(_delta: float) -> void:
 
 func simulate_tick(command: InputCommand) -> void:
 	previous_position = global_position
+	if motor.data.held_ticks > 0:
+		motor.data.held_ticks -= 1
+		command = _only_looking(command)
 	weapons.settle_recoil(command)
 	previous_recoil = weapons.data.recoil
 	previous_aim = weapons.data.aim
@@ -68,6 +71,19 @@ func simulate_tick(command: InputCommand) -> void:
 	stamina.simulate()
 	weapons.simulate(command)
 	current_tick += 1
+
+
+## What is left of a command before a kickoff. You may still choose a class.
+func _only_looking(command: InputCommand) -> InputCommand:
+	var rest := InputCommand.new()
+	rest.tick = command.tick
+	rest.yaw = command.yaw
+	rest.pitch = command.pitch
+	var allowed: int = InputCommand.Action.SETTLE | InputCommand.Action.SWAP_KIT
+	for action: int in Classes.LOADOUT_ACTIONS:
+		allowed |= action
+	rest.buttons = command.buttons & allowed
+	return rest
 
 
 ## Which way this player faces for whoever strikes now.

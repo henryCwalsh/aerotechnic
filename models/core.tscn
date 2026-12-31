@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/core.glb" id="1"]
+[ext_resource type="Material" path="res://models/materials/core_brass.tres" id="brass"]
+[ext_resource type="Material" path="res://models/materials/core_dark.tres" id="dark"]
+[ext_resource type="Material" path="res://models/materials/core_energy.tres" id="energy"]
+[ext_resource type="Material" path="res://models/materials/core_gimbal_brass.tres" id="gimbal_brass"]
+[ext_resource type="Material" path="res://models/materials/core_gimbal_dark.tres" id="gimbal_dark"]
+[ext_resource type="Material" path="res://models/materials/core_glow.tres" id="glow"]
+[ext_resource type="Material" path="res://models/materials/core_shell.tres" id="shell"]
+[ext_resource type="Material" path="res://models/materials/core_halo.tres" id="halo"]
+
+[sub_resource type="QuadMesh" id="square"]
+material = ExtResource("halo")
+size = Vector2(2, 2)
+
+[node name="CoreModel" instance=ExtResource("1")]
+
+[node name="Cage" parent="." index="0"]
+surface_material_override/0 = ExtResource("shell")
+surface_material_override/1 = ExtResource("dark")
+surface_material_override/2 = ExtResource("glow")
+surface_material_override/3 = ExtResource("brass")
+
+[node name="Energy" parent="." index="1"]
+surface_material_override/0 = ExtResource("energy")
+
+[node name="Gimbal" parent="." index="2"]
+surface_material_override/0 = ExtResource("gimbal_brass")
+surface_material_override/1 = ExtResource("gimbal_dark")
+
+[node name="Halo" type="MeshInstance3D" parent="." index="3"]
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("square")

@@ -215,9 +215,10 @@ func _add_pickers(parent: Node) -> void:
 	var box := _column(parent)
 	var mode := _button(box, "", func() -> void:
 		Net.next_mode = (Net.next_mode + 1) % MatchRules.MODES.size()
+		Net.next_map = Maps.fitting(Net.next_map, MatchRules.needs_hoops(Net.next_mode))
 		_show_choice())
 	var map := _button(box, "", func() -> void:
-		Net.next_map = Maps.after(Net.next_map)
+		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode))
 		_show_choice())
 	var about := _text(box, "", 14)
 	about.modulate.a = 0.7

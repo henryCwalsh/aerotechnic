@@ -12,6 +12,8 @@ extends Resource
 @export var team_kills: int = 40
 @export var hill_seconds: int = 60
 @export var flag_captures: int = 3
+## Core Run: a throw is 1, carrying it in is 2. See CoreTuning.
+@export var core_points: int = 7
 
 @export_group("King of the hill")
 @export var hill_radius: float = 4.0

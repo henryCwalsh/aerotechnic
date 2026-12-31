@@ -132,6 +132,10 @@ func answer(what: Dictionary) -> void:
 	answered.emit(multiplayer.get_remote_sender_id(), what)
 
 
+func own_carry() -> int:
+	return net.match_.local.weapons.data.carry_ticks if net.match_.local else 0
+
+
 func describe() -> Dictionary:
 	var game: NetMatch = net.match_
 	var places := {}
@@ -146,7 +150,8 @@ func describe() -> Dictionary:
 				"reloading": player.weapons.data.reload_ticks > 0,
 				"moves": fingerprint(player), "stowed": player.weapons.data.stowed_ammo,
 				"aim": player.weapons.data.aim, "lean": player.motor.data.lean}
-	return {"map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
+	var core: Object = game.rules.core
+	return {"core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),

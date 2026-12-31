@@ -27,6 +27,7 @@ var motion: WeaponMotion = WeaponMotion.new()
 var reload: ReloadMotion = ReloadMotion.new(RIGHT_GRIP.hand)
 var climb: ClimbMotion = ClimbMotion.new()
 var smoke: SmokeMotion = SmokeMotion.new()
+var core: CoreMotion = CoreMotion.new()
 var effects: GunEffects = GunEffects.new()
 var _clicks: int = 0
 var _kick: float = 0.0
@@ -74,9 +75,11 @@ func _process(delta: float) -> void:
 	if _player.weapons.data == null:
 		return
 	var data := _player.weapons.data
-	_gun.visible = not _sword.visible and _player.weapons.holds_rifle()
-	_bow.visible = not _sword.visible and data.kit == WeaponHolder.Kit.BOW
-	_launcher.visible = not _sword.visible and data.kit == WeaponHolder.Kit.LAUNCHER
+	core.update(_player, delta)
+	var in_hand := not _sword.visible and not core.weapon_hidden
+	_gun.visible = in_hand and _player.weapons.holds_rifle()
+	_bow.visible = in_hand and data.kit == WeaponHolder.Kit.BOW
+	_launcher.visible = in_hand and data.kit == WeaponHolder.Kit.LAUNCHER
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-18.0 * delta))
 	_move_parts(data)
 	sniper.pose(delta)
@@ -91,10 +94,13 @@ func _process(delta: float) -> void:
 	smoke.update(_player, delta)
 	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
+	core.sway(_player, motion, delta)
 	# A cut keeps its exact path.
 	var share := 1.0 - _sword.left_arm_busy
 	position += motion.offset * share
 	rotation += motion.turn * share
+	position += CoreMotion.DOWN * core.away
+	rotation.x += CoreMotion.DOWN_TURN * core.away
 	if _view.aim > 0.0:
 		_look_through_sight(_view.aim)
 	if _bow.visible:
@@ -103,7 +109,7 @@ func _process(delta: float) -> void:
 
 ## In the hands right now, even if the scope hides it.
 func holds_shotgun() -> bool:
-	return _player.weapons.holds_shotgun() and not _sword.visible
+	return _player.weapons.holds_shotgun() and not _sword.visible and not core.weapon_hidden
 
 
 func has_scope() -> bool:

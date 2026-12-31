@@ -7,6 +7,7 @@ const ALL: Array[Dictionary] = [
 	{"name": "Spire", "path": "res://world/spire.tscn", "about": "One tall tower and a lot of sky. Made for the hill"},
 	{"name": "Foundry", "path": "res://world/foundry.tscn", "about": "Small, two floors, close fights. Made for teams"},
 	{"name": "Slipstream", "path": "res://world/slipstream.tscn", "about": "Long ramps to surf and wide floors to bunny hop"},
+	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky. Made for the core", "hoops": true},
 ]
 
 
@@ -14,6 +15,13 @@ static func path_of(index: int) -> String:
 	return ALL[index].path
 
 
-## The map after this one.
-static func after(index: int) -> int:
-	return (index + 1) % ALL.size()
+## The map after this one. Some modes need a map with hoops.
+static func after(index: int, needs_hoops: bool = false) -> int:
+	return fitting((index + 1) % ALL.size(), needs_hoops)
+
+
+## This map, or the next one that has what the mode needs.
+static func fitting(index: int, needs_hoops: bool) -> int:
+	while needs_hoops and not ALL[index].has("hoops"):
+		index = (index + 1) % ALL.size()
+	return index

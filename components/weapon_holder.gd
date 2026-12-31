@@ -25,10 +25,15 @@ signal projectile_hit(hit: ProjectileHit)
 signal grenade_bounced(at: Vector3)
 ## Only in a joined game: the host says your shot or projectile hurt someone.
 signal hit_confirmed(killed: bool, headshot: bool)
+signal core_taken
+signal core_lost
+signal core_thrown(from: Vector3, velocity: Vector3)
 
 ## The number is sent over the network, so add new ones at the end.
 enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN }
 
+## Counting further would only fill the network.
+const MOST_CARRY_TICKS: int = 60
 const TAKE_ACTIONS: Dictionary[int, int] = {
 	InputCommand.Action.TAKE_GUN: Kit.GUN,
 	InputCommand.Action.TAKE_SWORD: Kit.SWORD,
@@ -44,6 +49,7 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var launcher_tuning: LauncherTuning
 @export var shotgun_tuning: ShotgunTuning
 @export var sniper_tuning: SniperTuning
+@export var core_tuning: CoreTuning = preload("res://tuning/core.tres")
 
 var data: WeaponData
 ## The gun kit's weapon. Some classes carry a Shotgun here.
@@ -97,6 +103,7 @@ func simulate(command: InputCommand) -> void:
 	launcher.cool_down(data)
 	RifleStance.update(self, command)
 	Projectiles.simulate(self)
+	_carry_core(command)
 	var wanted := _wanted_kit()
 	if data.swap_ticks > 0:
 		data.swap_ticks -= 1
@@ -104,6 +111,8 @@ func simulate(command: InputCommand) -> void:
 			_change_past(wanted)
 	elif wanted != data.kit:
 		_change_kit(wanted)
+	elif data.carry_ticks != 0:
+		pass  # No weapon, but the moves that come with it still work.
 	elif holds_gun():
 		gun().tick(self, command)
 	elif data.kit == Kit.SWORD:
@@ -120,6 +129,39 @@ func simulate(command: InputCommand) -> void:
 	elif holds_gun():
 		motor.data.speed_scale = RifleStance.speed_multiplier(self)
 	motor.data.speed_scale *= motor.abilities.speed_boost()
+
+
+## True while the core or nothing at all is in hand.
+func is_unarmed() -> bool:
+	return data.carry_ticks != 0
+
+
+func has_core() -> bool:
+	return data.carry_ticks > 0
+
+
+## The host says so when the player reaches the core.
+func take_core() -> void:
+	data.carry_ticks = 1
+	sword.put_away(data)
+	bow.put_away(data)
+	data.reload_ticks = 0
+	core_taken.emit()
+
+
+func lose_core() -> void:
+	data.carry_ticks = -Ticks.from_seconds(core_tuning.rearm_time)
+	core_lost.emit()
+
+
+func _carry_core(command: InputCommand) -> void:
+	if data.carry_ticks < 0:
+		data.carry_ticks += 1
+	elif data.carry_ticks > 0:
+		data.carry_ticks = mini(data.carry_ticks + 1, MOST_CARRY_TICKS)
+		if was_pressed(InputCommand.Action.FIRE) and data.carry_ticks > Ticks.from_seconds(core_tuning.throw_lock_time):
+			data.carry_ticks = -Ticks.from_seconds(core_tuning.rearm_time)
+			core_thrown.emit(motor.eye_position(), aim_direction(command) * core_tuning.throw_speed)
 
 
 ## True once a burst is over and part of its recoil will stay.
