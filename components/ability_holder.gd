@@ -405,15 +405,7 @@ func _stop_moves_of_other_kit(command: InputCommand) -> void:
 
 ## Running speed before anything slows or boosts it.
 func run_speed(command: InputCommand) -> float:
-	var speed := _motor.tuning.run_speed
-	if not mobility.sprint or command.is_held(InputCommand.Action.SPRINT) == mobility.always_sprint:
-		return speed
-	var weapon := _weapons.data
-	if weapon.aim > 0.0 or weapon.blocking or weapon.draw_ticks > 0:
-		return speed
-	# Running diagonally still counts as forward.
-	var ahead := clampf(command.wish_direction().normalized().dot(command.facing()) / 0.7, 0.0, 1.0)
-	return lerpf(speed, avatar_tuning.sprint_speed, lerpf(avatar_tuning.sprint_sideways, 1.0, ahead))
+	return _motor.tuning.run_speed
 
 
 func body() -> CharacterBody3D:

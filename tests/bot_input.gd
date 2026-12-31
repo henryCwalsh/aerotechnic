@@ -42,7 +42,7 @@ func sample(tick: int) -> InputCommand:
 					InputCommand.Action.HEAL]:
 				orders.hold |= button if _random.randf() < 0.25 else 0
 			if orders.get("free", false):
-				for button: int in [InputCommand.Action.SPRINT, InputCommand.Action.BLINK, InputCommand.Action.UPDRAFT,
+				for button: int in [InputCommand.Action.BLINK, InputCommand.Action.UPDRAFT,
 						InputCommand.Action.POUND, InputCommand.Action.NEXT_KIT, InputCommand.Action.SWAP_KIT]:
 					orders.hold |= button if _random.randf() < 0.2 else 0
 			elif _random.randf() < 0.05:

@@ -50,7 +50,7 @@ func _slots() -> void:
 	_player.use_build(build)
 	_screen.open()
 	_check("a new player has four empty slots and nearly every passive", build.slots == [&"", &"", &"", &""] and _on().is_empty()
-			and _screen._cards.keys().all(func(one: StringName) -> bool: return build.switches[one] != (one in [&"always_sprint", &"air_updraft"])), build.slots)
+			and _screen._cards.keys().all(func(one: StringName) -> bool: return build.switches[one] != (one == &"air_updraft")), build.slots)
 	for ability: StringName in [&"dash", &"grapple", &"updraft", &"satchels"]:
 		_screen._choices[ability].pressed.emit()
 	_check("four clicks fill them in order", _player.build.slots == [&"dash", &"grapple", &"updraft", &"satchels"] and _on().size() == 4, _player.build.slots)
@@ -91,7 +91,7 @@ func _switches() -> void:
 	_check("a switch works at once", not _player.abilities.mobility.glide and _player.abilities.mobility.grapple, _player.build.switches[&"glide"])
 	_screen.toggle(&"glide")
 	_check("and goes back on", _player.abilities.mobility.glide, _player.build.switches[&"glide"])
-	for pair: Array in [[&"bunny_hop", &"auto_hop"], [&"sprint", &"always_sprint"], [&"sprint", &"power_slide"]]:
+	for pair: Array in [[&"bunny_hop", &"auto_hop"]]:
 		_screen.toggle(pair[0])
 		var off: bool = _screen._cards[pair[1]].disabled
 		_screen.toggle(pair[0])

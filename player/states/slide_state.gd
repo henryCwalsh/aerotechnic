@@ -9,7 +9,7 @@ func enter(motor: MovementMotor, _command: InputCommand) -> void:
 	motor.set_body_height(tuning.crouch_height)
 	var boost := tuning.slide_boost
 	var cap := tuning.slide_boost_speed_cap
-	# Faster than running: out of a sprint, a dash or a good landing.
+	# Faster than running: out of a dash, a launch or a good landing.
 	var fast := data.velocity.length() > tuning.run_speed * motor.abilities.speed_boost() * 1.1
 	motor.abilities.data.power_sliding = motor.abilities.mobility.power_slide and fast
 	if motor.abilities.data.power_sliding:

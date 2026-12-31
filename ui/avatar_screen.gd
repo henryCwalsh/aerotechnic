@@ -32,7 +32,6 @@ const PASSIVE_COLUMNS: Array[Array] = [["In the air", "Ground"], ["Jumping", "Wa
 ## Switches that do nothing without another one.
 const NEEDS: Dictionary[StringName, StringName] = {
 	&"auto_hop": &"bunny_hop", &"fast_harpoon": &"grapple", &"blink_any_way": &"blink", &"air_updraft": &"updraft",
-	&"power_slide": &"sprint", &"always_sprint": &"sprint",
 }
 
 ## An ability drawn like on the bar in play.

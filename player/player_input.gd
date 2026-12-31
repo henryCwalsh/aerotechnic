@@ -29,7 +29,6 @@ const AVATAR_BINDINGS: Dictionary[StringName, int] = {
 	&"fire": InputCommand.Action.FIRE,
 	&"reload": InputCommand.Action.RELOAD,
 	&"block": InputCommand.Action.BLOCK,
-	&"avatar_sprint": InputCommand.Action.SPRINT,
 	&"avatar_stab": InputCommand.Action.STAB,
 	&"avatar_speed_shot": InputCommand.Action.HEAL,
 	&"avatar_lean_left": InputCommand.Action.LEAN_LEFT,

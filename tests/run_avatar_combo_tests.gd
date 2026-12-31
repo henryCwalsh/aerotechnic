@@ -7,7 +7,7 @@ const Act: Dictionary = InputCommand.Action
 const ARENA: Array = ["res://world/arena.tscn", Vector2(26, 32), 9.0]
 const WEAPONS: Array[int] = [Act.TAKE_GUN, Act.TAKE_SWORD, Act.TAKE_BOW, Act.TAKE_LAUNCHER, Act.TAKE_SHOTGUN, Act.TAKE_SNIPER, Act.TAKE_SNIPER_SHOTGUN]
 ## How each first move begins.
-const FIRST: Array[String] = ["run", "sprint", "slide", "jump", "hop", "air jump", "hover", "glide", "pound", "dash", "blink", "updraft",
+const FIRST: Array[String] = ["run", "slide", "jump", "hop", "air jump", "hover", "glide", "pound", "dash", "blink", "updraft",
 	"grapple", "wall run", "wall climb", "wall kick", "satchel", "heal", "charge"]
 const SECOND: Dictionary[String, int] = {
 	"dash": Act.DASH, "blink": Act.BLINK, "updraft": Act.UPDRAFT, "grapple": Act.GRAPPLE, "pound": Act.POUND, "satchel": Act.SATCHEL,
@@ -95,11 +95,8 @@ func _begin(first: String) -> bool:
 		"run":
 			_hold(30, FORWARD)
 			return _speed() > 7.5
-		"sprint":
-			_hold(30, FORWARD, Act.SPRINT)
-			return _speed() > 11.0
 		"slide":
-			_hold(30, FORWARD, Act.SPRINT)
+			_hold(30, FORWARD)
 			_hold(5, FORWARD, CROUCH)
 			return _state("Slide")
 		"jump":
@@ -193,7 +190,6 @@ func _keys_of(first: String) -> int:
 	match first:
 		"slide", "charge": return CROUCH
 		"hover", "glide", "wall climb", "hop": return JUMP
-		"sprint": return Act.SPRINT
 	return 0
 
 
@@ -288,7 +284,7 @@ func _builds() -> void:
 		var way := 1 if i == 0 else 2 if i == 1 else 0
 		_become(_random_build(random, way))
 		print("smallest numbers" if way == 1 else "biggest numbers" if way == 2 else "random build %d" % i)
-		_chaos_run(ARENA, 50 + i, [JUMP, Act.GRAPPLE, Act.POUND, Act.SPRINT], [CROUCH, Act.DASH, Act.BLINK, Act.UPDRAFT, Act.SATCHEL,
+		_chaos_run(ARENA, 50 + i, [JUMP, Act.GRAPPLE, Act.POUND], [CROUCH, Act.DASH, Act.BLINK, Act.UPDRAFT, Act.SATCHEL,
 				Act.HEAL, Act.FIRE, Act.BLOCK, Act.NEXT_KIT, Act.RELOAD, Act.LEAN_LEFT], _furthest_step(), _player.abilities.gun_tuning.blink_distance + 2.0)
 		_place(Vector3(0, 0.02, 29))
 		_hold(200, NONE)
@@ -329,7 +325,7 @@ func _presets() -> void:
 	for title: String in AvatarPresets.ALL:
 		await _open()
 		_become(AvatarPresets.make(title))
-		_hold(60, FORWARD, 0 if title == "Speed demon" else Act.SPRINT)
+		_hold(60, FORWARD, 0)
 		var run := _speed()
 		var fastest := _hop_and_strafe(420)
 		var has := _player.abilities.mobility
@@ -450,24 +446,24 @@ func _weapons() -> void:
 func _chains() -> void:
 	await _open()
 	_become(AvatarBuild.new())
-	_hold(40, FORWARD, Act.SPRINT)
+	_hold(40, FORWARD)
 	var log: Array = [snappedf(_speed(), 0.1)]
-	_hold(3, FORWARD, CROUCH | Act.SPRINT)
+	_hold(3, FORWARD, CROUCH)
 	log.append(snappedf(_speed(), 0.1))
-	_hold(8, FORWARD, CROUCH | Act.SPRINT)
-	_step(FORWARD, JUMP | Act.SPRINT)
+	_hold(8, FORWARD, CROUCH)
+	_step(FORWARD, JUMP)
 	log.append(snappedf(_speed(), 0.1))
 	for i: int in 5:
 		var hops := _count("bunny_hopped")
 		for t: int in 60:
-			_step(FORWARD, JUMP | Act.SPRINT)
+			_step(FORWARD, JUMP)
 			if _count("bunny_hopped") > hops:
 				break
 		log.append(snappedf(_speed(), 0.1))
 	var rising := true
 	for i: int in range(1, log.size()):
 		rising = rising and log[i] >= log[i - 1] - 0.6
-	_check("sprint, power slide, slide jump, five hops keeps getting faster", rising and log[-1] > 19.0 and _count("slide_jumped") == 1, log)
+	_check("run, slide, slide jump, five hops keeps getting faster", rising and log[-1] > 19.0 and _count("slide_jumped") == 1, log)
 
 	await _open([_box(Vector3(0, 20, -25), Vector3(2, 1, 2))])
 	_become(AvatarBuild.new())

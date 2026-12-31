@@ -4,13 +4,8 @@ extends Resource
 ## their own copy on the Avatar screen, see AvatarBuild.
 ## Speeds are m/s, times are seconds, distances are meters.
 
-@export_group("Sprint")
-@export var sprint_speed: float = 11.5
-## Share of the sprint that remains when running sideways or backwards. 0 only sprints forward.
-@export_range(0.0, 1.0) var sprint_sideways: float = 0.4
-
 @export_group("Power slide")
-## Instead of the normal slide's, when sliding out of a sprint.
+## Instead of the normal slide's, when faster than running.
 @export var power_slide_boost: float = 4.0
 @export var power_slide_speed_cap: float = 17.0
 ## Multiplies the slide's friction.

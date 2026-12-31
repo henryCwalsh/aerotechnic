@@ -611,5 +611,5 @@ func _chaos() -> void:
 		for test_seed: int in 4:
 			await _load_map(map[0], Vector3(0, 0.02, 29))
 			_become()
-			_chaos_run(map, test_seed, [JUMP, GRAPPLE, POUND, InputCommand.Action.SPRINT], [CROUCH, DASH, BLINK, UPDRAFT, InputCommand.Action.SATCHEL,
+			_chaos_run(map, test_seed, [JUMP, GRAPPLE, POUND], [CROUCH, DASH, BLINK, UPDRAFT, InputCommand.Action.SATCHEL,
 					InputCommand.Action.HEAL, InputCommand.Action.FIRE, InputCommand.Action.BLOCK, InputCommand.Action.NEXT_KIT], 0.95)

@@ -68,10 +68,7 @@ enum Moves { BY_WEAPON, NONE, GUN, SWORD, SNIPER }
 ## Blink goes the way you are moving instead of straight back.
 @export var blink_any_way: bool = false
 @export_subgroup("Running and sliding")
-@export var sprint: bool = false
-## Sprints without holding the key. The key walks instead.
-@export var always_sprint: bool = false
-## Sliding out of a sprint starts faster and lasts longer.
+## Sliding at more than running speed starts faster and lasts longer.
 @export var power_slide: bool = false
 ## Jumping out of a slide throws you forward.
 @export var slide_jump: bool = false

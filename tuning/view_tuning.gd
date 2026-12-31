@@ -31,8 +31,7 @@ extends Resource
 @export var wall_run_roll_degrees: float = 9.0
 ## The same while surfing a steep ramp.
 @export var surf_roll_degrees: float = 4.0
-## Extra field of view while sprinting, and while slamming down.
-@export var sprint_fov_bonus: float = 3.0
+## Extra field of view while slamming down.
 @export var pound_fov_bonus: float = 7.0
 ## The view leans into turns while gliding, and rocks a little on a wall climb.
 @export var glide_roll_degrees: float = 12.0

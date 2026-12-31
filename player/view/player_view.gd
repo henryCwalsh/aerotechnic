@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 	var wanted := base_view()
 	if GameSettings.is_on(GameSettings.SPEED_VIEW):
 		wanted += fast * tuning.speed_fov_bonus + _dash * tuning.dash_fov_bonus \
-				+ _weapon.motion.sprint * tuning.sprint_fov_bonus + _weapon.motion.pound * tuning.pound_fov_bonus
+				+ _weapon.motion.pound * tuning.pound_fov_bonus
 	_wide = lerpf(_wide if aim > 0.0 else _camera.fov, wanted, blend)
 	_choose_sight()
 	_camera.fov = lerpf(_wide, _sight_view, aim)

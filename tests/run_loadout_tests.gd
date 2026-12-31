@@ -558,7 +558,7 @@ func _pen() -> void:
 		var off := 0.0
 		var bend := 0.0
 		for i: int in 50:
-			_step(Vector2(0, 1), InputCommand.Action.SPRINT if i < 30 else InputCommand.Action.JUMP, i * 0.05)
+			_step(Vector2(0, 1), 0 if i < 30 else InputCommand.Action.JUMP, i * 0.05)
 			_player.input.yaw = i * 0.05
 			await process_frame
 			off = maxf(off, (model.global_transform.affine_inverse() * rig.global_transform).origin.distance_to(hold))

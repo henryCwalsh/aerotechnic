@@ -11,7 +11,6 @@ const FALCON: int = InputCommand.Action.CLASS_FALCON
 ## Not the one of the game, which may be running next to the tests.
 const FIND_PORT: int = 47791
 const AVATAR: int = InputCommand.Action.CLASS_AVATAR
-const SPRINT: int = InputCommand.Action.SPRINT
 const ORIGINAL: int = InputCommand.Action.CLASS_ORIGINAL
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const FIRE: int = InputCommand.Action.FIRE
@@ -535,7 +534,7 @@ func _avatar() -> void:
 	var near := _lane
 	var far := _lane + Vector3(16, 0, 0)
 	_bench.change_build({&"movement/jump_height": 3.0, &"glide": false})
-	_bench.change_build.rpc_id(id, {&"avatar/sprint_speed": 14.0, &"movement/jump_height": 2.0, &"updraft/updraft_height": 12.0,
+	_bench.change_build.rpc_id(id, {&"movement/run_speed": 12.0, &"movement/jump_height": 2.0, &"updraft/updraft_height": 12.0,
 			&"wall_kick": false, &"updraft": true})
 	await _set_up({1: far, id: near}, {1: AVATAR, id: AVATAR})
 	var there := await _ask(id)
@@ -545,10 +544,10 @@ func _avatar() -> void:
 			and not _who(id).abilities.mobility.wall_kick and _who(id).motor.tuning.jump_height == 2.0, there.shown)
 	_check("becoming one is predicted", there.corrections == 0, "%d corrections" % there.corrections)
 
-	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD, "hold": SPRINT})
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD})
 	await _wait(1.0)
 	there = await _ask(id)
-	_check("so is sprinting", there.corrections == 0, "%.1f m/s, %d corrections" % [_who(id).motor.data.velocity.length(), there.corrections])
+	_check("so is running at your own speed", there.corrections == 0, "%.1f m/s, %d corrections" % [_who(id).motor.data.velocity.length(), there.corrections])
 
 	for case: Array in [["jump", InputCommand.Action.JUMP, 2.0], ["updraft", InputCommand.Action.UPDRAFT, 12.0]]:
 		await _set_up({1: far, id: near}, {1: AVATAR, id: AVATAR})

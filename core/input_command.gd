@@ -29,7 +29,6 @@ enum Action {
 	CLASS_FALCON = 1 << 20,
 	CLASS_AVATAR = 1 << 21,
 	## The rest is only for classes with free moves, where every move has its own key.
-	SPRINT = 1 << 22,
 	BLINK = 1 << 23,
 	UPDRAFT = 1 << 24,
 	POUND = 1 << 25,

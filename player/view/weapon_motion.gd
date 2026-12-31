@@ -16,7 +16,6 @@ var hover: float = 0.0
 ## Which side the wall is on during a wall run: 1 is right, -1 left. Eased.
 var wall: float = 0.0
 ## Moves only the Avatar has. Eased, from 0 to 1.
-var sprint: float = 0.0
 var glide: float = 0.0
 var pound: float = 0.0
 var wall_climb: float = 0.0
@@ -68,7 +67,7 @@ func update(player: Player, tuning: ViewTuning, delta: float) -> void:
 	if state == MovementMotor.StateId.WALL_CLIMB:
 		speed = absf(move.velocity.y)
 	_walking = _ease(_walking, clampf(speed / player.motor.tuning.run_speed, 0.0, 1.2) if on_foot else 0.0, 9.0, delta)
-	stride += delta * (lerpf(7.0, 11.0, clampf(speed / player.motor.tuning.run_speed, 0.0, 1.0)) + 3.5 * sprint)
+	stride += delta * lerpf(7.0, 11.0, clampf(speed / player.motor.tuning.run_speed, 0.0, 1.0))
 	var bob := _walking * tuning.weapon_bob * (1.0 - 0.4 * crouch)
 
 	# The weapon trails a little behind a turn.
@@ -98,8 +97,6 @@ func update(player: Player, tuning: ViewTuning, delta: float) -> void:
 	# Away from the wall, so nothing scrapes along it.
 	offset += Vector3(-0.030 * wall, 0.012 * absf(wall), 0.0)
 	offset += Vector3(0.0, -0.025, -0.07) * blink
-	# Lowered across the body, swinging from side to side.
-	offset += sprint * Vector3(-0.045 + 0.022 * cos(stride), -0.045 - 0.014 * absf(sin(stride)), 0.03)
 	offset += glide * Vector3(-0.02, -0.055 + 0.005 * sin(_time * 2.3), 0.07)
 	offset += pound * Vector3(-0.03, 0.075, 0.05)
 	offset += wall_climb * Vector3(0.02 * cos(stride), -0.05 + 0.02 * sin(stride), 0.06)
@@ -110,7 +107,6 @@ func update(player: Player, tuning: ViewTuning, delta: float) -> void:
 			cos(stride) * 0.010 * bob + deg_to_rad(6.0) * crouch + deg_to_rad(7.0) * slide - deg_to_rad(20.0) * climb
 					+ deg_to_rad(11.0) * wall - deg_to_rad(5.0) * blink
 					- _sway.x * 0.8 - deg_to_rad(9.0) * _dash_way.x * dash)
-	turn += sprint * Vector3(deg_to_rad(-13.0), deg_to_rad(24.0 + 4.0 * cos(stride)), deg_to_rad(10.0 + 3.0 * cos(stride)))
 	turn += glide * Vector3(deg_to_rad(-8.0), deg_to_rad(14.0), deg_to_rad(20.0))
 	turn += pound * Vector3(deg_to_rad(22.0), deg_to_rad(10.0), deg_to_rad(14.0))
 	turn += wall_climb * Vector3(deg_to_rad(24.0), 0.0, deg_to_rad(8.0 + 5.0 * cos(stride)))
@@ -125,9 +121,6 @@ func bump(strength: float) -> void:
 func _follow_free_moves(player: Player, speed: float, delta: float) -> void:
 	var state := player.motor.data.state
 	var ability := player.abilities.data
-	var sprinting := is_sprinting(player, speed)
-	# The weapon comes up quicker than it goes down.
-	sprint = _ease(sprint, 1.0 if sprinting else 0.0, 8.0 if sprinting else 18.0, delta)
 	glide = _ease(glide, 1.0 if state == MovementMotor.StateId.GLIDE and not _in_use(player) else 0.0, 8.0, delta)
 	var pounding := state == MovementMotor.StateId.POUND
 	pound = _ease(pound, 1.0 if pounding else 0.0, 16.0 if pounding else 24.0, delta)
@@ -136,17 +129,6 @@ func _follow_free_moves(player: Player, speed: float, delta: float) -> void:
 	if ability.charge_ticks > 0:
 		charged = clampf(ability.charge_ticks * Ticks.DELTA / maxf(player.abilities.avatar_tuning.charge_jump_time, 0.01), 0.0, 1.0)
 	tense = _ease(tense, charged, 14.0, delta)
-
-
-## Running clearly faster than a normal run by foot, with the weapon not in use.
-static func is_sprinting(player: Player, speed: float) -> bool:
-	var mobility := player.abilities.mobility
-	if not (mobility.free_moves and (mobility.sprint or mobility.always_sprint)):
-		return false
-	var tuning := player.motor.tuning
-	return (player.motor.data.state == MovementMotor.StateId.GROUND
-			and player.motor.data.body_height > tuning.stand_height - 0.05
-			and speed > tuning.run_speed * player.abilities.speed_boost() * 1.12 and not _in_use(player))
 
 
 ## Aiming, or a moment ago fired, swung, blocked or drawn.

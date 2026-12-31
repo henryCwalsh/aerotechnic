@@ -36,12 +36,10 @@ var rise: float = 0.0
 var gliding: bool = false
 var pounding: bool = false
 var climbing: bool = false
-var sprinting: bool = false
 
 var _glide: float = 0.0
 var _pound: float = 0.0
 var _climb: float = 0.0
-var _sprint: float = 0.0
 var _stride: float = 0.0
 ## Eased from 0 to 1.
 var _walking: float = 0.0
@@ -118,8 +116,7 @@ func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, s
 	_glide = _ease(_glide, 1.0 if gliding else 0.0, 9.0, delta)
 	_pound = _ease(_pound, 1.0 if pounding else 0.0, 18.0, delta)
 	_climb = _ease(_climb, 1.0 if climbing else 0.0, 14.0, delta)
-	_sprint = _ease(_sprint, 1.0 if sprinting else 0.0, 9.0, delta)
-	var steps := pace.length() / lerpf(STRIDE, STRIDE * 0.6, _low) / (1.0 + 0.25 * _sprint)
+	var steps := pace.length() / lerpf(STRIDE, STRIDE * 0.6, _low)
 	_stride = fposmod(_stride + maxf(steps, 2.6 * _climb) * delta, 1.0)
 	_pose(pitch)
 
@@ -195,7 +192,7 @@ func _pose(pitch: float) -> void:
 	bend += deg_to_rad(10.0) * _walking * clampf(-_pace.z / 6.0, -0.6, 1.6) - 0.18 * pitch
 	bend += deg_to_rad(11.0) * _in_air * clampf(-_pace.z / 8.0, -0.8, 1.6) * (1.0 - _sliding)
 	bend += -deg_to_rad(34.0) * _dash.z - deg_to_rad(14.0) * _jolt - 1.6 * _dip
-	bend += deg_to_rad(12.0) * _sprint + deg_to_rad(62.0) * _glide + deg_to_rad(20.0) * _pound - deg_to_rad(6.0) * _climb
+	bend += deg_to_rad(62.0) * _glide + deg_to_rad(20.0) * _pound - deg_to_rad(6.0) * _climb
 	var sideways := -deg_to_rad(6.0) * _walking * clampf(_pace.x / 6.0, -1.0, 1.0) - LEAN_ANGLE * _lean
 	sideways += deg_to_rad(17.0) * _wall - deg_to_rad(26.0) * _dash.x
 	var twist := 0.10 * sin(_stride * TAU) * _walking

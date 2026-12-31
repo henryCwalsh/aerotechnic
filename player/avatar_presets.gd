@@ -29,7 +29,7 @@ const ALL: Dictionary[String, Dictionary] = {
 	},
 	"All-rounder": {"abilities": [&"dash", &"grapple", &"updraft", &"satchels"]},
 	"Bunny hopper": {
-		"on": [&"gun", &"sword", &"shotgun", &"dash", &"blink_any_way", &"sprint", &"power_slide", &"slide_jump", &"air_jump",
+		"on": [&"gun", &"sword", &"shotgun", &"dash", &"blink_any_way", &"power_slide", &"slide_jump", &"air_jump",
 			&"bunny_hop", &"auto_hop", &"air_strafe", &"wall_kick"],
 		"numbers": {
 			&"movement/bunny_hop_gain": 1.4, &"movement/bunny_hop_speed_cap": 34.0, &"movement/bunny_hop_min_speed": 4.0,
@@ -37,10 +37,10 @@ const ALL: Dictionary[String, Dictionary] = {
 			&"avatar/air_strafe_width": 2.4, &"avatar/air_strafe_speed_cap": 40.0, &"movement/overspeed_deceleration": 3.0},
 	},
 	"Speed demon": {
-		"on": [&"sword", &"shotgun", &"dash", &"blink", &"blink_any_way", &"grapple", &"fast_harpoon", &"sprint", &"always_sprint",
+		"on": [&"sword", &"shotgun", &"dash", &"blink", &"blink_any_way", &"grapple", &"fast_harpoon",
 			&"power_slide", &"slide_jump", &"ground_pound", &"air_jump", &"bunny_hop", &"auto_hop", &"air_strafe", &"wall_run", &"wall_kick"],
 		"numbers": {
-			&"avatar/sprint_speed": 15.0, &"avatar/sprint_sideways": 0.7, &"movement/overspeed_deceleration": 2.0,
+			&"movement/overspeed_deceleration": 2.0,
 			&"movement/bunny_hop_speed_cap": 32.0, &"avatar/air_strafe_speed_cap": 34.0, &"avatar/power_slide_boost": 6.0,
 			&"avatar/power_slide_speed_cap": 24.0, &"avatar/slide_jump_speed_cap": 28.0, &"avatar/slide_jump_boost": 4.0,
 			&"sword_movement/dash_cooldown": 1.0, &"sword_movement/dash_exit_speed": 18.0, &"sword_movement/wall_run_speed": 17.0,
@@ -48,7 +48,7 @@ const ALL: Dictionary[String, Dictionary] = {
 	},
 	"Aerial": {
 		"on": [&"bow", &"launcher", &"sniper", &"satchels", &"grapple", &"fast_harpoon", &"updraft", &"air_updraft", &"hover",
-			&"glide", &"sprint", &"ground_pound", &"air_jump", &"charge_jump", &"wall_climb"],
+			&"glide", &"ground_pound", &"air_jump", &"charge_jump", &"wall_climb"],
 		"numbers": {
 			&"avatar/air_jump_count": 2.0, &"avatar/charge_jump_height": 9.0, &"avatar/glide_fall_speed": 1.6, &"avatar/glide_speed": 14.0,
 			&"avatar/glide_dive_speed": 34.0, &"gun_movement/fuel_time": 2.5, &"gun_movement/hover_rise_speed": 3.0,
