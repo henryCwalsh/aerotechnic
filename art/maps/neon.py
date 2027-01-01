@@ -12,7 +12,7 @@ over that to their ring. Everything is described for the red end.
 """
 from neon_parts import *
 
-m = Street((20.0, 18.0))
+m = Street((32.0, 28.0))
 k = Works("Neon", m, {"paint_red": "paint_blue", "glow_red": "glow_blue"})
 span, block, thing, look = k.span, k.block, k.thing, k.look
 
