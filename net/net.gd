@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 43
+const PROTOCOL: int = 44
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -48,6 +48,10 @@ var earned_alone: int = 0
 ## chooses it for the next one.
 var unlocked: bool = false
 var next_unlocked: bool = false
+## What the host changed about this match, as MatchOptions takes it.
+var options: Dictionary = {}
+## The same for the next one, by the key of its mode. Kept for other days too.
+var next_options: Dictionary[StringName, Dictionary] = {}
 ## False while the start screen is up.
 var started: bool = false
 ## Whether hosting also answers players who are looking for games.
@@ -97,6 +101,11 @@ func _ready() -> void:
 	player_name = clean_name(saved.get_value("player", "name", "Player %d" % randi_range(10, 99)))
 	# Clients only ever talk to the host.
 	(multiplayer as SceneMultiplayer).server_relay = false
+	if not AvatarBuild.is_test():
+		for key: String in saved.get_section_keys("options") if saved.has_section("options") else PackedStringArray():
+			var values: Variant = saved.get_value("options", key)
+			if values is Dictionary:
+				next_options[StringName(key)] = MatchOptions.clean(StringName(key), values)
 	multiplayer.peer_connected.connect(_set_up_link)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, player_name, PROTOCOL, _key))
@@ -147,8 +156,49 @@ func is_host() -> bool:
 func set_player_name(new_name: String) -> void:
 	player_name = clean_name(new_name)
 	var saved := ConfigFile.new()
+	saved.load(SETTINGS)  # Keeps the rest.
 	saved.set_value("player", "name", player_name)
 	saved.save(SETTINGS)
+
+
+## What a line of MatchOptions is for the next match of this mode.
+func next_option(mode_key: StringName, line: Dictionary) -> float:
+	return next_options.get(mode_key, {}).get(line.key, MatchOptions.usual(line))
+
+
+func set_next_option(mode_key: StringName, line: Dictionary, value: float) -> void:
+	var values: Dictionary = next_options.get(mode_key, {}).duplicate()
+	values[line.key] = value
+	next_options[mode_key] = MatchOptions.clean(mode_key, values)
+
+
+func reset_next_options(mode_key: StringName) -> void:
+	next_options.erase(mode_key)
+	save_next_options()
+
+
+func save_next_options() -> void:
+	if AvatarBuild.is_test():
+		return
+	var saved := ConfigFile.new()
+	saved.load(SETTINGS)
+	if saved.has_section("options"):
+		saved.erase_section("options")
+	for mode_key: StringName in next_options:
+		if next_options[mode_key]:
+			saved.set_value("options", mode_key, next_options[mode_key])
+	saved.save(SETTINGS)
+
+
+## Before the map opens, because players are made from the changed numbers.
+func _use_options(mode_key: StringName, values: Dictionary) -> void:
+	options = MatchOptions.clean(mode_key, values)
+	MatchOptions.apply(mode_key, options)
+	_set_up_mode()  # Some of it is copied from the tuning.
+
+
+func _next_options_of(a_mode: int) -> Dictionary:
+	return next_options.get(MatchRules.key_of(a_mode), {})
 
 
 static func clean_name(text: String) -> String:
@@ -176,6 +226,7 @@ func host(first_port: int = PORT) -> bool:
 	next_map = Maps.fitting(next_map, MatchRules.key_of(next_mode))
 	map = next_map
 	unlocked = next_unlocked
+	_use_options(MatchRules.key_of(game_mode), _next_options_of(game_mode))
 	round_number = 0
 	_teams_chosen = false
 	roster = {1: _new_entry(player_name)}
@@ -221,6 +272,7 @@ func leave(reason: String = "") -> void:
 	map = 0
 	game_mode = 0
 	unlocked = false
+	_use_options(MatchOptions.ALONE, {})
 	if was_playing:
 		_open_map()
 
@@ -231,7 +283,9 @@ func play_alone() -> void:
 	last_notice = ""
 	earned_alone = 0
 	unlocked = next_unlocked
-	if map != next_map:
+	var before := options
+	_use_options(MatchOptions.ALONE, next_options.get(MatchOptions.ALONE, {}))
+	if map != next_map or options != before:
 		map = next_map
 		_open_map()
 
@@ -256,7 +310,7 @@ func start_match(new_mode: int, new_map: int) -> void:
 	if not _teams_chosen:
 		_even_out_teams()
 	_share_roster()
-	_new_match.rpc(game_mode, map, round_number, unlocked)
+	_new_match.rpc(game_mode, map, round_number, unlocked, MatchOptions.clean(MatchRules.key_of(game_mode), _next_options_of(game_mode)))
 
 
 ## The same mode on the next map, unless the host chose something else meanwhile.
@@ -494,7 +548,7 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 		if _teams_chosen:
 			roster[id].team = _gone[key].team
 		_gone.erase(key)
-	_welcome.rpc_id(id, game_mode, map, round_number, unlocked)
+	_welcome.rpc_id(id, game_mode, map, round_number, unlocked, options)
 	_share_roster()
 
 
@@ -509,10 +563,11 @@ func _goodbye() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(playing: int, on_map: int, number: int, is_unlocked: bool) -> void:
+func _welcome(playing: int, on_map: int, number: int, is_unlocked: bool, changed: Dictionary) -> void:
 	mode = Mode.CLIENT
 	unlocked = is_unlocked
 	game_mode = playing
+	_use_options(MatchRules.key_of(playing), changed)
 	map = on_map
 	round_number = number
 	rejoining = false
@@ -522,10 +577,11 @@ func _welcome(playing: int, on_map: int, number: int, is_unlocked: bool) -> void
 
 
 @rpc("authority", "call_local", "reliable")
-func _new_match(playing: int, on_map: int, number: int, is_unlocked: bool) -> void:
+func _new_match(playing: int, on_map: int, number: int, is_unlocked: bool, changed: Dictionary) -> void:
 	match_.end()
 	unlocked = is_unlocked
 	game_mode = playing
+	_use_options(MatchRules.key_of(playing), changed)
 	map = on_map
 	round_number = number
 	_open_map()

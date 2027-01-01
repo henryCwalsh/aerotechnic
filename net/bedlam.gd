@@ -18,6 +18,14 @@ var _air: FlightMap
 
 
 func _init() -> void:
+	snitch.bedlam = tuning
+	snitch.caught.connect(func(by: int) -> void: snitch_caught.emit(by))
+
+
+## As many as the host wants in this match, and as big.
+func _make_balls() -> void:
+	bludgers.clear()
+	balls.clear()
 	for i: int in tuning.bludgers:
 		var bludger := Bludger.new()
 		bludger.bedlam = tuning
@@ -29,15 +37,14 @@ func _init() -> void:
 		bludger.scored.connect(_on_scored)
 		bludgers.append(bludger)
 		balls.append(bludger)
-	snitch.bedlam = tuning
-	snitch.tuning = snitch.tuning.duplicate()
+	snitch.tuning = bludgers[0].tuning.duplicate()
 	snitch.tuning.radius = tuning.snitch_radius
 	snitch.tuning.reach = tuning.snitch_reach
-	snitch.caught.connect(func(by: int) -> void: snitch_caught.emit(by))
 	balls.append(snitch)
 
 
 func start(points: MatchPoints) -> void:
+	_make_balls()
 	_air = FlightMap.new(points.core_start)
 	snitch.air = _air
 	for bludger: Bludger in bludgers:

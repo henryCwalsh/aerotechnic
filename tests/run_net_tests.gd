@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netreplay": _replay, "netunlock": _unlock, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netreplay": _replay, "netunlock": _unlock, "netoptions": _options, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes}
 
 
 func _run() -> void:
@@ -1804,3 +1804,31 @@ func _unlock() -> void:
 		var got := [build.picked().size(), build.switches[&"wall_run"] and build.switches[&"wall_kick"]]
 		_check("a client has %s" % ("everything" if unlocked else "one ability and one wall move"), got == ([4, true] if unlocked else [1, false])
 				and there.shown[id].moves == _bench.fingerprint(_who(id)), got)
+
+
+## What the host changes counts on the other computers too, for those who are
+## there and for those who come later, and only in that match.
+func _options() -> void:
+	_net.next_options = {&"free": {&"run_speed": 150.0, &"health": 8.0, &"free_points": 9.0}, &"core": {&"throw_speed": 150.0}} as Dictionary[StringName, Dictionary]
+	_net.next_mode = Mode.FREE_FOR_ALL
+	await _start(47995, ["Ann"])
+	var id := _client()
+	var there := await _ask(id)
+	_check("whoever joins has the same numbers", there.changed.slice(1) == [8.0, 9, 40.0], there.changed)
+	_find_lane()
+	await _set_up({1: _lane + Vector3(18, 0, 3), id: _lane}, {1: AVATAR, id: AVATAR})
+	_bench.order.rpc_id(id, {"yaw": -PI / 2, "move": FORWARD})
+	await _wait(1.0)
+	there = await _ask(id)
+	_bench.order.rpc_id(id, {})
+	_check("and runs as fast here as there", absf(_who(id).motor.data.velocity.length() - 12.0) < 0.3 and there.changed[0] == 12.0 and there.corrections <= 1, [_who(id).motor.data.velocity.length(), there.corrections])
+	_net.start_match(Mode.CORE, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 2:
+			break
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("the next match has others", there.changed.slice(1) == [5.0, 7, 60.0], there.changed)
+	_net.next_options.clear()
+	await _finish()

@@ -23,7 +23,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"bomb": _bomb, "bombends": _bomb_ends, "bombalone": _bomb_alone, "slow": _slow, "free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "zones": _zones, "tags": _tags, "crown": _crown, "arsenal": _arsenal, "outbreak": _outbreak, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
+	var all: Dictionary[String, Callable] = {"bomb": _bomb, "bombends": _bomb_ends, "bombalone": _bomb_alone, "slow": _slow, "free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "zones": _zones, "tags": _tags, "crown": _crown, "arsenal": _arsenal, "outbreak": _outbreak, "next": _next, "choice": _choice, "options": _options, "optionsfly": _options_fly, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay, "replaytime": _replay_time}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -431,6 +431,32 @@ func _replay() -> void:
 		await _wait(4)
 		_check("%s: a fall has no replay" % name, not replay.playing and _who(1).health.is_alive(), replay.playing)
 		await _stop()
+
+
+## The host can make the replay shorter or longer.
+func _replay_time() -> void:
+	for seconds: float in [2.0, 3.0, 8.0]:
+		_net.next_options = {&"free": {&"replay_time": seconds}} as Dictionary[StringName, Dictionary]
+		await _host(Mode.FREE_FOR_ALL, 0, 1)
+		_rules.tuning.replay_time = seconds  # _host() turned it off.
+		_put(1, _who(2).global_position + Vector3(0, 0, -6.0 * signf(_who(2).global_position.z)))
+		var replay: Node = _net.match_.local.get_node(^"../DeathReplay")
+		await _wait(560)
+		_shoot(2, 1)
+		var ends := 0
+		var rode := false
+		var seen := false
+		for i: int in 700:
+			await physics_frame
+			rode = rode or _camera().is_playing()
+			seen = seen or (replay.playing and replay._now >= replay._died_at)
+			if i > 5 and not replay.playing:
+				ends = i
+				break
+		_check("%d seconds: back in time, and you see yourself die" % seconds, absi(ends - roundi(seconds * 60.0)) < 10 and _who(1).health.is_alive() and seen, [ends, seen])
+		_check("%d seconds: the bullet %s" % [seconds, "has its camera" if seconds > 2.5 else "has no time for a camera"], rode == (seconds > 2.5), rode)
+		await _stop()
+	_net.next_options.clear()
 
 
 func _camera() -> Node:
@@ -1602,6 +1628,103 @@ func _choice() -> void:
 	_check("a click picks a map", _net.next_map == 3 and _net.next_mode == 0, _net.next_map)
 	_net.next_map = 0
 	await _stop()
+
+
+## What the host can change about a match.
+func _options() -> void:
+	var options: Variant = load("res://net/match_options.gd")
+	var modes: Array = _rules_script().MODES.map(func(mode: Dictionary) -> StringName: return mode.key)
+	var wrong: Array = []
+	for line: Dictionary in options.LIST:
+		for key: StringName in line.get("modes", []) + line.get("not", []):
+			if key not in modes + [options.ALONE]:
+				wrong.append([line.key, key])
+		for part: Array in line.sets:
+			if options.FILES[part[0]].get(part[1]) == null:
+				wrong.append([line.key, part])
+		var usual: float = options.usual(line)
+		if usual < line.low or usual > line.high or not is_equal_approx(snappedf(usual - line.low, line.step), usual - line.low):
+			wrong.append([line.key, usual])
+	_check("every line fits its tuning, and its slider can show what is usual", wrong.is_empty(), wrong)
+	for key: StringName in modes:
+		var lines: Array = options.for_mode(key)
+		var keys: Array = lines.map(func(line: Dictionary) -> StringName: return line.key)
+		_check("%s has its own settings, each once" % key, lines.any(func(line: Dictionary) -> bool: return line.has("modes"))
+				and keys.all(func(one: StringName) -> bool: return keys.count(one) == 1), keys.size())
+	_check("nonsense is left out", options.clean(&"core", {&"core_fly": "fast", &"core_points": NAN, &"bludgers": 3, &"x": 1, &"health": 1e9}) == {&"health": 15.0}, "")
+	var core: Resource = load("res://tuning/core.tres")
+	var was: Array = [core.fly_slowest, core.fly_fastest, core.fly_turn]
+	var bludger_was: float = _net.match_.rules.bedlam.tuning.bludger_fastest
+	_net.next_options = {&"core": {&"core_fly": 200.0, &"core_points": 3.0, &"health": 8.0, &"run_speed": 150.0, &"recharge": 50.0, &"gravity": 50.0},
+			&"bedlam": {&"bludgers": 2.0, &"bludger_fly": 50.0, &"snitch_reach": 1.5, &"bludger_reach": 3.0, &"bludger_grapple": 25.0, &"wall_bounce": 0.9}} as Dictionary[StringName, Dictionary]
+	await _host(Mode.CORE, 0, 1)
+	_check("the snitch flies twice as fast", [core.fly_slowest, core.fly_fastest, core.fly_turn] == [was[0] * 2.0, was[1] * 2.0, was[2] * 4.0], core.fly_fastest)
+	_check("the score to win is another one", _rules.goal() == 3, _rules.goal())
+	_check("everyone has that much health", _who(1).health.current == 8.0 and _who(2).health.maximum == 8.0, _who(2).health.maximum)
+	_take_avatar(1)
+	await _wait(3)
+	_check("runs faster and falls slower", is_equal_approx(_who(1).motor.tuning.run_speed, 12.0) and is_equal_approx(_who(1).motor.tuning.gravity, 11.0), _who(1).motor.tuning.run_speed)
+	_check("recharges in half the time", is_equal_approx(_who(1).abilities.sword_tuning.dash_cooldown, 1.125) and is_equal_approx(_who(1).abilities.grapple_cooldown(), 2.5), _who(1).abilities.grapple_cooldown())
+	var menu: Variant = current_scene.get_node(^"TestRig/HudLayer/MultiplayerMenu")
+	menu.open()
+	menu.show_page(&"match")
+	var picker: Variant = menu._pickers.filter(func(one: Control) -> bool: return one.is_visible_in_tree())[0]
+	picker._tabs[1].pressed.emit()
+	_check("the tab says how many are changed", picker._options.is_visible_in_tree() and not picker._scroll.visible and "6" in picker._tabs[1].text, picker._tabs[1].text)
+	picker._options.rows[&"core_fly"].slider.value = 50.0
+	_check("a slider is for the next match", _net.next_options[&"core"][&"core_fly"] == 50.0 and core.fly_fastest == was[1] * 2.0, core.fly_fastest)
+	picker._modes[Mode.BEDLAM].pressed.emit()
+	_check("each mode has its own", picker._options.rows.has(&"bludger_fly") and not picker._options.rows.has(&"core_fly")
+			and picker._options.rows[&"bludger_fly"].slider.value == 50.0, picker._options.rows.keys())
+	_net.start_match(Mode.BEDLAM, _net.next_map)
+	await _wait(2)
+	await _loaded()
+	_check("the next match has its own numbers", _rules.bedlam.bludgers.size() == 2 and _rules.bedlam.balls.size() == 3
+			and _rules.bedlam.bludgers[0]._flight.fastest == _rules.bedlam.tuning.bludger_fastest and is_equal_approx(_rules.bedlam.tuning.bludger_fastest, bludger_was * 0.5)
+			and _rules.bedlam.snitch.tuning.reach == 1.5, _rules.bedlam.tuning.bludger_fastest)
+	_check("also those that are copied", _rules.bedlam.bludgers[1].tuning.reach == 3.0 and _rules.bedlam.bludgers[1].tuning.wall_bounciness == 0.9 and AbilityHolder.ball_range == 25.0, AbilityHolder.ball_range)
+	_check("and nothing is left of the last one", [core.fly_slowest, core.fly_fastest, core.fly_turn] == was and _who(1).health.maximum == 5.0, core.fly_fastest)
+	menu = current_scene.get_node(^"TestRig/HudLayer/MultiplayerMenu")
+	menu.open()
+	menu.show_page(&"match")
+	picker = menu._pickers.filter(func(one: Control) -> bool: return one.is_visible_in_tree())[0]
+	picker._options._reset.pressed.emit()
+	_check("reset", not _net.next_options.has(&"bedlam") and _net.next_options.has(&"core"), _net.next_options.keys())
+	_net.next_options.clear()
+	await _stop()
+	_check("all as it was after leaving", _rules.bedlam.tuning.bludger_fastest == bludger_was and AbilityHolder.ball_range == 0.0 and _net.options.is_empty(), _rules.bedlam.tuning.bludger_fastest)
+
+
+func _take_avatar(id: int) -> void:
+	var player := _who(id)
+	player.weapons.data.loadout = Classes.AVATAR
+	player.follow_loadout()
+
+
+## The balls still find their way at the slowest and the fastest speed.
+func _options_fly() -> void:
+	for share: float in [25.0, 300.0]:
+		_net.next_options = {&"bedlam": {&"bludger_fly": share, &"snitch_fly": minf(share, 200.0), &"bludgers": 8.0}} as Dictionary[StringName, Dictionary]
+		await _host(Mode.BEDLAM, 0, 0)
+		_everyone_away()
+		var balls: Array = _rules.bedlam.balls
+		for i: int in 900:
+			await physics_frame
+			if balls.all(func(ball: Object) -> bool: return ball._flight.flying):
+				break
+		var gone := {}
+		var lost := 0
+		for i: int in 900:
+			await physics_frame
+			for ball: Object in balls:
+				gone[ball] = gone.get(ball, 0.0) + ball.position.distance_to(ball.previous_position)
+				if ball._flight.is_lost or ball.stage != Stage.LOOSE:
+					lost += 1
+		var speeds: Array = balls.map(func(ball: Object) -> float: return snappedf(gone[ball] / 15.0, 0.1))
+		var wanted: float = (_rules.bedlam.tuning.bludger_slowest + _rules.bedlam.tuning.bludger_fastest) * 0.5
+		_check("at %d%% they fly all the time" % share, lost == 0 and speeds.slice(0, 8).all(func(speed: float) -> bool: return speed > wanted * 0.6 and speed < wanted * 1.4), [speeds, lost])
+		await _stop()
+	_net.next_options.clear()
 
 
 func _rules_script() -> Variant:

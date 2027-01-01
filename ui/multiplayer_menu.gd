@@ -45,8 +45,6 @@ var _go_online: Button
 var _settings: Control
 ## The sections of the settings by title, as [page, tab].
 var _sections: Dictionary[String, Array] = {}
-## The "Unlock all abilities" switches, which all show the same choice.
-var _unlocks: Array[MenuStyle.Toggle] = []
 
 
 func _ready() -> void:
@@ -310,21 +308,6 @@ func _add_pickers(page: Control, modes: bool = true) -> void:
 	page.add_child(picker)
 	picker.changed.connect(_show_choice)
 	_pickers.append(picker)
-	_add_unlock(page)
-
-
-## Every ability and wall move for free, and the saved builds, for everyone.
-func _add_unlock(page: Control) -> void:
-	var line := _line(page)
-	line.tooltip_text = "Everyone gets every ability and wall move for free, and can use their saved builds"
-	MenuStyle.text(line, "Unlock all abilities", 17, MenuStyle.QUIET).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var toggle := MenuStyle.Toggle.new()
-	toggle.tooltip_text = line.tooltip_text
-	toggle.pressed.connect(func() -> void:
-		Net.next_unlocked = not Net.next_unlocked
-		_show_choice())
-	line.add_child(toggle)
-	_unlocks.append(toggle)
 
 
 ## Next to each other, as [words, action, filled, what it is for].
@@ -409,8 +392,6 @@ func _refresh() -> void:
 func _show_choice() -> void:
 	for picker: MatchPicker in _pickers:
 		picker.show_choice()
-	for toggle: MenuStyle.Toggle in _unlocks:
-		toggle.on = Net.next_unlocked
 
 
 ## For the host: how friends get in.

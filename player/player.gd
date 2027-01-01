@@ -11,6 +11,9 @@ const USE_LOWERS: float = 0.3
 
 @export var movement_tuning: MovementTuning
 @export var player_tuning: PlayerTuning
+## What the host changed about how everyone moves, see MatchOptions. Not a constant,
+## or its numbers would be read once when this script is compiled.
+@export var match_tuning: MatchTuning = preload("res://tuning/match.tres")
 
 var motor: MovementMotor
 ## Values before the latest tick, so the camera can smooth between ticks.
@@ -239,7 +242,9 @@ func _use_tuning_of(mobility: MobilityClass) -> void:
 		for file: StringName in use:
 			use[file] = build.tuned(file, _plain[file])
 	if mobility.slow_pace:
-		use[&"movement"] = SLOW_MOVEMENT
+		use[&"movement"] = SLOW_MOVEMENT.duplicate()
+	if _tuned:
+		_add_match_shares(use)
 	motor.set_tuning(use[&"movement"])
 	abilities.sword_tuning = use[&"sword_movement"]
 	abilities.gun_tuning = use[&"gun_movement"]
@@ -248,6 +253,21 @@ func _use_tuning_of(mobility: MobilityClass) -> void:
 	abilities.avatar_tuning = use[&"avatar"]
 	abilities.data.fuel = minf(abilities.data.fuel, abilities.gun_tuning.fuel_time)
 	abilities.data.satchel_charges = mini(abilities.data.satchel_charges, abilities.blast_tuning.satchel_charges)
+
+
+## Only for copies, never for the tuning files themselves.
+func _add_match_shares(use: Dictionary[StringName, Resource]) -> void:
+	var movement := use[&"movement"] as MovementTuning
+	movement.run_speed *= match_tuning.run_share
+	movement.crouch_speed *= match_tuning.run_share
+	# Or nobody could slide or hop any more when everyone is slow.
+	movement.slide_min_start_speed *= minf(1.0, match_tuning.run_share)
+	movement.bunny_hop_min_speed *= minf(1.0, match_tuning.run_share)
+	movement.jump_height *= match_tuning.jump_share
+	movement.gravity *= match_tuning.gravity_share
+	for part: Array in [[&"sword_movement", &"dash_cooldown"], [&"sword_movement", &"grapple_cooldown"], [&"gun_movement", &"blink_cooldown"],
+			[&"updraft", &"updraft_cooldown"], [&"updraft", &"grapple_cooldown"], [&"blast_movement", &"satchel_recharge"]]:
+		use[part[0]].set(part[1], use[part[0]].get(part[1]) * match_tuning.recharge_share)
 
 
 ## Call around putting plain tuning in place, so a build is made from it again.

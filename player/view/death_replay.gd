@@ -5,10 +5,14 @@ extends Node3D
 ## on: copies of the players act it out from the MatchRecord, and the real ones
 ## are hidden on this screen. Ends when the host brings the player back.
 
-## Seconds before the death. The rest of MatchTuning.replay_time comes after it.
+## Seconds before the death, and at most this share of MatchTuning.replay_time. The
+## rest of that comes after it.
 const BEFORE: float = 4.0
+const BEFORE_SHARE: float = 0.8
 ## The same when it ends with the bullet, see KillCamera.play_quick().
-const BEFORE_BULLET: float = 5.0 - KillCamera.QUICK.x - KillCamera.QUICK.y
+const BULLET_TIME: float = KillCamera.QUICK.x + KillCamera.QUICK.y
+## With less than this before it there is no bullet camera.
+const LEAST_BEFORE_BULLET: float = 0.8
 ## Give up if the host does not bring the player back.
 const MOST_WAIT: float = 4.0
 ## Seconds between making the copies, so that nobody notices.
@@ -131,8 +135,12 @@ func play(killer: int, at_tick: int, lag: int, bullet: PackedVector3Array) -> vo
 	_lag = lag
 	_bullet = bullet if GameSettings.choice(GameSettings.BULLET_CAMERA) != GameSettings.BulletCamera.OFF else PackedVector3Array()
 	_time = 0.0
-	_now = at_tick - Ticks.from_seconds(BEFORE_BULLET if _bullet else BEFORE)
-	_until = at_tick if _bullet else at_tick + Ticks.from_seconds(match_.rules.tuning.replay_time - BEFORE)
+	var length := match_.rules.tuning.replay_time
+	if length - BULLET_TIME < LEAST_BEFORE_BULLET:
+		_bullet = PackedVector3Array()
+	var before := length - BULLET_TIME if _bullet else minf(BEFORE, length * BEFORE_SHARE)
+	_now = at_tick - Ticks.from_seconds(before)
+	_until = at_tick if _bullet else at_tick + Ticks.from_seconds(length - before)
 	# Someone who just joined has less to show.
 	if not match_.record.states.is_empty():
 		_now = maxi(_now, match_.record.states.keys()[0] + lag)
