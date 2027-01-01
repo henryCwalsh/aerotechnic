@@ -608,7 +608,7 @@ def layers(name, kind=None, strength=1.0, repeat=1.0, **values):
     if kind:
         textures.append(("detail", "detail_" + kind))
         values = {"detail": strength, "detail_repeats": round(mapkit.TILE[name] / repeat, 3), **values}
-    text = lambda key, v: f"{'Color' if key == 'below' else f'Vector{len(v)}'}({', '.join(f'{x:g}' for x in (*v, 1)[:4 if key == 'below' else len(v)])})"
+    text = lambda key, v: f"{'Color' if key in ('below', 'tint') else f'Vector{len(v)}'}({', '.join(f'{x:g}' for x in (*v, 1)[:4 if key in ('below', 'tint') else len(v)])})"
     return [(key, text(key, v) if isinstance(v, tuple) else v) for key, v in values.items()], textures
 
 
@@ -621,6 +621,7 @@ LAYERED = {
     "planks": dict(kind="wood", stains=0.6, rows=(6, 2), dust=0.4), "timber": dict(kind="wood", stains=0.5, rows=(2, 1), dust=0.5),
     "slate": dict(kind="mineral", strength=0.6, stains=0.8, moss=0.5, rows=(10, 9)), "clay": dict(kind="mineral", strength=0.6, stains=0.8, moss=0.6, rows=(10, 9)),
     "shingle": dict(kind="wood", stains=0.8, moss=0.6, rows=(11, 12)), "plaster": dict(kind="mineral", strength=0.6, stains=0.45, streaks=0.5, damp=0.6, soot=0.3, shuffle=(SIZE, SIZE)),
+    "leaves": dict(tint=(1.5, 1.46, 1.25)),  # Or hedges in the shade are black, and hide players
     "iron": dict(kind="metal", stains=0.5, chips=0.06, dust=0.5), "copper": dict(kind="metal", stains=0.6, streaks=0.5), "grass": dict(stains=1.4, shuffle=(SIZE, SIZE)),
     "cloth_red": dict(stains=0.3, dust=0.3), "cloth_blue": dict(stains=0.3, dust=0.3), "cloth_cream": dict(stains=0.3, dust=0.3),
     "board_concrete": dict(shuffle=(20, SIZE), **FORMED), "panel_concrete": dict(shuffle=(2, 2), **FORMED), "raw_concrete": dict(shuffle=(SIZE, SIZE), **FORMED), "dark_concrete": dict(shuffle=(14, SIZE), **FORMED),
