@@ -101,7 +101,9 @@ Skin gun_skin(vec3 paint, float away) {
 	// Nicks along the edges, and a finish rubbed thin beside them.
 	float limit = 1.0 - wear * edge * (0.35 + 0.75 * busy);
 	float nicks = fine.g * 0.72 + broad.g * 0.28;
-	float worn = smoothstep(limit, limit + 0.10, nicks + 0.10);
+	// No harder than a pixel, or they flicker when the gun sways.
+	float soft = 0.05 + fwidth(nicks) * 0.8;
+	float worn = smoothstep(limit - soft, limit + soft, nicks + 0.05) * smoothstep(0.0, 0.2, edge * wear);
 	float thin = max(edge * wear * (0.3 + 0.5 * broad.g), rubbed * rubbed * 0.45 * (0.5 + broad.r));
 	// Scratches: the light ones only polish, the deep ones go through the finish.
 	float hair = cuts.b * scratched * (0.25 + 0.75 * busy);
