@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netbedlam": _bedlam, "netreplay": _replay}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netbedlam": _bedlam, "netfly": _flying, "netreplay": _replay}
 
 
 func _run() -> void:
@@ -88,6 +88,7 @@ func _start(port: int, names: Array[String], finding: bool = false) -> void:
 	_net.announce = finding
 	NetFinder.port = FIND_PORT
 	_net.match_.rules.tuning.replay_time = 0.0  # See _replay().
+	_net.match_.rules.core.tuning.idle_time = 1000.0  # See _flying().
 	_net.host(port)
 	for player_name: String in names:
 		var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_%s.log" % [_net.port, player_name])
@@ -1190,7 +1191,7 @@ func _bedlam() -> void:
 	var snitch: Object = rules.bedlam.snitch
 	for i: int in 600:
 		await physics_frame
-		if balls.all(func(ball: Object) -> bool: return ball.air.flying and ball.air.velocity.length() > 5.0):
+		if balls.all(func(ball: Object) -> bool: return ball._flight.flying and ball._flight.velocity.length() > 5.0):
 			break
 	for id: int in [1, ann, bob]:
 		_put(id, _net.match_.points.home_spawns(_net.team_of(id))[0])
@@ -1321,6 +1322,43 @@ func _core() -> void:
 
 
 ## Changing sides, a pass to a friend and the grapple, over a slow connection.
+## The core flies by itself, and a client sees the same place and the same way.
+func _flying() -> void:
+	await _start(48040, ["Ann"])
+	_net.start_match(Mode.CORE, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 2:
+			break
+	var ann := _client(0)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	var core: Object = _net.match_.rules.core
+	core.tuning.idle_time = 0.5
+	for i: int in 900:
+		await physics_frame
+		if core.is_flying():
+			break
+	await _wait(2.0)
+	var been: PackedVector3Array = []
+	for i: int in 90:
+		await physics_frame
+		been.append(core.position)
+	var there := await _ask(ann)
+	for i: int in 30:
+		been.append(core.position)
+		await physics_frame
+	var closest := INF
+	for i: int in been.size() - 1:
+		closest = minf(closest, Geometry3D.get_closest_point_to_segment(there.core[2], been[i], been[i + 1]).distance_to(there.core[2]))
+	_check("a client sees it fly the same way", core.is_flying() and closest < 0.5, [closest, there.core[2], core.position])
+	_check("and knows the route", there.rules[10][0].size() > 0 and there.rules[10][1].size() > 0, there.rules[10])
+	_put(ann, core.position + core._ball.velocity * 0.05 - Vector3.UP)
+	await _wait(0.5)
+	there = await _ask(ann)
+	_check("a client can catch it", core.holder == ann and there.core[1] == ann and there.rules[10][0].is_empty(), [core.holder, there.core])
+	_stop_children()
+
+
 func _passing() -> void:
 	await _start(48030, ["Ann", "Bob"])
 	_net.start_match(Mode.CORE, 0)

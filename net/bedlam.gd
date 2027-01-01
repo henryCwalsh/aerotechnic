@@ -37,9 +37,9 @@ func _init() -> void:
 
 func start(points: MatchPoints) -> void:
 	_air = FlightMap.new(points.core_start)
+	snitch.air = _air
 	for bludger: Bludger in bludgers:
-		bludger.air = BallFlight.new(_air, bludger.tuning.radius, tuning.bludger_slowest, tuning.bludger_fastest, tuning.bludger_turn, randi())
-	snitch.air = BallFlight.new(_air, tuning.snitch_radius, tuning.snitch_slowest, tuning.snitch_fastest, tuning.snitch_turn, randi())
+		bludger.air = _air
 	for ball: CoreRun in balls:
 		ball.start(points)
 

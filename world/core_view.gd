@@ -66,6 +66,7 @@ var _parts: Array[GeometryInstance3D] = []
 var _wings: GeometryInstance3D
 var _flap: float = 1.0
 var _light: OmniLight3D
+var _path_ahead: FlightPath = FlightPath.new()
 var _trail: MeshInstance3D
 var _ribbon: ImmediateMesh = ImmediateMesh.new()
 var _beam: MeshInstance3D
@@ -129,6 +130,7 @@ func _ready() -> void:
 	_beam.custom_aabb = AABB(Vector3(-3.0, 0.0, -3.0), Vector3(6.0, KICKOFF_BEAM.y, 6.0))
 	_floor = _add(_square(FLOOR_SIZE), _floor_material, self)
 	_floor.rotation.x = -PI * 0.5
+	add_child(_path_ahead)
 	_add_burst()
 	_add_sounds()
 
@@ -150,6 +152,7 @@ func _process(delta: float) -> void:
 		_spin(place, delta)
 	_draw_trail(place, loose, delta)
 	_draw_floor(place, loose, delta)
+	_draw_path_ahead(place, loose)
 	_draw_burst(delta)
 	_draw_light(place, loose)
 
@@ -171,7 +174,7 @@ static func of(ball: CoreRun, leads: bool) -> CoreView:
 ## The picture is smoothed, but a bounce has to be found in the real steps.
 func _physics_process(delta: float) -> void:
 	_quiet -= delta
-	if _core.stage != CoreRun.Stage.LOOSE or _core is Snitch:  # It never hits anything.
+	if _core.stage != CoreRun.Stage.LOOSE or _core.is_flying():  # Its turns are no bounces.
 		_loose_ticks = 0
 		return
 	var speed := (_core.position - _core.previous_position) / Ticks.DELTA
@@ -341,6 +344,14 @@ func _draw_trail(place: Vector3, loose: bool, delta: float) -> void:
 		_ribbon.surface_set_uv(Vector2(age, 1.0))
 		_ribbon.surface_add_vertex(at - side)
 	_ribbon.surface_end()
+
+
+func _draw_path_ahead(place: Vector3, loose: bool) -> void:
+	# There is one path to show. The many of Bedlam would only be a tangle.
+	if loose and _core == Net.match_.rules.core and _core.is_flying() and GameSettings.is_on(GameSettings.SNITCH_PATH):
+		_path_ahead.draw(place, _core.route, _core.next_route)
+	else:
+		_path_ahead.visible = false
 
 
 ## At a kickoff a beam from the sky and a ring that closes in. Later a small

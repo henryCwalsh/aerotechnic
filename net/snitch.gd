@@ -6,8 +6,8 @@ extends CoreRun
 signal caught(by: int)
 
 var bedlam: BedlamTuning
-## Host only.
-var air: BallFlight
+## Every ball flies through the same one. Bedlam builds it.
+var air: FlightMap
 
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _dart_ticks: int = 0
@@ -41,20 +41,26 @@ func on_hooked(_id: int) -> void:
 	pass
 
 
-func _send_down(seconds: float, for_everyone: bool) -> void:
-	if air:
-		air.stop()
-	super(seconds, for_everyone)
+func is_flying() -> bool:
+	return stage == Stage.LOOSE
+
+
+func _new_flight() -> BallFlight:
+	return BallFlight.new(air, tuning.radius, bedlam.snitch_slowest, bedlam.snitch_fastest, bedlam.snitch_turn, randi())
+
+
+func _build_map() -> void:
+	pass
 
 
 func _fly(players: Dictionary[int, Player]) -> void:
-	if not air.flying:
-		air.start(position)
+	if not _flight.flying:
+		_flight.start(position)
 	_choose_speed(players)
-	air.tick(points.get_world_3d().direct_space_state)
+	_flight.tick(points.get_world_3d().direct_space_state)
 	var before := position
-	position = air.position
-	if air.is_lost or position.y < LOST_BELOW:
+	position = _flight.position
+	if _flight.is_lost or position.y < LOST_BELOW:
 		_send_down(tuning.kickoff_time * 0.5, false)
 		return
 	var catcher := _nearest(players, before, position)
@@ -77,17 +83,17 @@ func _choose_speed(players: Dictionary[int, Player]) -> void:
 		if threat.is_finite():
 			_dart(threat)
 	if _dart_ticks > 0:
-		air.slowest = bedlam.dart_speed
-		air.fastest = bedlam.dart_speed
+		_flight.slowest = bedlam.dart_speed
+		_flight.fastest = bedlam.dart_speed
 	elif _hover_ticks > 0:
-		air.slowest = bedlam.hover_speed
-		air.fastest = bedlam.hover_speed
+		_flight.slowest = bedlam.hover_speed
+		_flight.fastest = bedlam.hover_speed
 	else:
-		air.slowest = bedlam.snitch_slowest
-		air.fastest = bedlam.snitch_fastest
+		_flight.slowest = bedlam.snitch_slowest
+		_flight.fastest = bedlam.snitch_fastest
 	# The flight keeps its pace for a while. These should show at once.
 	if _dart_ticks > 0 or _hover_ticks > 0 or _dart_ticks == 0 or _hover_ticks == 0:
-		air.change_pace()
+		_flight.change_pace()
 
 
 ## Away from them, up or down and to a side.
@@ -98,7 +104,7 @@ func _dart(from: Vector3) -> void:
 	var away := (position - from).normalized()
 	var side := away.cross(Vector3.UP).normalized() * _random.randf_range(-1.2, 1.2)
 	var way := (away + side + Vector3.UP * _random.randf_range(-0.2, 0.7)).normalized()
-	air.start(position, way * bedlam.dart_speed)
+	_flight.start(position, way * bedlam.dart_speed)
 
 
 func _closest_threat(players: Dictionary[int, Player], closest: float) -> Vector3:

@@ -1,14 +1,16 @@
 class_name Bludger
 extends CoreRun
 ## One bludger of Bedlam. In the hands and when thrown it is like the core of
-## Core Run. Left alone it takes off and flies around the map by itself.
+## Core Run. Left alone it takes off much sooner.
 
 var bedlam: BedlamTuning
 ## Where it comes down, from the middle of the map.
 var offset: Vector3 = Vector3.ZERO
-## Host only. Flies while nobody has it, see BallFlight.
-var air: BallFlight
+## Every ball flies through the same one. Bedlam builds it.
+var air: FlightMap
 
+## Sent to the others.
+var _in_air: bool = false
 var _rest_ticks: int = 0
 
 
@@ -21,68 +23,55 @@ func is_peaceful() -> bool:
 	return false
 
 
+func is_flying() -> bool:
+	return stage == Stage.LOOSE and _in_air
+
+
+func pack() -> Array:
+	return super() + [_in_air]
+
+
+func follow(a: Array, b: Array, share: float) -> void:
+	super(a, b, share)
+	_in_air = a[-1]
+
+
 func host_tick(players: Dictionary[int, Player]) -> void:
 	if stage == Stage.SCORED and ticks_left <= 1:
 		# Only this one goes back to the middle.
 		previous_position = position
-		read_help()
 		_send_down(tuning.kickoff_time * 0.5, false)
-		return
-	super(players)
+	else:
+		super(players)
+	_in_air = _flight.flying
 
 
-func on_hooked(id: int) -> void:
-	super(id)
-	if _hooked_by == id:
-		air.stop()
+func _new_flight() -> BallFlight:
+	return BallFlight.new(air, tuning.radius, bedlam.bludger_slowest, bedlam.bludger_fastest, bedlam.bludger_turn, randi())
+
+
+func _build_map() -> void:
+	pass
 
 
 func _send_down(seconds: float, for_everyone: bool) -> void:
 	_rest_ticks = 0
 	_touched_by = 0
-	if air:
-		air.stop()
 	super(seconds, for_everyone)
 
 
 func _let_loose(from: Vector3, velocity: Vector3, straight: float, wait: float) -> void:
 	_rest_ticks = Ticks.from_seconds(bedlam.bludger_rest)
-	air.stop()
 	super(from, velocity, straight, wait)
 
 
-func _fly(players: Dictionary[int, Player]) -> void:
-	if not air.flying:
-		super(players)
-		_rest_ticks -= 1
-		if stage == Stage.LOOSE and _hooked_by == 0 and _rest_ticks <= 0:
-			_take_off()
+func _take_off_if_idle() -> void:
+	_rest_ticks -= 1
+	if _flight.flying or _rest_ticks > 0 or not air.ready:
 		return
-	air.tick(points.get_world_3d().direct_space_state)
-	var before := position
-	position = air.position
-	# A throw or a hook goes on from here.
-	_ball.position = air.position
-	_ball.velocity = air.velocity
-	if air.is_lost or position.y < LOST_BELOW:
-		_send_down(tuning.kickoff_time * 0.5, false)
-		return
-	var catcher := _nearest(players, before, position)
-	if catcher:
-		_catch(catcher, players[catcher])
-
-
-## From here on it is nobody's, so flying through a ring is no goal.
-func _take_off() -> void:
 	_forget_throw()
-	_touched_by = 0
-	_alone_ticks = 0
-	air.start(_ball.position, _ball.velocity)
-
-
-func _catch(id: int, player: Player) -> void:
-	air.stop()
-	super(id, player)
+	_touched_by = 0  # From here on it is nobody's.
+	_flight.start(_ball.position, _ball.velocity)
 
 
 ## Nobody has two of them.
@@ -92,8 +81,3 @@ func _nearest(players: Dictionary[int, Player], from: Vector3, to: Vector3) -> i
 		if not players[id].weapons.has_core():
 			free[id] = players[id]
 	return super(free, from, to)
-
-
-func _goal(team: int, worth: int) -> void:
-	if _touched_by:
-		super(team, worth)

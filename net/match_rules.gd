@@ -183,7 +183,7 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 
 
 func pack() -> Array:
-	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else []]
+	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else [], core.pack_route() if mode == Mode.CORE else []]
 
 
 func follow(sent: Array) -> void:
@@ -199,6 +199,8 @@ func follow(sent: Array) -> void:
 	if sent[9]:
 		for ball: CoreRun in balls():
 			ball.follow_help(sent[9])
+	if sent[10]:
+		core.follow_route(sent[10])
 
 
 # --- Host ---
