@@ -314,7 +314,7 @@ func _hear(other: Player) -> void:
 	_fired[key] = [other, 0.0]
 	other.weapons.fired.connect(func(_shot: ShotResult) -> void: _on_fired(key))
 	other.weapons.volley_fired.connect(func(_shots: Array[ShotResult]) -> void: _on_fired(key))
-	other.weapons.push_fired.connect(_on_fired.bind(key))
+	other.weapons.flint_fired.connect(_on_fired.bind(key))
 	# A bow, a throwing star and a spell make no noise that gives you away.
 	other.weapons.projectile_launched.connect(func(kind: ProjectileData.Kind) -> void:
 		if kind == ProjectileData.Kind.GRENADE:
