@@ -158,7 +158,7 @@ func _feel_what_happens() -> void:
 	weapons.fired.connect(_feel_shot)
 	weapons.volley_fired.connect(func(_shots: Array[ShotResult]) -> void:
 		_kick(force.shotgun, force.shotgun_push, force.shotgun_view))
-	weapons.push_fired.connect(func() -> void: _kick(force.shotgun, force.shotgun_push, 5.0))
+	weapons.flint_fired.connect(func() -> void: _kick(force.flint, force.flint_push, force.flint_view))
 	weapons.projectile_launched.connect(func(kind: ProjectileData.Kind) -> void:
 		if kind == ProjectileData.Kind.GRENADE:
 			_kick(force.launcher, force.launcher_push, 0.0))

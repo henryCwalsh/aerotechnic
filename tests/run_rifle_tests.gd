@@ -42,7 +42,7 @@ func _aim_down() -> void:
 	_player.set_class(load("res://classes/new_class.tres"))
 	_steps(60, NONE)
 	_steps(30, NONE, AIM)
-	_check("the shotgun does not aim before its push shot", _data().aim == 0.0, _data().aim)
+	_check("the shotgun does not aim", _data().aim == 0.0, _data().aim)
 
 	await _range(60.0)
 	_steps(5, NONE, AIM)

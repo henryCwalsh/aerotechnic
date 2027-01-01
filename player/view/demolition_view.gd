@@ -9,7 +9,13 @@ const PUMP_TIME: float = 0.26
 const PUMP_TRAVEL: float = 0.09
 ## The pump model sits where the hand was fitted; it rests further forward.
 const PUMP_REST: float = -0.045
+## Pulls a second the pump can do at most, just above its usual pace.
+const PUMP_PACE: float = 14.0
 const SHELL_TIME: float = 0.7
+## How much harder the gun jumps with a Flint-Knock, and its flash.
+const FLINT_RECOIL: float = 1.4
+const FLINT_FLASH: float = 3.0
+const FLINT_FLASH_TIME: float = 0.09
 const KICK_TIME: float = 0.28
 const BLAST_TIME: float = 0.55
 
@@ -17,8 +23,15 @@ var _recoil: float = 0.0
 var _wind: float = 0.0
 var _since_shot: float = 10.0
 var _pumped: bool = true
+## 0 to 1, how far back the pump is.
+var _pull: float = 0.0
 var _shell_time: float = SHELL_TIME
-var _reload_pumped: bool = false
+## The shell in hand when a shot cut the reload short falls down.
+var _dropped: bool = false
+var _drop_speed: Vector3 = Vector3.ZERO
+var _was_loading: bool = false
+## The next blast is a Flint-Knock.
+var _is_flint: bool = false
 var _kick_time_left: float = 0.0
 var _kick_normal: Vector3 = Vector3.BACK
 
@@ -43,7 +56,10 @@ func _ready() -> void:
 	var wind := $Wind.stream as AudioStreamWAV
 	wind.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wind.loop_end = roundi(wind.get_length() * wind.mix_rate)
+	_player.weapons.flint_fired.connect(func() -> void: _is_flint = true)
 	_player.weapons.volley_fired.connect(_on_volley_fired)
+	# That one went in, so there is nothing to fall.
+	_player.weapons.reload_finished.connect(func() -> void: _was_loading = false)
 	var abilities := _player.abilities
 	abilities.satchel_thrown.connect($Throw.play)
 	abilities.satchel_stuck.connect($Stick.play)
@@ -81,24 +97,28 @@ func _blow_wind(delta: float) -> void:
 
 func _pose_shotgun(delta: float) -> void:
 	_shotgun.visible = ($"../WeaponView" as WeaponView).holds_shotgun() and not _view.in_scope()
-	_since_shot += delta
+	if _reload.grab == 0.0:
+		_since_shot += delta
+	elif _since_shot < PUMP_DELAY + PUMP_TIME:
+		# The hand is away with the shells. It pumps once it is back, unless the
+		# empty one is out already.
+		if _shell_time < 0.0:
+			_since_shot = minf(_since_shot + delta, PUMP_DELAY)
+			_pumped = false
+		else:
+			_since_shot = PUMP_DELAY + PUMP_TIME
 	# Comes back slower than the rifle does, which is most of what makes it heavy.
 	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-7.0 * delta))
 	var pumping := clampf((_since_shot - PUMP_DELAY) / PUMP_TIME, 0.0, 1.0)
-	var pull := sin(pumping * PI)
+	_pull = move_toward(_pull, sin(pumping * PI), PUMP_PACE * delta)
 	if pumping > 0.0 and not _pumped:
 		_pumped = true
 		$Pump.play()
-	_pump.position.z = PUMP_REST + PUMP_TRAVEL * maxf(pull, _reload.pump)
-	if _reload.pump > 0.0 and not _reload_pumped:
-		$Pump.play()
-	_reload_pumped = _reload.pump > 0.0
+	_pump.position.z = PUMP_REST + PUMP_TRAVEL * _pull
 	_trigger.position.z = 0.004 * clampf(1.0 - _since_shot * 6.0, 0.0, 1.0)
 	_throw_shell(pumping, delta)
-	# Down the sight it kicks back into the shoulder instead of up into the eye.
-	var loose := 1.0 - _view.aim
-	_shotgun.position = Vector3(0.0, 0.03 * _recoil * loose - 0.02 * pull, lerpf(0.05, 0.2, loose) * _recoil)
-	_shotgun.rotation = Vector3(deg_to_rad(lerpf(2.0, 16.0, loose) * _recoil), 0.0, deg_to_rad(-9.0 * pull))
+	_shotgun.position = Vector3(0.0, 0.03 * _recoil - 0.02 * _pull, 0.2 * minf(_recoil, 1.0))
+	_shotgun.rotation = Vector3(deg_to_rad(16.0 * _recoil), 0.0, deg_to_rad(-9.0 * _pull))
 
 
 ## The empty shell leaves the port when the pump is all the way back.
@@ -110,7 +130,22 @@ func _throw_shell(pumping: float, delta: float) -> void:
 	if _reload.active:
 		_shell.visible = _reload.shell_shown
 		_shell.transform = _reload.shell
-		_shell_time = SHELL_TIME
+		_was_loading = _reload.shell_shown
+		_dropped = false
+		if _shell_time >= 0.0:
+			_shell_time = SHELL_TIME
+		return
+	if _was_loading:
+		_was_loading = false
+		_dropped = true
+		_drop_speed = _player.motor.data.velocity + Vector3.DOWN * 0.6
+	if _shell_time >= 0.0 and _shell_time < SHELL_TIME:
+		_dropped = false
+	if _dropped:
+		_drop_speed += Vector3.DOWN * 9.8 * delta
+		_dropped = _drop_speed.y > -8.0  # Out of sight by then.
+		_shell.visible = _dropped
+		_shell.global_position += _drop_speed * delta
 		return
 	_shell.visible = _shell_time >= 0.0 and _shell_time < SHELL_TIME
 	if _shell.visible:
@@ -158,14 +193,17 @@ func _pose_satchel() -> void:
 
 
 func _on_volley_fired(shots: Array[ShotResult]) -> void:
-	_recoil = 1.0
+	var flint := _is_flint
+	_is_flint = false
+	_recoil = FLINT_RECOIL if flint else 1.0
 	_since_shot = 0.0
 	_pumped = false
 	_shell_time = -1.0
-	$Shotgun.pitch_scale = randf_range(0.95, 1.03)
-	$Shotgun.play()
+	var sound := $Flint if flint else $Shotgun
+	sound.pitch_scale = randf_range(0.95, 1.03)
+	sound.play()
 	if not _view.in_scope():
-		($"../WeaponView" as WeaponView).effects.flash(_muzzle, 1.7)
+		($"../WeaponView" as WeaponView).effects.flash(_muzzle, FLINT_FLASH if flint else 1.7, FLINT_FLASH_TIME if flint else GunEffects.FLASH_TIME)
 	for shot: ShotResult in shots:
 		BulletEffects.show(self, _muzzle.global_position, shot)
 	if shots.any(func(shot: ShotResult) -> bool: return shot.damage > 0.0):

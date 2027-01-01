@@ -753,6 +753,11 @@ stream = ExtResource("64")
 volume_db = -4.0
 max_polyphony = 2
 
+[node name="Flint" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
+stream = ExtResource("64")
+volume_db = -2.0
+max_polyphony = 1
+
 [node name="Pump" type="AudioStreamPlayer" parent="PlayerView/Camera3D/DemolitionView"]
 stream = ExtResource("65")
 volume_db = -12.0

@@ -25,7 +25,7 @@ const CHANNELS: Dictionary[StringName, StringName] = {
 }
 ## Sounds that are made of layers, by the name of the player node.
 const MADE: Dictionary[StringName, StringName] = {
-	&"Shot": &"rifle", &"Shotgun": &"shotgun", &"LauncherShot": &"launcher", &"Hit": &"mark_hit", &"Kill": &"mark_kill",
+	&"Shot": &"rifle", &"Shotgun": &"shotgun", &"Flint": &"flint", &"LauncherShot": &"launcher", &"Hit": &"mark_hit", &"Kill": &"mark_kill",
 	&"Hurt": &"hurt_light", &"Step": &"step_concrete", &"Land": &"land_light", &"Wind": &"rush",
 	&"DeagleShot": &"deagle", &"GoldenShot": &"golden", &"RailgunShot": &"railgun", &"UziShot": &"uzi",
 }

@@ -23,7 +23,7 @@ func _world_sounds() -> WorldSounds:
 
 
 func _files() -> void:
-	for title: String in ["rifle", "shotgun", "sniper", "rifle_far", "shotgun_far", "sniper_far", "deagle", "golden", "railgun", "uzi",
+	for title: String in ["rifle", "shotgun", "flint", "sniper", "rifle_far", "shotgun_far", "flint_far", "sniper_far", "deagle", "golden", "railgun", "uzi",
 			"deagle_far", "golden_far", "railgun_far", "uzi_far", "railgun_charge", "railgun_down", "launcher", "mark_hit", "mark_head",
 			"mark_kill", "hurt_light", "hurt_heavy", "heart", "empty_click", "low_ammo", "casing", "whiz", "land_light", "land_heavy",
 			"news", "last_minute", "rope", "rush", "hit_concrete", "hit_metal", "hit_wood", "step_concrete", "step_metal", "step_wood",

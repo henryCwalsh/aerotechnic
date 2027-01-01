@@ -77,7 +77,11 @@ func spread(data: WeaponData, motor: MovementMotor) -> float:
 
 
 func damage_at(distance: float) -> float:
-	var falloff := clampf(inverse_lerp(tuning.falloff_start, tuning.falloff_end, distance), 0.0, 1.0)
+	return _fall_off(distance, tuning.falloff_start, tuning.falloff_end)
+
+
+func _fall_off(distance: float, start: float, end: float) -> float:
+	var falloff := clampf(inverse_lerp(start, end, distance), 0.0, 1.0)
 	return lerpf(tuning.damage, tuning.damage_at_falloff_end, falloff)
 
 

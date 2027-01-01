@@ -783,7 +783,7 @@ func _shotgun() -> void:
 	_check("the client sees the host's blast", there.seen.get("1:volley_fired", 0) == 1 and there.shown[1].shotgun
 			and (there.hurt > 0 or there.seen.has("%d:died" % id)), there.seen)  # A full blast kills.
 
-	# Push shot, looking down.
+	# A Flint-Knock, looking down.
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
 	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.3, "hold": BLOCK})
 	await _wait(0.25)
@@ -791,15 +791,53 @@ func _shotgun() -> void:
 	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.3})
 	await _wait(1.5)
 	there = await _ask(id)
-	_check("push shot lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
+	_check("a Flint-Knock lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
 
-	# The same button aims from then on.
+	# The same button does nothing for five seconds, and never aims.
 	var shells := _who(id).weapons.data.ammo
 	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": BLOCK})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("then the client aims, and both see it", _who(id).weapons.data.aim == 1.0 and there.shown[id].aim == 1.0
-			and _who(id).weapons.data.ammo == shells and there.corrections == 0, "aim %s and %s, %d shells, %d corrections" % [_who(id).weapons.data.aim, there.shown[id].aim, _who(id).weapons.data.ammo, there.corrections])
+	_check("then it has to wait, and nothing aims", _who(id).weapons.data.aim == 0.0 and there.shown[id].aim == 0.0 and _who(id).weapons.cooling(WeaponHolder.Kit.SHOTGUN) > 60
+			and _who(id).weapons.data.ammo == shells and there.corrections == 0, "%d shells, %d corrections" % [_who(id).weapons.data.ammo, there.corrections])
+
+	# Shell by shell, and a shot that cuts it short.
+	_who(id).weapons.data.ammo = 2
+	await _wait(0.5)
+	_bench.clear_counts.rpc()
+	_bench.order.rpc_id(id, {"yaw": 0.0, "tap": InputCommand.Action.RELOAD})
+	await _wait(0.95)
+	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": FIRE})
+	await _wait(0.1)
+	_bench.order.rpc_id(id, {"yaw": 0.0})
+	await _wait(0.6)
+	there = await _ask(id)
+	var loaded: int = there.seen.get("%d:reload_finished" % id, 0)
+	_check("a shot cuts the client's reload short, and both count the same", loaded >= 1 and loaded < 4 and there.shown[id].ammo == 2 + loaded - 1
+			and _who(id).weapons.data.ammo == there.shown[id].ammo and _who(id).weapons.data.reload_ticks == 0 and there.corrections == 0,
+			"%d in, %d and %d shells, %d corrections" % [loaded, _who(id).weapons.data.ammo, there.shown[id].ammo, there.corrections])
+	_check("the host hears every shell", _bench.seen.get("%d:reload_finished" % id, 0) == loaded, _bench.seen)
+
+	# It throws whoever it hits, and both agree where they land.
+	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
+	var stood := _who(1).global_position
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("client Flint-Knock throws the host back, and never kills", _who(1).health.current >= 1.0 and _who(1).health.current < 5.0 and _who(1).global_position.x > stood.x + 1.0
+			and there.corrections == 0, "health %.1f, %.1f m, %d corrections" % [_who(1).health.current, _who(1).global_position.x - stood.x, there.corrections])
+	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
+	stood = _who(id).global_position
+	_bench.order({"aim": id, "hold": BLOCK})
+	await _wait(0.2)
+	_bench.order({"aim": id})
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("host Flint-Knock throws the client back, with one correction", _who(id).health.current >= 1.0 and _who(id).health.current < 5.0 and _who(id).global_position.x > stood.x + 1.0
+			and there.corrections <= 2, "health %.1f, %.1f m, %d corrections" % [_who(id).health.current, _who(id).global_position.x - stood.x, there.corrections])
+	_check("and both agree where", (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, there.places)
 
 	# A satchel under your own feet.
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})

@@ -19,7 +19,7 @@ func _groups() -> Dictionary[String, Callable]:
 	return {"iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "low": _low, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
 
 
-## Plays a class with these weapons, the first of them up and the push shot used.
+## Plays a class with these weapons, the first of them up.
 func _play(card: int, kits: Array[int] = []) -> void:
 	var build := AvatarBuild.new()
 	build.kits = kits
@@ -41,29 +41,26 @@ func _iron() -> void:
 	_play(RIFLE, [WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.GUN])
 	var volleys: Array = []
 	_player.weapons.volley_fired.connect(func(shots: Array[ShotResult]) -> void: volleys.append(shots))
-	var pushes := [0]
-	_player.weapons.push_fired.connect(func() -> void: pushes[0] += 1)
-	_step(NONE, AIM, 0.0, 0.8)
-	_steps(90, NONE)
-	_check("the first right click is a push shot", pushes[0] == 1 and _data().aim == 0.0 and _data().ammo == 5, _data().ammo)
 	var totals: Array[float] = []
-	for aim: int in [0, AIM]:
+	for button: int in [FIRE, AIM]:
 		var total := 0.0
 		for i: int in 6:
-			_dummy().health.reset(5.0)
+			_dummy().health.reset(50.0)
 			_data().ammo = 6
-			_steps(70 + i, NONE, aim)
-			_step(NONE, FIRE | aim, 0.0, _height(1.0, 8.0))
-			total += 5.0 - _dummy().health.current
+			_data().cooling_ticks.fill(0)
+			_player.motor.teleport(Vector3(0, 0.02, 0))
+			_player.motor.data.velocity = Vector3.ZERO
+			_steps(70 + i, NONE)
+			_step(NONE, button, 0.0, _height(1.0, 8.0))
+			total += volleys[-1].filter(func(shot: ShotResult) -> bool: return shot.victim != null).size()
 		totals.append(total / 6.0)
-	_check("aiming puts more pellets in the middle", totals[1] > totals[0] * 1.2, "%.1f from the hip, %.1f aimed" % totals)
-	_check("still a shotgun when aiming", _data().aim == 1.0 and volleys[-1].size() == 14, volleys[-1].size())
+	_check("the Flint-Knock puts more pellets in the middle", totals[1] > totals[0] * 1.2, "%.1f pellets hit, %.1f with it" % totals)
+	_check("it is a shell like any other", volleys.size() == 12 and volleys[-1].size() == 14, volleys.size())
+	_steps(60, NONE, AIM)
 	var view: PlayerView = _player.get_node(^"PlayerView")
 	for i: int in 3:
 		await process_frame
-	_check("down the iron sight, not through a scope", view.aim > 0.9 and not view.in_scope(), view.aim)
-	var model := _player.get_node(^"PlayerView/Camera3D/WeaponView/Shotgun/Model")
-	_check("with the iron sight on it", model.get_node(^"Sight").visible and not model.get_node(^"Scope").visible, "")
+	_check("the shotgun never aims", _data().aim == 0.0 and view.aim == 0.0 and not view.in_scope(), view.aim)
 
 
 ## The moves of a class do not depend on the weapon that was picked.
