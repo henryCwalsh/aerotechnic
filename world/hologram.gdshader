@@ -7,7 +7,7 @@ const vec2 CELLS = vec2(2.0, 2.0);
 const float ROWS = 70.0;
 
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform float strength = 0.95;
+uniform float strength = 0.72;
 
 void fragment() {
 	vec2 along = dFdx(UV), down = dFdy(UV);

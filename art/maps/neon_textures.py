@@ -128,7 +128,7 @@ def wall_tiles(seed=341):
     gone = (r.random((count, count)) > 0.985)[iv, iu]
     other = (r.random((count, count)) > 0.90)[iv, iu]
     edge = np.minimum(np.minimum(fu, 1 - fu), np.minimum(fv, 1 - fv))
-    chip = step(0.74, 0.80, noise(seed + 1, 30, 4, 0.65)) * step(0.26, 0.10, edge)
+    chip = step(0.80, 0.86, noise(seed + 1, 30, 4, 0.65)) * step(0.26, 0.10, edge)
     face = step(0.018, 0.042, edge)
     solid = face * (1 - chip) * (1 - gone)
     grain, dirt = noise(seed + 2, 34, 4), noise(seed + 3, 4, 6, 0.6)
@@ -144,7 +144,7 @@ def wall_tiles(seed=341):
     color = grime(color, dirty, (0.12, 0.105, 0.08))
     rusty = drips(seed + 7, [(0.31, 0.10), (0.335, 0.11), (0.82, 0.55), (0.10, 0.70)], 0.45, 0.007)
     color = mix(color, (0.30, 0.15, 0.07), rusty * 0.7)
-    height = solid * 0.62 + 0.10 + 0.05 * grain + solid * 0.10 * ((fu - 0.5) * (lean_u - 0.5) + (fv - 0.5) * (lean_v - 0.5))
+    height = solid * 0.42 + 0.30 + 0.05 * grain + solid * 0.10 * ((fu - 0.5) * (lean_u - 0.5) + (fv - 0.5) * (lean_v - 0.5))
     return color, height, np.where(solid > 0.5, 0.20 + 0.10 * grain + 0.55 * dirty, 0.92), 0
 
 
@@ -257,8 +257,8 @@ def dark_plaster(seed=421):
 def painted_steel(seed=441):
     grain, big, peel = noise(seed, 44, 4), noise(seed + 1, 3, 5), noise(seed + 2, 9, 6, 0.6)
     color = mix((0.400, 0.415, 0.430), (0.510, 0.520, 0.530), big) * (0.93 + 0.1 * grain)[..., None]
-    gone = step(0.690, 0.712, peel)
-    primer = step(0.660, 0.682, peel) * (1 - gone)
+    gone = step(0.745, 0.765, peel)
+    primer = step(0.710, 0.730, peel) * (1 - gone)
     color = mix(color, (0.52, 0.45, 0.38), primer * 0.7)
     metal = mix((0.18, 0.11, 0.075), (0.36, 0.19, 0.095), grain)
     color = mix(color, metal, gone)
@@ -279,11 +279,11 @@ def mesh_steel(seed=461):
     grain, big = noise(seed, 30, 4), noise(seed + 1, 4, 5)
     edge = np.maximum(np.maximum(step(0.020, 0.016, np.minimum(U, 1 - U)), step(0.020, 0.016, np.minimum(V, 1 - V))), 0)
     solid = np.maximum(solid, edge)
-    color = mix((0.235, 0.245, 0.260), (0.390, 0.400, 0.410), np.clip(0.5 * grain + 0.5 * big, 0, 1)) * (0.72 + 0.28 * np.maximum(step(0.70, 0.95, bar), edge))[..., None]
+    color = mix((0.360, 0.370, 0.385), (0.540, 0.550, 0.560), np.clip(0.5 * grain + 0.5 * big, 0, 1)) * (0.72 + 0.28 * np.maximum(step(0.70, 0.95, bar), edge))[..., None]
     rusty = step(0.55, 0.82, noise(seed + 2, 6, 6, 0.6))
     color = mix(color, mix((0.19, 0.10, 0.06), (0.37, 0.185, 0.085), grain), rusty * 0.75)
-    below = mix((0.016, 0.017, 0.022), (0.050, 0.052, 0.062), noise(seed + 3, 10, 4))
-    return mix(below, color, solid), solid * (0.80 + 0.1 * grain) + 0.15 * edge, 0.95 - solid * (0.48 - 0.25 * rusty), 0.6 * solid * (1 - 0.8 * rusty)
+    below = mix((0.045, 0.047, 0.056), (0.095, 0.098, 0.112), noise(seed + 3, 10, 4))
+    return mix(below, color, solid), solid * (0.80 + 0.1 * grain) + 0.15 * edge, 0.95 - solid * (0.48 - 0.25 * rusty), 0.35 * solid * (1 - 0.8 * rusty)
 
 
 def roof_felt(seed=481):
@@ -312,13 +312,17 @@ def roof_felt(seed=481):
 def tarp(seed=501):
     threads = 128
     weave = 0.5 + 0.25 * (np.sin(U * 2 * np.pi * threads) * np.sign(np.sin(V * np.pi * threads)) + np.sin(V * 2 * np.pi * threads))
-    folds, creases = noise(seed, 3, 4, 0.5, (2, 1)), 1 - np.abs(noise(seed + 1, 4, 4) * 2 - 1)
+    # Hangs in soft folds, and still shows how it was folded up in the shop.
+    wob = 0.02 * (noise(seed + 1, 5, 3) - 0.5)
+    folds = 0.5 + 0.28 * np.sin((U + 3 * wob) * 2 * np.pi * 4) + 0.22 * (noise(seed, 3, 4, 0.5, (3, 1)) * 2 - 1)
+    square = np.minimum(np.abs((U * 2 + wob + 0.25) % 1 - 0.5), np.abs((V * 2 + wob + 0.25) % 1 - 0.5))
+    creases = step(0.030, 0.0, square) * noise(seed + 4, 9, 3)
     stripe = step(0.46, 0.50, np.abs((U * 3) % 1.0 - 0.5) * 2) - 0.0
     color = mix((0.66, 0.66, 0.65), (0.43, 0.43, 0.44), stripe) * (0.78 + 0.10 * weave + 0.22 * folds)[..., None]
     dirt = step(0.45, 0.9, noise(seed + 2, 4, 6, 0.6)) * 0.5 + 0.35 * step(0.55, 0.9, noise(seed + 3, 1, 6, 0.6, (14, 1)))
     color = grime(color, dirt, (0.16, 0.14, 0.12))
-    color = mix(color, (0.72, 0.72, 0.71), 0.35 * step(0.90, 0.99, creases))
-    return color, 0.35 * folds + 0.42 * creases ** 4 + 0.05 * weave, 0.62 + 0.25 * dirt + 0.06 * weave, 0
+    color = mix(color, (0.72, 0.72, 0.71), 0.30 * creases)
+    return color, 0.62 * folds + 0.10 * creases + 0.03 * weave, 0.62 + 0.25 * dirt + 0.06 * weave, 0
 
 
 # --- Fronts far away: 8 floors of 3 m, 24 m wide ---

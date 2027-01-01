@@ -398,7 +398,7 @@ def sign_square(i):
     elif i == 6: c.draw(at(GEAR, 0.78), A, 0.018)
     elif i == 7: c.draw(at(UMBRELLA, 0.74), VI, 0.016); frame(W, 0.008)
     elif i == 8: c.draw(at(CUP, 0.74, 0.53), A, 0.017); ring_(A, 0.43, 0.009)
-    elif i == 9: c.draw(at(MOON, 0.60, 0.46, 0.42), W, 0.018); c.draw(at(WAVE, 0.70, 0.5, 0.80) + at(WAVE, 0.50, 0.5, 0.88), VI, 0.012)
+    elif i == 9: c.draw(at(MOON, 0.60, 0.46, 0.42), W, 0.018); c.draw(at(WAVE, 0.66, 0.5, 0.775) + at(WAVE, 0.46, 0.5, 0.89), VI, 0.012)
     elif i == 10: c.light_box(np.hypot(c.x - 0.5, c.y - 0.5) - 0.41, A, (), 0.40); c.fill(c.area(at(BOLT, 0.68)[0]), DARK)
     elif i == 11: c.draw(at(FLOWER[:5], 0.80, 0.5, 0.52), P, 0.016); c.draw(at(FLOWER[5:], 0.80, 0.5, 0.52), G, 0.014)
     elif i == 12: ring_(C, 0.41, 0.015); ring_(C, 0.36, 0.007); c.draw(at(glyph(77), 0.46), C, 0.022)
@@ -539,8 +539,8 @@ def poster(i):
     scuffed = smooth(0.66, 0.72, c.cloud(9, 5))
     c.image = c.image * (1 - 0.5 * scuffed[..., None]) + 0.30 * scuffed[..., None]
     # Torn off at the rim: the glue and the wall show.
-    torn = c.box(0.018, 0.0) + 0.075 * (c.cloud(7, 5) - 0.5) + 0.30 * np.maximum(c.cloud(2, 3) - (0.45 if i == 15 else 0.66), 0)
-    white = smooth(-0.022, -0.016, torn)[..., None]
+    torn = c.box(0.006, 0.0) + 0.045 * (c.cloud(7, 5) - 0.5) + 0.30 * np.maximum(c.cloud(2, 3) - (0.45 if i == 15 else 0.66), 0)
+    white = smooth(-0.018, -0.012, torn)[..., None]
     c.image = c.image * (1 - white) + white * (0.50, 0.49, 0.46)
     wall = smooth(-0.004, 0.002, torn)[..., None]
     return np.clip(c.image * (1 - wall) + wall * (np.array((0.20, 0.195, 0.20)) * (0.7 + 0.6 * c.cloud(20)[..., None])), 0, 1)
