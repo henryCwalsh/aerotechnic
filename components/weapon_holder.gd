@@ -454,6 +454,8 @@ func start_with_first() -> void:
 
 
 func kit_name() -> String:
+	if data.kit in [Kit.DEAGLE, Kit.UZIS]:
+		return "Heavy pistol" if data.kit == Kit.DEAGLE else "Twin SMGs"
 	return (Kit.find_key(data.kit) as String).capitalize()
 
 

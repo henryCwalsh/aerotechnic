@@ -7,7 +7,9 @@ extends GameTest
 const Pictures: GDScript = preload("res://tests/body_pictures.gd")
 const SIDES: Array[int] = [1, -1]
 const GUNS: Array[String] = ["rifle", "rifle_run", "rifle_aim", "rifle_up", "rifle_down", "rifle_crouch",
-	"sniper", "sniper_run", "sniper_aim", "shotgun", "shotgun_run", "shotgun_down"]
+	"sniper", "sniper_run", "sniper_aim", "shotgun", "shotgun_run", "shotgun_down",
+	"deagle", "deagle_run", "deagle_aim", "deagle_up", "deagle_down", "deagle_crouch", "golden", "golden_run", "golden_aim",
+	"railgun", "railgun_run", "railgun_aim", "uzis", "uzis_run", "uzis_up", "uzis_down", "uzis_crouch"]
 
 
 func _groups() -> Dictionary[String, Callable]:
@@ -66,13 +68,16 @@ func _guns() -> void:
 		var body := _body(player)
 		var kit: int = Pictures.POSES[pose].kit
 		var gun := player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(
-				{WeaponHolder.Kit.GUN: ^"Gun/Model", WeaponHolder.Kit.SHOTGUN: ^"Shotgun/Model", WeaponHolder.Kit.SNIPER: ^"Sniper/Model"}[kit]) as Node3D
-		var grips: Array = SIDES.map(func(side: int) -> Vector3: return gun.global_transform.affine_inverse() * _rig(player, side).global_position)
+				{WeaponHolder.Kit.GUN: ^"Gun/Model", WeaponHolder.Kit.SHOTGUN: ^"Shotgun/Model", WeaponHolder.Kit.SNIPER: ^"Sniper/Model",
+				WeaponHolder.Kit.DEAGLE: ^"NewGuns/Deagle/Model", WeaponHolder.Kit.GOLDEN: ^"NewGuns/Golden/Model",
+				WeaponHolder.Kit.RAILGUN: ^"NewGuns/Railgun/Model", WeaponHolder.Kit.UZIS: ^"NewGuns/Uzi/Model"}[kit]) as Node3D
+		var left_gun := player.get_node(^"PlayerView/Camera3D/WeaponView/NewGuns/UziLeft/Model") as Node3D if kit == WeaponHolder.Kit.UZIS else gun
+		var grips: Array = SIDES.map(func(side: int) -> Vector3: return (gun if side > 0 else left_gun).global_transform.affine_inverse() * _rig(player, side).global_position)
 		if not first.has(kit):
 			first[kit] = grips
 		var slip := maxf((grips[0] as Vector3).distance_to(first[kit][0]), (grips[1] as Vector3).distance_to(first[kit][1]))
 		_check("%s: both hands stay where they hold the gun" % pose, slip < 0.015, "%.3f m" % slip)
-		var stock: Vector3 = BodyModel.STOCKS[kit]
+		var stock: Vector3 = BodyModel.stock_of(kit, Pictures.POSES[pose].get("aim", 0.0))
 		var gap := (gun.global_transform * stock).distance_to(body.pocket())
 		_check("%s: the stock is at the shoulder" % pose, gap < 0.09, "%.3f m" % gap)
 		if not pose.ends_with("up"):
@@ -112,7 +117,7 @@ func _far() -> void:
 
 
 func _fallen() -> void:
-	for pose: String in ["dead_rifle", "dead_katana", "dead_pen", "dead_core", "dead_air"]:
+	for pose: String in ["dead_rifle", "dead_katana", "dead_pen", "dead_core", "dead_air", "dead_deagle", "dead_uzis", "dead_railgun"]:
 		var player := await _show(pose)
 		player.health.current = 0.0
 		player.health.died.emit()
@@ -133,4 +138,8 @@ func _fallen() -> void:
 			stretched = maxf(stretched, absf(points[i].distance_to(hand) - BodyModel.FOREARM))
 		_check("%s: hands lie on the floor, not in it" % pose, lowest > 0.02 and highest < 0.30, "%.2f to %.2f m" % [lowest, highest])
 		_check("%s: arms are whole" % pose, stretched < 0.06, stretched)
+		if Pictures.POSES[pose].get("kit", -1) in NewGunsView.KITS:
+			var dropped := (body.get(&"_weapons") as Array).filter(func(one: Node3D) -> bool: return one != null)
+			var resting := dropped.all(func(one: Node3D) -> bool: return one.global_position.y > 0.0 and one.global_position.y < 0.3)
+			_check("%s: what was in the hands lies there too" % pose, dropped.size() == (2 if pose == "dead_uzis" else 1) and resting, dropped.size())
 		body.free()

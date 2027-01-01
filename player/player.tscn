@@ -88,6 +88,7 @@
 [ext_resource type="Resource" path="res://tuning/sniper.tres" id="80"]
 [ext_resource type="Resource" path="res://tuning/updraft.tres" id="85"]
 [ext_resource type="PackedScene" path="res://models/sniper.tscn" id="sniper"]
+[ext_resource type="PackedScene" path="res://player/view/new_guns.tscn" id="new_guns"]
 [ext_resource type="Script" path="res://player/view/sniper_view.gd" id="81"]
 [ext_resource type="AudioStream" path="res://audio/sniper_shot.wav" id="82"]
 [ext_resource type="AudioStream" path="res://audio/sniper_bolt_open.wav" id="83"]
@@ -311,6 +312,8 @@ volume_db = -9.0
 [node name="BoltClose" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Sniper"]
 stream = ExtResource("84")
 volume_db = -9.0
+
+[node name="NewGuns" parent="PlayerView/Camera3D/WeaponView" instance=ExtResource("new_guns")]
 
 [node name="Sword" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false

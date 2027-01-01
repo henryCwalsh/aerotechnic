@@ -589,4 +589,5 @@ def save_arms(objects):
             print("PART", obj.name, sum(len(p.vertices) - 2 for p in obj.data.polygons), "triangles")
 
 
-main()
+if __name__ == "__main__":
+    main()

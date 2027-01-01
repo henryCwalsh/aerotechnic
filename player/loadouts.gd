@@ -9,7 +9,7 @@ class_name Loadouts
 ## from the side), its tuning file, and three facts as [title, text]. A
 ## StringName is a value of the tuning file instead, and with a true after it
 ## that is damage in ticks of health, shown out of 100. With "second" it only
-## fits in the second place.
+## fits in the second place. With "pair" two of them are shown.
 const WEAPONS: Array[Dictionary] = [
 	{"kit": WeaponHolder.Kit.GUN, "name": "Rifle", "about": "Steady at medium range", "model": "res://models/rifle.tscn", "roll": 0.0,
 		"tuning": "rifle", "facts": [["Damage", &"damage", true], ["Range", "Medium"], ["Rounds", &"magazine_size"]]},
@@ -19,9 +19,9 @@ const WEAPONS: Array[Dictionary] = [
 		"tuning": "sniper", "facts": [["Damage", &"damage", true], ["Range", "Any"], ["Rounds", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SWORD, "name": "Katana", "about": "Slash, block bullets, and stab from behind", "model": "res://models/katana.tscn", "roll": -90.0,
 		"tuning": "sword", "facts": [["Slash", &"damage", true], ["Stab", &"stab_damage", true], ["Backstab", "Kills"]]},
-	{"kit": WeaponHolder.Kit.DEAGLE, "name": "Deagle", "about": "One shot to the head kills, two to the body. Kicks hard", "model": "res://models/deagle.tscn", "roll": 0.0,
+	{"kit": WeaponHolder.Kit.DEAGLE, "name": "Heavy pistol", "about": "One shot to the head kills, two to the body. Kicks hard", "model": "res://models/deagle.tscn", "roll": 0.0,
 		"tuning": "deagle", "facts": [["Damage", &"damage", true], ["Range", "Medium"], ["Rounds", &"magazine_size"]]},
-	{"kit": WeaponHolder.Kit.UZIS, "name": "Uzis", "about": "One in each hand. Very fast, and best up close", "model": "res://models/uzi.tscn", "roll": 0.0,
+	{"kit": WeaponHolder.Kit.UZIS, "name": "Twin SMGs", "about": "One in each hand. Very fast, and best up close", "model": "res://models/uzi.tscn", "roll": 0.0, "pair": true,
 		"tuning": "uzis", "facts": [["Damage", &"damage", true], ["Per second", &"shots_per_second"], ["Rounds", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.RAILGUN, "name": "Railgun", "about": "Hold fire to charge. One hit kills, and no block stops it", "model": "res://models/railgun.tscn", "roll": 0.0,
 		"tuning": "railgun", "facts": [["Any hit", "Kills"], ["Range", "Any"], ["Rounds", &"magazine_size"]]},

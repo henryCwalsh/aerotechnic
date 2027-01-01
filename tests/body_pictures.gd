@@ -17,6 +17,10 @@ const SWORD: int = WeaponHolder.Kit.SWORD
 const SNIPER: int = WeaponHolder.Kit.SNIPER
 const SHOTGUN: int = WeaponHolder.Kit.SHOTGUN
 const PEN: int = WeaponHolder.Kit.PEN
+const DEAGLE: int = WeaponHolder.Kit.DEAGLE
+const GOLDEN: int = WeaponHolder.Kit.GOLDEN
+const RAILGUN: int = WeaponHolder.Kit.RAILGUN
+const UZIS: int = WeaponHolder.Kit.UZIS
 const RUN: Vector3 = Vector3(0, 0, -7.5)
 
 ## Per pose: kit, and what differs from standing still.
@@ -28,6 +32,13 @@ const POSES: Dictionary[String, Dictionary] = {
 	"rifle_reload": {kit = GUN, reload = 0.45},
 	"sniper": {kit = SNIPER}, "sniper_run": {kit = SNIPER, pace = RUN}, "sniper_aim": {kit = SNIPER, aim = 1.0},
 	"shotgun": {kit = SHOTGUN}, "shotgun_run": {kit = SHOTGUN, pace = RUN}, "shotgun_down": {kit = SHOTGUN, pitch = -0.7},
+	"deagle": {kit = DEAGLE}, "deagle_run": {kit = DEAGLE, pace = RUN}, "deagle_aim": {kit = DEAGLE, aim = 1.0}, "deagle_up": {kit = DEAGLE, pitch = 0.9},
+	"deagle_down": {kit = DEAGLE, pitch = -0.9}, "deagle_crouch": {kit = DEAGLE, low = true}, "deagle_reload": {kit = DEAGLE, reload = 0.48},
+	"golden": {kit = GOLDEN}, "golden_run": {kit = GOLDEN, pace = RUN}, "golden_aim": {kit = GOLDEN, aim = 1.0}, "golden_reload": {kit = GOLDEN, reload = 0.52},
+	"railgun": {kit = RAILGUN}, "railgun_run": {kit = RAILGUN, pace = RUN}, "railgun_aim": {kit = RAILGUN, aim = 1.0}, "railgun_charge": {kit = RAILGUN, charge = 0.9},
+	"railgun_reload": {kit = RAILGUN, reload = 0.24},
+	"uzis": {kit = UZIS}, "uzis_run": {kit = UZIS, pace = RUN}, "uzis_up": {kit = UZIS, pitch = 0.9}, "uzis_down": {kit = UZIS, pitch = -0.9},
+	"uzis_crouch": {kit = UZIS, low = true}, "uzis_reload": {kit = UZIS, reload = 0.34}, "grapple_uzis": {kit = UZIS, state = MovementMotor.StateId.GRAPPLE, pace = Vector3(0, 4, -12), rope = true},
 	"katana": {kit = SWORD}, "katana_run": {kit = SWORD, pace = RUN}, "katana_block": {kit = SWORD, blocking = true},
 	"katana_cut": {kit = SWORD, swing = 0.5}, "katana_cut_end": {kit = SWORD, swing = 1.0},
 	"katana_dash": {kit = SWORD, state = MovementMotor.StateId.DASH, pace = RUN * 3.0},
@@ -44,6 +55,7 @@ const POSES: Dictionary[String, Dictionary] = {
 	"smoke": {kit = SWORD, smoke = 0.5}, "smoke_rifle": {kit = GUN, smoke = 0.5},
 	"dead_rifle": {kit = GUN, dead = true}, "dead_katana": {kit = SWORD, dead = true, pace = RUN}, "dead_pen": {kit = PEN, dead = true},
 	"dead_core": {kit = GUN, core = true, dead = true, pace = RUN}, "dead_air": {kit = SNIPER, dead = true, state = MovementMotor.StateId.AIR, pace = RUN},
+	"dead_deagle": {kit = DEAGLE, dead = true}, "dead_uzis": {kit = UZIS, dead = true}, "dead_railgun": {kit = RAILGUN, dead = true},
 	"dummy": {}, "dummy_shooting": {scene = "res://world/shooting_dummy.tscn"}, "dummy_dead": {dead = true},
 }
 
@@ -212,6 +224,8 @@ static func hold(player: Player, pose: Dictionary, tick: int) -> void:
 	weapon.aim = pose.get("aim", 0.0)
 	player.previous_aim = weapon.aim
 	weapon.blocking = pose.get("blocking", false)
+	if pose.has("charge"):
+		weapon.charge_ticks = roundi(Ticks.from_seconds((player.weapons.railgun.tuning as RailgunTuning).charge_time) * float(pose.charge))
 	if pose.has("reload"):
 		weapon.reload_ticks = roundi(Ticks.from_seconds(player.weapons.gun().tuning.reload_time) * (1.0 - float(pose.reload)))
 	if pose.has("swing"):

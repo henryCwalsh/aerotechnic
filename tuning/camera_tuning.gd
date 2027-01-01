@@ -32,6 +32,11 @@ extends Resource
 @export var rifle_most: float = 0.22
 @export var shotgun: float = 0.42
 @export var sniper: float = 0.45
+@export var deagle: float = 0.34
+@export var golden: float = 0.36
+@export var railgun: float = 0.55
+@export var uzis: float = 0.06
+@export var uzis_most: float = 0.15
 @export var launcher: float = 0.3
 @export var blast: float = 0.8
 ## Metres from which a blast is not felt any more.
@@ -49,6 +54,8 @@ extends Resource
 @export_group("Push, in metres")
 @export var shotgun_push: float = 0.012
 @export var sniper_push: float = 0.012
+@export var pistol_push: float = 0.006
+@export var railgun_push: float = 0.018
 @export var launcher_push: float = 0.006
 @export var blast_push: float = 0.025
 @export var pound_push: float = 0.02
@@ -58,5 +65,6 @@ extends Resource
 @export_group("Opening, in degrees")
 @export var shotgun_view: float = 2.0
 @export var sniper_view: float = 1.5
+@export var railgun_view: float = 2.5
 @export var blast_view: float = 6.0
 @export var pound_view: float = 3.0

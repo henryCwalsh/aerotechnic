@@ -210,7 +210,9 @@ static func _placed(view: Node) -> Array:
 
 static func _change_guns(view: Node, far: bool) -> void:
 	for gun: Array in [[^"Camera3D/WeaponView/Shot", &"rifle"], [^"Camera3D/WeaponView/Sniper/Shot", &"sniper"],
-			[^"Camera3D/DemolitionView/Shotgun", &"shotgun"]]:
+			[^"Camera3D/DemolitionView/Shotgun", &"shotgun"], [^"Camera3D/WeaponView/NewGuns/DeagleShot", &"deagle"],
+			[^"Camera3D/WeaponView/NewGuns/GoldenShot", &"golden"], [^"Camera3D/WeaponView/NewGuns/RailgunShot", &"railgun"],
+			[^"Camera3D/WeaponView/NewGuns/UziShot", &"uzi"]]:
 		var sound := view.get_node_or_null(gun[0]) as AudioStreamPlayer3D
 		var wanted := Sounds.of(StringName(gun[1] + "_far") if far else gun[1])
 		# A new file would cut off the one that plays.
