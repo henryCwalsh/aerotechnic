@@ -18,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "surf": _surf, "fling": _fling, "points": _points}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -33,6 +33,7 @@ func _run() -> void:
 
 func _host(mode: int, map: int, others: int) -> void:
 	_net.announce = false
+	_net.match_.rules.tuning.replay_time = 0.0  # See _replay().
 	_net.next_mode = mode
 	_net.next_map = map
 	_net.host(48000 + randi() % 900)
@@ -98,6 +99,83 @@ func _free() -> void:
 	await _stop()
 	await _final_kill()
 	_check("peace ends with the match", not HealthComponent.peace and HealthComponent.acting == null, HealthComponent.peace)
+
+
+# --- Abilities for points ---
+
+func _shop() -> void:
+	await _host(Mode.FLAGS, 1, 1)
+	var build := AvatarBuild.starting()
+	_check("you start with nothing bought", AbilityShop.owned(build).is_empty() and not build.switches[&"wall_run"] and not build.switches[&"wall_kick"], build.switches)
+	for one: StringName in AbilityShop.ABILITIES:
+		build.switches[one] = true
+	build.switches[&"wall_run"] = true
+	build.switches[&"wall_kick"] = true
+	var wire := build.to_wire()
+	var got: Array[int] = []
+	for earned: int in [0, 199, 200, 400, 5000]:
+		_net.roster[2].earned = earned
+		got.append(AbilityShop.owned(AvatarBuild.from_wire(_net.match_._clean_build(2, wire))).size())
+	_check("the host allows what the points pay for, and three at most", got == [1, 1, 2, 3, 3], got)
+	var clean := AvatarBuild.from_wire(_net.match_._clean_build(2, wire))
+	_check("and one wall move", clean.switches[&"wall_run"] and clean.switches[&"wall_climb"] and not clean.switches[&"wall_kick"], clean.switches)
+	_net.roster[2].earned = 0
+	_hit(1, 2)
+	await _wait(3)
+	_check("a kill earns 100", _net.roster[1].earned == 100 and _net.roster[2].earned == 0, _net.roster)
+	_put(1, Vector3(0, -40, 0))
+	await _wait(3)
+	_check("a fall earns nobody anything", _net.roster[1].earned == 100 and _net.roster[2].earned == 0, _net.roster)
+	var points: MatchPoints = _net.match_.points
+	_put(2, Vector3(20, 0, 1))
+	_put(1, points.flag(3 - _net.team_of(1)))
+	await _wait(3)
+	_put(1, points.flag(_net.team_of(1)))
+	await _wait(3)
+	_check("a flag earns 200", _net.roster[1].earned == 300, _net.roster)
+	_net.start_match(Mode.FREE_FOR_ALL, 0)
+	await _wait(5)
+	_check("a new match starts from nothing", _net.roster[1].earned == 0, _net.roster)
+	await _stop()
+
+
+## Killed by player 2, with a bullet and without.
+func _replay() -> void:
+	for bullet: bool in [true, false]:
+		await _host(Mode.FREE_FOR_ALL, 0, 2)
+		_rules.tuning.replay_time = 5.0
+		var replay: Node = _net.match_.local.get_node(^"../DeathReplay")
+		var name := "a bullet" if bullet else "a blade"
+		_put(1, _who(2).global_position + Vector3(0, 0, -6.0 * signf(_who(2).global_position.z)))
+		await _wait(300)
+		var own := root.get_camera_3d()
+		var died: Vector3 = _who(1).global_position
+		if bullet:
+			_shoot(2, 1)
+		else:
+			_hit(2, 1)
+		await _wait(3)
+		_check("%s: the replay starts" % name, replay.playing and root.get_camera_3d() != own and not _who(1).health.is_alive(), replay.playing)
+		_check("%s: through the killer's eyes" % name, root.get_camera_3d().global_position.distance_to(_who(2).global_position + Vector3(0, 1.6, 0)) < 0.4, root.get_camera_3d().global_position)
+		_check("%s: where you were" % name, replay._copies[1].global_position.distance_to(died) < 0.2 and replay._copies[1].visible, replay._copies[1].global_position)
+		_check("%s: the real ones are hidden" % name, not _who(1).visible and not _who(2).visible and not _who(3).visible, "")
+		var ends := 0
+		var rode := 0
+		for i: int in 400:
+			await physics_frame
+			rode += int(_camera().is_playing())
+			if not replay.playing:
+				ends = i + 3
+				break
+		_check("%s: back after 5 seconds" % name, absi(ends - 300) < 8 and _who(1).health.is_alive(), ends)
+		_check("%s: the quick final kill is %s" % [name, "about 2 seconds" if bullet else "left out"], absi(rode - (108 if bullet else 0)) < 15, rode)
+		await _wait(2)
+		_check("%s: then everything is back" % name, root.get_camera_3d() == own and _who(2).visible and _who(3).visible and not _camera().is_playing()
+				and not _who(1).input.is_still and _camera().hud.visible, root.get_camera_3d())
+		_put(1, Vector3(0, -40, 0))
+		await _wait(4)
+		_check("%s: a fall has no replay" % name, not replay.playing and _who(1).health.is_alive(), replay.playing)
+		await _stop()
 
 
 func _camera() -> Node:

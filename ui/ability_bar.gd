@@ -23,6 +23,10 @@ const ICONS: Dictionary[String, Array] = {
 	"Heal": [[Vector2(-1, 0.45), Vector2(0.5, 0.05), Vector2(0.64, 0.55), Vector2(-0.86, 0.95), Vector2(-1, 0.45)],
 		[Vector2(-0.45, 0.3), Vector2(-0.31, 0.8)], [Vector2(0.72, -0.05), Vector2(0.88, -0.2), Vector2(0.88, -0.36), Vector2(0.74, -0.5),
 		Vector2(0.6, -0.64), Vector2(0.6, -0.8), Vector2(0.76, -0.98)]],
+	"Wall run": [[Vector2(-0.75, -0.9), Vector2(-0.75, 0.9)], [Vector2(-0.35, 0.8), Vector2(-0.35, -0.1), Vector2(0.65, -0.75)],
+		[Vector2(0.15, -0.8), Vector2(0.7, -0.78), Vector2(0.5, -0.27)]],
+	"Wall kick": [[Vector2(-0.75, -0.9), Vector2(-0.75, 0.9)], [Vector2(0.65, 0.75), Vector2(-0.45, 0.0), Vector2(0.65, -0.75)],
+		[Vector2(0.1, -0.78), Vector2(0.7, -0.78), Vector2(0.52, -0.2)]],
 	"Pound": [[Vector2(0, -0.8), Vector2(0, 0.35)], [Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0.4, 0)],
 		[Vector2(-0.8, 0.45), Vector2(-0.45, 0.75), Vector2(0.45, 0.75), Vector2(0.8, 0.45)]],
 }

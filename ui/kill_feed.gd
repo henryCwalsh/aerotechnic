@@ -93,6 +93,7 @@ func _physics_process(_delta: float) -> void:
 		if victim != player.health:
 			var weapon := WeaponHolder.Kit.find_key(player.weapons.data.kit) as String
 			add("You", "Target", victim.killed_with if victim.killed_with else StringName(weapon.to_lower()), victim.killed_by_head, true)
+			Net.earned_alone += AbilityShop.KILL
 			target_fell.emit(victim)
 		elif victim.killed_with:
 			add("", "You", victim.killed_with, false, false)

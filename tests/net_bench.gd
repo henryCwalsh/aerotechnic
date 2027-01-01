@@ -12,6 +12,9 @@ var heads: int = 0
 var seen: Dictionary[String, int] = {}
 var worst_step: float = 0.0
 var news: Array[String] = []
+## Shots that were fired in replays of a death.
+var acted: int = 0
+var _eyes: Player
 var _last: Dictionary[int, Vector3] = {}
 var _watched: Dictionary[int, Player] = {}
 
@@ -55,6 +58,10 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	var eyes: Player = net.match_.local.get_node(^"../DeathReplay")._eyes if net.match_.local else null
+	if eyes and eyes != _eyes:
+		_eyes = eyes
+		eyes.weapons.fired.connect(func(_shot: ShotResult) -> void: acted += 1)
 	for id: int in net.match_.players:
 		var at: Vector3 = net.match_.players[id].global_position
 		if id != net.match_.local_id and _last.has(id):
@@ -98,8 +105,10 @@ func clear_counts() -> void:
 @rpc("authority", "call_local", "reliable")
 func change_build(changes: Dictionary) -> void:
 	var build: AvatarBuild = net.match_.local.build.copy()
-	if build.picked().is_empty():  # Like somebody who picked four.
-		build.set_slots([&"dash", &"grapple", &"updraft", &"satchels"])
+	if AbilityShop.owned(build).is_empty():  # Like somebody who bought all they can.
+		for one: StringName in [&"satchels", &"grapple", &"updraft"]:
+			build.switches[one] = true
+		build.switches[&"wall_kick"] = true
 	for key: StringName in changes:
 		if build.switches.has(key):
 			build.switches[key] = changes[key]
@@ -113,6 +122,7 @@ func change_build(changes: Dictionary) -> void:
 	if changes.has(&"recoil"):  # The same for the first gun, the rifle.
 		GameSettings.slide(GameSettings.RECOIL[0], changes[&"recoil"])
 	build.limit()  # Like every build that a player can make.
+	AbilityShop.fit(build, net.earned())
 	net.match_.local.use_build(build)
 
 
@@ -179,7 +189,8 @@ func describe() -> Dictionary:
 				"moves": fingerprint(player), "stowed": player.weapons.ammo_of(WeaponHolder.Kit.GUN),
 				"aim": player.weapons.data.aim, "pen_tick": player.weapons.data.pen_tick}
 	var core: Object = game.rules.core
-	return {"core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
+	var replay := game.local.get_node(^"../DeathReplay")
+	return {"replay": [replay.playing, get_viewport().get_camera_3d().global_position, -get_viewport().get_camera_3d().global_basis.z], "acted": acted, "core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "numbers": numbers, "final": game.local.get_node(^"../KillCamera").is_playing(), "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),

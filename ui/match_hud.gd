@@ -4,7 +4,7 @@ extends Control
 ## pieces, markers for the hill, the flags and the core, who got you, and the
 ## result. Your own side is black on white. KillFeed shows everyone else, and
 ## LoadoutScreen has the full table.
-## Draws nothing when playing alone. Everything is measured on a screen 900 high
+## Playing alone it only draws the points for the ability shop. Everything is measured on a screen 900 high
 ## and grows with it.
 
 enum Glyph { RING, BALL, FLAG, HILL, PLAYER }
@@ -25,6 +25,9 @@ const WHITE: Color = Color(0.96, 0.96, 0.97)
 const CORE_COLOR: Color = Hud.RUSH
 ## Markers stay this far from the edges, and clear of the score and the health.
 const EDGE: Vector2 = Vector2(60, 110)
+## The points for the ability shop, right of the heal. The baseline.
+const POINTS: Vector2 = Vector2(150, 42)
+const POINTS_TIME: float = 1.8
 
 ## Respawning is immediate, so this says what happened.
 var _beaten_by: String = ""
@@ -37,6 +40,12 @@ var _in_match: float = 0.0
 var _round: int = -1
 var _carrying: float = 0.0
 var _banner: float = 0.0
+## False while the replay of a death shows how things were before.
+var shows_markers: bool = true
+## The points for the shop that were shown last, and how many just came.
+var _earned_before: int = 0
+var _earned_new: int = 0
+var _earned_left: float = 0.0
 ## Pixels for each unit.
 var _zoom: float = 1.0
 
@@ -53,9 +62,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_beaten_left -= delta
+	_beaten_left = 0.0 if DeathReplay.playing else _beaten_left - delta  # The replay says it.
 	_news_left -= delta
 	_count_times(delta)
+	_count_points(delta)
 	_ring_last_minute()
 	queue_redraw()
 
@@ -98,10 +108,11 @@ func _draw() -> void:
 	var middle := size.x * 0.5 / _zoom
 	if Net.rejoining or Net.match_.silence() > 1.0:
 		_chip(Vector2(middle, 270.0), Net.last_notice if Net.rejoining else "Connection problem", 1.0)
+	_draw_points()
 	if not Net.is_online() or not Net.match_.running:
 		return
 	var rules := Net.match_.rules
-	if not rules.over:
+	if not rules.over and shows_markers:
 		_draw_markers(rules)
 	_draw_score(rules, middle)
 	if rules.over:
@@ -116,6 +127,32 @@ func _draw() -> void:
 		_chip(Vector2(middle, 330.0), _beaten_by, _fade(_beaten_left), BEATEN_TIME - _beaten_left)
 	if _news_left > 0.0 and _banner == 0.0:
 		_chip(Vector2(middle, TOP + 88.0), _news, _fade(_news_left), NEWS_TIME - _news_left)
+
+
+# --- Points for the ability shop ---
+
+func _count_points(delta: float) -> void:
+	_earned_left = maxf(0.0, _earned_left - delta)
+	var now := Net.earned()
+	if now > _earned_before:
+		# A goal right after a kill counts up.
+		_earned_new = now - _earned_before + (_earned_new if _earned_left > 0.0 else 0)
+		_earned_left = POINTS_TIME
+	_earned_before = now
+
+
+func _draw_points() -> void:
+	var player := get_tree().get_first_node_in_group(&"local_player") as Player
+	if player == null or not Net.started or not player.is_avatar() or not shows_markers:
+		return
+	var at := Vector2(POINTS.x, 900.0 - POINTS.y)
+	_write(at, str(AbilityShop.left(player.build, Net.earned())), 26, Color.WHITE, MenuStyle.BOLD)
+	_write(at + Vector2(0.0, 15.0), "points", 13, Color(1, 1, 1, 0.7))
+	if _earned_left > 0.0:
+		var share := 1.0 - _earned_left / POINTS_TIME
+		_write(at + Vector2(0.0, -30.0 - 14.0 * share), "+%d" % _earned_new, 22, Color(CORE_COLOR, _fade(_earned_left)), MenuStyle.BOLD)
+	if AbilityShop.can_buy(player.build, Net.earned()):
+		_chip(at + Vector2(82.0, -5.0), "%s   Buy" % AbilityBar.key_name(&"avatar_builder"), 1.0)
 
 
 # --- Score and clock ---

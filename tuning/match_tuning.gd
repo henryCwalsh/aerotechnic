@@ -6,6 +6,8 @@ extends Resource
 @export var match_time: float = 600.0
 ## How long the result is shown before the next match.
 @export var result_time: float = 10.0
+## Whoever is killed watches it again for this long, and then comes back.
+@export var replay_time: float = 5.0
 
 @export_group("Score to win")
 @export var free_for_all_kills: int = 25
