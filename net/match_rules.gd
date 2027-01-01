@@ -8,13 +8,14 @@ signal news(text: String)
 ## The result has been shown long enough.
 signal finished
 
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, GUN_GAME }
 enum FlagState { HOME, CARRIED, DROPPED }
 
 ## The number in this list is sent to the others. "to_win" and "columns" are for
 ## the Scoreboard: what each player has besides the usual, as [title, name in
-## COUNTED]. A third entry, true, shows it as a time. "wins" is the column that
-## stands out, because "score" follows it.
+## COUNTED]. A third entry, true, shows it as a time. &"step" and &"weapon" show
+## how far that is in Gun Game. "wins" is the column that stands out, because
+## "score" follows it.
 const MODES: Array[Dictionary] = [
 	{"name": "Free for all", "teams": false, "about": "Everyone against everyone",
 		"to_win": "First to %d kills", "wins": "kills", "columns": []},
@@ -26,6 +27,8 @@ const MODES: Array[Dictionary] = [
 		"to_win": "First to %d flags", "wins": "captures", "columns": [["Captures", "captures"], ["Returns", "returns"]]},
 	{"name": "Core Run", "teams": true, "hoops": true, "about": "Throw the core through their ring for 1, carry it through for 2",
 		"to_win": "First to %d", "wins": "score", "columns": [["Score", "score"], ["Goals", "goals"], ["Goal assists", "goal_assists"], ["Steals", "steals"]]},
+	{"name": "Gun Game", "teams": false, "about": "Every kill brings the next weapon. The katana wins",
+		"to_win": "First through all %d weapons", "wins": "score", "columns": [["Step", "score", &"step"], ["Weapon", "score", &"weapon"]]},
 ]
 ## Everything that is counted for each player, in Net.roster. All of it starts at
 ## 0 in every match. "score" decides who wins, "points" only shows who did how much.
@@ -60,6 +63,8 @@ var _ticks_left: int = 0
 var _hill_ticks: int = 0
 var _held: Dictionary[int, int] = {}
 var _flag_ticks: Array[int] = [0, 0, 0]
+## Who moved on a step and has not got the new weapon up yet.
+var _climbed: Array[int] = []
 
 
 func _init() -> void:
@@ -87,6 +92,7 @@ func goal() -> int:
 		Mode.HILL: return tuning.hill_seconds
 		Mode.FLAGS: return tuning.flag_captures
 		Mode.CORE: return tuning.core_points
+		Mode.GUN_GAME: return tuning.gun_game.size()
 	return tuning.free_for_all_kills
 
 
@@ -108,6 +114,7 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 	_hill_ticks = Ticks.from_seconds(tuning.hill_time)
 	hill_seconds = ceili(tuning.hill_time)
 	_held.clear()
+	_climbed.clear()
 	for team: int in [1, 2]:
 		flags[team] = [FlagState.HOME, 0, points.flag(team)]
 	if mode == Mode.CORE:
@@ -147,11 +154,14 @@ func host_tick(players: Dictionary[int, Player]) -> void:
 		_run_flags(players)
 	elif mode == Mode.CORE:
 		core.host_tick(players)
+	elif mode == Mode.GUN_GAME:
+		_arm_all(players)
 	if _ticks_left <= 0:
 		_end()
 
 
-func on_kill(killer: int, victim: int) -> void:
+## by_blade is only true if a katana itself did it.
+func on_kill(killer: int, victim: int, killed_with: String = "", by_blade: bool = false) -> void:
 	if over or killer == victim or not Net.roster.has(killer):
 		return
 	if mode == Mode.FREE_FOR_ALL:
@@ -159,6 +169,58 @@ func on_kill(killer: int, victim: int) -> void:
 	elif mode == Mode.TEAM_FIGHT:
 		add_score(killer, 1)
 		_add_team_score(Net.team_of(killer))
+	elif mode == Mode.GUN_GAME:
+		_on_gun_game_kill(killer, victim, killed_with, by_blade)
+
+
+# --- Gun Game. "score" is how many steps someone has done. ---
+
+## Whether the match decides what everyone carries.
+func gives_weapons() -> bool:
+	return mode == Mode.GUN_GAME
+
+
+## Everyone holds the last weapon until the match is over.
+func weapon_at(score: int) -> int:
+	return tuning.gun_game[clampi(score, 0, tuning.gun_game.size() - 1)]
+
+
+## The number of the step someone is on, from 1.
+func step_at(score: int) -> int:
+	return clampi(score + 1, 1, tuning.gun_game.size())
+
+
+func arm(id: int, player: Player) -> void:
+	if gives_weapons():
+		player.issue(weapon_at(Net.roster[id].score if Net.roster.has(id) else 0))
+
+
+func _arm_all(players: Dictionary[int, Player]) -> void:
+	for id: int in players:
+		arm(id, players[id])
+		if players[id].weapons.data.swap_ticks == 0:
+			_climbed.erase(id)
+
+
+## A kill with the weapon of this step or with the katana is one step, and the
+## katana takes one from whoever it hit. Anything else is only a kill.
+func _on_gun_game_kill(killer: int, victim: int, killed_with: String, by_blade: bool) -> void:
+	if by_blade and Net.roster.has(victim) and Net.roster[victim].score > 0:
+		Net.roster[victim].score -= 1
+		Net.roster[killer].points += tuning.knock_back_points
+		news.emit("%s knocked %s back a weapon" % [Net.name_of(killer), Net.name_of(victim)])
+	var weapon := weapon_at(Net.roster[killer].score)
+	if by_blade:
+		if _climbed.has(killer):
+			return  # The same slash or dash went through two.
+	elif weapon == WeaponHolder.Kit.SWORD or killed_with != (WeaponHolder.Kit.find_key(weapon) as String).to_lower():
+		return
+	if not _climbed.has(killer):
+		_climbed.append(killer)
+	Net.roster[killer].points += tuning.step_points
+	add_score(killer, 1)
+	if not over and weapon_at(Net.roster[killer].score) == WeaponHolder.Kit.SWORD:
+		news.emit("%s is on the katana" % Net.name_of(killer))
 
 
 ## Before the player is anywhere else.

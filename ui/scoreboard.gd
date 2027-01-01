@@ -122,7 +122,13 @@ static func groups() -> Array[Array]:
 
 static func cell(entry: Dictionary, column: Array) -> String:
 	var value: int = entry[column[1]]
-	return "%d:%02d" % [value / 60, value % 60] if column.size() > 2 and column[2] else str(value)
+	var shown: Variant = column[2] if column.size() > 2 else false
+	if shown is StringName:
+		var rules := Net.match_.rules
+		if shown == &"weapon":
+			return Loadouts.info_of(rules.weapon_at(value)).name
+		return "Won" if value >= rules.goal() else "%d/%d" % [rules.step_at(value), rules.goal()]
+	return "%d:%02d" % [value / 60, value % 60] if shown else str(value)
 
 
 ## The big words at the right end of the head, and the small ones below.

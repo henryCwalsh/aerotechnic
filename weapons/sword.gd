@@ -198,7 +198,9 @@ func cut_through(holder: WeaponHolder, from: Vector3, to: Vector3) -> void:
 func _hurt(holder: WeaponHolder, target: Node3D, hit: MeleeHit, damage: float) -> void:
 	var health := HealthComponent.of(target)
 	hit.position = target.global_position + Vector3.UP * 0.8
+	HealthComponent.blade = true
 	hit.damage = health.apply_damage(damage)
+	HealthComponent.blade = false
 	hit.killed = not health.is_alive()
 	if health.authority:
 		holder.melee_hit.emit(hit)

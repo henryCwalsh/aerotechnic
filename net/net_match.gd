@@ -73,7 +73,7 @@ const BOLA_CAUGHT: int = 47
 const SHOWN: Array[Array] = [
 	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"look_yaw",
 		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
-	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
+	[&"weapons", [&"loadout", &"issued_kit", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
 		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"pen_tick", &"flip_tick", &"carry_ticks", &"charge_ticks"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
@@ -171,6 +171,7 @@ func begin(own_player: Player) -> void:
 	elif rules.mode == MatchRules.Mode.CORE:
 		points.add_child(load("res://world/core_view.gd").new())
 	_register(local_id, local)
+	rules.arm(local_id, local)
 	_builds[local_id] = local.build.to_wire()
 	local.build_changed.connect(func() -> void: _build_due = true)
 	if Net.is_host():
@@ -181,6 +182,9 @@ func begin(own_player: Player) -> void:
 
 func end() -> void:
 	running = false
+	for player: Variant in players.values():
+		if is_instance_valid(player):
+			player.weapons.returns_blocked = true
 	local = null
 	players.clear()
 	NetState.peer_of.clear()
@@ -254,6 +258,8 @@ func _register(id: int, player: Player) -> void:
 	NetState.instance_of[id] = player.get_instance_id()
 	player.set_physics_process(false)
 	player.health.authority = Net.is_host()
+	# In Gun Game the katana has to be swung, so blocking only stops things.
+	player.weapons.returns_blocked = not rules.gives_weapons()
 	if Net.is_host():
 		_past[id] = {}
 		player.health.damaged.connect(_note_harm.bind(id))
@@ -316,6 +322,7 @@ func changed_side(id: int) -> void:
 
 func _place_at_spawn(id: int) -> void:
 	var player := players[id]
+	rules.arm(id, player)
 	player.respawn_at(_spawn_point(id))
 	player.collision_layer = 2
 	if rules.mode == MatchRules.Mode.CORE:
@@ -627,7 +634,8 @@ func _on_died(id: int) -> void:
 		if players[other].weapons.returning_bullet:
 			killer = other
 	var helpers: Array[int] = [] if rules.over else _helpers(id, killer)
-	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head, helpers)
+	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head, helpers,
+			players[id].health.killed_by_blade)
 
 
 ## Host only. Tells the killer, and nobody else, what their bullet did.

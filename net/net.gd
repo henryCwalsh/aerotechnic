@@ -320,8 +320,8 @@ func name_of(id: int) -> String:
 
 
 ## Host only. killer is 0 for a fall. helpers are the others who hurt the victim
-## enough for an assist.
-func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false, helpers: Array[int] = []) -> void:
+## enough for an assist. by_blade: a katana itself did it, not what it sent back.
+func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false, helpers: Array[int] = [], by_blade: bool = false) -> void:
 	if roster.has(victim):
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
@@ -331,7 +331,7 @@ func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bo
 	for helper: int in helpers:
 		match_.rules.reward(helper, match_.rules.tuning.assist_points, "assists")
 	var was_over := match_.rules.over
-	match_.rules.on_kill(killer, victim)
+	match_.rules.on_kill(killer, victim, killed_with, by_blade)
 	match_.show_bullet_kill(killer, victim, match_.rules.over and not was_over)
 	_share_roster()
 	_show_kill.rpc(killer if killer != victim else 0, victim, killed_with, headshot)

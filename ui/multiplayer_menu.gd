@@ -35,6 +35,8 @@ var _games: VBoxContainer
 var _address: LineEdit
 ## Every pair of pickers shows the same choice, as [mode, map, words].
 var _pickers: Array[Array] = []
+## One line about the mode below each of them.
+var _abouts: Array[Label] = []
 var _wifi: Label
 var _online: Label
 var _about_online: Label
@@ -318,7 +320,7 @@ func _add_pickers(page: Control) -> void:
 	steppers[1].stepped.connect(func(way: int) -> void:
 		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode), way)
 		_show_choice())
-	page.add_child(Control.new())  # A little room before the buttons.
+	_abouts.append(MenuStyle.text(page, "", 15, MenuStyle.QUIET))
 	_pickers.append(steppers)
 
 
@@ -407,6 +409,8 @@ func _show_choice() -> void:
 	for picker: Array in _pickers:
 		(picker[0] as Stepper).show_text(mode.name)
 		(picker[1] as Stepper).show_text(map.name)
+	for about: Label in _abouts:
+		about.text = mode.about
 
 
 ## For the host: how friends get in.

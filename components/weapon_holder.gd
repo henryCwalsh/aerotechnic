@@ -380,6 +380,7 @@ func reset() -> void:
 		data.kit = old.kit
 		data.previous_kit = old.previous_kit
 		data.loadout = old.loadout
+		data.issued_kit = old.issued_kit
 		data.next_projectile_id = old.next_projectile_id
 	data.grenades = launcher.tuning.magazine_size
 	fill_guns()
@@ -431,7 +432,7 @@ func allow_kits(mobility: MobilityClass) -> void:
 				_allowed_kits.append(choice[1])
 	if _allowed_kits.is_empty():
 		_allowed_kits.append(Kit.SWORD)
-	if not mobility.kits.is_empty():
+	if not mobility.kits.is_empty() and not mobility.only_kits:
 		_allowed_kits.append(Kit.PEN)
 	_second_kit = _allowed_kits[1 % _allowed_kits.size()]
 	if data.kit not in _allowed_kits:

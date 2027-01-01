@@ -17,6 +17,8 @@ enum Moves { BY_WEAPON, NONE, GUN, SWORD, SNIPER }
 ## The loadout menu changes them. Empty for classes that use the switches under
 ## Weapons and Demolition instead.
 @export var kits: Array[int] = []
+## Nothing besides kits, not even the pen.
+@export var only_kits: bool = false
 
 @export_group("Movement")
 ## Jumping just as you land keeps and builds speed. See movement.tres.
