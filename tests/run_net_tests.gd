@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netreplay": _replay}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netreplay": _replay, "netload": _loading}
 
 
 func _run() -> void:
@@ -1324,6 +1324,43 @@ func _passing() -> void:
 	GameSettings._config = null
 	_net.next_mode = 0
 	_net.next_map = 0
+	await _finish()
+
+
+## Holds the host up until the others have the map.
+class SlowScreen:
+	extends LoadingScreen
+
+	var match_: Node
+	var waited_for: int = 0
+
+	func _load(path: String, mine: int) -> PackedScene:
+		for i: int in 900:
+			waited_for = match_._early.size()
+			if waited_for == 2:
+				break
+			await get_tree().process_frame
+		return await super(path, mine)
+
+
+## The others can have the next map before the host does.
+func _loading() -> void:
+	await _start(47990, ["Ann", "Bob"])
+	var usual: Node = _net.loading
+	var slow := SlowScreen.new()
+	slow.match_ = _net.match_
+	_net.add_child(slow)
+	slow.at_once = false
+	_net.loading = slow
+	_net.start_match(Mode.FREE_FOR_ALL, 7)
+	await slow.finished
+	_check("the others wait for a host that is still loading", slow.waited_for == 2, slow.waited_for)
+	await _wait(1.0)
+	_check("and are all let in after that", _net.match_.running and _net.match_.players.size() == 3, _net.match_.players.size())
+	var there := await _ask(_client(0))
+	_check("who play there too", there.map == Maps.path_of(7) and there.places.size() == 3, there.map)
+	_net.loading = usual
+	slow.queue_free()
 	await _finish()
 
 

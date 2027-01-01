@@ -105,6 +105,8 @@ var tick: int = 0
 
 ## Peer id to that player's AvatarBuild as sent. Clients hear them from the host.
 var _builds: Dictionary[int, PackedFloat32Array] = {}
+## Host only. Peer id to build, for those who had the map before this computer.
+var _early: Dictionary[int, Variant] = {}
 ## The local build changed since the last tick.
 var _build_due: bool = false
 
@@ -167,6 +169,7 @@ func _ready() -> void:
 
 ## Called by the map once it is loaded.
 func begin(own_player: Player) -> void:
+	var early := _early.duplicate()
 	end()
 	running = true
 	local = own_player
@@ -182,6 +185,8 @@ func begin(own_player: Player) -> void:
 	local.build_changed.connect(func() -> void: _build_due = true)
 	if Net.is_host():
 		_place_at_spawn(local_id)
+		for id: int in early:
+			_let_in(id, early[id])
 	else:
 		_ready_to_play.rpc_id(1, _builds[local_id])
 
@@ -193,7 +198,7 @@ func end() -> void:
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _down]:
+			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _down, _early]:
 		store.clear()
 	record.clear()
 	HealthComponent.acting = null
@@ -219,7 +224,7 @@ func remove_player(id: int) -> void:
 	if player and Net.is_host():
 		rules.on_gone(id, player.motor.data.position)
 	players.erase(id)
-	for store: Dictionary in [_clients, _past, _looks, _builds, _down]:
+	for store: Dictionary in [_clients, _past, _looks, _builds, _down, _early]:
 		store.erase(id)
 	_untold.erase(id)
 	if player and player != local:
@@ -362,7 +367,16 @@ func _face(yaw: float) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _ready_to_play(build: Variant = null) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if running and Net.is_host() and Net.roster.has(id) and not players.has(id):
+	if not Net.is_host():
+		return
+	if running:
+		_let_in(id, build)
+	elif Net.roster.has(id):
+		_early[id] = build  # This computer is still loading.
+
+
+func _let_in(id: int, build: Variant) -> void:
+	if Net.roster.has(id) and not players.has(id):
 		# Before their first command, so an Avatar never starts with the wrong moves.
 		_builds[id] = _clean_build(id, build)
 		_add_player(id)

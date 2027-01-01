@@ -52,6 +52,7 @@ var rejoining: bool = false
 var match_: NetMatch
 var finder: NetFinder
 var door: NetDoor
+var loading: LoadingScreen
 
 var _address: String = ""
 var _give_up_at: int = 0
@@ -81,6 +82,9 @@ func _ready() -> void:
 	door = NetDoor.new()
 	door.name = "Door"
 	add_child(door)
+	loading = LoadingScreen.new()
+	loading.name = "Loading"
+	add_child(loading)
 	var saved := ConfigFile.new()
 	saved.load(SETTINGS)
 	player_name = clean_name(saved.get_value("player", "name", "Player %d" % randi_range(10, 99)))
@@ -372,7 +376,12 @@ func _close() -> void:
 
 func _open_map() -> void:
 	earned_alone = 0
-	get_tree().change_scene_to_file.call_deferred(Maps.path_of(map))
+	loading.open.call_deferred(Maps.path_of(map), Maps.ALL[map].name, MatchRules.MODES[game_mode].name if is_online() else "")
+
+
+## Behind the start screen.
+func open_first_map() -> void:
+	loading.open(Maps.path_of(map), "Aerotechnic")
 
 
 func _tell(text: String) -> void:
