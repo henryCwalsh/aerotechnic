@@ -32,6 +32,9 @@ static func read_click(holder: WeaponHolder, command: InputCommand, in_hand: boo
 	var data := holder.data
 	if not in_hand or data.reload_ticks > 0 or not command.is_held(InputCommand.Action.BLOCK):
 		data.push_click = Click.NONE
+	elif holder.motor.abilities.mobility.slow_pace:
+		data.push_used = true  # No push, so the button aims.
+		data.push_click = Click.NONE
 	elif holder.was_pressed(InputCommand.Action.BLOCK) and not data.push_used:
 		data.push_click = Click.PUSH
 

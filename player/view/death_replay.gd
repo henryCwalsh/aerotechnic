@@ -99,6 +99,7 @@ func _make(id: int) -> Player:
 	copy.collision_mask = 0
 	copy.position = Vector3(0, -50, 0)
 	add_child(copy)
+	copy.set_slow_pace(player.slow_pace)
 	copy.remove_from_group(&"players")
 	copy.set_physics_process(false)
 	copy.health.authority = false
@@ -216,7 +217,7 @@ func _hide_real() -> void:
 	for fallen: Node3D in get_tree().get_nodes_in_group(&"fallen"):
 		_hide(fallen)
 	for child: Node in Net.match_.points.get_children():
-		if child is Node3D and (child.get_script() as Script) and (child.get_script() as Script).resource_path == "res://world/core_view.gd":
+		if child is Node3D and (child.get_script() as Script) and (child.get_script() as Script).resource_path in ["res://world/core_view.gd", "res://world/bomb_view.gd"]:
 			_hide(child as Node3D)  # Where it is now, not where it was.
 
 
@@ -288,10 +289,11 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	var length: float = Net.match_.rules.tuning.replay_time
-	if not Net.match_.running or _time > length + MOST_WAIT:
+	var comes_back := Net.match_.rules.comes_back()
+	if not Net.match_.running or _time > length + (MOST_WAIT if comes_back else 0.0):
 		finish()
 		return
-	_count.text = "Back in %d" % maxi(1, ceili(length - _time))
+	_count.text = "Back in %d" % maxi(1, ceili(length - _time)) if comes_back else "You are back next round"
 	if kill_camera.is_playing():
 		return
 	var share := Engine.get_physics_interpolation_fraction()
@@ -363,6 +365,7 @@ func _show_screen() -> void:
 	for part: NodePath in OWN_PARTS:
 		(hud.get_node(part) as Control).hide()
 	(hud.get_node(^"MatchHud") as MatchHud).shows_markers = false
+	_panel.visible = not player.slow_pace  # Nothing is for sale there.
 	_title.text = ("Killed by %s" % Net.name_of(_killer)).to_upper()
 	_note.text = ""
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

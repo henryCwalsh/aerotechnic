@@ -37,6 +37,9 @@ enum Action {
 	CLASS_KATANA = 1 << 30,
 	TAKE_PEN = 1 << 32,
 	STAB = 1 << 33,
+	## Only with a slow pace: walking without a sound, and planting or defusing.
+	WALK = 1 << 34,
+	USE = 1 << 35,
 }
 
 var tick: int = 0

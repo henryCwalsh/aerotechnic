@@ -5,6 +5,10 @@ extends CharacterBody3D
 ## The Avatar's build is another one now.
 signal build_changed
 
+const SLOW_MOVEMENT: MovementTuning = preload("res://tuning/slow_movement.tres")
+## Seconds until the weapon is ready again after planting or defusing.
+const USE_LOWERS: float = 0.3
+
 @export var movement_tuning: MovementTuning
 @export var player_tuning: PlayerTuning
 
@@ -17,6 +21,20 @@ var current_tick: int = 0
 ## How far the picture is behind a correction from the host. Fades out.
 var view_error: Vector3 = Vector3.ZERO
 var _spawn: Vector3
+## Slow and careful, as Bomb defusal is played. Change it with set_slow_pace().
+var slow_pace: bool = false
+## Tells whether holding the use key does something here and now. Whoever does it
+## stands still and can't shoot. Set by NetMatch.
+var can_use: Callable = Callable()
+## While this is off, a new build waits. Nobody changes weapons in the middle of a round.
+var may_change_build: bool = true:
+	set(value):
+		may_change_build = value
+		if value and _waiting_build:
+			var wanted := _waiting_build
+			_waiting_build = null
+			use_build(wanted)
+var _waiting_build: AvatarBuild
 ## What this player's Avatar can do, and the weapons they picked. Change it with use_build().
 var build: AvatarBuild = AvatarBuild.starting()
 ## The tuning files as they are, by file name. Avatars play with changed copies.
@@ -58,6 +76,8 @@ func simulate_tick(command: InputCommand) -> void:
 	if motor.data.held_ticks > 0:
 		motor.data.held_ticks -= 1
 		command = _only_looking(command)
+	if command.is_held(InputCommand.Action.USE) and slow_pace and health.is_alive() and can_use.is_valid() and can_use.call():
+		command = _only_using(command)
 	weapons.settle_recoil(command)
 	previous_recoil = weapons.data.recoil
 	previous_aim = weapons.data.aim
@@ -82,6 +102,14 @@ func _only_looking(command: InputCommand) -> InputCommand:
 	for action: int in Classes.LOADOUT_ACTIONS:
 		allowed |= action
 	rest.buttons = command.buttons & allowed
+	return rest
+
+
+## Both hands are busy. The weapon comes up again afterwards.
+func _only_using(command: InputCommand) -> InputCommand:
+	var rest := _only_looking(command)
+	rest.buttons |= command.buttons & (InputCommand.Action.USE | InputCommand.Action.CROUCH)
+	weapons.data.swap_ticks = maxi(weapons.data.swap_ticks, Ticks.from_seconds(USE_LOWERS))
 	return rest
 
 
@@ -162,12 +190,19 @@ func set_class(mobility: MobilityClass) -> void:
 
 
 func _class_of(loadout: int) -> MobilityClass:
+	if loadout == Classes.AVATAR and slow_pace:
+		return build.slow_mobility()
 	return build.mobility() if loadout == Classes.AVATAR else Classes.LOADOUTS[loadout].with_kits(build.kits)
 
 
 ## Takes over a build and the weapons picked with it, at once. In a game with
 ## others the host must hear about it too, see NetMatch.
 func use_build(new_build: AvatarBuild) -> void:
+	if not may_change_build:
+		if _waiting_build and new_build.kits == build.kits:
+			new_build.kits = _waiting_build.kits
+		_waiting_build = new_build
+		return
 	var other_weapons := new_build.kits != build.kits
 	build = new_build
 	weapons.set_recoil(build.recoil)
@@ -177,6 +212,15 @@ func use_build(new_build: AvatarBuild) -> void:
 		weapons.fill_guns()
 		weapons.start_with_first()
 	build_changed.emit()
+
+
+func set_slow_pace(on: bool) -> void:
+	if slow_pace == on:
+		return
+	slow_pace = on
+	health.siphon_share = 0.0 if on else player_tuning.siphon_share
+	if _loadout != 0:
+		set_class(_class_of(_loadout))
 
 
 func is_avatar() -> bool:
@@ -195,6 +239,8 @@ func _use_tuning_of(mobility: MobilityClass) -> void:
 	if _tuned:
 		for file: StringName in use:
 			use[file] = build.tuned(file, _plain[file])
+	if mobility.slow_pace:
+		use[&"movement"] = SLOW_MOVEMENT
 	motor.set_tuning(use[&"movement"])
 	abilities.sword_tuning = use[&"sword_movement"]
 	abilities.gun_tuning = use[&"gun_movement"]

@@ -22,6 +22,10 @@ enum Moves { BY_WEAPON, NONE, GUN, SWORD, SNIPER }
 ## Jumping just as you land keeps and builds speed. See movement.tres.
 @export var bunny_hop: bool = true
 
+## Bomb defusal: slow, and hardly anyone hits something while running. None of the
+## moves below, see SlowPaceTuning.
+@export var slow_pace: bool = false
+
 @export_group("Sword moves")
 @export var wall_run: bool = true
 ## Kicks off walls hit nearly head-on, with the sword out.

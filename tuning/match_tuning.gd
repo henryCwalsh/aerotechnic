@@ -17,6 +17,26 @@ extends Resource
 ## Core Run: a throw is 1, carrying it in is 2. See CoreTuning.
 @export var core_points: int = 7
 
+@export var bomb_rounds: int = 7
+
+@export_group("Bomb defusal")
+## In seconds. Everyone stands still before a round, and may change weapons.
+@export var bomb_freeze_time: float = 8.0
+## Until the defenders win, if the bomb is not down by then.
+@export var bomb_round_time: float = 115.0
+## From planting to the blast.
+@export var bomb_time: float = 40.0
+@export var bomb_plant_time: float = 3.2
+@export var bomb_defuse_time: float = 7.0
+## The result of a round stays this long.
+@export var bomb_after_time: float = 6.0
+## The teams change sides after this many rounds.
+@export var bomb_swap_after: int = 6
+## How close you have to be to pick it up or defuse it.
+@export var bomb_reach: float = 1.6
+## The blast kills up to the first distance, and hurts up to the second.
+@export var bomb_blast: Vector2 = Vector2(10.0, 22.0)
+
 @export_group("King of the hill")
 @export var hill_radius: float = 4.0
 ## How far above the hill's floor still counts.

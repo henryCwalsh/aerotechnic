@@ -8,7 +8,7 @@ signal news(text: String)
 ## The result has been shown long enough.
 signal finished
 
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BOMB }
 enum FlagState { HOME, CARRIED, DROPPED }
 
 ## The number in this list is sent to the others, and is the same as in Mode. New ones go to the
@@ -19,6 +19,7 @@ const MODES: Array[Dictionary] = [
 	{"key": &"hill", "name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves"},
 	{"key": &"flags", "name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
 	{"key": &"core", "name": "Core Run", "teams": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
+	{"key": &"bomb", "name": "Bomb defusal", "teams": true, "about": "Slow and careful, one life a round. Blow up A or B, or stop them"},
 ]
 const TEAM_NAMES: Array[String] = ["", "Red", "Blue"]
 const TEAM_COLORS: Array[Color] = [Color(0.62, 0.64, 0.68), Color(0.84, 0.30, 0.24), Color(0.26, 0.50, 0.86)]
@@ -30,6 +31,7 @@ var mode: Mode = Mode.FREE_FOR_ALL
 var tuning: MatchTuning = preload("res://tuning/match.tres")
 var points: MatchPoints
 var core: CoreRun = CoreRun.new()
+var bomb: BombRun = BombRun.new()
 
 # Everything below is sent to the others.
 var over: bool = false
@@ -55,6 +57,10 @@ var _flag_ticks: Array[int] = [0, 0, 0]
 func _init() -> void:
 	core.news.connect(func(text: String) -> void: news.emit(text))
 	core.scored.connect(_on_core_goal)
+	bomb.news.connect(func(text: String) -> void: news.emit(text))
+	bomb.round_won.connect(func(team: int) -> void: _add_team_score(team))
+	bomb.credit.connect(add_score)
+	bomb.restarted.connect(func() -> void: team_scores = [0, 0, 0])
 
 
 ## The name that Maps knows a mode by.
@@ -77,7 +83,13 @@ func goal() -> int:
 		Mode.HILL: return tuning.hill_seconds
 		Mode.FLAGS: return tuning.flag_captures
 		Mode.CORE: return tuning.core_points
+		Mode.BOMB: return tuning.bomb_rounds
 	return tuning.free_for_all_kills
+
+
+## False while whoever dies has to wait for the next round.
+func comes_back() -> bool:
+	return mode != Mode.BOMB or over or bomb.comes_back()
 
 
 func hill_place() -> Vector3:
@@ -102,10 +114,13 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 		flags[team] = [FlagState.HOME, 0, points.flag(team)]
 	if mode == Mode.CORE:
 		core.start(points)
+	elif mode == Mode.BOMB:
+		bomb.start(points, tuning)
+		seconds_left = bomb.seconds_left()
 
 
 func pack() -> Array:
-	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, core.pack_help()]
+	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, core.pack_help(), bomb.pack() if mode == Mode.BOMB else []]
 
 
 func follow(sent: Array) -> void:
@@ -119,11 +134,18 @@ func follow(sent: Array) -> void:
 	hill_owner = sent[7]
 	flags.assign(sent[8])
 	core.follow_help(sent[9])
+	if sent[10]:
+		bomb.follow(sent[10], tuning)
 
 
 # --- Host ---
 
 func host_tick(players: Dictionary[int, Player]) -> void:
+	if mode == Mode.BOMB and not over:
+		bomb.host_tick(players)  # It has a clock for every round.
+		if not over:
+			seconds_left = bomb.seconds_left()
+		return
 	if over or Net.roster.size() > 1:
 		_ticks_left -= 1
 	seconds_left = maxi(0, ceili(_ticks_left * Ticks.DELTA))
@@ -149,12 +171,17 @@ func on_kill(killer: int, victim: int) -> void:
 	elif mode == Mode.TEAM_FIGHT:
 		add_score(killer, 1)
 		_add_team_score(Net.team_of(killer))
+	elif mode == Mode.BOMB and not bomb.practice:
+		add_score(killer, 1)
 
 
 ## Before the player is anywhere else.
 func on_gone(id: int, at: Vector3) -> void:
 	if mode == Mode.CORE:
 		core.on_gone(id, at)
+		return
+	if mode == Mode.BOMB:
+		bomb.on_gone(id, at)
 		return
 	for team: int in [1, 2]:
 		if flags[team][0] == FlagState.CARRIED and flags[team][1] == id:

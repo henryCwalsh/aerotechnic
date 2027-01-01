@@ -24,6 +24,8 @@ func _ready() -> void:
 	if Net.is_online():
 		Net.match_.begin(player)
 		return
+	# A map that is only for the bomb is made for its pace.
+	player.set_slow_pace(Maps.path_of(Net.map) == get_parent().scene_file_path and Maps.ALL[Net.map].plays == [&"bomb"])
 	player.health.died.connect(player.respawn, CONNECT_DEFERRED)
 	_add_targets()
 

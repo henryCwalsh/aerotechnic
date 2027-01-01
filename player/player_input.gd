@@ -38,6 +38,11 @@ const ABILITY_ACTIONS: Dictionary[StringName, int] = {
 	&"dash": InputCommand.Action.DASH, &"grapple": InputCommand.Action.GRAPPLE, &"updraft": InputCommand.Action.UPDRAFT,
 	&"satchels": InputCommand.Action.SATCHEL, &"blink": InputCommand.Action.BLINK, &"ground_pound": InputCommand.Action.POUND,
 }
+## Bomb defusal has no abilities, so their keys are free.
+const SLOW_BINDINGS: Dictionary[StringName, int] = {
+	&"walk": InputCommand.Action.WALK,
+	&"use": InputCommand.Action.USE,
+}
 const MAX_PITCH: float = deg_to_rad(89.0)
 
 var mouse_degrees_per_count: float = 0.05
@@ -67,6 +72,8 @@ func _ready() -> void:
 	_add_action(&"satchel", back)
 	_add_action(&"swap_kit_satchel", _key(KEY_F))
 	_add_action(&"heal", _key(KEY_G))
+	_add_action(&"walk", _key(KEY_SHIFT))
+	_add_action(&"use", _key(KEY_E))
 	AvatarKeys.set_up()
 
 
@@ -74,6 +81,8 @@ func use_keys_of(mobility: MobilityClass) -> void:
 	if mobility.free_moves:
 		bindings = AVATAR_BINDINGS.duplicate()
 		_add_picked_keys(mobility)
+		if mobility.slow_pace:
+			bindings.merge(SLOW_BINDINGS)
 		return
 	bindings = BINDINGS.duplicate()
 	if mobility.kits.size() > 1:
@@ -84,7 +93,7 @@ func use_keys_of(mobility: MobilityClass) -> void:
 
 ## The keys of what was picked: abilities by slot, and weapons.
 func _add_picked_keys(mobility: MobilityClass) -> void:
-	var slots := (get_parent() as Player).build.slots
+	var slots: Array[StringName] = (get_parent() as Player).build.slots if not mobility.slow_pace else ([] as Array[StringName])
 	for i: int in slots.size():
 		if slots[i]:
 			bindings[AvatarKeys.of_slot(i)] = ABILITY_ACTIONS[slots[i]]

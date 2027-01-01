@@ -24,6 +24,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	var move := _player.motor.data
 	var speed := MovementMotor.flatten(move.velocity).length()
+	var slow: SlowPaceTuning = _player.abilities.slow_tuning if _player.abilities.mobility.slow_pace else null
 	var sliding := move.state == MovementMotor.StateId.SLIDE
 	# The power slide and the ground pound have sounds of their own, see MovesView.
 	if sliding and not _was_sliding and not _player.abilities.data.power_sliding:
@@ -42,10 +43,11 @@ func _physics_process(_delta: float) -> void:
 		_walked = 0.0
 	_was_grounded = move.grounded
 	_fall = 0.0 if move.grounded or move.state == MovementMotor.StateId.POUND else maxf(0.0, -move.velocity.y)
-	if move.state in [MovementMotor.StateId.GROUND, MovementMotor.StateId.WALL_RUN] and speed > QUIET_BELOW:
+	if move.state in [MovementMotor.StateId.GROUND, MovementMotor.StateId.WALL_RUN] and speed > (slow.quiet_below if slow else QUIET_BELOW):
 		_walked += speed * Ticks.DELTA
-		if _walked >= STEP_LENGTH:
-			_walked -= STEP_LENGTH
+		var step := slow.step_length if slow else STEP_LENGTH
+		if _walked >= step:
+			_walked -= step
 			$Step.set(&"stream", Sounds.on("step", _under(move)))
 			_play(^"Step", randf_range(0.95, 1.05), randf_range(-2.0, 0.0))
 

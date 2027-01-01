@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MovementTuning" format=3]
+
+[ext_resource type="Script" path="res://tuning/movement_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+run_speed = 4.4
+crouch_speed = 1.7
+ground_acceleration = 30.0
+ground_deceleration = 18.0
+overspeed_deceleration = 20.0
+jump_height = 1.05
+gravity = 20.0
+air_acceleration = 5.0
+air_turn_degrees_per_second = 60.0
+coyote_time = 0.05
+ramp_jump_carry = 0.0
+fling_boost = 1.0
+slide_min_start_speed = 99.0
+mantle_max_height = 1.3
+mantle_speed = 3.2
+mantle_min_exit_speed = 1.0

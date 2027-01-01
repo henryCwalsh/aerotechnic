@@ -28,6 +28,7 @@ func _go() -> void:
 	for i: int in 20:
 		await process_frame
 	RenderingServer.render_loop_enabled = true
+	print("loaded after %.1f s" % (Time.get_ticks_msec() / 1000.0))
 	for layer: Node in root.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
 	for hidden: String in ["Player", "DebugOverlay"]:
@@ -53,6 +54,7 @@ func _go() -> void:
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()
 		picture.convert(Image.FORMAT_RGB8)
+		print("%s after %.1f s" % [parts[0], Time.get_ticks_msec() / 1000.0])
 		if words.has("sheet"):
 			picture.resize(SIZE.x / 2, SIZE.y / 2, Image.INTERPOLATE_LANCZOS)
 			pictures.append(picture)

@@ -51,6 +51,11 @@ func tick(holder: WeaponHolder, command: InputCommand) -> void:
 func spread(data: WeaponData, motor: MovementMotor) -> float:
 	var speed := MovementMotor.flatten(motor.data.velocity).length()
 	var total := tuning.spread_base
+	if motor.abilities.mobility.slow_pace:
+		if motor.data.grounded and motor.is_crouched():
+			total *= tuning.spread_crouch_multiplier
+		return ((total + data.shot_spread) * lerpf(1.0, tuning.aim_spread_multiplier, data.aim)
+				+ motor.abilities.slow_tuning.extra_spread(speed / motor.tuning.run_speed, motor.data.grounded, data.aim))
 	var moving := tuning.spread_moving * clampf(speed / motor.tuning.run_speed, 0.0, 1.0)
 	if motor.data.state == MovementMotor.StateId.SLIDE:
 		moving *= motor.abilities.gun_tuning.slide_spread_share

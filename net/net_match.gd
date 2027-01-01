@@ -48,6 +48,8 @@ const SPAWN_OFF_HILL: float = 12.0
 const BUILDS_EVERY: int = 6
 ## Builds that may wait for their command. Older ones are given up.
 const MOST_BUILDS: int = 60
+## Out until the next round of Bomb defusal. Longer than any match.
+const UNTIL_NEXT_ROUND: int = 1 << 30
 
 ## Signals the host passes on, as [component, signal].
 const EVENTS: Array[Array] = [
@@ -163,6 +165,8 @@ func _ready() -> void:
 	process_physics_priority = -10
 	process_priority = -10
 	rules.core.kickoff.connect(_kick_off)
+	rules.bomb.new_round.connect(_kick_off)
+	rules.bomb.blast.connect(_blow_up)
 
 
 ## Called by the map once it is loaded.
@@ -177,6 +181,9 @@ func begin(own_player: Player) -> void:
 		points.add_child(Objectives.new())
 	elif rules.mode == MatchRules.Mode.CORE:
 		points.add_child(load("res://world/core_view.gd").new())
+	elif rules.mode == MatchRules.Mode.BOMB:
+		points.add_child(load("res://world/bomb_view.gd").new())
+		points.add_child(load("res://world/spectator.gd").new())
 	_register(local_id, local)
 	_builds[local_id] = local.build.to_wire()
 	local.build_changed.connect(func() -> void: _build_due = true)
@@ -235,6 +242,8 @@ func _physics_process(_delta: float) -> void:
 	HealthComponent.peace = rules.is_peaceful()
 	for id: int in players:
 		players[id].health.team = Net.team_of(id)
+	if rules.mode == MatchRules.Mode.BOMB:
+		local.may_change_build = rules.over or rules.bomb.may_change_weapons()
 	if Net.is_host():
 		_host_tick()
 	else:
@@ -262,6 +271,9 @@ func _register(id: int, player: Player) -> void:
 	NetState.instance_of[id] = player.get_instance_id()
 	player.set_physics_process(false)
 	player.health.authority = Net.is_host()
+	if rules.mode == MatchRules.Mode.BOMB:
+		player.set_slow_pace(true)
+		player.can_use = func() -> bool: return rules.bomb.use_of(id, player) != BombRun.Use.NONE
 	if Net.is_host():
 		_past[id] = {}
 		player.health.died.connect(_on_died.bind(id))
@@ -303,7 +315,9 @@ func _spawn_point(for_id: int) -> Vector3:
 	var team := Net.team_of(for_id)
 	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE]
 	var spots := points.home_spawns(team) if at_home else points.spawns
-	if rules.mode == MatchRules.Mode.CORE and rules.core.ticks_to_wait() > 0:
+	if rules.mode == MatchRules.Mode.BOMB:
+		spots = points.home_spawns(1 if rules.bomb.is_attacker(for_id) else 2)
+	if (rules.mode == MatchRules.Mode.CORE and rules.core.ticks_to_wait() > 0) or rules.mode == MatchRules.Mode.BOMB:
 		# Everyone starts at once, so each gets a place of their own.
 		var side := players.keys().filter(func(id: int) -> bool: return Net.team_of(id) == team)
 		side.sort()
@@ -328,7 +342,16 @@ func _spawn_point(for_id: int) -> Vector3:
 func changed_side(id: int) -> void:
 	if players.has(id):
 		rules.on_gone(id, players[id].motor.data.position)
-		_place_at_spawn(id)
+		_bring_in(id)
+
+
+## At once, or in the next round of Bomb defusal.
+func _bring_in(id: int) -> void:
+	_place_at_spawn(id)
+	if not rules.comes_back():
+		_down[id] = UNTIL_NEXT_ROUND
+		players[id].health.current = 0.0
+		players[id].collision_layer = 0
 
 
 func _place_at_spawn(id: int) -> void:
@@ -338,6 +361,8 @@ func _place_at_spawn(id: int) -> void:
 	player.collision_layer = 2
 	if rules.mode == MatchRules.Mode.CORE:
 		player.motor.data.held_ticks = rules.core.ticks_to_wait()
+	elif rules.mode == MatchRules.Mode.BOMB:
+		player.motor.data.held_ticks = rules.bomb.ticks_to_wait()
 	_past[id].clear()
 	# Face the middle of the map.
 	var to_middle := -player.global_position
@@ -369,7 +394,7 @@ func _ready_to_play(build: Variant = null) -> void:
 		_clients[id] = ClientInput.new()
 		_clients[id].heard = tick
 		_told.clear()  # So that the new one hears it all.
-		_place_at_spawn(id)
+		_bring_in(id)
 		for other: int in _builds:
 			if other != id:
 				_receive_build.rpc_id(id, other, _builds[other])
@@ -395,6 +420,8 @@ func _clean_build(id: int, build: Variant) -> PackedFloat32Array:
 
 ## The newest build that is due by this command.
 func _use_build_for(id: int, client: ClientInput, command: int) -> void:
+	if rules.mode == MatchRules.Mode.BOMB and not rules.over and not rules.bomb.may_change_weapons(1.0):
+		return  # It stays in line until the next round.
 	var due: Variant = null
 	while not client.builds.is_empty() and client.builds[0][0] <= command:
 		due = client.builds.pop_front()[1]
@@ -511,8 +538,10 @@ func _check_away(id: int, client: ClientInput) -> void:
 	if silent:
 		players[id].health.current = 0.0
 		players[id].collision_layer = 0
+		if not rules.comes_back():
+			rules.on_gone(id, players[id].motor.data.position)
 	else:
-		_place_at_spawn(id)
+		_bring_in(id)
 
 
 func _run_client(id: int, client: ClientInput) -> void:
@@ -617,6 +646,9 @@ func _on_died(id: int) -> void:
 			_hear_death.call_deferred(killer, tick, lag, bullet, Net.round_number)
 		else:
 			_hear_death.rpc_id(id, killer, tick, lag, bullet, Net.round_number)
+	if not rules.comes_back():
+		_down[id] = UNTIL_NEXT_ROUND
+		players[id].collision_layer = 0
 	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head)
 
 
@@ -648,7 +680,18 @@ func _hear_bullet_kill(victim: int, from: Vector3, to: Vector3, at: Vector3, won
 	bullet_kill.emit(players[victim].get_node(^"Body") as RemoteBody, from, to, at, won)
 
 
-## Core Run: everyone goes home and waits for the core to come down.
+## The bomb goes off. Walls do not help, only being far away does.
+func _blow_up(at: Vector3) -> void:
+	var reach := rules.tuning.bomb_blast
+	HealthComponent.cause = &"bomb"
+	for id: int in players.keys():
+		var health := players[id].health
+		var share := 1.0 - clampf(inverse_lerp(reach.x, reach.y, players[id].motor.data.position.distance_to(at)), 0.0, 1.0)
+		health.apply_damage(health.maximum * share)
+	HealthComponent.cause = &""
+
+
+## Core Run and Bomb defusal: everyone goes home and waits for the start.
 func _kick_off() -> void:
 	for id: int in players:
 		if not _clients.has(id) or not _clients[id].away:
@@ -860,6 +903,8 @@ func _client_tick() -> void:
 		_newest_own = []
 	_advance_view()
 	_show_others()
+	if rules.mode == MatchRules.Mode.BOMB:
+		rules.bomb.client_tick()
 	while not _waiting_events.is_empty() and _waiting_events[0][0] <= _view_tick + 1.0:
 		_replay_event(_waiting_events.pop_front()[1])
 	# Whatever you did while the connection is out would be taken back later.
