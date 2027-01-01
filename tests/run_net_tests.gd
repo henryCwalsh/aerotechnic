@@ -1203,7 +1203,6 @@ func _modes() -> void:
 	there = await _ask(ann)
 	_check("nobody changes it, and the client knows that by itself", there.shown[ann].kit == WeaponHolder.Kit.SHOTGUN and there.corrections == 0, [there.shown[ann].kit, there.corrections])
 	await _play(Mode.CROWN, 0)
-	ann = _client(0)
 	_put(ann, _net.match_.rules.extra.home())
 	await _wait(1.0)
 	there = await _ask(bob)

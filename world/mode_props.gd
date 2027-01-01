@@ -5,8 +5,8 @@ extends Node3D
 
 const GOLD: Color = Color(1.0, 0.76, 0.26)
 const TAG_HIGH: float = 0.85
-## Over the head of whoever wears it.
-const CROWN_ABOVE: float = 0.06
+## From the top of the body of whoever wears it, which is a little above the helmet.
+const CROWN_ABOVE: float = -0.12
 
 var _rules: MatchRules
 var _rings: Array[ShaderMaterial] = []

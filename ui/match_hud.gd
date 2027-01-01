@@ -23,7 +23,7 @@ const MOST_TAG_MARKS: int = 4
 const MOST_LOOSE_MARKS: int = 3
 const TOP: float = 22.0
 ## The modes in net/modes have something of their own under the score.
-const INTRO_LOW: float = TOP + 88.0
+const INTRO_LOW: float = TOP + 94.0
 const CLOCK: Vector2 = Vector2(96, 32)
 const SCORE: Vector2 = Vector2(66, 32)
 const GAP: float = 5.0
