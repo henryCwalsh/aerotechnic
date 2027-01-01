@@ -840,7 +840,7 @@ def north(m):
         count[0] += 1
         h, d = heights[i % len(heights)], pick(15, 19)
         with m.at(x, 0, -d / 2 - pick(0, 1)):
-            house(m, w, h, d, "offices" if i % 4 != 1 else "works", 0.4)
+            house(m, w, h, d, "offices" if i % 4 != 2 else "works", 0.4)
             band(m, w, d, h + 0.2, 0.3, one_of(("neon_cyan", "neon_violet", "neon_white")), 0.7, 0.05)
             if h > 24:  # A second, smaller block on top.
                 with m.at(-w * 0.1, h, -d * 0.1):
@@ -860,6 +860,8 @@ def north(m):
     along(m, 0, 72.0, -42, -12, 0.25)
     along(m, 0, 72.0, 12, 34, 0.25)
     avenue(m, -72, -172, "neon_cyan")
+    stripes(m, -72, -1)
+    skywalk(m, (-11.5, 17.5, -79), (11.5, 17.5, -79))
     crown(m, 0, -236)
 
 
@@ -871,6 +873,16 @@ def avenue(m, z0, z1, mat):
             lamp_post(m, s * 8.5, way * z)
     for s in (-1, 1):
         m.quad(*[(s * 8.9 + q[0], STREET + 0.03, q[1]) for q in ((-0.15, max(z0, z1)), (0.15, max(z0, z1)), (0.15, min(z0, z1)), (-0.15, min(z0, z1)))], mat, 0.8)
+
+
+def stripes(m, z, way):
+    """Where people cross the avenue, and the line in its middle. way: -1 to the north, 1 to the south."""
+    def mark(x, z0, w, d):
+        m.quad((x - w / 2, STREET + 0.02, z0 + d / 2), (x + w / 2, STREET + 0.02, z0 + d / 2), (x + w / 2, STREET + 0.02, z0 - d / 2), (x - w / 2, STREET + 0.02, z0 - d / 2), "panel_concrete", 1.0)
+    for i in range(13):
+        mark(-7.8 + 1.3 * i, z - way * 3.0, 0.6, 3.4)
+    for i in range(18):
+        mark(0, z + way * (2 + 5.5 * i), 0.2, 2.6)
 
 
 def crown(m, x, z):
@@ -923,6 +935,16 @@ def south(m):
     along(m, 180, 74.0, -34, -12, 0.3)
     along(m, 180, 74.0, 12, 44, 0.3)
     avenue(m, 74, 176, "neon_amber")
+    stripes(m, 74, 1)
+    # Pipes over the street, on a frame.
+    for i, (r, mat) in enumerate(((0.5, "rust"), (0.34, "steel"), (0.42, "steel"), (0.26, "rust"))):
+        m.tube([(-10.6, 15.6, 78 + i * 1.1), (10.6, 15.6, 78 + i * 1.1)], r, mat, 0.9, 8, caps=False)
+    for z in (77.2, 82.2):
+        for y in (14.6, 17.4):
+            m.beam((-10.6, y, z), (10.6, y, z), 0.2, 0.26, "steel", 0.7)
+        for i in range(8):
+            x, up = -10.6 + 2.65 * i, i % 2
+            m.beam((x, 14.6 + 2.8 * up, z), (x + 2.65, 17.4 - 2.8 * up, z), 0.14, 0.14, "steel", 0.7, up=(0, 0, 1))
     # Gas tanks and chimneys behind, and cranes that look over the roofs.
     for x, z, r, h in ((-26, 104, 9, 30), (-46, 102, 8, 24), (28, 106, 8.5, 34)):
         with m.at(x, STREET, z):
@@ -1318,7 +1340,7 @@ def ground(m):
 
 
 if __name__ == "__main__":
-    model = City((170, 170))
+    model = City((900, 900))  # Four big parts: it is cheap to draw, but every part costs a call per material.
     materials()
     for part in (ground, north, east, south, west, roads, middle, far_away, glow):
         before = model.count()
