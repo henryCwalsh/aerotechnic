@@ -61,6 +61,10 @@ void sky() {
 		// What the floor throws back up. This lights the undersides of people
 		// and guns.
 		color = mix(horizon, below, smoothstep(0.0, -0.25, way.y));
+		if (!AT_CUBEMAP_PASS && city_glow_strength > 0.0) {
+			// No hard line at the horizon.
+			color += city_glow * city_glow_strength * exp(way.y / city_glow_height);
+		}
 	} else {
 		vec2 spot = way.xz / (0.06 - way.y) * 1.6;
 		float shape = cloud(spot + 0.3);
