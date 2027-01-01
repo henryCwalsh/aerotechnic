@@ -297,7 +297,7 @@ func _register(id: int, player: Player) -> void:
 	if rules.mode == MatchRules.Mode.BOMB:
 		player.set_slow_pace(true)
 		player.can_use = func() -> bool: return rules.bomb.use_of(id, player) != BombRun.Use.NONE
-	# In Gun Game the katana has to be swung, so blocking only stops things.
+	# The last step of Gun Game has to be swung, so blocking only stops things.
 	player.weapons.returns_blocked = not rules.gives_weapons()
 	if Net.is_host():
 		_past[id] = {}

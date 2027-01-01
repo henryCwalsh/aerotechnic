@@ -28,7 +28,7 @@ var _rules: Object
 func _groups() -> Dictionary[String, Callable]:
 	var all: Dictionary[String, Callable] = {"bomb": _bomb, "bombends": _bomb_ends, "bombalone": _bomb_alone, "slow": _slow, "free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "breach": _breach, "breachscreen": _breach_screen, "zones": _zones, "tags": _tags, "crown": _crown, "arsenal": _arsenal, "outbreak": _outbreak, "next": _next, "choice": _choice, "options": _options, "optionsfly": _options_fly, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay, "replaytime": _replay_time,
 		"assists": _assists, "tally": _tally, "goaltally": _goal_tally, "board": _board, "cameraboard": _camera_board, "alone": _alone,
-		"weather": _weather, "gunclimb": _gun_climb, "gunblade": _gun_blade, "gunknock": _gun_knock, "gunkits": _gun_kits}
+		"weather": _weather, "gunclimb": _gun_climb, "gunblade": _gun_blade, "gunknock": _gun_knock, "gunkits": _gun_kits, "gunpen": _gun_pen}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 		all["gunwild%d" % i] = _gun_wild.bind(i)
@@ -2245,6 +2245,10 @@ func _on_step(id: int, step: int, take: int = 0) -> void:
 		_who(other).health.reset(5.0)
 
 
+func _shows_no_katana(id: int) -> bool:
+	return not (_who(id).get_node(^"PlayerView/Camera3D/WeaponView/Sword") as Node3D).visible
+
+
 ## One command as the host runs it for a client.
 func _act(id: int, buttons: int, yaw: float = 0.0, pitch: float = 0.0, move: Vector2 = NONE) -> void:
 	_net.match_._set_acting(id)
@@ -2292,14 +2296,16 @@ func _gun_climb() -> void:
 	for step: int in 10:
 		await _wait(2)
 		var me := _who(2)
-		var right: Array = [_kit(step), WeaponHolder.Kit.SWORD] if step < LAST else [WeaponHolder.Kit.SWORD]
+		var right: Array = [_kit(step), WeaponHolder.Kit.PEN]
 		var gun := me.weapons
-		_check("step %d: its weapon at once, with the katana and nothing else" % (step + 1), gun.allowed_kits() == right and gun.data.kit == _kit(step)
+		_check("step %d: its weapon at once, with the pen and nothing else" % (step + 1), gun.allowed_kits() == right and gun.data.kit == _kit(step)
 				and _net.roster[2].score == step and (not gun.holds_gun() or gun.data.ammo == gun.gun().tuning.magazine_size), [gun.allowed_kits(), gun.data.kit, gun.data.ammo])
 		if step > 0:
 			_check("and only after the swap", gun.data.swap_ticks >= 16, gun.data.swap_ticks)
+		_check("no katana to be seen before the last", step == LAST or _shows_no_katana(2), step)
 		for i: int in 25:
 			_act(2, 0)
+		_check("nor after the swap", _shows_no_katana(2) == (step < LAST), step)
 		_put(2, STAGE)
 		_put(3, STAGE + Vector3(0, 0, -1.6 if step == LAST else -4.0))
 		_who(3).health.reset(5.0)
@@ -2327,9 +2333,9 @@ func _gun_blade() -> void:
 	var me := _who(2)
 	await _on_step(2, LAST)
 	var step := func() -> int: return _net.roster[2].score
-	for cause: StringName in [&"satchel", &"pound", &"grimoire", &"shuriken", &"golden", &"sword", &""]:
+	for cause: StringName in [&"satchel", &"pound", &"grimoire", &"shuriken", &"golden", &"sword", &"dagger", &""]:
 		await _hit_with(2, 3, cause)
-	_check("nothing but a cut wins, whatever it says it was", not _rules.over and step.call() == LAST and _net.roster[2].kills == 7, _net.roster[2])
+	_check("nothing but a cut wins, whatever it says it was", not _rules.over and step.call() == LAST and _net.roster[2].kills == 8, _net.roster[2])
 
 	_put(2, STAGE)
 	_put(3, STAGE + Vector3(1.0, 0, 0))
@@ -2339,12 +2345,12 @@ func _gun_blade() -> void:
 	PoundState._blast(me.motor, 1.0)
 	_net.match_._set_acting(0)
 	await _wait(3)
-	_check("a ground pound does not win", not _rules.over and step.call() == LAST and _net.roster[2].kills == 8, _net.roster[2])
+	_check("a ground pound does not win", not _rules.over and step.call() == LAST and _net.roster[2].kills == 9, _net.roster[2])
 
 	_who(3).health.reset(1.0)
 	_who(3).health.ignite(me.health, 1.0, 0.5)
 	await _wait(40)
-	_check("nor a fire from before", not _rules.over and step.call() == LAST and _net.roster[2].kills == 9, _net.roster[2])
+	_check("nor a fire from before", not _rules.over and step.call() == LAST and _net.roster[2].kills == 10, _net.roster[2])
 
 	# Shots into a raised katana.
 	for returns: bool in [false, true]:
@@ -2370,15 +2376,30 @@ func _gun_blade() -> void:
 					[blocked[0], me.health.current, _net.roster[2].kills - kills])
 			_check("and it never wins", not _rules.over and step.call() == LAST, _net.roster[2])
 	me.weapons.returns_blocked = false
+
+	# The melee key with the pen in hand.
+	await _on_step(2, LAST, InputCommand.Action.TAKE_PEN)
+	_put(2, STAGE)
+	_put(3, STAGE + Vector3(0, 0, -1.6))
+	await _wait(2)
+	_who(3).health.reset(0.5)
+	var drawn := 0
+	for i: int in 60:
+		_act(2, InputCommand.Action.STAB if i % 8 < 6 else 0)
+		drawn += me.weapons.data.dagger_tick
+		await _wait(1)
+	_check("the pen is there, but no dagger beside the katana", me.weapons.data.kit == WeaponHolder.Kit.PEN and drawn == 0 and _who(3).health.is_alive(), [me.weapons.data.kit, drawn])
 	await _stop()
 
-	for way: Array in [["slash", InputCommand.Action.FIRE, 1.6], ["stab", InputCommand.Action.GRAPPLE, 1.6], ["dash cut", InputCommand.Action.DASH, 2.2]]:
-		await _gun_host(2)
+	for way: Array in [["slash", InputCommand.Action.FIRE, 1.6], ["stab", InputCommand.Action.GRAPPLE, 1.6], ["stab with the melee key", InputCommand.Action.STAB, 1.6], ["dash cut", InputCommand.Action.DASH, 2.2]]:
+		await _gun_host(3)
 		await _on_step(2, LAST)
 		_put(2, STAGE)
 		_put(3, STAGE + Vector3(0, 0, -way[2]))
+		_put(4, STAGE + Vector3(0, 0, -way[2] - 0.9))  # Two at once win once.
 		await _wait(2)
 		_who(3).health.reset(0.5)
+		_who(4).health.reset(0.5)
 		var took := await _attack(2, way[1], 60)
 		_check("a %s wins" % way[0], took >= 0 and _rules.over and _rules.winner == "P2" and _net.roster[2].score == 10, _net.roster[2])
 		await _stop()
@@ -2389,30 +2410,32 @@ func _gun_knock() -> void:
 	var news: Array[String] = []
 	var hear := func(text: String) -> void: news.append(text)
 	_net.news.connect(hear)
-	var slash := func(victims: Array) -> void:
+	var stab := func(victims: Array) -> void:
 		_put(2, STAGE)
 		for i: int in victims.size():
 			_put(victims[i], STAGE + Vector3(i * 0.8 - 0.4 * (victims.size() - 1), 0, -1.5))
 		await _wait(2)
 		for id: int in victims:
 			_who(id).health.reset(0.5)
-		await _attack(2, InputCommand.Action.FIRE, 60)
+		await _attack(2, InputCommand.Action.STAB, 60)
 		await _wait(20)
 	_net.roster[3].score = 4
-	await _on_step(2, 2, InputCommand.Action.TAKE_SWORD)
-	await slash.call([3])
-	_check("a katana kill is a step as well", _net.roster[2].score == 3 and _who(2).weapons.data.kit == _kit(3), _net.roster[2])
-	_check("and takes one from the other", _net.roster[3].score == 3 and _who(3).weapons.allowed_kits() == [_kit(3), WeaponHolder.Kit.SWORD] and _who(3).weapons.data.kit == _kit(3), _net.roster[3])
+	await _on_step(2, 2)
+	await stab.call([3])
+	_check("a melee kill is a step as well", _net.roster[2].score == 3 and _who(2).weapons.data.kit == _kit(3), _net.roster[2])
+	_check("and takes one from the other", _net.roster[3].score == 3 and _who(3).weapons.allowed_kits() == [_kit(3), WeaponHolder.Kit.PEN] and _who(3).weapons.data.kit == _kit(3), _net.roster[3])
 	_check("for 100 more points", _net.roster[2].points == 100 + 50 + 100, _net.roster[2].points)
 	_check("everyone hears of it", news == ["P2 knocked P3 back a weapon"], news)
 	_net.roster[3].score = 0
-	await _on_step(2, 3, InputCommand.Action.TAKE_SWORD)
-	await slash.call([3])
+	await _on_step(2, 3, InputCommand.Action.TAKE_PEN)
+	await stab.call([3])
 	_check("nobody falls below the first", _net.roster[3].score == 0 and _net.roster[2].score == 4 and _net.roster[2].points == 250 + 150 and news.size() == 1, _net.roster[2])
 	_net.roster[3].score = LAST
-	await _on_step(2, 0, InputCommand.Action.TAKE_SWORD)
-	await slash.call([3])
-	_check("from the katana back to the golden gun", _net.roster[3].score == LAST - 1 and _who(3).weapons.allowed_kits() == [WeaponHolder.Kit.GOLDEN, WeaponHolder.Kit.SWORD], _who(3).weapons.allowed_kits())
+	await _on_step(2, 0)
+	_check("the last step shows a katana", not _shows_no_katana(3), "")
+	await stab.call([3])
+	_check("from the katana back to the golden gun", _net.roster[3].score == LAST - 1 and _who(3).weapons.allowed_kits() == [WeaponHolder.Kit.GOLDEN, WeaponHolder.Kit.PEN]
+			and _shows_no_katana(3), _who(3).weapons.allowed_kits())
 
 	# Two at once.
 	await _on_step(2, 2)
@@ -2420,25 +2443,29 @@ func _gun_knock() -> void:
 	_hit(2, 4)
 	await _wait(3)
 	_check("two in one blast are one step", _net.roster[2].score == 3, _net.roster[2])
-	await _on_step(2, LAST - 1, InputCommand.Action.TAKE_SWORD)
+	await _on_step(2, LAST - 1)
 	_net.roster[3].score = 5
 	_net.roster[4].score = 5
 	var kills: int = _net.roster[2].kills
-	await slash.call([3, 4])
-	_check("two in one slash are one step, and no win", _net.roster[2].score == LAST and _net.roster[2].kills == kills + 2 and not _rules.over
+	await stab.call([3, 4])
+	_check("two in one stab are one step, and no win", _net.roster[2].score == LAST and _net.roster[2].kills == kills + 2 and not _rules.over
 			and _net.roster[3].score == 4 and _net.roster[4].score == 4, _net.roster)
-	await _on_step(2, LAST - 1, InputCommand.Action.TAKE_SWORD)
-	kills = _net.roster[2].kills
-	_put(2, STAGE)
-	_put(3, STAGE + Vector3(0, 0, -1.5))
-	_put(4, STAGE + Vector3(0, 0, -2.8))
-	await _wait(2)
-	_who(3).health.reset(0.5)
-	_who(4).health.reset(0.5)
-	for i: int in 30:
-		_act(2, InputCommand.Action.DASH if i == 2 else 0)
-		await _wait(1)
-	_check("nor does one dash through two", _net.roster[2].score == LAST and _net.roster[2].kills > kills and not _rules.over, [_net.roster[2], kills])
+	# The second steps in when the first is already down.
+	for step: int in [1, LAST - 1]:
+		await _on_step(2, step)
+		kills = _net.roster[2].kills
+		_put(2, STAGE)
+		_put(3, STAGE + Vector3(0, 0, -1.5))
+		_put(4, STAGE + Vector3(0, 0, -12))
+		await _wait(2)
+		_who(3).health.reset(0.5)
+		await _attack(2, InputCommand.Action.STAB, 60)
+		_put(4, STAGE + Vector3(0, 0, -1.5))
+		_who(4).health.reset(0.5)
+		for i: int in 12:
+			_act(2, InputCommand.Action.STAB)
+			await _wait(1)
+		_check("a stab is over with the step it brought", _net.roster[2].score == step + 1 and _net.roster[2].kills == kills + 1 and not _rules.over, [_net.roster[2], kills])
 
 	# Everything else is only a kill.
 	await _on_step(2, 3)
@@ -2463,21 +2490,21 @@ func _gun_kits() -> void:
 	await _gun_host(2)
 	var me := _who(2)
 	# Coming back.
-	await _on_step(2, 3, InputCommand.Action.TAKE_SWORD)
+	await _on_step(2, 3, InputCommand.Action.TAKE_PEN)
 	_hit(3, 2)
 	await _wait(3)
 	_check("back with the weapon of the step, full and ready", me.weapons.data.kit == _kit(3) and me.weapons.data.ammo == me.weapons.gun().tuning.magazine_size
-			and me.weapons.data.swap_ticks == 0 and me.weapons.data.previous_kit == WeaponHolder.Kit.SWORD, [me.weapons.data.kit, me.weapons.data.ammo])
+			and me.weapons.data.swap_ticks == 0 and me.weapons.data.previous_kit == WeaponHolder.Kit.PEN, [me.weapons.data.kit, me.weapons.data.ammo])
 	_act(2, 0)
 	_act(2, InputCommand.Action.SWAP_KIT)
-	_check("the swap key gets the katana", me.weapons.data.kit == WeaponHolder.Kit.SWORD, me.weapons.data.kit)
+	_check("the swap key gets the pen", me.weapons.data.kit == WeaponHolder.Kit.PEN, me.weapons.data.kit)
 	for i: int in 25:
 		_act(2, 0)
 	_act(2, InputCommand.Action.SWAP_KIT)
 	_check("and the gun again", me.weapons.data.kit == _kit(3), me.weapons.data.kit)
 
 	# A client that wants more.
-	var right: Array = [_kit(3), WeaponHolder.Kit.SWORD]
+	var right: Array = [_kit(3), WeaponHolder.Kit.PEN]
 	var build := me.build.copy()
 	build.kits.assign([WeaponHolder.Kit.RAILGUN, WeaponHolder.Kit.BOLA])
 	var client: Variant = (_net.match_.get_script() as GDScript).get_script_constant_map()["ClientInput"].new()
@@ -2505,14 +2532,16 @@ func _gun_kits() -> void:
 	for action: int in WeaponHolder.TAKE_ACTIONS.keys() + [InputCommand.Action.NEXT_KIT, InputCommand.Action.LAST_KIT, InputCommand.Action.SWAP_KIT]:
 		_act(2, 0)
 		_act(2, action)
-	_check("on the last step there is only the katana", me.weapons.data.kit == WeaponHolder.Kit.SWORD and me.weapons.allowed_kits() == [WeaponHolder.Kit.SWORD], me.weapons.allowed_kits())
+		if me.weapons.data.kit not in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]:
+			wrong.append(action)
+	_check("on the last step there are only the katana and the pen", wrong.is_empty() and me.weapons.allowed_kits() == [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN], me.weapons.allowed_kits())
 	_act(2, 0)
 	_act(2, Classes.LOADOUT_ACTIONS[Classes.AVATAR])
 	_check("abilities stay your own", me.abilities.mobility.free_moves and me.abilities.mobility.dash == me.build.switches[&"dash"], me.is_avatar())
 	# What is sent to the others, and back.
 	var copy := WeaponData.new()
 	NetState.unpack(NetState.pack(me.weapons.data), copy)
-	_check("the weapon travels with the state", copy.issued_kit == WeaponHolder.Kit.SWORD and copy.kit == WeaponHolder.Kit.SWORD, copy.issued_kit)
+	_check("the weapon travels with the state", copy.issued_kit == WeaponHolder.Kit.SWORD and copy.kit == me.weapons.data.kit, copy.issued_kit)
 	me.issue(-1)
 	_check("without the match, your own picks are back", me.weapons.allowed_kits() == [WeaponHolder.Kit.RAILGUN, WeaponHolder.Kit.BOLA, WeaponHolder.Kit.PEN], me.weapons.allowed_kits())
 
@@ -2527,7 +2556,7 @@ func _gun_kits() -> void:
 	_net.roster[9] = _net._new_entry("Late")
 	_net.match_._add_player(9)
 	_net.match_._place_at_spawn(9)
-	_check("whoever comes late starts with the first", _who(9).weapons.allowed_kits() == [_kit(0), WeaponHolder.Kit.SWORD] and _who(9).weapons.data.kit == _kit(0)
+	_check("whoever comes late starts with the first", _who(9).weapons.allowed_kits() == [_kit(0), WeaponHolder.Kit.PEN] and _who(9).weapons.data.kit == _kit(0)
 			and not _who(9).weapons.returns_blocked, _who(9).weapons.allowed_kits())
 	_net.roster[3].score = 6
 	_net._keys[3] = "key"
@@ -2551,9 +2580,84 @@ func _gun_kits() -> void:
 	_net.start_match(Mode.GUN_GAME, 2)
 	await _loaded()
 	await _wait(3)
-	_check("and back again", _net.map == 2 and not _who(1).weapons.returns_blocked and _who(1).weapons.allowed_kits() == [_kit(0), WeaponHolder.Kit.SWORD], _who(1).weapons.allowed_kits())
+	_check("and back again", _net.map == 2 and not _who(1).weapons.returns_blocked and _who(1).weapons.allowed_kits() == [_kit(0), WeaponHolder.Kit.PEN], _who(1).weapons.allowed_kits())
 	_net.next_mode = 0
 	_net.next_map = 0
+	await _stop()
+
+
+## Two weapons on every step: every way to switch, and new steps with the pen out.
+func _gun_pen() -> void:
+	await _gun_host(2)
+	var me := _who(2)
+	var gun := me.weapons
+	_act(2, Classes.LOADOUT_ACTIONS[Classes.AVATAR])
+	# From the weapon to the pen and back, by [out, back].
+	var ways: Array = [[InputCommand.Action.NEXT_KIT, InputCommand.Action.NEXT_KIT], [InputCommand.Action.LAST_KIT, InputCommand.Action.LAST_KIT],
+			[InputCommand.Action.SWAP_KIT, InputCommand.Action.SWAP_KIT]]
+	for step: int in 10:
+		await _on_step(2, step)
+		var keys: Dictionary = me.input.bindings
+		var own: int = WeaponHolder.TAKE_ACTIONS.find_key(_kit(step))
+		_check("step %d: key 1 is the weapon, 3 the pen, and 2 nothing" % (step + 1), keys.get(&"avatar_weapon_1") == own
+				and keys.get(&"avatar_weapon_3") == InputCommand.Action.TAKE_PEN and not keys.has(&"avatar_weapon_2"), keys)
+		var wrong: Array = []
+		for way: Array in ways + [[InputCommand.Action.TAKE_PEN, own]]:
+			for i: int in 2:
+				_act(2, 0)
+				_act(2, way[i])
+				for j: int in 25:
+					_act(2, 0)
+				if gun.data.kit != (WeaponHolder.Kit.PEN if i == 0 else _kit(step)):
+					wrong.append([way, i, gun.data.kit])
+		if step < LAST:
+			_act(2, InputCommand.Action.TAKE_SWORD)
+			if gun.data.kit != _kit(step):
+				wrong.append("katana")
+		_check("every way of switching goes between those two", wrong.is_empty(), wrong)
+
+	# Up and down with the pen out, halfway to it, and in the middle of a hit.
+	for change: int in [1, -1]:
+		for step: int in range(LAST) if change > 0 else range(1, 10):
+			for ticks: int in [1, 30]:
+				await _on_step(2, step)
+				_act(2, InputCommand.Action.TAKE_PEN)
+				for i: int in ticks:
+					_act(2, InputCommand.Action.FIRE if i == 27 else 0)
+				var had: int = gun.data.kit
+				_net.roster[2].score = step + change
+				await _wait(2)
+				var right := had == WeaponHolder.Kit.PEN and gun.data.kit == _kit(step + change) and gun.data.previous_kit == WeaponHolder.Kit.PEN
+				for i: int in 25:
+					_act(2, 0)
+				right = right and gun.data.swap_ticks == 0 and gun.data.pen_tick == 0
+				_act(2, InputCommand.Action.SWAP_KIT)
+				if not right or gun.data.kit != WeaponHolder.Kit.PEN:
+					_check("from step %d by %d with the pen out" % [step + 1, change], false, [had, gun.data.kit, gun.data.previous_kit, gun.data.swap_ticks])
+	_check("a new step always puts its weapon in hand, and the pen stays", true, "")
+
+	# For real: a stab with the pen in hand, then the new weapon kills.
+	await _on_step(2, 0, InputCommand.Action.TAKE_PEN)
+	_put(2, STAGE)
+	_put(3, STAGE + Vector3(0, 0, -1.5))
+	await _wait(2)
+	_who(3).health.reset(0.5)
+	await _attack(2, InputCommand.Action.STAB, 60)
+	_check("a stab beside the pen brings the next weapon", _net.roster[2].score == 1 and gun.data.kit == _kit(1), [_net.roster[2], gun.data.kit])
+	for i: int in 25:
+		_act(2, 0)
+	_put(2, STAGE)
+	_put(3, STAGE + Vector3(0, 0, -4))
+	_who(3).health.reset(5.0)
+	await _wait(2)
+	await _attack(2, InputCommand.Action.FIRE)
+	_check("which works at once", _net.roster[2].score == 2, _net.roster[2])
+	# A fire that kills after the pen came out.
+	await _on_step(2, 4, InputCommand.Action.TAKE_PEN)
+	_who(3).health.reset(1.0)
+	_who(3).health.ignite(me.health, 1.0, 0.5)
+	await _wait(40)
+	_check("so does a fire from before", _net.roster[2].score == 5 and gun.data.kit == _kit(5), [_net.roster[2], gun.data.kit])
 	await _stop()
 
 
@@ -2568,11 +2672,13 @@ func _gun_wild(map: int) -> void:
 	var middle: Vector3 = _net.match_.points.spawns[0]
 	var most := 0
 	var back := 0
+	var ticks := 0
 	var before: Dictionary[int, int] = {}
 	for id: int in [2, 3, 4, 5]:
 		_act(id, Classes.LOADOUT_ACTIONS[Classes.AVATAR])
 		before[id] = 0
 	for i: int in 5000:
+		ticks = i
 		for id: int in [2, 3, 4, 5]:
 			if i % 300 == 0:
 				_put(id, middle + Vector3(random.randf_range(-1, 1), 0, random.randf_range(-1, 1)))
@@ -2594,7 +2700,7 @@ func _gun_wild(map: int) -> void:
 			if score - before[id] > 1 or before[id] - score > 3 or score < 0 or score > 10:
 				problem = "%d went from step %d to %d" % [id, before[id], score]
 			elif score == scores[id - 2] and score == before[id] and not _rules.over and (held.data.issued_kit != _kit(mini(score, LAST)) or held.data.kit not in held.allowed_kits()
-					or held.allowed_kits() != ([_kit(score), WeaponHolder.Kit.SWORD] if score < LAST else [WeaponHolder.Kit.SWORD])):
+					or held.allowed_kits() != [_kit(mini(score, LAST)), WeaponHolder.Kit.PEN]):
 				problem = "%d has %s on step %d" % [id, held.allowed_kits(), score]
 			elif held.returns_blocked or not _who(id).global_position.is_finite():
 				problem = "%d is broken" % id
@@ -2604,7 +2710,7 @@ func _gun_wild(map: int) -> void:
 		if problem or _rules.over:
 			problem += " (tick %d)" % i if problem else ""
 			break
-	_check("wild gun game on map %d" % map, problem.is_empty() and most >= 2, problem if problem else "most steps %d, %d knocked back, won by %s, %s deaths" % [most, back, _rules.winner, _all_deaths()])
+	_check("wild gun game on map %d" % map, problem.is_empty() and most >= 2, problem if problem else "most steps %d, %d knocked back, won by %s, %s deaths, %d ticks" % [most, back, _rules.winner, _all_deaths(), ticks])
 	await _stop()
 
 

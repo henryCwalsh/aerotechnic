@@ -44,7 +44,7 @@ const MODES: Array[Dictionary] = [
 	{"key": &"outbreak", "name": "Outbreak", "teams": true, "about": "One is infected, and whoever they cut joins them",
 		"sides": ["", "Survivors", "Infected"],
 		"to_win": "Last until the clock runs out", "wins": "score", "columns": []},
-	{"key": &"gungame", "name": "Gun Game", "teams": false, "about": "Every kill brings the next weapon. The katana wins",
+	{"key": &"gungame", "name": "Gun Game", "teams": false, "about": "Kills bring the next weapon, melee too. The katana wins",
 		"to_win": "First through all %d weapons", "wins": "score", "columns": [["Step", "score", &"step"], ["Weapon", "score", &"weapon"]]},
 	{"key": &"breach", "name": "Breach", "teams": true, "about": "Take turns arming a charge at A or B, or defusing it",
 		"to_win": "First to %d rounds", "wins": "score", "columns": [["Score", "score"], ["Armed", "arms"], ["Defused", "defuses"]]},
@@ -368,18 +368,22 @@ func _arm_all(players: Dictionary[int, Player]) -> void:
 			_climbed.erase(id)
 
 
-## A kill with the weapon of this step or with the katana is one step, and the
-## katana takes one from whoever it hit. Anything else is only a kill.
+## A kill with the weapon of this step or with the dagger is one step, and a
+## blade takes one from whoever it hit. Anything else is only a kill. The last
+## step is done by the katana itself and nothing else.
 func _on_gun_game_kill(killer: int, victim: int, killed_with: String, by_blade: bool) -> void:
-	if by_blade and Net.roster.has(victim) and Net.roster[victim].score > 0:
+	var melee := by_blade or killed_with == "dagger"
+	if melee and Net.roster.has(victim) and Net.roster[victim].score > 0:
 		Net.roster[victim].score -= 1
 		Net.roster[killer].points += tuning.knock_back_points
 		news.emit("%s knocked %s back a weapon" % [Net.name_of(killer), Net.name_of(victim)])
 	var weapon := weapon_at(Net.roster[killer].score)
-	if by_blade:
-		if _climbed.has(killer):
-			return  # The same slash or dash went through two.
-	elif weapon == WeaponHolder.Kit.SWORD or killed_with != (WeaponHolder.Kit.find_key(weapon) as String).to_lower():
+	if melee and _climbed.has(killer):
+		return  # The same stab went through two.
+	if weapon == WeaponHolder.Kit.SWORD:
+		if not by_blade:
+			return
+	elif not melee and killed_with != (WeaponHolder.Kit.find_key(weapon) as String).to_lower():
 		return
 	if not _climbed.has(killer):
 		_climbed.append(killer)
