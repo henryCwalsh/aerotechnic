@@ -133,6 +133,11 @@ func _press(code: Key) -> void:
 	await process_frame
 
 
+func _with_weapons(build: AvatarBuild) -> AvatarBuild:
+	build.kits = _player.build.kits.duplicate()
+	return build
+
+
 func _screen() -> void:
 	_clear()
 	root.get_node(^"Net").started = true
@@ -142,7 +147,7 @@ func _screen() -> void:
 	_player = _world.get_node(^"TestRig/Player")
 	# No types: these need "Net", which does not exist yet when this is read.
 	var screen: Node = _world.get_node(^"TestRig/HudLayer/LoadoutScreen")
-	var abilities: Node = _world.get_node(^"TestRig/HudLayer/AvatarScreen")
+	var abilities: Node = _world.get_node(^"TestRig/HudLayer/BuyScreen")
 	var begun := [0]
 	await process_frame
 	screen.open_before(func() -> void: begun[0] += 1)
@@ -173,7 +178,8 @@ func _screen() -> void:
 	_check("remembered for next time", Loadouts.saved() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD], Loadouts.saved())
 
 	# From one screen to the other, with the keys.
-	abilities._use(AvatarPresets.make("Falcon"), "")
+	abilities.build = _with_weapons(AvatarPresets.make("Falcon"))
+	abilities._apply()
 	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _player.abilities.mobility.updraft and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
@@ -190,7 +196,8 @@ func _screen() -> void:
 	_check("3 takes the pen", keys[&"avatar_weapon_3"] == InputCommand.Action.TAKE_PEN, "")
 	_check("1 and 2 take the picked weapons", keys[&"avatar_weapon_1"] == InputCommand.Action.TAKE_GUN and keys[&"avatar_weapon_2"] == InputCommand.Action.TAKE_SWORD, "")
 	abilities.open()
-	abilities._use(AvatarPresets.make("Rifle"), "")
+	abilities.build = _with_weapons(AvatarPresets.make("Rifle"))
+	abilities._apply()
 	abilities.close()
 	keys = _player.input.bindings
 	_check("the first slot's key does what is in it", keys[&"avatar_ability_1"] == InputCommand.Action.BLINK and not keys.has(&"avatar_ability_2"), keys)
@@ -285,7 +292,7 @@ func _settings() -> void:
 	_check("the menu opens as only the list", menu._page == &"" and menu._pages.values().all(func(page: Control) -> bool: return not page.visible), menu._page)
 	menu._entries[&"settings"].pressed.emit()
 	_check("the settings have their own page", menu._settings.visible and not menu._pages[&"host"].visible and menu._entries[&"settings"].on, menu._page)
-	var toggles: Array = menu._general.find_children("*", "BaseButton", true, false).filter(func(one: Node) -> bool: return one is MenuStyle.Toggle)
+	var toggles: Array = menu._sections["General"][0].find_children("*", "BaseButton", true, false).filter(func(one: Node) -> bool: return one is MenuStyle.Toggle)
 	var counter: FpsCounter = _world.get_node(^"TestRig/HudLayer/FpsCounter")
 	_check("the FPS counter starts off", not counter.visible, "")
 	(toggles[1] as MenuStyle.Toggle).pressed.emit()
@@ -367,9 +374,9 @@ func _visuals() -> void:
 	await process_frame
 	menu.open()
 	menu.show_settings(true)
-	menu.show_section(true)
-	_check("visuals have their own section", menu._visuals.visible and not menu._general.visible, menu._visuals.visible)
-	var preview: Control = menu._visuals.preview
+	menu.show_section("Visuals")
+	_check("visuals have their own section", menu._sections["Visuals"][0].visible and not menu._sections["General"][0].visible, menu._sections.keys())
+	var preview: Control = menu._sections["Visuals"][0].preview
 	for kit: int in WeaponHolder.Kit.values():
 		preview.kit = kit
 		for style: int in Crosshair.STYLES.size():
@@ -611,7 +618,7 @@ func _recoil() -> void:
 	menu.open()
 	menu.show_settings(true)
 	# The volume sliders stand above them, the three for the snitch come after.
-	var sliders: Array[Node] = menu._general.find_children("*", "HSlider", true, false).slice(-WeaponHolder.GUNS.size() - 3, -3)
+	var sliders: Array[Node] = menu._sections["General"][0].find_children("*", "HSlider", true, false).slice(-WeaponHolder.GUNS.size() - 3, -3)
 	_check("a slider for each gun, at 100", sliders.size() == WeaponHolder.GUNS.size() and sliders.all(func(one: HSlider) -> bool: return one.value == 100.0), sliders.size())
 	var plain := _kicks()
 	_check("every gun kicks", plain.min() > 0.0, plain)

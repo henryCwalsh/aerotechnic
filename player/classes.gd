@@ -1,6 +1,6 @@
 class_name Classes
 ## Sets of moves. Players do not choose one: everybody plays the Avatar, with
-## two weapons from the loadout screen and moves from the abilities screen. The
+## two weapons from the loadout screen and moves from the buy screen. The
 ## others are what the game was built and is still tested with.
 
 ## What a class can do, by WeaponData.loadout. The order is sent over the

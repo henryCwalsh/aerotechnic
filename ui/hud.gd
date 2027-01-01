@@ -32,7 +32,7 @@ const SATCHEL_DARK: Color = Color(0.80, 0.30, 0.02)
 const LINES_FROM: float = 13.0
 const LINES_FULL: float = 32.0
 
-## Whether an Avatar sees their speed. Changed on the Avatar screen.
+## Whether an Avatar sees their speed. Changed in the settings.
 static var speedometer: bool = true
 
 var _hit_time_left: float = 0.0
