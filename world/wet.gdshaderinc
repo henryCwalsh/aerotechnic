@@ -1,6 +1,8 @@
 // How rain changes the surfaces of a map. Only map_surface.gdshader uses this, and
 // only where the mood has a wetness: see MapMood. Needs light_volume.gdshaderinc.
 
+#include "res://world/atmosphere/mirror_glare.gdshaderinc"
+
 // The signs of the map, from MapModel.
 global uniform float glow_count;
 global uniform sampler2D glow_list : filter_nearest, repeat_disable;
@@ -97,4 +99,58 @@ vec4 wet_mirror(vec3 place, vec3 way, float blur) {
 		best += color * (min(sign_.a, 1.5) * 2.6 * seen * exp(-beside * beside - tall * tall) * (1.0 - smoothstep(MIRROR_TO * 0.6, MIRROR_TO, far)) * (1.0 - 0.3 * blur));
 	}
 	return vec4(best, 1.0 - clamp(open, 0.0, 1.0) * smoothstep(0.1, 0.6, way.y));
+}
+
+// The street as FloorMirror sees it, from the bottom up, and the eye that the
+// picture is for, with how much of it to show.
+global uniform sampler2D floor_mirror : filter_linear, repeat_disable;
+// The same, drawn out by rough ground.
+global uniform sampler2D floor_mirror_soft : filter_linear, repeat_disable;
+global uniform vec4 floor_mirror_eye;
+
+// Its height, as in FloorMirror.
+const float STREET = 0.0;
+
+// How far away the mirrored things are taken to be: what a ripple moves, it moves
+// by this much.
+const float MIRRORED_AT = 7.0;
+// How far the soft one is spread over the ground, as a tilt of the water.
+const float SPREAD = 0.05;
+
+// Small waves that the wind makes on a puddle.
+vec2 wind_waves(vec2 place) {
+	vec2 a = place * vec2(5.1, 3.7) + TIME * vec2(1.1, 0.8);
+	vec2 b = place.yx * vec2(11.3, 9.1) - TIME * vec2(1.7, 1.3);
+	return vec2(sin(a.x + sin(a.y)), cos(a.y + sin(b.x))) * 0.004 + vec2(sin(b.y + a.x), cos(b.x - a.y)) * 0.003;
+}
+
+// What is mirrored towards the eye, where water has this slope. w is 0 far off the picture.
+vec4 mirrored_at(sampler2D picture, vec3 place, vec3 look, vec3 water, mat4 to_screen) {
+	vec3 spot = place + reflect(look, water) * MIRRORED_AT;
+	vec4 on_screen = to_screen * vec4(spot.x, 2.0 * STREET - spot.y, spot.z, 1.0);
+	vec2 at = on_screen.xy / on_screen.w * 0.5 + 0.5;
+	vec2 inside = min(at, 1.0 - at);
+	return vec4(textureLod(picture, vec2(at.x, 1.0 - at.y), 0.0).rgb, 1.0) * smoothstep(-0.10, 0.0, min(inside.x, inside.y));
+}
+
+// wet_mirror, or the real picture where there is one. to_screen is for places in the world.
+vec4 wet_picture(vec3 place, vec3 look, vec3 water, float blur, vec3 eye, mat4 to_screen) {
+	float share = floor_mirror_eye.w * step(distance(eye, floor_mirror_eye.xyz), 0.02) * (1.0 - smoothstep(0.03, 0.08, abs(place.y - STREET)));
+	vec4 seen = vec4(0.0);
+	if (share > 0.0) {
+		vec3 ahead = normalize(vec3(look.x, 0.0, look.z) + 0.0001) * SPREAD;
+		if (blur < 0.99) {
+			seen = mirrored_at(floor_mirror, place, look, water, to_screen);
+			seen.rgb = with_glare(seen.rgb);
+		}
+		float rough = max(blur, 0.25);  // A puddle glows a little around the lights in it.
+		vec4 soft = mirrored_at(floor_mirror_soft, place, look, normalize(water - ahead), to_screen) * 0.3
+			+ mirrored_at(floor_mirror_soft, place, look, water, to_screen) * 0.4
+			+ mirrored_at(floor_mirror_soft, place, look, normalize(water + ahead), to_screen) * 0.3;
+		seen = mix(seen, soft, rough);
+		share *= seen.a;
+		seen.rgb /= max(seen.a, 0.01);
+	}
+	vec4 cheap = share < 0.99 ? wet_mirror(place, reflect(look, water), blur) : vec4(0.0);
+	return mix(cheap, vec4(seen.rgb, 1.0), share);
 }

@@ -56,6 +56,9 @@ void fragment() {
 				if (puddle > 0.01 && away < RINGS_TO) {
 					slope += rain_rings(world_position.xz) * 0.22 * puddle * (1.0 - smoothstep(RINGS_TO * 0.4, RINGS_TO, away));
 				}
+				if (puddle > 0.01) {
+					slope += wind_waves(world_position.xz) * puddle;
+				}
 				vec3 water = normalize(up_normal + vec3(slope.x, 0.0, slope.y));
 				ALBEDO *= mix(1.0, mix(0.62, 0.34, puddle), floor_);
 				ROUGHNESS = mix(ROUGHNESS, mix(max(0.24, ROUGHNESS * 0.45), 0.04, puddle), floor_);
@@ -64,7 +67,7 @@ void fragment() {
 				AO = mix(AO, 1.0, puddle);
 				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(water, 0.0)).xyz, puddle));
 				NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), puddle);
-				vec4 mirrored = wet_mirror(world_position, reflect(look, water), 1.0 - puddle);
+				vec4 mirrored = wet_picture(world_position, look, water, 1.0 - puddle, CAMERA_POSITION_WORLD, PROJECTION_MATRIX * VIEW_MATRIX);
 				RADIANCE = mix(RADIANCE, vec4(mirrored.rgb, mirrored.w * within), floor_);
 			} else if (abs(up_normal.y) < 0.5) {
 				// Water runs down the walls in streaks.
