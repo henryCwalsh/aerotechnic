@@ -327,8 +327,8 @@ def frame():
     parts.append(finish(on_handle("Cap", "gold", cap), 0.0004, 2, 40))
     for side in (1, -1):
         # Cut diamonds below the medallion, in a raised border.
-        rim = [(0.0, -0.0004), (0.0003, 0.0003), (0.0008, 0.0005), (0.0015, 0.0005), (0.0019, 0.0001)]
-        parts.append(HANDLE.panel("ivory", side, 0.42, 0.885, lambda t: -0.70, lambda t: 0.62, rim, diamonds(0.0, 0.0005), (0.0014, 0.0019)))
+        rim = [(0.0, -0.0004), (0.0003, 0.0003), (0.0008, 0.0004), (0.0015, 0.0004), (0.0019, 0.0001)]
+        parts.append(HANDLE.panel("ivory", side, 0.42, 0.885, lambda t: -0.70, lambda t: 0.62, rim, diamonds(0.0, 0.00045), (0.0014, 0.0019)))
         # A medallion let into the ivory, with beads around it.
         disc = lathe("Medallion", "engraved", [(-0.0020, 0.0078), (0.0006, 0.0078), (0.0010, 0.0075), (0.0012, 0.0070), (0.0011, 0.0065), (0.0007, 0.0062), (0.0007, 0.0060)], (0, 0), "X", 48,
                      lambda n, a: 1.0 + (0.018 * math.cos(a * 24) if n in (2, 3, 4) else 0.0), (False, True))
@@ -398,14 +398,14 @@ def barrel():
     def carved(n, a):
         """A twisted ring like a rope, and eight flutes along the round half."""
         if rope <= n < rope + 9:
-            return 1.0 + 0.035 * math.cos(a * 16 + (n - rope) * 0.55)
+            return 1.0 + 0.035 * math.cos(a * 12 + (n - rope) * 0.40)
         if flute <= n < bell:
             deep = math.sin(math.pi * min(1.0, max(0.0, (n - flute) / (bell - 1 - flute)))) ** 0.35
             return 1.0 - 0.13 * deep * max(0.0, math.cos(a * 8 - math.pi)) ** 0.8
         return 1.0
 
-    parts.append(lathe("Round", "gold", rows, at, sides=64, shape=carved, ends=(True, False), sharp=50, wear=False))
-    parts.append(rifled("Bore", "blued", 0.2470, 0.0420, 0.0042, BORE_Z, crown=0.0024, deep=0.00030))
+    parts.append(lathe("Round", "gold", rows, at, sides=72, shape=carved, ends=(True, False), sharp=50, wear=False))
+    parts.append(rifled("Bore", "blued", 0.2468, 0.0420, 0.0042, BORE_Z, crown=0.0022, deep=0.00030))
     # Lug for the hinge, and the hook that the lever holds.
     hy, hz = HINGE[1], HINGE[2]
     ring = [(hy + 0.0088 * math.cos(a), hz + 0.0088 * math.sin(a)) for a in np.linspace(math.radians(150), math.radians(390), 24)]

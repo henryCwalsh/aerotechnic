@@ -134,7 +134,7 @@ def frames():
     for number, y in enumerate(COILS):
         for y0, y1 in ((y - 0.0140, y - 0.0088), (y + 0.0088, y + 0.0140)):
             plate = section("Plate", "receiver", both([(0.0255, 0.0560), (0.0262, 0.0640), (0.0262, 0.1070), (0.0165, 0.1240)]), y0, y1)
-            marks = [lettering(str(number + 1), (side * 0.0262, (y0 + y1) / 2, 0.0980), 0.0042, "right" if side > 0 else "left") for side in (1, -1)] if y0 < y else ()
+            marks = [lettering(str(number + 1), (side * 0.0262, (y0 + y1) / 2, 0.0980), 0.0042, "right" if side > 0 else "left") for side in (1, -1)] if y0 > y else ()
             parts.append(dress(cut(plate, window("receiver", y0, y1)), 0.0009, marks=marks, segments=1))
         for a, b in ((y - 0.0089, y - 0.0076), (y + 0.0076, y + 0.0089)):
             sheet = section("Insulator", "panel", both([(0.0247, 0.0565), (0.0254, 0.0640), (0.0254, 0.1066), (0.0162, 0.1228)]), a, b)
@@ -274,8 +274,9 @@ def receiver():
         # Panel lines, a stepped lower edge, and what the makers wrote.
         tools.append(prism("t", "receiver", rect(0.1480, 0.1488, 0.0470, 0.0960), *between(side, 0.0259, 0.04)))
         tools.append(prism("t", "receiver", rect(-0.0700, 0.2040, 0.0455, 0.0463), *between(side, 0.0245, 0.04)))
-        marks += [lettering("AEROTECHNIC  R-7", (side * 0.0265, 0.0760, 0.0974 - 0.0020), 0.0036, facing),
-                  lettering("CAPACITOR BANK 5 x 900 V", (side * 0.0265, 0.0760, 0.0496), 0.0031, facing), lettering("DISCHARGE BEFORE OPENING", (side * 0.0265, -0.0360, 0.0500), 0.0030, facing)]
+        marks.append(lettering("AEROTECHNIC  R-7", (side * 0.0265, -0.0280, 0.0936), 0.0042, facing))
+        if side < 0:  # The side the shooter sees.
+            marks += [lettering("CAPACITOR BANK 5 x 900 V", (-0.0265, 0.0760, 0.0496), 0.0031, facing), lettering("DISCHARGE BEFORE OPENING", (-0.0265, -0.0360, 0.0500), 0.0030, facing)]
         # A bolt of lightning in a triangle.
         for outline_ in ([(-0.0058, -0.0042), (0.0058, -0.0042), (0.0, 0.0062)],):
             y, z = 0.1620 if side > 0 else 0.1590, 0.0700 if side > 0 else 0.0900
@@ -308,10 +309,10 @@ def receiver():
         for i in range(5):
             y = 0.0300 + i * 0.0230
             at = (side * 0.0150, y)
-            parts.append(upright(lathe("Can", "brushed", [(0.0530, 0.0098), (0.0545, 0.0105), (0.0600, 0.0105), (0.0606, 0.0100), (0.0640, 0.0100)], sides=20, ends=(False, False)), *at))
-            parts.append(upright(lathe("Sleeve", "polymer", [(0.0632, 0.0098), (0.0635, 0.0106), (0.0825, 0.0106), (0.0828, 0.0102)], sides=20, ends=(False, False)), *at))
-            parts.append(upright(lathe("Ring", "bead", [(0.0828, 0.0103), (0.0850, 0.0103)], sides=20, ends=(False, False)), *at))
-            parts.append(upright(lathe("CanTop", "brushed", [(0.0848, 0.0102), (0.0850, 0.0106), (0.0915, 0.0106), (0.0928, 0.0098), (0.0928, 0.0040)], sides=20, ends=(False, False)), *at))
+            parts.append(upright(lathe("Can", "brushed", [(0.0530, 0.0098), (0.0545, 0.0105), (0.0600, 0.0105), (0.0606, 0.0100), (0.0640, 0.0100)], sides=16, ends=(False, False)), *at))
+            parts.append(upright(lathe("Sleeve", "polymer", [(0.0632, 0.0098), (0.0635, 0.0106), (0.0825, 0.0106), (0.0828, 0.0102)], sides=16, ends=(False, False)), *at))
+            parts.append(upright(lathe("Ring", "bead", [(0.0828, 0.0103), (0.0850, 0.0103)], sides=16, ends=(False, False)), *at))
+            parts.append(upright(lathe("CanTop", "brushed", [(0.0848, 0.0102), (0.0850, 0.0106), (0.0915, 0.0106), (0.0928, 0.0098), (0.0928, 0.0040)], sides=16, ends=(False, False)), *at))
             # Copper joins each one to the next.
             if i < 4:
                 parts.append(upright(lathe("Link", "copper", [(0.0655, 0.0030), (0.0690, 0.0030)], sides=8), side * 0.0215, y + 0.0115))
@@ -360,7 +361,7 @@ def sight():
                        *between(side, 0.0184, 0.03)) for side in (1, -1)])
     hood = cut(hood, section("t", "receiver", ring(0.0168, 0.0130, 0.004), 0.0, 0.09))
     parts.append(finish(hood, 0.0011, 2))
-    parts.append(lathe("Dial", "steel", [(0.0100, 0.0050), (0.0146, 0.0050), (0.0150, 0.0046), (0.0150, 0.0020), (0.0145, 0.0018)], (0.0448, low - 0.0070), "X", 32, lambda n, a: 0.93 if n in (0, 1) and (a / math.tau * 16) % 1.0 >= 0.5 else 1.0, (False, True), 30))
+    parts.append(lathe("Dial", "steel", [(0.0100, 0.0050), (0.0146, 0.0050), (0.0150, 0.0046), (0.0150, 0.0020), (0.0145, 0.0018)], (0.0448, low - 0.0070), "X", 32, lambda n, a: 0.93 if n in (0, 1) and (a / math.tau * 16) % 1.0 >= 0.5 else 1.0, (True, True), 30))
     for y in (0.0300, 0.0595):
         parts.append(socket(-0.0148, y, 0.1226, 0.0030, -1))
     return parts
@@ -380,7 +381,7 @@ def stock():
         y = -0.0920 - i * 0.0088
         rows += [(y, 0.0190), (y - 0.0006, 0.0243), (y - 0.0011, 0.0248), (y - 0.0035, 0.0248), (y - 0.0040, 0.0243), (y - 0.0046, 0.0190)]
     rows += [(-0.1810, 0.0190), (-0.1815, 0.0232), (-0.2050, 0.0232)]
-    parts.append(lathe("Accumulator", "steel", rows[::-1], (0, z), sides=28))
+    parts.append(lathe("Accumulator", "steel", rows[::-1], (0, z), sides=24))
     frame = prism("Stock", "slate", [
         (-0.1980, 0.0880, 0.004), (-0.2860, 0.0880, 0.004), (-0.2900, -0.0400, 0.006), (-0.2620, -0.0460, 0.010), (-0.2140, -0.0160, 0.020), (-0.1600, 0.0120, 0.030),
         (-0.0940, 0.0130, 0.010), (-0.0700, 0.0080, 0.004), (-0.0700, 0.0330), (-0.1780, 0.0330, 0.012), (-0.1980, 0.0480, 0.012)], -0.0175, 0.0175)
@@ -399,7 +400,7 @@ def stock():
     parts.append(finish(prism("PadCore", "rubber", rect(-0.2965, -0.2900, -0.042, 0.0880, 0.003), -0.0160, 0.0160), 0.0010, 2))
     for i in range(13):
         low = -0.0440 + i * 0.0102
-        parts.append(finish(prism("Pad", "rubber", rect(-0.3040, -0.2930, low, low + 0.0078), -0.0185, 0.0185), 0.0024, 2))
+        parts.append(finish(prism("Pad", "rubber", rect(-0.3040, -0.2930, low, low + 0.0078), -0.0185, 0.0185), 0.0024, 1))
     return parts
 
 
@@ -418,8 +419,8 @@ def cables():
         gland = [(-0.0060, 0.0088), (0.0010, 0.0088), (0.0016, 0.0082), (0.0020, 0.0076), (0.0030, 0.0076)]
         for i in range(5):
             gland += [(0.0034 + i * 0.0026, 0.0072 - i * 0.0003), (0.0048 + i * 0.0026, 0.0072 - i * 0.0003), (0.0050 + i * 0.0026, 0.0060 - i * 0.0001), (0.0058 + i * 0.0026, 0.0060 - i * 0.0001)]
-        plug = lathe("Gland", "steel", gland[:5], sides=18, shape=lambda n, a: hexagon(a) * 0.97 if n in (0, 1) else 1.0)
-        boot = lathe("Boot", "rubber", gland[5:], sides=18, ends=(False, False))
+        plug = lathe("Gland", "steel", gland[:5], sides=14, shape=lambda n, a: hexagon(a) * 0.97 if n in (0, 1) else 1.0)
+        boot = lathe("Boot", "rubber", gland[5:], sides=14, ends=(False, False))
         socket_ = join("Socket", [plug, boot])
         socket_.data.transform(Matrix.Translation((side * 0.0215, -0.1930, 0.0740)) @ Vector((0, 1, 0)).rotation_difference(way).to_matrix().to_4x4())
         parts.append(socket_)
@@ -427,13 +428,13 @@ def cables():
         front = [(0.1780, 0.0058)]
         for i in range(4):
             front += [(0.1782 + i * 0.0026, 0.0066), (0.1796 + i * 0.0026, 0.0066), (0.1798 + i * 0.0026, 0.0058), (0.1806 + i * 0.0026, 0.0058)]
-        parts.append(lathe("Boot", "rubber", front, (x, 0.1095), sides=18, ends=(False, False)))
-        parts.append(lathe("Plug", "steel", [(0.1884, 0.0060), (0.1886, 0.0074), (0.1950, 0.0074), (0.1954, 0.0070), (0.1960, 0.0070), (0.1962, 0.0080), (0.2156, 0.0080), (0.2160, 0.0076)], (x, 0.1095), sides=18,
+        parts.append(lathe("Boot", "rubber", front, (x, 0.1095), sides=14, ends=(False, False)))
+        parts.append(lathe("Plug", "steel", [(0.1884, 0.0060), (0.1886, 0.0074), (0.1950, 0.0074), (0.1954, 0.0070), (0.1960, 0.0070), (0.1962, 0.0080), (0.2156, 0.0080), (0.2160, 0.0076)], (x, 0.1095), sides=14,
                            shape=lambda n, a: hexagon(a) * 0.98 if n in (1, 2) else 1.0, ends=(False, True)))
         for y in (-0.0300, 0.0700, 0.1480):
             # A clamp: a band with a rubber lining and a screw on a foot.
-            parts.append(lathe("Lining", "rubber", [(y - 0.0008, 0.0052), (y - 0.0006, 0.0060), (y + 0.0096, 0.0060), (y + 0.0098, 0.0052)], (x, 0.1095), sides=18, ends=(False, False)))
-            parts.append(lathe("Clip", "steel", [(y, 0.0060), (y + 0.0004, 0.0066), (y + 0.0086, 0.0066), (y + 0.0090, 0.0060)], (x, 0.1095), sides=18, ends=(False, False)))
+            parts.append(lathe("Lining", "rubber", [(y - 0.0008, 0.0052), (y - 0.0006, 0.0060), (y + 0.0096, 0.0060), (y + 0.0098, 0.0052)], (x, 0.1095), sides=14, ends=(False, False)))
+            parts.append(lathe("Clip", "steel", [(y, 0.0060), (y + 0.0004, 0.0066), (y + 0.0086, 0.0066), (y + 0.0090, 0.0060)], (x, 0.1095), sides=14, ends=(False, False)))
             parts.append(socket(x + side * 0.0062, y + 0.0045, 0.1095, 0.0021, side, sides=12))
         # A white band with the number of the line.
         parts.append(lathe("Tag", "panel", [(0.0180, 0.0050), (0.0182, 0.0053), (0.0270, 0.0053), (0.0272, 0.0050)], (x, 0.1095), sides=14, ends=(False, False)))
@@ -489,7 +490,7 @@ RUBBED = [
 
 
 def body():
-    return join("Body", shared_grip(diamonds(0.0001, 0.00045), step=(0.0026, 0.0036)) + receiver() + top() + sight() + stock() + fore_end() + rails() + frames() + cables())
+    return join("Body", shared_grip(diamonds(0.0001, 0.00045), step=(0.0032, 0.0044)) + receiver() + top() + sight() + stock() + fore_end() + rails() + frames() + cables())
 
 
 if __name__ == "__main__":

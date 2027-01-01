@@ -297,7 +297,11 @@ def rifled(name, mat, front, depth, r, z, grooves=6, deep=0.00035, crown=0.0009,
         turn = (a / math.tau * grooves + n * 0.16) % 1.0
         return 1.0 + (deep / r if turn < 0.5 else 0.0)
 
-    return lathe(name, mat, rows, (0.0, z), "Y", sides, shape, (False, True), 20, True)
+    obj = lathe(name, mat, rows, (0.0, z), "Y", sides, shape, (False, True), 20, True)
+    layer = obj.data.color_attributes["Wear"]
+    for i in range(sides * 4, len(obj.data.loops)):  # Soot behind the crown, see bake().
+        layer.data[i].color = (0.0, 1.0, 0.0, 0.0)
+    return obj
 
 
 def upright(obj, x, y):

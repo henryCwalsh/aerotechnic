@@ -281,8 +281,8 @@ def slide():
                  shape=lambda n, a: 0.84 if 3 <= n <= 5 and (a / math.tau * 7) % 1.0 < 0.34 else 1.0)
     parts.append(head)
     # The claw lies in its channel outside, held by a pin.
-    claw = prism("Claw", "steel", [(-0.0222, 0.0391, 0.0005), (0.0100, 0.0391), (0.0165, 0.0400, 0.0005), (0.0165, 0.0428, 0.0005), (-0.0222, 0.0432, 0.0005)], 0.0120, 0.0157)
-    parts.append(dress(claw, 0.0005, [prism("t", "steel", rect(-0.0200 + i * 0.0016, -0.0192 + i * 0.0016, 0.03, 0.05), 0.0153, 0.03) for i in range(4)], 0, segments=2))
+    claw = prism("Claw", "steel", [(-0.0222, 0.0391), (0.0100, 0.0391), (0.0165, 0.0400), (0.0165, 0.0428), (-0.0222, 0.0432)], 0.0120, 0.0157)
+    parts.append(dress(claw, 0.0004, [prism("t", "steel", rect(-0.0200 + i * 0.0016, -0.0192 + i * 0.0016, 0.03, 0.05), 0.0153, 0.03) for i in range(4)], 0, segments=2))
     parts.append(pin(0.0157, -0.0080, 0.0412, 0.0012, 1, "bright", 0.0002, 12))
     parts.append(pin(-0.0155, -0.0170, 0.0490 - 0.0060, 0.0013, -1, "steel", 0.0002, 12))
     # Plate at the back with the firing pin, and the end of the claw's spring.
