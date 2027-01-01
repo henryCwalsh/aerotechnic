@@ -453,7 +453,7 @@ func _heal() -> void:
 			var shot := func(_a: Variant = null) -> void: fired[0] += 1
 			for title: StringName in [&"fired", &"volley_fired", &"swung", &"projectile_launched"]:
 				_player.weapons.connect(title, shot)
-			_player.weapons.push_fired.connect(shot)
+			_player.weapons.flint_fired.connect(shot)
 			for i: int in wait - 2:
 				_step(NONE, ATTACK if i % 3 == 0 else BLOCK if i % 3 == 1 else 0)
 			var early: int = fired[0]
@@ -461,7 +461,7 @@ func _heal() -> void:
 			_steps(4, NONE)
 			_check("%s heals with the %s" % [mobility, _player.weapons.kit_name()], before == 1.0 and early == 0 and fired[0] == 0 and _player.health.current == 3.5,
 					"%.1f to %.1f, %d shots" % [before, _player.health.current, fired[0]])
-			for title: StringName in [&"fired", &"volley_fired", &"swung", &"projectile_launched", &"push_fired"]:
+			for title: StringName in [&"fired", &"volley_fired", &"swung", &"projectile_launched", &"flint_fired"]:
 				_player.weapons.disconnect(title, shot)
 
 	await _sword_flat()

@@ -65,7 +65,7 @@ var pull_speed: float = 0.0
 var pull_goal: Vector3 = Vector3.ZERO
 ## Hops and kicks since last standing on the ground.
 var boost_chain: int = 0
-## The strong lift from a push shot works once, until you touch the ground.
+## The strong lift from a Flint-Knock works once, until you touch the ground.
 var push_lift_used: bool = false
 
 # Only for classes with free moves, see AvatarTuning.

@@ -1,46 +1,91 @@
 class_name Shotgun
 extends Rifle
-## Fires a handful of pellets at once. Reloading, recoil and cooldown are the
-## rifle's; only the shot itself is different.
+## Fires a handful of pellets at once, and is loaded one shell at a time. Recoil
+## and cooldown are the rifle's.
+##
+## The block button fires the Flint-Knock: one shell in a tighter blast that
+## reaches further, pushes you backwards and knocks back the enemies it hits.
+## Until the next one see WeaponHolder.COOLING.
 
 
-## NONE also covers a button that was already down when a reload ended: that
-## should not fire by surprise. SPENT fired, and must be let go before it aims.
-enum Click { NONE, PUSH, SPENT }
-
-
-## The first click of the block button after a reload fires a normal shell that
-## also pushes you backwards. Later clicks aim down the sight, see RifleStance.
 func tick(holder: WeaponHolder, command: InputCommand) -> void:
 	var data := holder.data
-	var reloading := data.reload_ticks > 0
-	var ready := data.reload_ticks == 0 and data.ammo > 0 and data.fire_cooldown_ticks == 0
-	if (ready and data.push_click == Click.PUSH
-			and holder.motor.data.state != MovementMotor.StateId.MANTLE):
-		_fire(holder, command)
-		_push(holder, command)
-		data.push_used = true
-		data.push_click = Click.SPENT
+	data.fire_buffer_ticks = maxi(0, data.fire_buffer_ticks - 1)
+	data.flint_buffer_ticks = maxi(0, data.flint_buffer_ticks - 1)
+	if data.reload_ticks > 0:
+		_load_shell(holder)
+		if data.reload_ticks > 0 and not _is_reload_cut(holder):
+			data.fire_buffer_ticks = 0
+			data.flint_buffer_ticks = 0
+			return
+		data.reload_ticks = 0
+	if holder.was_pressed(InputCommand.Action.FIRE):
+		data.fire_buffer_ticks = maxi(data.fire_buffer_ticks, Ticks.from_seconds(tuning.fire_buffer_time) + 1)
+	if holder.was_pressed(InputCommand.Action.BLOCK):
+		_ask_for_flint(holder)
+	if data.ammo == 0 or holder.was_pressed(InputCommand.Action.RELOAD) and data.ammo < tuning.magazine_size:
+		data.flint_buffer_ticks = 0
+		_start_reload(holder)
 		return
-	super(holder, command)
-	if reloading and data.reload_ticks == 0:
-		data.push_used = false
+	if (data.flint_buffer_ticks > 0 and data.fire_cooldown_ticks == 0 and holder.cooling(WeaponHolder.Kit.SHOTGUN) == 0
+			and holder.motor.data.state != MovementMotor.StateId.MANTLE):
+		_fire_flint(holder, command)
+		return
+	_pull_trigger(holder, command)
 
 
-## Runs every tick, also while the shotgun is put away.
-static func read_click(holder: WeaponHolder, command: InputCommand, in_hand: bool) -> void:
+func _start_reload(holder: WeaponHolder) -> void:
+	holder.data.loaded_shells = 0
+	super(holder)
+
+
+## reload_ticks is what is left of this shell.
+func _load_shell(holder: WeaponHolder) -> void:
 	var data := holder.data
-	if not in_hand or data.reload_ticks > 0 or not command.is_held(InputCommand.Action.BLOCK):
-		data.push_click = Click.NONE
-	elif holder.motor.abilities.mobility.slow_pace:
-		data.push_used = true  # No push, so the button aims.
-		data.push_click = Click.NONE
-	elif holder.was_pressed(InputCommand.Action.BLOCK) and not data.push_used:
-		data.push_click = Click.PUSH
+	data.reload_ticks -= 1
+	if data.reload_ticks > 0:
+		return
+	data.ammo += 1
+	data.loaded_shells += 1
+	holder.reload_finished.emit()
+	if data.ammo < tuning.magazine_size:
+		data.reload_ticks = maxi(1, Ticks.from_seconds(tuning.reload_time))
 
 
-static func can_aim(data: WeaponData) -> bool:
-	return data.push_used and data.push_click == Click.NONE
+## With one shell in, a click fires instead of loading the rest. If the last shot
+## was only just now, it fires as soon as the gun is ready again.
+func _is_reload_cut(holder: WeaponHolder) -> bool:
+	var data := holder.data
+	if data.loaded_shells == 0:
+		return false
+	if holder.was_pressed(InputCommand.Action.FIRE):
+		data.fire_buffer_ticks = data.fire_cooldown_ticks + 1
+		return true
+	return holder.was_pressed(InputCommand.Action.BLOCK) and _ask_for_flint(holder)
+
+
+## A click during the pump, or a moment too early, still counts. True if the
+## shot is coming.
+func _ask_for_flint(holder: WeaponHolder) -> bool:
+	var data := holder.data
+	var early := Ticks.from_seconds(_pellet_tuning().flint_buffer_time)
+	var wait := holder.cooling(WeaponHolder.Kit.SHOTGUN)
+	if wait > maxi(early, data.fire_cooldown_ticks):
+		return false
+	data.flint_buffer_ticks = maxi(early, data.fire_cooldown_ticks) + 1
+	return true
+
+
+func _fire_flint(holder: WeaponHolder, command: InputCommand) -> void:
+	var values := _pellet_tuning()
+	holder.data.flint_buffer_ticks = 0
+	holder.data.fire_buffer_ticks = 0
+	holder.start_cooling(WeaponHolder.Kit.SHOTGUN, values.flint_cooldown)
+	holder.flint_fired.emit()
+	_shoot(holder, command, true)
+	# At the pace of Bomb defusal nobody is thrown around.
+	if not holder.motor.abilities.mobility.slow_pace:
+		_push(holder, command)
 
 
 ## Adds to the speed you have, so it can stretch, bend or brake a satchel launch.
@@ -70,22 +115,37 @@ func _push(holder: WeaponHolder, command: InputCommand) -> void:
 	var limit := maxf(holder.motor.abilities.blast_tuning.speed_cap(), flat.length())
 	flat = (flat + back).limit_length(limit)
 	move.velocity = Vector3(flat.x, maxf(move.velocity.y + push.y, least_rise), flat.z)
-	holder.push_fired.emit()
 
 
 func _pellet_tuning() -> ShotgunTuning:
 	return tuning as ShotgunTuning
 
 
-## The pattern does not change with movement, so the crosshair stays put. Only
-## aiming makes it tighter.
-func spread(data: WeaponData, _motor: MovementMotor) -> float:
-	return _pellet_tuning().pellet_spread * lerpf(1.0, tuning.aim_spread_multiplier, data.aim)
+## The pattern does not change with movement, so the crosshair stays put.
+func spread(_data: WeaponData, _motor: MovementMotor) -> float:
+	return _pellet_tuning().pellet_spread
+
+
+func flint_damage_at(distance: float) -> float:
+	var values := _pellet_tuning()
+	return _fall_off(distance, values.flint_falloff_start, values.flint_falloff_end)
+
+
+## How fast an enemy is thrown away by the Flint-Knock, in m/s.
+func knock_speed_at(distance: float) -> float:
+	var values := _pellet_tuning()
+	return lerpf(values.knock_speed, values.knock_speed_far,
+			clampf(inverse_lerp(values.knock_near, values.flint_falloff_end, distance), 0.0, 1.0))
 
 
 func _fire(holder: WeaponHolder, command: InputCommand) -> void:
+	_shoot(holder, command, false)
+
+
+func _shoot(holder: WeaponHolder, command: InputCommand, flint: bool) -> void:
 	var data := holder.data
 	data.ammo -= 1
+	data.fire_buffer_ticks = 0
 	data.total_shots += 1
 	data.fire_cooldown_ticks = maxi(1, roundi(Ticks.RATE / tuning.shots_per_second))
 	data.ticks_since_shot = 0
@@ -95,22 +155,44 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	random.seed = hash(Vector2i(command.tick, data.total_shots))
 	var pitch := clampf(command.pitch + data.recoil.y, -PlayerInput.MAX_PITCH, PlayerInput.MAX_PITCH)
 	var aim := Basis.from_euler(Vector3(pitch, command.yaw + data.recoil.x, 0.0))
-	var volley := _blast(holder, aim, random)
-	_kick(data, Vector2(tuning.recoil_side * random.randf_range(-1.0, 1.0), tuning.recoil_up))
+	var volley := _blast(holder, aim, random, flint)
+	_kick(data, Vector2(tuning.recoil_side * random.randf_range(-1.0, 1.0),
+			_pellet_tuning().flint_recoil_up if flint else tuning.recoil_up))
 	holder.volley_fired.emit(volley)
 
 
 ## What comes out of one shell.
-func _blast(holder: WeaponHolder, aim: Basis, random: RandomNumberGenerator) -> Array[ShotResult]:
+func _blast(holder: WeaponHolder, aim: Basis, random: RandomNumberGenerator, flint: bool) -> Array[ShotResult]:
+	var values := _pellet_tuning()
 	var volley: Array[ShotResult] = []
+	var reach := flint_damage_at if flint else damage_at
 	HealthComponent.start_volley()
-	for offset: Vector2 in pattern(random, spread(holder.data, holder.motor)):
+	for offset: Vector2 in pattern(random, values.flint_spread if flint else spread(holder.data, holder.motor)):
 		var direction := aim * Vector3(offset.x, offset.y, -1.0).normalized()
 		volley.append(Hitscan.fire(
-				holder.body, holder.motor.eye_position(), direction, tuning.max_range, damage_at,
-				0, _pellet_tuning().pellet_block_cost, tuning.headshot_multiplier))
-	HealthComponent.end_volley(volley)
+				holder.body, holder.motor.eye_position(), direction, tuning.max_range, reach,
+				0, values.pellet_block_cost, tuning.headshot_multiplier))
+	if flint and not holder.motor.abilities.mobility.slow_pace:
+		_knock_back(holder, volley)  # First, so that whoever dies of it falls that way.
+	HealthComponent.end_volley(volley, values.flint_most_damage if flint else INF)
 	return volley
+
+
+## Throws every enemy that was hit away from the shooter, once. Only the host
+## decides that, like all harm, and a sword block stops it.
+func _knock_back(holder: WeaponHolder, volley: Array[ShotResult]) -> void:
+	var thrown: Array[Player] = []
+	for shot: ShotResult in volley:
+		var target := shot.victim as Player
+		if (target == null or shot.blocked or thrown.has(target) or not target.health.authority
+				or target.health.is_spared()):
+			continue
+		thrown.append(target)
+		var way := MovementMotor.flatten(target.motor.data.position - holder.motor.data.position)
+		if way.length() < 0.1:
+			way = MovementMotor.flatten(shot.to - shot.from)
+		target.abilities.knock_back(way.normalized(), knock_speed_at(shot.from.distance_to(shot.to)),
+				_pellet_tuning().knock_lift)
 
 
 ## Where each pellet goes, as sideways and upward slopes from the aim.

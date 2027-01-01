@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks satchels, the bunny hop, the wall kick, the shotgun and their keys.
-## Groups: satchel reach hop wallkick kicklimit speedcap shotgun push scope keys chaos
+## Groups: satchel reach hop wallkick kicklimit speedcap shotgun push flint reload keys chaos
 
 const SATCHEL: int = InputCommand.Action.SATCHEL
 const BLOCK: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ const DOWN: float = -1.5
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "kicklimit": _kick_limit, "speedcap": _speed_cap, "shotgun": _shotgun, "push": _push, "scope": _scope, "keys": _keys, "chaos": _chaos}
+	return {"satchel": _satchel, "reach": _reach, "hop": _hop, "wallkick": _wall_kick, "kicklimit": _kick_limit, "speedcap": _speed_cap, "shotgun": _shotgun, "push": _push, "flint": _flint, "reload": _reload, "keys": _keys, "chaos": _chaos}
 
 
 func _data() -> AbilityData:
@@ -304,7 +304,7 @@ func _shotgun() -> void:
 		_step(NONE, FIRE)
 		ticks += 1
 	_check("six shells at 1.25 a second, then reloads", _player.weapons.data.ammo == 0 and absf(ticks - 5 * 48) <= 3, "%d ticks" % ticks)
-	_steps(125, NONE)
+	_steps(6 * 21, NONE)
 	_check("loaded again", _player.weapons.data.ammo == 6, _player.weapons.data.ammo)
 	_use("res://classes/original.tres")
 	_check("the original class gets its rifle back", _player.weapons.holds_rifle() and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
@@ -322,7 +322,7 @@ func _push() -> void:
 	var far := _player.global_position.z - start.z
 	_check("a small hop back", far > 1.5 and far < 3.5, "%.2f m" % far)
 	_steps(10, NONE, BLOCK)
-	_check("waits for the pump", _player.weapons.data.ammo == 5, _player.weapons.data.ammo)
+	_check("waits until it is ready again", _player.weapons.data.ammo == 5, _player.weapons.data.ammo)
 
 	await _launch()
 	_steps(10, FORWARD)
@@ -361,43 +361,155 @@ func _push() -> void:
 	_check("the rifle has no push", _state("Ground") and _player.weapons.data.ammo == 24, _player.weapons.data.ammo)
 
 
-## Right click: one push shot per reload, and the iron sight after it.
-func _scope() -> void:
+## Right click is the Flint-Knock, every five seconds, and nothing aims.
+func _flint() -> void:
 	await _flat()
 	var weapon := _player.weapons
-	var pushes := [0]
-	weapon.push_fired.connect(func() -> void: pushes[0] += 1)
+	var tuning := weapon.shotgun_tuning
+	var flints := [0]
+	var most_aim := [0.0]
+	weapon.flint_fired.connect(func() -> void: flints[0] += 1)
 	_step(NONE, BLOCK)
-	_steps(80, NONE, BLOCK)
-	_check("holding on after the push shot does not aim", pushes[0] == 1 and weapon.data.aim == 0.0 and weapon.data.ammo == 5, weapon.data.aim)
+	_check("right click fires a Flint-Knock with one shell", flints[0] == 1 and weapon.data.ammo == 5 and weapon.cooling(WeaponHolder.Kit.SHOTGUN) == 300, weapon.cooling(WeaponHolder.Kit.SHOTGUN))
+	for i: int in 400:
+		_step(NONE, BLOCK)
+		most_aim[0] = maxf(most_aim[0], weapon.data.aim)
+	_check("holding it down neither aims nor fires again", flints[0] == 1 and most_aim[0] == 0.0 and weapon.data.ammo == 5, flints[0])
 	_step(NONE)
-	var hip := weapon.gun().spread(weapon.data, _player.motor)
-	_steps(12, NONE, BLOCK)
-	_check("the next right click aims", pushes[0] == 1 and weapon.data.aim == 1.0 and weapon.data.ammo == 5, weapon.data.aim)
-	_check("aiming halves the spread", absf(weapon.gun().spread(weapon.data, _player.motor) - hip * 0.5) < 0.01, "%.2f -> %.2f degrees" % [hip, weapon.gun().spread(weapon.data, _player.motor)])
-	_step(NONE, BLOCK | FIRE)
-	_check("and it shoots normally from there", pushes[0] == 1 and weapon.data.ammo == 4 and _state("Ground"), weapon.data.ammo)
+	_step(NONE, BLOCK)
+	var ticks := 0
+	while flints[0] == 2 and ticks < 400:
+		ticks += 1
+		_step(NONE, BLOCK if ticks % 2 else 0)
+	_check("clicking all the time fires every 5 seconds", absi(ticks - 300) <= 1, "%d ticks" % ticks)
+	_steps(60, NONE)
+	_step(NONE, FIRE)
+	_check("the usual shot does not wait for it", weapon.data.ammo == 2 and flints[0] == 3, weapon.data.ammo)
 
-	_step(NONE, InputCommand.Action.SWAP_KIT)
-	_steps(60, NONE)
-	weapon.data.ammo = 1
+	# Neither a reload nor another weapon brings it back.
+	var left := weapon.cooling(WeaponHolder.Kit.SHOTGUN)
 	_step(NONE, InputCommand.Action.RELOAD)
-	_steps(200, NONE)
+	_steps(99, NONE)
+	_check("a reload does not reset it", weapon.data.ammo == 6 and weapon.cooling(WeaponHolder.Kit.SHOTGUN) == left - 100, weapon.cooling(WeaponHolder.Kit.SHOTGUN))
 	_step(NONE, InputCommand.Action.SWAP_KIT)
-	_steps(60, NONE)
-	_check("swapping guns, or reloading the sniper rifle, does not bring it back", weapon.data.kit == WeaponHolder.Kit.SHOTGUN and weapon.data.push_used, weapon.kit_name())
+	_steps(49, NONE)
+	_step(NONE, InputCommand.Action.SWAP_KIT)
+	_steps(29, NONE)
+	_check("it goes on while another weapon is out", weapon.data.kit == WeaponHolder.Kit.SHOTGUN and weapon.cooling(WeaponHolder.Kit.SHOTGUN) == left - 180, weapon.cooling(WeaponHolder.Kit.SHOTGUN))
+	_step(NONE, BLOCK)
+	_steps(20, NONE)
+	_check("and a click does nothing until then", flints[0] == 3 and weapon.data.ammo == 6, flints[0])
+	_player.weapons.reset()
+	_check("coming back to life resets it", weapon.cooling(WeaponHolder.Kit.SHOTGUN) == 0, weapon.cooling(WeaponHolder.Kit.SHOTGUN))
 
-	_step(NONE, InputCommand.Action.RELOAD)
-	_steps(60, NONE)
-	_check("half a reload does not either", weapon.data.push_used and weapon.data.reload_ticks > 0, weapon.data.reload_ticks)
-	_steps(90, NONE, BLOCK)
-	_check("a full one does, without firing by itself", not weapon.data.push_used and weapon.data.ammo == 6 and pushes[0] == 1 and weapon.data.aim == 0.0, pushes[0])
-	_step(NONE)
+	await _flat()
+	weapon = _player.weapons
+	flints[0] = 0
+	weapon.flint_fired.connect(func() -> void: flints[0] += 1)
 	_step(NONE, FIRE)
 	_step(NONE)
 	_step(NONE, BLOCK)
-	_steps(60, NONE, BLOCK)
-	_check("a click during the pump fires as soon as it is ready", pushes[0] == 2 and weapon.data.ammo == 4, "%d pushes" % pushes[0])
+	_steps(60, NONE)
+	_check("a click during the pump fires as soon as it is ready", flints[0] == 1 and weapon.data.ammo == 4, "%d shots" % flints[0])
+	var gun := weapon.shotgun
+	_check("the blast is tighter and reaches further", tuning.flint_spread == 2.5 and is_equal_approx(gun.flint_damage_at(18.0), tuning.damage)
+			and gun.flint_damage_at(19.0) < tuning.damage and is_equal_approx(gun.flint_damage_at(45.0), tuning.damage_at_falloff_end), gun.flint_damage_at(30.0))
+
+	# Full health survives it, wherever it hits.
+	for case: Array in [[1.0, 1.62], [1.5, 1.2], [3.0, 1.62], [8.0, 1.2]]:
+		var least := 5.0
+		for i: int in 8:
+			await _range(case[0])
+			_use(CLASS)
+			_steps(3 + i, NONE)
+			_step(NONE, BLOCK, 0.0, atan2(float(case[1]) - _player.motor.eye_position().y, case[0]))
+			least = minf(least, _dummy().health.current)
+		_check("%.1f m, aimed %.2f m high: 80 of 100 at most" % case, least == 1.0, "%.1f left" % least)
+	await _range(25.0)
+	_use(CLASS)
+	_step(NONE, BLOCK, 0.0, -0.02)
+	_check("it still hurts at 25 m", _dummy().health.current <= 4.0, _dummy().health.current)
+
+
+## Shells go in one by one, and a shot can cut it short.
+func _reload() -> void:
+	await _flat()
+	var weapon := _player.weapons
+	var each := Ticks.from_seconds(weapon.shotgun_tuning.reload_time)
+	var shells := [0]
+	var shots := [0]
+	var flints := [0]
+	weapon.reload_finished.connect(func() -> void: shells[0] += 1)
+	weapon.volley_fired.connect(func(_all: Array[ShotResult]) -> void: shots[0] += 1)
+	weapon.flint_fired.connect(func() -> void: flints[0] += 1)
+	weapon.data.ammo = 4
+	_step(NONE, InputCommand.Action.RELOAD)
+	var counts: Array[int] = []
+	var times: Array[int] = []
+	for i: int in 200:
+		_step(NONE)
+		if counts.is_empty() or counts[-1] != weapon.data.ammo:
+			counts.append(weapon.data.ammo)
+			times.append(i + 1)
+	_check("only the two missing shells go in, one by one", counts == [4, 5, 6] and shells[0] == 2 and weapon.data.reload_ticks == 0, counts)
+	_check("each takes 0.35 s", times[1] == each and times[2] == each * 2 and each == 21, times)
+	_step(NONE, InputCommand.Action.RELOAD)
+	_check("a full shotgun does not reload", weapon.data.reload_ticks == 0, weapon.data.reload_ticks)
+
+	for button: int in [FIRE, BLOCK]:
+		var title := "left click" if button == FIRE else "right click"
+		weapon.data.ammo = 1
+		weapon.data.cooling_ticks.fill(0)
+		shots[0] = 0
+		_step(NONE)
+		_step(NONE, InputCommand.Action.RELOAD)
+		_steps(8, NONE)
+		_step(NONE, button)
+		_steps(6, NONE)
+		_check("%s does nothing before the first shell" % title, shots[0] == 0 and weapon.data.reload_ticks > 0 and weapon.data.ammo == 1, weapon.data.ammo)
+		_steps(each, NONE)
+		_check("and is not remembered", shots[0] == 0 and weapon.data.ammo == 2 and weapon.data.reload_ticks > 0, weapon.data.ammo)
+		_step(NONE, button)
+		_check("after it, %s fires at once and the reload is over" % title, shots[0] == 1 and weapon.data.ammo == 1 and weapon.data.reload_ticks == 0, weapon.data.ammo)
+		_steps(60, NONE)
+		_check("and nothing more goes in", weapon.data.ammo == 1 and shots[0] == 1, weapon.data.ammo)
+	_check("the right click was a Flint-Knock", flints[0] == 1, flints[0])
+	_step(NONE, InputCommand.Action.RELOAD)
+	_steps(each + 3, NONE)
+	_step(NONE, BLOCK)
+	_check("while it is not ready, right click does not stop the reload", weapon.data.reload_ticks > 0 and weapon.data.ammo == 2, weapon.data.ammo)
+
+	# Right after a shot the gun has to get ready first, but the click counts.
+	weapon.data.ammo = 2
+	weapon.data.reload_ticks = 0
+	_steps(60, NONE)
+	shots[0] = 0
+	_step(NONE, FIRE)
+	_step(NONE, InputCommand.Action.RELOAD)
+	_steps(each + 2, NONE)
+	_step(NONE, FIRE)
+	_check("a shot never comes faster than usual", shots[0] == 1 and weapon.data.reload_ticks == 0, shots[0])
+	_steps(30, NONE)
+	_check("but it does come", shots[0] == 2 and weapon.data.ammo == 1, weapon.data.ammo)
+
+	# Another weapon: what is in stays in.
+	_steps(60, NONE)
+	_step(NONE, InputCommand.Action.RELOAD)
+	_steps(each * 2 + 5, NONE)
+	_step(NONE, InputCommand.Action.SWAP_KIT)
+	_steps(60, NONE)
+	_step(NONE, InputCommand.Action.SWAP_KIT)
+	_steps(60, NONE)
+	_check("changing weapons keeps the shells that are in", weapon.holds_shotgun() and weapon.data.ammo == 3 and weapon.data.reload_ticks == 0, weapon.data.ammo)
+
+	# Empty: it starts by itself, and holding the button down loads all.
+	weapon.data.ammo = 1
+	shots[0] = 0
+	_step(NONE, FIRE)
+	_steps(3, NONE, FIRE)
+	_check("an empty shotgun reloads by itself", shots[0] == 1 and weapon.data.reload_ticks > 0, weapon.data.reload_ticks)
+	_steps(each * 6 - 4, NONE, FIRE)
+	_check("holding the button does not stop it", shots[0] == 1 and weapon.data.ammo == 5, weapon.data.ammo)
 
 
 func _keys() -> void:

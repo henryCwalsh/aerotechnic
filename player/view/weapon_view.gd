@@ -11,10 +11,6 @@ const RELOAD_TURN: Vector3 = Vector3(12.0, 8.0, -20.0)
 ## and how far from the eye it is held.
 const SIGHT: Vector3 = Vector3(0.0, 0.144, -0.052)
 const EYE_RELIEF: float = 0.21
-## The shotgun's rear notch, see SIGHT_Z in
-## art/shotgun.py, and how far from the eye it is.
-const SHOTGUN_SIGHT: Vector3 = Vector3(0.0, 0.1095, 0.013)
-const SHOTGUN_RELIEF: float = 0.16
 ## Where empty cases leave the rifle.
 const PORT: Vector3 = Vector3(0.024, 0.069, -0.087)
 ## The last ones of the rifle click higher and higher.
@@ -65,6 +61,7 @@ func _ready() -> void:
 	await _player.ready
 	var weapons := _player.weapons
 	weapons.fired.connect(_on_fired)
+	weapons.reload_finished.connect(_on_reload_finished)
 	_player.abilities.blinked.connect(func() -> void: motion.blink = 1.0)
 	weapons.kit_swapped.connect(func(_kit: int) -> void: $Swap.play())
 	weapons.swung.connect($Swing.play)
@@ -94,7 +91,7 @@ func _process(delta: float) -> void:
 	_bow.visible = in_hand and data.kit == WeaponHolder.Kit.BOW
 	_launcher.visible = in_hand and data.kit == WeaponHolder.Kit.LAUNCHER
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-18.0 * delta))
-	_move_parts(data)
+	_move_parts(data, delta)
 	sniper.pose(delta)
 	_lowered = lerpf(_lowered, 1.0 if data.swap_ticks > 0 else 0.0, 1.0 - exp(-14.0 * delta))
 	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD or book_shuts
@@ -143,8 +140,6 @@ func _look_through_sight(share: float) -> void:
 	var at := Vector3(0.0, 0.0, -EYE_RELIEF) - SIGHT
 	if sniper.shown:
 		at = SniperView.AT_EYE
-	elif holds_shotgun():
-		at = Vector3(0.0, 0.0, -SHOTGUN_RELIEF) - SHOTGUN_SIGHT
 	elif new_guns.shown:
 		at = NewGunsView.AT_EYE.get(_player.weapons.data.kit, at)
 	at += motion.offset * Vector3(0.12, 0.12, 0.3) + Vector3(0.0, 0.0015, 0.022) * _kick
@@ -155,7 +150,7 @@ func _look_through_sight(share: float) -> void:
 
 
 ## Magazine, bolt and trigger. The shotgun's parts are in demolition_view.gd.
-func _move_parts(data: WeaponData) -> void:
+func _move_parts(data: WeaponData, delta: float) -> void:
 	var share := -1.0
 	var is_sniper := data.kit == WeaponHolder.Kit.SNIPER
 	if data.reload_ticks > 0 and _player.weapons.holds_gun():
@@ -164,6 +159,7 @@ func _move_parts(data: WeaponData) -> void:
 	var is_new := NewGunsView.has(data.kit)
 	new_guns.follow(data, not _sword.visible and not weapon_hidden, share if is_new else -1.0)
 	if is_new:
+		reload.forget_shells()
 		_clicks = 0
 		return
 	var way := ReloadMotion.Way.MAGAZINE
@@ -171,7 +167,7 @@ func _move_parts(data: WeaponData) -> void:
 		way = ReloadMotion.Way.BOLT_ACTION
 	elif _player.weapons.holds_shotgun():
 		way = ReloadMotion.Way.SHELLS
-	reload.update(share, way)
+	reload.update(share, way, delta)
 	if reload.clicks > _clicks:
 		_play_click(reload.clicks)
 	_clicks = reload.clicks
@@ -181,20 +177,26 @@ func _move_parts(data: WeaponData) -> void:
 	_trigger.position.z = 0.004 * _kick
 
 
-## The bolt sounds heavier than the magazine, and shells click higher.
+## The bolt sounds heavier than the magazine.
 func _play_click(number: int) -> void:
 	if _player.weapons.data.kit == WeaponHolder.Kit.SNIPER:
 		$ReloadStart.pitch_scale = 0.8 if number == 1 else 0.9  # A bigger magazine.
 		$ReloadStart.play()
 		return
-	if _player.weapons.holds_shotgun():
-		$ReloadStart.pitch_scale = randf_range(1.35, 1.45)
-		$ReloadStart.play()
-	elif number == ReloadMotion.MAGAZINE_CLICKS.size():
+	if number == ReloadMotion.MAGAZINE_CLICKS.size():
 		$ReloadEnd.play()
 	else:
 		$ReloadStart.pitch_scale = 0.95 if number == 1 else 1.1
 		$ReloadStart.play()
+
+
+## A shell went in: it clicks higher than a magazine.
+func _on_reload_finished() -> void:
+	if not _player.weapons.holds_shotgun():
+		return
+	reload.seat_shell()
+	$ReloadStart.pitch_scale = randf_range(1.35, 1.45)
+	$ReloadStart.play()
 
 
 ## The string follows the draw, and the arrow sits on it.

@@ -59,7 +59,7 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"projectile_launched"], [&"weapons", &"projectile_hit"], [&"weapons", &"grenade_bounced"],
 	[&"abilities", &"dashed"], [&"abilities", &"grapple_fired"], [&"abilities", &"grapple_hit"],
 	[&"abilities", &"grapple_missed"], [&"abilities", &"blinked"], [&"weapons", &"hit_confirmed"],
-	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"push_fired"],
+	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"flint_fired"],
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
 	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
 	[&"abilities", &"smoking"], [&"abilities", &"healed"],

@@ -46,7 +46,7 @@ enum SpeedFeel { SOFT, CHAIN, BURST }
 @export var speed_feel: SpeedFeel = SpeedFeel.SOFT
 ## Up to here every boost counts in full.
 @export var comfortable_speed: float = 14.0
-## Launches, hops, kicks and push shots never take you past this, but never
+## Launches, hops, kicks and Flint-Knocks never take you past this, but never
 ## slow you down either.
 @export var blast_speed_cap: float = 20.0
 @export var burst_speed_cap: float = 25.0

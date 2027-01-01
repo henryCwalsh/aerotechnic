@@ -21,8 +21,6 @@ var reload_ticks: int = 0
 ## The place of the gun above is not used.
 var stored_ammo: PackedInt32Array = []
 var stored_cooldown: PackedInt32Array = []
-## 1 for shotguns whose push shot is used.
-var stored_push: PackedInt32Array = []
 ## Until each weapon in WeaponHolder.COOLING can be used again, in that order.
 ## Goes on while it is put away.
 var cooling_ticks: PackedInt32Array = []
@@ -38,11 +36,10 @@ var recoil_kept: Vector2 = Vector2.ZERO
 var shot_spread: float = 0.0
 ## 1 when looking through the sight.
 var aim: float = 0.0
-## The push shot works once per reload of the shotgun. After it, the same
-## button aims.
-var push_used: bool = false
-## A Shotgun.Click: what the button that is down right now is for.
-var push_click: int = 0
+## Shells that went into the shotgun during this reload. See Shotgun.
+var loaded_shells: int = 0
+## A Flint-Knock that was asked for and fires once the shotgun is ready.
+var flint_buffer_ticks: int = 0
 ## A click that came just before the rifle was ready.
 var fire_buffer_ticks: int = 0
 ## 0 when idle, otherwise counts up from 1 while the railgun charges. See
@@ -92,7 +89,6 @@ var only_kit: int = -1
 func _init() -> void:
 	stored_ammo.resize(WeaponHolder.GUNS.size())
 	stored_cooldown.resize(WeaponHolder.GUNS.size())
-	stored_push.resize(WeaponHolder.GUNS.size())
 	cooling_ticks.resize(WeaponHolder.COOLING.size())
 
 
@@ -109,7 +105,6 @@ func copy() -> WeaponData:
 	other.reload_ticks = reload_ticks
 	other.stored_ammo = stored_ammo.duplicate()
 	other.stored_cooldown = stored_cooldown.duplicate()
-	other.stored_push = stored_push.duplicate()
 	other.cooling_ticks = cooling_ticks.duplicate()
 	other.ticks_since_shot = ticks_since_shot
 	other.burst_shots = burst_shots
@@ -118,8 +113,8 @@ func copy() -> WeaponData:
 	other.recoil_kept = recoil_kept
 	other.shot_spread = shot_spread
 	other.aim = aim
-	other.push_used = push_used
-	other.push_click = push_click
+	other.loaded_shells = loaded_shells
+	other.flint_buffer_ticks = flint_buffer_ticks
 	other.fire_buffer_ticks = fire_buffer_ticks
 	other.charge_ticks = charge_ticks
 	other.facing_yaw = facing_yaw

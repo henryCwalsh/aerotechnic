@@ -235,7 +235,7 @@ func _simulate_bola() -> void:
 		data.bola_immune_ticks -= 1
 
 
-## Whatever would carry them away stops here too, like a push shot or a stab.
+## Whatever would carry them away stops here too, like a Flint-Knock or a stab.
 func _drag_legs() -> void:
 	var move := _motor.data
 	if move.state == MovementMotor.StateId.MANTLE:
@@ -560,6 +560,21 @@ func launch(center: Vector3, tuning: BlastMovementTuning, steer: Vector3) -> voi
 	# Falling never weakens a launch.
 	var rise := maxf(move.velocity.y, 0.0) * tuning.launch_rise_carry + tuning.launch_up
 	move.velocity = Vector3(flat.x, rise, flat.z)
+	move.grounded = false
+	move.coyote_ticks = 0
+	move.state = MovementMotor.StateId.AIR
+
+
+## Throws the player along way, a flat direction, by the shotgun of someone else.
+## lift is how fast they leave the ground at least, or they would not get far.
+func knock_back(way: Vector3, speed: float, lift: float) -> void:
+	var move := _motor.data
+	if move.state == MovementMotor.StateId.MANTLE or is_wrapped():
+		return  # The same as for a blast.
+	var flat := MovementMotor.flatten(move.velocity)
+	var limit := maxf(blast_tuning.speed_cap(), flat.length())
+	flat = (flat + way * speed).limit_length(limit)
+	move.velocity = Vector3(flat.x, maxf(move.velocity.y, lift), flat.z)
 	move.grounded = false
 	move.coyote_ticks = 0
 	move.state = MovementMotor.StateId.AIR

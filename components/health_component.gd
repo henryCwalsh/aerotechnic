@@ -201,15 +201,15 @@ static func start_volley() -> void:
 	_in_volley = true
 
 
-## Hurts everyone the pellets hit, and marks the last pellet that hit someone
-## who died of it.
-static func end_volley(shots: Array[ShotResult]) -> void:
+## Hurts everyone the pellets hit, nobody by more than most, and marks the last
+## pellet that hit someone who died of it.
+static func end_volley(shots: Array[ShotResult], most: float = INF) -> void:
 	_in_volley = false
 	for health: HealthComponent in _volley:
 		var sum: Array = _volley[health]
 		returning = sum[2]
 		bullet = sum[3]
-		health._take(in_steps(sum[0]), sum[1] >= sum[0] * 0.5)
+		health._take(minf(in_steps(sum[0]), most), sum[1] >= sum[0] * 0.5)
 		if health.is_alive():
 			continue
 		for i: int in range(shots.size() - 1, -1, -1):

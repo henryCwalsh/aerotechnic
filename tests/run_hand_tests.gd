@@ -127,6 +127,24 @@ func _reload() -> void:
 			worst = maxf(worst, motion.open)
 	_check("the hand opens for the magazine and closes around it", opened > 0.9 and worst < 0.15, "%.2f, %.2f" % [opened, worst])
 	_check("open stays between 0 and 1", opened <= 1.001, opened)
+	# Three shells, then the hand goes back. And cut short at every moment, and
+	# started again right after: nothing ever jumps.
+	var fastest := 0.0
+	var cuts := 0.0
+	for cut: int in range(0, 64, 3):
+		motion = ReloadMotion.new()
+		motion.update(-1.0, ReloadMotion.Way.SHELLS, 1.0 / 60.0)
+		var place := motion.hand.origin * motion.grab
+		for i: int in 110:
+			var loads := i < cut or i > cut + 4 and i < cut + 30
+			motion.update(fposmod(i if i < cut else i - cut - 5, 21.0) / 21.0 if loads else -1.0, ReloadMotion.Way.SHELLS, 1.0 / 60.0)
+			if motion.grab > 0.0 and i > 0:
+				cuts = maxf(cuts, motion.hand.origin.distance_to(place) * motion.grab)
+			place = motion.hand.origin
+			fastest = maxf(fastest, motion.open)
+		_check("cut after %d ticks, the hand gets back to the pump" % cut, motion.grab == 0.0 and motion.tilt == 0.0 and not motion.shell_shown, motion.grab)
+	_check("the hand never jumps", cuts < 0.09, "%.3f m in a frame" % cuts)
+	_check("open stays between 0 and 1 with shells", fastest <= 1.001, fastest)
 
 
 ## The two pistols, the railgun and the pair. Their left hands have no shape of the glove.

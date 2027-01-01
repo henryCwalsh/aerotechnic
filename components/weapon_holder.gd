@@ -6,8 +6,10 @@ extends Node
 signal fired(shot: ShotResult)
 ## All pellets of one shotgun blast.
 signal volley_fired(shots: Array[ShotResult])
-signal push_fired
+## The next volley_fired is the shotgun's Flint-Knock.
+signal flint_fired
 signal reload_started
+## Every shell of the shotgun that goes in, too.
 signal reload_finished
 signal kit_swapped(kit: Kit)
 signal swung
@@ -51,8 +53,9 @@ enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, PEN, DEAGLE, GRIMOIRE, RA
 ## network in this order, so add new ones at the end.
 const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN, Kit.DEAGLE, Kit.RAILGUN, Kit.UZIS, Kit.GOLDEN]
 ## Weapons that never run out, but need a moment after each use. See
-## WeaponData.cooling_ticks.
-const COOLING: Array[int] = [Kit.GRIMOIRE, Kit.SHURIKEN, Kit.BOLA]
+## WeaponData.cooling_ticks. For the shotgun it is only the Flint-Knock. Sent
+## over the network in this order, so add new ones at the end.
+const COOLING: Array[int] = [Kit.GRIMOIRE, Kit.SHURIKEN, Kit.BOLA, Kit.SHOTGUN]
 ## The KillCamera follows only the bullets of these, the rifle and the sniper.
 const WITH_KILL_CAMERA: Array[int] = [Kit.GUN, Kit.SNIPER]
 
@@ -180,6 +183,7 @@ func simulate(command: InputCommand) -> void:
 		pass  # No weapon, but the moves that come with it still work.
 	elif is_smoking() and data.kit != Kit.SWORD:  # The sword sees to it itself.
 		data.fire_buffer_ticks = 0
+		data.flint_buffer_ticks = 0
 		bow.put_away(data)
 		pen.put_away(data)
 		railgun.put_away(self)
@@ -406,12 +410,10 @@ func fill_guns() -> void:
 	data.recoil = Vector2.ZERO
 	data.recoil_kept = Vector2.ZERO
 	data.shot_spread = 0.0
-	data.push_used = false
-	data.push_click = Shotgun.Click.NONE
+	data.flint_buffer_ticks = 0
 	for i: int in GUNS.size():
 		data.stored_ammo[i] = gun_of(GUNS[i]).tuning.magazine_size
 		data.stored_cooldown[i] = 0
-		data.stored_push[i] = 0
 
 
 ## Rounds left in any gun, in hand or not.
@@ -528,6 +530,7 @@ func lower_weapon() -> void:
 	railgun.put_away(self)
 	data.reload_ticks = 0
 	data.fire_buffer_ticks = 0
+	data.flint_buffer_ticks = 0
 
 
 ## Where a gun's ammo is kept. Weapons without any leave the rifle's in place.
@@ -535,14 +538,12 @@ static func _place_of(kit: int) -> int:
 	return maxi(0, GUNS.find(kit))
 
 
-## Each gun keeps its own ammo, the wait after its last shot and its push shot.
+## Each gun keeps its own ammo and the wait after its last shot.
 func _store_gun(old: int, new: int) -> void:
 	if old == new:
 		return
 	data.stored_ammo[old] = data.ammo
 	data.stored_cooldown[old] = data.fire_cooldown_ticks
-	data.stored_push[old] = 1 if data.push_used else 0
 	data.ammo = data.stored_ammo[new]
 	data.fire_cooldown_ticks = data.stored_cooldown[new]
-	data.push_used = data.stored_push[new] == 1
 	data.fire_buffer_ticks = 0
