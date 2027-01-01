@@ -14,6 +14,8 @@ uniform float wear : hint_range(0.0, 1.0) = 0.5;
 uniform float bump : hint_range(0.0, 2.0) = 0.4;
 // Repeats per metre.
 uniform float detail_scale = 14.0;
+// In metres. Moves the seam of the texture, which is at the origin, off a big flat side.
+uniform vec3 detail_shift = vec3(0.0);
 uniform float z_clip : hint_range(0.01, 1.0) = 0.3;
 uniform sampler2D surface : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D surface_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -22,7 +24,7 @@ varying vec3 place;
 varying vec3 blend;
 
 void vertex() {
-	place = VERTEX;
+	place = VERTEX + detail_shift;
 	blend = pow(abs(NORMAL), vec3(6.0));
 	blend /= dot(blend, vec3(1.0));
 	TANGENT = normalize(vec3(0.0, 0.0, -1.0) * abs(NORMAL.x) + vec3(1.0, 0.0, 0.0) * (abs(NORMAL.y) + abs(NORMAL.z)));
