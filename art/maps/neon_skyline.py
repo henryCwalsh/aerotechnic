@@ -850,7 +850,8 @@ def north(m):
             with m.at(0, 0, d / 2):
                 if abs(x) > 20:
                     if i % 2:
-                        board(m, 0, h - 9.5, w * 0.62, w * 0.62 * 9 / 16, "screen", 0, 0.85)
+                        with m.at(0, 0, 1.3):  # In front of the fins.
+                            board(m, 0, h - 9.5, w * 0.62, w * 0.62 * 9 / 16, "screen", 0, 0.85)
                     else:
                         blade(m, w / 2 - 0.5, h - 13, 11, 0.6)
         return pick(2, 4) if i % 2 else 0.0
