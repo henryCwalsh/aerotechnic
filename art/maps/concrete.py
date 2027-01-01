@@ -122,6 +122,9 @@ def _bites(m, a, b, whole):
         way = -way
     start, line = float(p @ way), p - way * float(p @ way)
     turned = 1 if (q - p) @ way > 0 else -1
+    # High up nobody sees them.
+    if min(p[1], q[1]) > 9.5:
+        return []
     key = f"{np.round(way, 1) + 0.0} {np.round(line + .0137, 1) + 0.0}"
     low, high = sorted((start, start + turned * long))
     safe_low, safe_high = [v if one else w for one, v, w in zip(whole[::turned], (low + .1, high - .1), (-1e9, 1e9))]
@@ -132,7 +135,8 @@ def _bites(m, a, b, whole):
             continue
         half, deep = (r.uniform(.02, .06), r.uniform(.008, .02)) if r.random() < .6 else (r.uniform(.06, .17), r.uniform(.02, .045))
         middle = (cell + r.uniform(.25, .75)) * 0.8
-        if middle - half > safe_low and middle + half < safe_high:
+        high_up = line[1] + way[1] * middle > 5.5
+        if middle - half > safe_low and middle + half < safe_high and not (high_up and half < .06):
             out += [(middle + half * x, deep * y) for x, y in ((-1, 0), (-.7, r.uniform(.4, .8)), (-.2, 1), (.25, r.uniform(.5, .9)), (.6, r.uniform(.5, 1)), (1, 0))]
     inner = [q for q in out if low + .005 < q[0] < high - .005]
     if not out:
@@ -380,11 +384,11 @@ def slab(m, points, y0, y1, top, side=None, bottom=None, open_edges=(), tint=1.0
             m.face([(a[0], y0, -a[1]), (b[0], y0, -b[1]), (b[0], y1, -b[1]), (a[0], y1, -a[1])], side or top, tint * 0.94)
 
 
-def ribs(pitch=.085):
+def ribs(pitch=.1):
     """Upright ribs whose edges were broken off by hammer: for carved, about 3 cm deep."""
     def draw(m, w, h, d):
         r = dice(m, "ribs")
-        n, rows = max(1, round(w / pitch)), max(1, round(h / .38))
+        n, rows = max(1, round(w / pitch)), max(1, round(h / .75))
         ys = [h * i / rows for i in range(rows + 1)]
         for i in range(n):
             a, b = w * i / n, w * (i + 1) / n

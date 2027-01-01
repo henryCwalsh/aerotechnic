@@ -253,15 +253,16 @@ def tuft(m, x, z, h=.12, blades=7, y=0.0):
     with m.small(), m.at(x, y, z):
         for _ in range(blades):
             with m.at(r.uniform(-.05, .05), 0, r.uniform(-.05, .05), ry=r.uniform(0, 360)):
-                blade(m, r.uniform(.004, .008), h * r.uniform(.5, 1.2), h * r.uniform(.3, .9), r.uniform(.6, 1))
+                blade(m, r.uniform(.004, .008), h * r.uniform(.5, 1.2), h * r.uniform(.3, .9), r.uniform(.6, 1), 2)
 
 
-def blade(m, w, h, lean, tone, mat="grass"):
+def blade(m, w, h, lean, tone, bends=3):
     """A leaf that bends over under its own weight."""
     pts = [(0, 0, 1), (h * .6, lean * .28, .9), (h * .95, lean * .68, .6), (h * .93, lean, 0)]
+    pts = pts if bends == 3 else [pts[0], pts[1], pts[3]]
     for (ya, za, a), (yb, zb, b) in zip(pts, pts[1:]):
         for flip in (False, True):
-            m.face([(-w * a, ya, za), (w * a, ya, za), (w * b, yb, zb), (-w * b, yb, zb)], mat, [np.full(3, tone * c) for c in (.45 + .55 * ya / h, .45 + .55 * ya / h, .45 + .55 * yb / h, .45 + .55 * yb / h)],
+            m.face([(-w * a, ya, za), (w * a, ya, za), (w * b, yb, zb), (-w * b, yb, zb)], "grass", [np.full(3, tone * c) for c in (.45 + .55 * ya / h, .45 + .55 * ya / h, .45 + .55 * yb / h, .45 + .55 * yb / h)],
                    normals=[(0, .8, .5)] * 4, flip=flip)
 
 

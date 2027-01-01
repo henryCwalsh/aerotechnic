@@ -205,8 +205,8 @@ def wear():
         r = dice(m, "walls")
         # East, west and behind the ring: joints, pipes, wires, boxes and plates.
         with onto(m, "-x", X) as way:
-            for z in (9.3, 20.0, 31.2, 44.4):
-                joint_cover(m, way * z, 0, 9.3)
+            for z, y1 in ((9.3, 10.2), (20.0, 10.2), (31.2, 9.4), (44.4, TOP)):
+                joint_cover(m, way * z, 0, y1)
             for z, y1, mat in ((9.0, 10.2, "steel"), (23.2, 10.1, "rust"), (40.4, 9.4, "steel"), (53.55, 10.3, "rust")):
                 downpipe(m, way * z, 0, y1, mat)
             conduit(m, [(35.6, 2.9), (35.6, 2.62), (39.7, 2.62), (39.7, 1.5)], boxes=(-1,))
@@ -221,8 +221,8 @@ def wear():
             for z, y, long, t in ((34.95, 2.5, 1.6, 60), (39.5, 2.3, 1.2, 35), (48.5, 2.3, 1.7, 70), (46.5, 0, 1.0, 95), (22.0, 0, 2.2, 80)):
                 crack(m, z, y, long, t)
         with onto(m, "+x", -X) as way:
-            for z in (33.0, 47.4):
-                joint_cover(m, way * z, 0, 9.5)
+            for z, y1 in ((33.0, 9.6), (47.4, TOP)):
+                joint_cover(m, way * z, 0, y1)
             for z, y1, mat in ((32.5, 9.6, "rust"), (47.8, 12.9, "steel"), (53.6, 12.9, "rust")):
                 downpipe(m, way * z, 0, y1, mat)
             conduit(m, [(-38.0, 2.9), (-38.0, 1.5)], boxes=(-1,))
@@ -236,14 +236,13 @@ def wear():
             for z, y, long, t in ((37.2, 2.5, 1.5, 120), (51.1, 2.5, 1.3, 50), (46.0, 0, 1.8, 80)):
                 crack(m, -z, y, long, t)
         with onto(m, "-z", Z) as way:
-            for x in (-24.2, -13.0, 8.9, 17.6, 28.6):
-                joint_cover(m, way * x, 0, 6.2 if x < 9 else 7.8)
-            for x, y1, mat in ((-29.5, 9.7, "steel"), (-16.5, 12.9, "rust"), (12.6, 7.8, "steel"), (24.3, 7.8, "rust")):
+            for x, y1 in ((-23.7, 9.8), (-13.0, TOP), (8.9, TOP), (18.5, 7.9), (28.9, TOP)):
+                joint_cover(m, way * x, 0, y1)
+            for x, y1, mat in ((-29.5, 9.7, "steel"), (-16.35, 12.9, "rust"), (12.6, 7.8, "steel"), (23.75, 7.8, "rust")):
                 downpipe(m, way * x, 0, y1, mat)
             for x in (-24.0, -16.0, 18.2, 24.0):
                 conduit(m, [(-x, 3.1), (-x, 4.36)], boxes=())
             conduit(m, [(-18.2, 2.9), (-18.2, 1.5)], boxes=(-1,))
-            conduit(m, [(-23.55, 2.9), (-23.55, 2.7), (-22.9, 2.7)], boxes=(0,))
             cabinet(m, 15.2, .7, .6, .9)
             sign(m, 20.4, 1.6, "side")
             sign(m, -24.72, 1.6, "stairs", .36)
