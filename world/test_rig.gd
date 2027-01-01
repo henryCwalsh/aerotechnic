@@ -65,6 +65,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var maps: Array = Maps.ALL.map(func(one: Dictionary) -> String: return one.path) + [TEST_ROOM]
 		var next := (maps.find(get_tree().current_scene.scene_file_path) + 1) % maps.size()
 		Net.map = next if next < Maps.ALL.size() else 0
+		Net.weather = Maps.fitting_weather(Net.map, Net.next_weather)
 		get_tree().change_scene_to_file(maps[next])
 	elif event.is_action_pressed(&"toggle_shooter"):
 		get_tree().call_group(&"shooters", &"toggle")

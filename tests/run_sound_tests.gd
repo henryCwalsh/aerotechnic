@@ -1,10 +1,10 @@
 extends GameTest
 ## Checks the sound files, the mixer channels and what WorldSounds does.
-## Groups: files channels walls volume you
+## Groups: files channels walls volume you roof
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"files": _files, "channels": _channels, "walls": _walls, "volume": _volume, "you": _you}
+	return {"files": _files, "channels": _channels, "walls": _walls, "volume": _volume, "you": _you, "roof": _roof}
 
 
 func _samples(wave: AudioStreamWAV) -> PackedInt32Array:
@@ -42,7 +42,7 @@ func _files() -> void:
 			if burnt > 3:
 				loud.append("%s %d" % [file, burnt])
 	_check("no sound is cut off at the top", loud.is_empty() and read > 40, "%d read, %s" % [read, loud])
-	for title: String in ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring"]:
+	for title: String in ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "neon", "neon_rain"]:
 		var mood := load(Atmosphere.MOODS % title) as MapMood
 		var air := Sounds.loop(StringName("ambience/" + mood.ambience))
 		_check("%s has its own air" % title, air != null and air.loop_end > 0 and air.loop_mode == AudioStreamWAV.LOOP_FORWARD, mood.ambience)
@@ -117,6 +117,42 @@ func _walls() -> void:
 	for i: int in 60:
 		WorldSounds.at(Sounds.of(&"hit_metal"), Vector3(i, 0, 0), 0.0)
 	_check("never too many at once", sounds.get_children().filter(func(one: Node) -> bool: return one is AudioStreamPlayer3D).size() == WorldSounds.VOICES, sounds.get_child_count())
+
+
+## Rain is duller and quieter in a room, half of that beside an edge, and other
+## maps do not change.
+func _roof() -> void:
+	await _flat_world()
+	var bus := AudioServer.get_bus_index(Sounds.AMBIENCE)
+	var filter := AudioServer.get_bus_effect(bus, 1) as AudioEffectLowPassFilter
+	var air := Atmosphere.new()
+	air.light = MapLight.new()
+	air.light.origin = Vector3(-10, -1, -10)
+	air.light.size = Vector3(20, 10, 20)
+	air.light.heights_count = Vector2i(2, 1)
+	air.light.heights = PackedByteArray([0, 0, 0, 0])
+	var heard := {}
+	for title: String in ["neon", "neon_rain"]:
+		air.mood = Atmosphere.mood_of(title)
+		for place: String in ["open", "edge", "room"]:
+			air.light.heights.encode_half(0, 0.0 if place == "open" else 6.0)
+			air.light.heights.encode_half(2, 0.0 if place == "open" else 6.0)
+			air.light.rooms.assign([AABB(Vector3(-5, 0, -5), Vector3(10, 4, 10))] if place == "room" else [])
+			var sounds := WorldSounds.new()
+			sounds.player = _player
+			sounds.atmosphere = air
+			_player.get_parent().add_child(sounds)
+			for i: int in 120:
+				sounds._hear_space(1.0 / 60.0)
+			heard[title + " " + place] = [AudioServer.is_bus_effect_enabled(bus, 1), filter.cutoff_hz, sounds._air.volume_db - air.mood.ambience_volume]
+			sounds.free()
+	_check("a dry map has no filter", ["open", "edge", "room"].all(func(place: String) -> bool:
+			return not heard["neon " + place][0] and heard["neon " + place][2] == 0.0), heard)
+	_check("rain is clear outside", heard["neon_rain open"][0] and heard["neon_rain open"][1] > 15000.0 and heard["neon_rain open"][2] > -0.1, heard["neon_rain open"])
+	_check("and dull in a room", heard["neon_rain room"][1] < 1000.0 and heard["neon_rain room"][2] < -6.0, heard["neon_rain room"])
+	_check("halfway beside an edge", heard["neon_rain edge"][1] > 2000.0 and heard["neon_rain edge"][1] < 8000.0, heard["neon_rain edge"])
+	AudioServer.set_bus_effect_enabled(bus, 1, false)
+	air.free()
 
 
 func _volume() -> void:

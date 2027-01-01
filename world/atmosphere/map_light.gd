@@ -13,6 +13,14 @@ extends Resource
 ## Middle of the underside of each lamp.
 @export var lamps: PackedVector3Array
 @export var rooms: Array[AABB]
+## How high the topmost thing is over every spot, in half floats. Rain ends
+## there. Only for maps where it can rain. Row by row along x, over the same
+## ground as the samples.
+@export var heights: PackedByteArray
+@export var heights_count: Vector2i
+## Edges that water drips from, and how far it falls there.
+@export var drips: PackedVector3Array
+@export var drip_falls: PackedFloat32Array
 ## Of the map and the mood it was made from. See fingerprint().
 @export var made_from: int
 
@@ -23,6 +31,20 @@ func color_picture() -> ImageTexture3D:
 
 func side_picture() -> ImageTexture3D:
 	return _picture(side, Image.FORMAT_RGBA8)
+
+
+func heights_picture() -> ImageTexture:
+	return ImageTexture.create_from_image(Image.create_from_data(heights_count.x, heights_count.y, false, Image.FORMAT_RH, heights))
+
+
+## Something is above this place, and keeps the rain off it.
+func is_covered(place: Vector3) -> bool:
+	if heights.is_empty():
+		return false
+	var at := Vector2i(((Vector2(place.x, place.z) - Vector2(origin.x, origin.z)) / Vector2(size.x, size.z) * Vector2(heights_count)).floor())
+	if at.clamp(Vector2i.ZERO, heights_count - Vector2i.ONE) != at:
+		return false
+	return heights.decode_half((at.y * heights_count.x + at.x) * 2) > place.y + 0.3
 
 
 func _picture(data: PackedByteArray, format: Image.Format) -> ImageTexture3D:
@@ -58,6 +80,15 @@ static func fingerprint(map: Node, mood: MapMood) -> int:
 		parts.append(str(value))
 	if mood.more_lamps:
 		parts.append(str(mood.more_lamps))
+	# Only where there are any, so that the other maps keep their number.
+	var glows := MapGlows.of(map)
+	if glows:
+		parts.append("%.2v %s %s" % [glows.position, glows.spots, glows.colors])
+		parts.append(str(mood.glow_energy))
+	if mood.city_glow_strength > 0.0:
+		parts.append("%s %s %s" % [mood.city_glow, mood.city_glow_strength, mood.city_glow_height])
+	if mood.least_light > 0.0:
+		parts.append("%s" % mood.least_light)
 	return "\n".join(parts).hash()
 
 

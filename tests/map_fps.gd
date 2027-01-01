@@ -2,6 +2,7 @@ extends SceneTree
 ## Frames per second on a map at 1080p, from every spawn and some high places.
 ##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 55 -Arguments "-s tests/map_fps.gd -- thornwick"
 ## Give "144" as well to hold it to that many and count the frames that come late.
+## "rain" is for the map in the rain.
 ## Only counts if nothing else uses the graphics card meanwhile.
 
 
@@ -14,11 +15,14 @@ func _initialize() -> void:
 func _go() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var words := OS.get_cmdline_user_args()
-	var cap := int(words[1]) if words.size() > 1 else 0
+	var cap := 0
+	for word: String in words.slice(1):
+		cap = maxi(cap, int(word))
 	Engine.max_fps = cap
 	var net := root.get_node(^"Net")
 	net.announce = false
 	net.started = true
+	net.weather = 1 if words.has("rain") else 0
 	change_scene_to_file("res://world/%s.tscn" % words[0])
 	for i: int in 60:
 		await process_frame

@@ -16,6 +16,9 @@ uniform vec3 sun_color : source_color = vec3(1.0);
 uniform float sun_energy = 1.8;
 uniform float sky_light = 0.7;
 uniform bool cloud_sea = false;
+uniform vec3 city_glow : source_color = vec3(1.0, 0.45, 0.6);
+uniform float city_glow_strength = 0.0;
+uniform float city_glow_height = 0.15;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 
 // Counts up slowly. Not TIME: that would make Godot work out the light of the
@@ -51,10 +54,17 @@ void sky() {
 			color = mix(color, lit, thick * smoothstep(0.02, 0.25, way.y) * 0.92);
 		}
 		color += glow;
+		if (city_glow_strength > 0.0) {
+			color += city_glow * city_glow_strength * exp(-way.y / city_glow_height);
+		}
 	} else if (AT_CUBEMAP_PASS || !cloud_sea) {
 		// What the floor throws back up. This lights the undersides of people
 		// and guns.
 		color = mix(horizon, below, smoothstep(0.0, -0.25, way.y));
+		if (!AT_CUBEMAP_PASS && city_glow_strength > 0.0) {
+			// No hard line at the horizon.
+			color += city_glow * city_glow_strength * exp(way.y / city_glow_height);
+		}
 	} else {
 		vec2 spot = way.xz / (0.06 - way.y) * 1.6;
 		float shape = cloud(spot + 0.3);

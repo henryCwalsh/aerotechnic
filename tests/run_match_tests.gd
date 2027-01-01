@@ -19,7 +19,7 @@ var _rules: Object
 
 func _groups() -> Dictionary[String, Callable]:
 	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "assists": _assists, "tally": _tally, "goaltally": _goal_tally, "board": _board, "cameraboard": _camera_board, "alone": _alone, "surf": _surf, "fling": _fling, "points": _points,
-		"gunclimb": _gun_climb, "gunblade": _gun_blade, "gunknock": _gun_knock, "gunkits": _gun_kits}
+		"weather": _weather, "gunclimb": _gun_climb, "gunblade": _gun_blade, "gunknock": _gun_knock, "gunkits": _gun_kits}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 		all["gunwild%d" % i] = _gun_wild.bind(i)
@@ -994,6 +994,69 @@ func _next() -> void:
 	_net.next_map = 0
 	await _stop()
 	_check("back to the start map", current_scene.scene_file_path == Maps.path_of(0), current_scene.scene_file_path)
+
+
+## The weather is chosen with the map, and goes where the map goes.
+func _weather() -> void:
+	var nonsense := [-5, -1, 7, 1 << 40]
+	_check("no weather on a map without", nonsense.all(func(one: int) -> bool: return Maps.fitting_weather(0, one) == 0)
+			and Maps.fitting_weather(0, 1) == 0 and Maps.weather_after(0, 0) == 0 and Maps.title_of(0, 1) == Maps.ALL[0].name, Maps.title_of(0, 1))
+	var wet: Array = range(Maps.ALL.size()).filter(func(i: int) -> bool: return not Maps.weathers_of(i).is_empty())
+	_check("there is a map with a choice", not wet.is_empty(), wet)
+	if wet.is_empty():
+		return
+	var map: int = wet[0]
+	_check("its weathers go round", Maps.weather_after(map, 0) == 1 and Maps.weather_after(map, 1) == 0 and Maps.weather_after(map, 0, -1) == 1
+			and nonsense.all(func(one: int) -> bool: return Maps.fitting_weather(map, one) == 0) and Maps.fitting_weather(map, 1) == 1, Maps.weathers_of(map))
+	# Alone, chosen in the menu.
+	_net.next_map = map
+	_net.next_weather = 1
+	_net.play_alone()
+	await _wait(10)
+	var air: Node = current_scene.get_node(^"TestRig/Atmosphere")
+	_check("alone it is the one you picked", _net.weather == 1 and current_scene.scene_file_path == Maps.path_of(map)
+			and air.mood.resource_path.ends_with("_rain.tres") and air.mood.wetness > 0.5, air.mood.resource_path)
+	_net.next_weather = 0
+	_net.play_alone()
+	await _wait(10)
+	air = current_scene.get_node(^"TestRig/Atmosphere")
+	_check("another weather opens it again", _net.weather == 0 and not air.mood.resource_path.ends_with("_rain.tres") and air.mood.rain == 0.0, air.mood.resource_path)
+	# With others.
+	_net.next_weather = 1
+	await _host(Mode.CORE, map, 1)
+	_check("the host's match has it", _net.weather == 1 and (_net.finder.describe.call().what as String).ends_with(Maps.title_of(map, 1)), _net.finder.describe.call())
+	var menu: Node = _net.match_.local.get_node(^"../HudLayer/MultiplayerMenu")
+	for picker: Array in menu._pickers:
+		_check("the menu shows it", picker[2]._name.text == Maps.weathers_of(map)[1] and picker[2].get_parent().visible, picker[2]._name.text)
+	menu._pickers[0][2].stepped.emit(1)
+	_check("and changes it for the next match", _net.next_weather == 0 and _net.weather == 1, _net.next_weather)
+	_net.start_match(_net.next_mode, _net.next_map, 1)
+	await _wait(3)
+	await _loaded()
+	_check("the same match once more keeps it", _net.weather == 1 and _net.next_weather == 1, _net.weather)
+	_net.start_match(Mode.CORE, map, 99)
+	await _wait(3)
+	await _loaded()
+	_check("nonsense is the first one", _net.weather == 0 and _net.next_weather == 0, _net.weather)
+	_net.next_weather = 1
+	_net._play_next()
+	await _wait(3)
+	await _loaded()
+	_check("only another weather is a choice too", _net.map == map and _net.weather == 1, [_net.map, _net.weather])
+	_net._play_next()
+	await _wait(3)
+	await _loaded()
+	_check("the map after it starts with what it has", _net.map != map and _net.weather == Maps.fitting_weather(_net.map, 1), [_net.map, _net.weather])
+	menu = _net.match_.local.get_node(^"../HudLayer/MultiplayerMenu")
+	_check("and the menu hides the line there", Maps.weathers_of(_net.map).is_empty() != (menu._pickers[0][2].get_parent() as Control).visible, _net.map)
+	_net._new_match(Mode.CORE, map, 3, -8)
+	_check("what arrives is held to the map", _net.weather == 0, _net.weather)
+	await _wait(3)
+	_net.next_mode = 0
+	_net.next_map = 0
+	_net.next_weather = 0
+	await _stop()
+	_check("dry after leaving", _net.weather == 0, _net.weather)
 
 
 # --- Gun Game ---

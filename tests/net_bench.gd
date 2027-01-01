@@ -155,6 +155,13 @@ func question() -> void:
 	answer.rpc_id(1, describe())
 
 
+## A client that claims to be the host. Only the host may say what is played.
+@rpc("authority", "call_remote", "reliable")
+func send_nonsense() -> void:
+	net._new_match.rpc_id(1, 0, 0, 77, 0)
+	net._welcome.rpc_id(1, 0, 0, 77, -9)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func answer(what: Dictionary) -> void:
 	answered.emit(multiplayer.get_remote_sender_id(), what)
@@ -166,6 +173,9 @@ func own_carry() -> int:
 
 func describe() -> Dictionary:
 	var game: NetMatch = net.match_
+	var mood: MapMood = null
+	if get_tree().current_scene:
+		mood = get_tree().current_scene.get_node(^"TestRig/Atmosphere").mood
 	var places := {}
 	var shown := {}
 	for id: int in game.players:
@@ -180,7 +190,7 @@ func describe() -> Dictionary:
 				"moves": fingerprint(player), "stowed": player.weapons.ammo_of(WeaponHolder.Kit.GUN),
 				"aim": player.weapons.data.aim, "pen_tick": player.weapons.data.pen_tick}
 	var core: Object = game.rules.core
-	return {"core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
+	return {"weather": net.weather, "mood": mood.resource_path if mood else "", "core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "numbers": numbers, "final": game.local.get_node(^"../KillCamera").is_playing(), "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),
