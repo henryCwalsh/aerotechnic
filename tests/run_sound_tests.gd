@@ -23,7 +23,8 @@ func _world_sounds() -> WorldSounds:
 
 
 func _files() -> void:
-	for title: String in ["rifle", "shotgun", "sniper", "rifle_far", "shotgun_far", "sniper_far", "launcher", "mark_hit", "mark_head",
+	for title: String in ["rifle", "shotgun", "sniper", "rifle_far", "shotgun_far", "sniper_far", "deagle", "golden", "railgun", "uzi",
+			"deagle_far", "golden_far", "railgun_far", "uzi_far", "railgun_charge", "railgun_down", "launcher", "mark_hit", "mark_head",
 			"mark_kill", "hurt_light", "hurt_heavy", "heart", "empty_click", "low_ammo", "casing", "whiz", "land_light", "land_heavy",
 			"news", "last_minute", "rope", "rush", "hit_concrete", "hit_metal", "hit_wood", "step_concrete", "step_metal", "step_wood"]:
 		if Sounds.of(title) == null:
@@ -62,7 +63,31 @@ func _channels() -> void:
 	var view := _player.get_node(^"PlayerView")
 	_check("the sniper is not the rifle", view.get_node(^"Camera3D/WeaponView/Sniper/Shot").stream == Sounds.of(&"sniper")
 			and view.get_node(^"Camera3D/WeaponView/Shot").stream == Sounds.of(&"rifle"), "same")
+	var new_guns := view.get_node(^"Camera3D/WeaponView/NewGuns")
+	for gun: Array in [[^"DeagleShot", &"deagle"], [^"GoldenShot", &"golden"], [^"RailgunShot", &"railgun"], [^"UziShot", &"uzi"]]:
+		_check("the %s has its own shot" % gun[1], new_guns.get_node(gun[0]).stream == Sounds.of(gun[1]), new_guns.get_node(gun[0]).stream)
+	_check("fifteen shots a second do not pile up", _pile_up(new_guns.get_node(^"UziShot")) < 1.0, _pile_up(new_guns.get_node(^"UziShot")))
 	_check("the wind still goes on", (view.get_node(^"Camera3D/DemolitionView/Wind").stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "no loop")
+
+
+## The loudest moment of a second of fire, where 1 is as loud as a file can be.
+func _pile_up(shot: AudioStreamPlayer) -> float:
+	var takes := shot.stream as AudioStreamRandomizer
+	var sum: PackedFloat32Array = []
+	sum.resize(48000 * 2)
+	for i: int in 15:
+		var wave := takes.get_stream(i % takes.streams_count) as AudioStreamWAV
+		var list := _samples(wave)
+		var step := 2 if wave.stereo else 1
+		var start := i * wave.mix_rate / 15
+		# The oldest one stops when there are too many.
+		var ends := mini(list.size() / step, shot.max_polyphony * wave.mix_rate / 15)
+		for k: int in ends:
+			sum[start + k] += list[k * step] / 32768.0
+	var most := 0.0
+	for one: float in sum:
+		most = maxf(most, absf(one))
+	return most * db_to_linear(shot.volume_db)
 
 
 func _walls() -> void:

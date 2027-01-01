@@ -25,7 +25,6 @@
 [ext_resource type="AudioStream" path="res://audio/golden_close.wav" id="golden_close"]
 
 [node name="NewGuns" type="Node3D"]
-visible = false
 script = ExtResource("view")
 
 [node name="Deagle" type="Node3D" parent="."]

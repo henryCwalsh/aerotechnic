@@ -333,6 +333,14 @@ func _new_model(weapon: Dictionary) -> Node3D:
 		var bounds := _pivot.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
 		box = bounds if box.size == Vector3.ZERO else box.merge(bounds)
 	model.position -= box.get_center()
+	if weapon.get("pair"):
+		# Side by side.
+		var other := model.duplicate() as Node3D
+		holder.add_child(other)
+		var apart := Vector3(0.56 * box.size.x, 0.04 * box.size.y, 0.05)
+		model.position -= apart
+		other.position += apart * Vector3(1, 1, -1)
+		box = box.merge(AABB(box.position + apart * 2.0, box.size))
 	var wide := 2.0 * CAMERA_AWAY * tan(deg_to_rad(CAMERA_VIEW) * 0.5) * STAGE.x / STAGE.y
 	holder.scale = Vector3.ONE * minf(wide * 0.78 / box.size.x, wide * 0.3 / box.size.y)
 	return holder

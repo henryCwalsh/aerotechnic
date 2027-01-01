@@ -133,9 +133,9 @@ func _load_bullet(motion: ReloadMotion, t: float) -> void:
 	var place := bore * Transform3D(Basis.IDENTITY, BULLET)
 	bullet_shown = t < THROWN_OUT or t > 0.24
 	var back := 0.0
-	if t > 0.24:
+	if t >= THROWN_OUT:
 		back = 0.052 * (1.0 - smoothstep(0.50, 0.60, t))
-	var away := Vector3(-0.10, -0.34, 0.14) * (1.0 - smoothstep(0.24, 0.48, t)) if t > THROWN_OUT else Vector3.ZERO
+	var away := Vector3(-0.10, -0.34, 0.14) * (1.0 - smoothstep(0.24, 0.48, t)) if t >= THROWN_OUT else Vector3.ZERO
 	if t >= THROWN_OUT:
 		away += Vector3(-0.02, 0.03, 0.05) * sin(smoothstep(0.24, 0.52, t) * PI)
 	bullet = place.translated_local(Vector3.BACK * back).translated(away)
@@ -143,7 +143,7 @@ func _load_bullet(motion: ReloadMotion, t: float) -> void:
 	motion.holds = ON_BULLET
 	motion.hand = bullet.translated_local(Vector3.BACK * behind) * ON_BULLET.hand
 	if t < THROWN_OUT:
-		motion.hand = motion.hand.translated(Vector3(-0.10, -0.34, 0.14))
+		motion.hand = (bullet.translated_local(Vector3.BACK * 0.052) * ON_BULLET.hand).translated(Vector3(-0.10, -0.34, 0.14))
 	elif t > 0.60:
 		motion.hand = motion.hand.translated(Vector3(-0.07, 0.0, 0.05) * smoothstep(0.60, 0.70, t))
 	motion.grab = smoothstep(0.05, 0.20, t) * (1.0 - smoothstep(0.66, 0.84, t))

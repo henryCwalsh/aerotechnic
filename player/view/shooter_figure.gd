@@ -58,4 +58,4 @@ func _pose(player: Player, way: Vector3, weapon: Node3D, grip: StringName, kit: 
 	for i: int in 2:
 		var arm := _arms.get_node(^"RightRig/Skeleton3D" if i == 0 else ^"LeftRig/Skeleton3D") as Skeleton3D
 		ArmView.close_hand(arm, poses[i], grips[i])
-		_body.hold(arm, 1 - 2 * i, (held if i == 0 else left).global_transform * poses[i].hand, _body.elbow_way(1 - 2 * i, 0.45 if i == 0 else 0.1))
+		_body.hold(arm, 1 - 2 * i, (held if i == 0 else left).global_transform * poses[i].hand, _body.elbow_way(1 - 2 * i, 0.45 if i == 0 else 0.1), NewGunsView.has(kit))

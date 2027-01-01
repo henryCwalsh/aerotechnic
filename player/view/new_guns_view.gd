@@ -204,7 +204,7 @@ func fire(shot: ShotResult) -> void:
 	_fired += 1
 	var gun := _uzi_left if hand == 1 else _guns[kit]
 	var at := gun.get_node(^"Muzzle") as Node3D
-	BulletEffects.show(self, at.global_position, shot)
+	BulletEffects.show(_weapon, at.global_position, shot)
 	var out_of_sight := lerpf(1.0, 0.33, _view.aim)  # Not in front of the target.
 	match kit:
 		DEAGLE:
@@ -246,7 +246,6 @@ func _throw(pool: FallingParts, gun: Node3D, port: Vector3, speed: Vector3) -> v
 ## Called by WeaponView every frame, once it is in its place.
 func pose(delta: float) -> void:
 	_time += delta
-	visible = shown
 	for one: int in _guns:
 		_guns[one].visible = shown and one == kit
 	for hand: int in 2:

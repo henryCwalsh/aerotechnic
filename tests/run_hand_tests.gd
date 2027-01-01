@@ -1,12 +1,12 @@
 extends GameTest
 ## Checks how the hands hold things and how the fingers move. Only looks.
-## Groups: poses fingers trigger reload cost
+## Groups: poses fingers trigger reload new cost
 
 const FIRE: int = InputCommand.Action.FIRE
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"poses": _poses, "fingers": _fingers, "trigger": _trigger, "reload": _reload, "cost": _cost}
+	return {"poses": _poses, "fingers": _fingers, "trigger": _trigger, "reload": _reload, "new": _new_guns, "cost": _cost}
 
 
 func _arms() -> ArmView:
@@ -129,6 +129,78 @@ func _reload() -> void:
 	_check("open stays between 0 and 1", opened <= 1.001, opened)
 
 
+## The two pistols, the railgun and the pair. Their left hands have no shape of the glove.
+func _new_guns() -> void:
+	for pose: ArmPose in [NewGunsView.LEFT_SUPPORT, NewGunsView.LEFT_UZI, NewGunReload.ON_PISTOL_MAGAZINE, NewGunReload.ON_BULLET]:
+		var furthest := 0.0
+		for bone: String in pose.loose:
+			furthest = maxf(furthest, rad_to_deg(pose.loose[bone].angle_to(pose.turns[bone])))
+		_check("%s has every finger and a looser version close to it" % pose.resource_path.get_file(),
+				pose.turns.size() >= 15 and pose.loose.size() == pose.turns.size() and furthest > 3.0 and furthest < 32.0, "%.0f degrees" % furthest)
+	_check("the left machine pistol knows the pulled trigger", not NewGunsView.LEFT_UZI.squeeze.is_empty(), "")
+	for kit: int in NewGunsView.KITS:
+		await _take_gun(kit)
+		var title := WeaponHolder.Kit.find_key(kit) as String
+		var guns: NewGunsView = _player.get_node(^"PlayerView/Camera3D/WeaponView/NewGuns")
+		var held := guns.held()
+		_check("%s: it is in the hands, and nothing else is" % title, held.size() == (2 if kit == WeaponHolder.Kit.UZIS else 1)
+				and not _player.get_node(^"PlayerView/Camera3D/WeaponView/Gun").visible, held.size())
+		_check("%s: both hands are on it" % title, _slip(guns) < 0.004, "%.4f m" % _slip(guns))
+		if kit != WeaponHolder.Kit.RAILGUN:
+			_player.weapons.data.recoil = Vector2.ZERO
+			_step(NONE, FIRE)
+			await _frames(2)
+			_check("%s: both hands stay on it while it kicks" % title, _slip(guns) < 0.004 and guns._kick(0) + guns._kick(1) > 0.2, "%.4f m" % _slip(guns))
+		await _reload_one(kit, title, guns)
+
+
+func _take_gun(kit: int) -> void:
+	await _range(20.0)
+	var build := AvatarBuild.new()
+	build.kits = [kit, WeaponHolder.Kit.SWORD] as Array[int]
+	_player.use_build(build)
+	_step(NONE, Classes.LOADOUT_ACTIONS[Classes.AVATAR])
+	_player.use_build(build)
+	_step(NONE)
+	_step(NONE, WeaponHolder.TAKE_ACTIONS.find_key(kit))
+	_steps(50, NONE)
+	await _frames(90)
+
+
+## How far the hands are from where the poses put them on the gun.
+func _slip(guns: NewGunsView) -> float:
+	var arms := _arms()
+	var left := guns.left_model() if guns.kit == WeaponHolder.Kit.UZIS else guns.model()
+	var right := (guns.model().global_transform * NewGunsView.RIGHT.hand).origin
+	return maxf(arms._right.global_position.distance_to(right),
+			arms._left.global_position.distance_to((left.global_transform * NewGunsView.left_pose(guns.kit).hand).origin))
+
+
+## Nothing jumps, and everything is back in its place at the end.
+func _reload_one(kit: int, title: String, guns: NewGunsView) -> void:
+	var motion := ReloadMotion.new()
+	var parts := NewGunReload.new()
+	var last := Vector3.ZERO
+	var jump := 0.0
+	var clicks := 0
+	for i: int in 401:
+		parts.update(motion, kit, i / 400.0, true)
+		if motion.grab > 0.5 and last:
+			jump = maxf(jump, last.distance_to(motion.hand.origin))
+		last = motion.hand.origin if motion.grab > 0.5 else Vector3.ZERO
+		_check_quietly(motion.open <= 1.001 and motion.open >= 0.0 and motion.grab <= 1.001, title)
+		clicks = maxi(clicks, parts.clicks)
+	_check("%s: the left hand moves without a jump" % title, jump < 0.03, "%.3f m" % jump)
+	_check("%s: everything is back at the end of a reload" % title, motion.tilt < 0.001 and motion.grab < 0.001 and parts.magazine.length() < 0.001
+			and parts.barrel < 0.001 and parts.lever < 0.001 and parts.held_back < 0.001 and parts.lowered + parts.tipped < 0.001 and parts.magazine_shown, "")
+	_check("%s: every click has its sound" % title, clicks == (guns._clicking[kit] as Array).size(), clicks)
+
+
+func _check_quietly(passed: bool, title: String) -> void:
+	if not passed:
+		_check("%s: open and grab stay between 0 and 1" % title, false, "")
+
+
 func _cost() -> void:
 	await _range(20.0)
 	await _frames(30)
@@ -138,6 +210,17 @@ func _cost() -> void:
 		arms._process(1.0 / 144.0)
 	var each := (Time.get_ticks_usec() - from) / 2000.0
 	_check("both arms take well under a tenth of a frame at 144 fps", each < 600.0, "%.0f us" % each)
+	await _take_gun(WeaponHolder.Kit.UZIS)
+	var guns: NewGunsView = _player.get_node(^"PlayerView/Camera3D/WeaponView/NewGuns")
+	var nodes := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	from = Time.get_ticks_usec()
+	for i: int in 2000:
+		guns.pose(1.0 / 144.0)
+	each = (Time.get_ticks_usec() - from) / 2000.0
+	_check("the pair of machine pistols takes hardly any time", each < 200.0, "%.0f us" % each)
+	nodes = guns.find_children("*", "", true, false).size()
+	_steps(60, NONE, FIRE)
+	_check("and a second of fire adds nothing to it", guns.find_children("*", "", true, false).size() == nodes, nodes)
 
 
 func _frames(count: int) -> void:
