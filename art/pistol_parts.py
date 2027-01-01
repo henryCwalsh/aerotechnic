@@ -199,15 +199,23 @@ def carve(obj, tools, mode="INDEX"):
     return obj
 
 
-def dress(obj, wide, tools=(), small=0.0003, marks=(), segments=3, fine=1, sharp=38.0):
+def dress(obj, wide, tools=(), small=0.0003, marks=(), segments=3, fine=1, sharp=38.0, grooves=()):
     """Rounds the edges of the whole shape first and those of the cuts after, much
     finer. Together the cuts would hold back the wide bevel. marks are cut last, stay
-    sharp and get dark. Without tools small does nothing."""
+    sharp and get dark. grooves are cut with the tools, but get dark toward their bottom.
+    Without tools small does nothing."""
     obj.data.materials.append(material("worn"))
     if wide:
         obj = _bevel(obj, wide, segments, 28)
     if tools:
         obj = carve(obj, tools)
+    if grooves:
+        obj.data.materials.append(material("groove"))
+        for groove in grooves:
+            groove.data.materials.clear()
+            groove.data.materials.append(material("groove"))
+        obj = carve(obj, grooves, "TRANSFER")
+    if tools or grooves:
         if small:
             obj = _bevel(obj, small, fine, 36)
     if marks:
@@ -222,8 +230,8 @@ def dress(obj, wide, tools=(), small=0.0003, marks=(), segments=3, fine=1, sharp
     for poly in obj.data.polygons:
         kind = names[poly.material_index]
         for i in poly.loop_indices:
-            # The alpha only tells bake() what is a mark.
-            layer.data[i].color = (1.0 if kind == "worn" else 0.0, 1.0, 0.0, 0.0 if kind == "dark" else 1.0)
+            # The alpha only tells bake() what is a mark and what a groove.
+            layer.data[i].color = (1.0 if kind == "worn" else 0.0, 1.0, 0.0, {"dark": 0.0, "groove": 0.5}.get(kind, 1.0))
         poly.material_index = 0
     while len(obj.data.materials) > 1:
         obj.data.materials.pop(index=1)
@@ -287,12 +295,12 @@ def pin(x, y, z, r, side, mat="steel", high=0.0005, sides=16):
     return lathe("Pin", mat, outward(x, side, steps), (y, z), "X", sides, None, (False, True))
 
 
-def rifled(name, mat, front, depth, r, z, grooves=6, deep=0.00035, crown=0.0009, sides=36):
-    """Bore with grooves that twist, and a crown around its mouth. Faces inward."""
-    rows = [(front, r + crown), (front - crown, r)] + [(front - crown - depth * i / 5, r) for i in range(1, 6)]
+def rifled(name, mat, front, depth, r, z, grooves=6, deep=0.00025, crown=0.0009, sides=48):
+    """Bore with grooves that twist, and a round crown around its mouth. Faces inward."""
+    rows = [(front, r + crown), (front - crown, r + deep), (front - crown - 0.0006, r + deep)] + [(front - crown - 0.0006 - depth * i / 5, r) for i in range(6)]
 
     def shape(n, a):
-        if n == 0:
+        if n < 3:
             return 1.0
         turn = (a / math.tau * grooves + n * 0.16) % 1.0
         return 1.0 + (deep / r if turn < 0.5 else 0.0)
@@ -386,13 +394,13 @@ def pivot(obj, point):
     obj.location = point
 
 
-def even(obj, area=2.5e-5):
+def even(obj, area=2.5e-5, skip=()):
     """Gives each large flat side one shade, or its long triangles would show. Pieces
-    of one side that touch each other count as one."""
+    of one side that touch each other count as one. skip are faces that keep their shades."""
     mesh = obj.data
     layer = mesh.color_attributes["Wear"]
     at_edge, group = {}, {}
-    big = [p for p in mesh.polygons if p.area > area]
+    big = [p for p in mesh.polygons if p.area > area and p.index not in skip]
     for poly in big:
         for key in poly.edge_keys:
             at_edge.setdefault(key, []).append(poly)
@@ -460,12 +468,13 @@ def bake(objects, spots=(), level=True, reach=0.035, near=0.004, rays=32):
                     close += max(0.0, 1 - hit / near)
             shades.append(min(1 - far / rays, 0.30 + 0.70 * (1 - close / rays) ** 1.5))
             rubs.append(rubbed(spots, v.co))
+        grooves = {p.index for p in mesh.polygons if 0.3 < layer.data[p.loop_start].color[3] < 0.7}
         for loop in mesh.loops:
             c, i = layer.data[loop.index].color, loop.vertex_index
-            open_ = shades[i] if c[3] > 0.5 else min(shades[i], 0.25)
+            open_ = shades[i] if c[3] > 0.7 else shades[i] ** 2 * 0.62 if c[3] > 0.3 else min(shades[i], 0.25)
             layer.data[loop.index].color = (c[0], open_, rubs[i], 1.0)
         if level:
-            even(obj)
+            even(obj, skip=grooves)
 
 
 def drop_hidden(obj, rays=90):
@@ -519,10 +528,10 @@ def save_light(name, objects):
     print("PART light total", total)
 
 
-def save_pistol(name, together, alone, pivots, pale="", spots=()):
+def save_pistol(name, together, alone, pivots, pale="", spots=(), polished=()):
     """together shade each other. The ones that are also seen out of the gun are
     shaded alone. pivots is part name to origin. Gaps do not darken the pale material
-    much, they would look like stains."""
+    much, they would look like stains. polished materials only get dark in cuts and deep gaps."""
     bake(together, spots)
     for obj in alone:
         bake([obj], spots)
@@ -530,7 +539,12 @@ def save_pistol(name, together, alone, pivots, pale="", spots=()):
     for obj in objects:
         layer = obj.data.color_attributes["Wear"]
         for poly in obj.data.polygons:
-            if obj.data.materials[poly.material_index].name == pale:
+            kind = obj.data.materials[poly.material_index].name
+            if kind in polished:
+                for i in poly.loop_indices:
+                    c = layer.data[i].color
+                    layer.data[i].color = (c[0], c[1] if c[1] < 0.35 else max(0.76, c[1]), c[2], 1.0)
+            if kind == pale:
                 for i in poly.loop_indices:
                     c = layer.data[i].color
                     layer.data[i].color = (c[0], max(0.8, c[1]), c[2], 1.0)
