@@ -268,6 +268,17 @@ def balcony(side, line, p, q, x, y, w):
     k.add("Balconies", title("Balcony"), (along, y - .14, out) if az else (out, y - .14, along), (w, 1.06, d) if az else (d, 1.06, w))
 
 
+def under_sign(side, line, p, q, x, y):
+    """A window here would be behind one of the signs."""
+    ax, az = SIDES[side]
+    along = p + x if az > 0 or ax < 0 else q - x
+    for _, sx, sy, sz, _, size in SIGNS:
+        across, at = (sx, sz) if az else (sz, sx)
+        if abs(at - line) < .1 and abs(across - along) < size / 2 + 1.3 and y < sy + size / 2 and sy - size / 2 < y + STOREY:
+            return True
+    return False
+
+
 def front(house, side, line, p, q, low):
     """One stretch of a house on the street."""
     long, (a, b) = q - p, low
@@ -300,6 +311,8 @@ def front(house, side, line, p, q, low):
         while base + (level + 1) * STOREY - .3 < top:
             for i in range(bays):
                 x, y = gap * (i + .5), base + level * STOREY
+                if under_sign(side, line, p, q, x, y):
+                    continue
                 if level == 0:
                     if over_lid or sloped:
                         continue
@@ -316,7 +329,7 @@ def front(house, side, line, p, q, low):
             level += 1
 
 
-INSIDE = {"cellar": ("stone", (1.0, .92, .82)), "site B": ("limewash", WHITE), "arcade": ("limewash", WHITE)}
+INSIDE = {"cellar": ("stone", (1.5, 1.4, 1.25)), "site B": ("limewash", WHITE), "arcade": ("limewash", WHITE)}
 
 
 def inner(house, side, line, p, q, low, high):
@@ -519,7 +532,9 @@ def stall(w, d, h):
             return stall(d, w, h)
     block(-w / 2, w / 2, 0, .95, -d / 2, d / 2, "planks", (.9, .95, 1.0), grain=(0, 1, 0), skip="-y")
     block(-w / 2 - .04, w / 2 + .04, .95, 1.0, -d / 2 - .04, d / 2 + .04, "timber", 1.6)
-    block(-w / 2 + .05, w / 2 - .05, 1.0, h - .3, -d / 2 + .3, d / 2 - .3, "cloth_blue", (1.0, 1.0, 1.0), skip="-y")
+    block(-w / 2 + .05, w / 2 - .05, 1.0, h - .3, -d / 2 + .3, d / 2 - .3, "planks", (.55, .95, 1.5), skip="-y", grain=(0, 1, 0))
+    for x in np.linspace(-w / 2 + .1, w / 2 - .1, max(2, int(w / 1.1) + 1)):
+        block(x - .05, x + .05, 1.0, h - .3, -d / 2 + .25, d / 2 - .25, "timber", 1.7, skip="-y")
     fruit = [(1.0, .55, .12), (1.0, .85, .2), (.6, .85, .25), (1.0, .25, .15)]
     for s in (-1, 1):
         for i in range(int(w / .22)):

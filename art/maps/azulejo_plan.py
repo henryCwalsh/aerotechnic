@@ -13,7 +13,7 @@ import heapq
 import math
 import sys
 
-RUN = 4.7  # m/s, with a rifle in hand
+RUN = 4.4
 SOUTH, NORTH, EAST, WEST = "south", "north", "east", "west"
 
 # name: x0, x1, z0, z1, floor, and if it slopes, the height at the other end and

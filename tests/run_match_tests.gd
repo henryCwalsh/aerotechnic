@@ -4,7 +4,10 @@ extends GameTest
 
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BOMB }
+## The same for BombRun.
+enum Round { FREEZE, LIVE, PLANTED, OVER }
+enum Bomb { WAITING, CARRIED, DROPPED, PLANTED, EXPLODED, DEFUSED }
 ## The same for CoreRun.
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
@@ -18,7 +21,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
+	var all: Dictionary[String, Callable] = {"bomb": _bomb, "bombends": _bomb_ends, "bombalone": _bomb_alone, "slow": _slow, "free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -78,6 +81,249 @@ func _hit(attacker: int, victim: int, damage: float = 1000.0) -> float:
 func _stop() -> void:
 	_net.leave()
 	await _wait(5)
+
+
+# --- Bomb defusal ---
+
+func _bomb_map() -> int:
+	return range(Maps.ALL.size()).filter(func(i: int) -> bool: return Maps.ALL[i].plays.has(&"bomb"))[0]
+
+
+func _side(team: int) -> Array:
+	var ids: Array = _net.match_.players.keys().filter(func(id: int) -> bool: return _net.team_of(id) == team)
+	ids.sort()
+	return ids
+
+
+## Until the round has begun and someone has the bomb.
+func _round_live() -> void:
+	for i: int in 1200:
+		if _rules.bomb.stage == Round.LIVE:
+			break
+		await physics_frame
+	await _wait(2)
+
+
+## Holds keys for players without a computer, for this long.
+func _hold(ids: Array, buttons: int, ticks: int) -> void:
+	for i: int in ticks:
+		for id: int in ids:
+			var command := InputCommand.new()
+			command.tick = _who(id).current_tick
+			command.buttons = buttons
+			_net.match_._set_acting(id)
+			_who(id).simulate_tick(command)
+			_net.match_._set_acting(0)
+		await physics_frame
+
+
+## The carrier gets to a site and plants there.
+func _plant(where: int = 0) -> void:
+	var bomb: Object = _rules.bomb
+	if bomb.carrier == 1:  # The puppets are easier to lead.
+		bomb.carrier = _side(_net.team_of(1))[1]
+	_put(bomb.carrier, bomb.site_place(where))
+	await _hold([bomb.carrier], 0, 20)
+	await _hold([bomb.carrier], InputCommand.Action.USE, 200)
+
+
+func _bomb() -> void:
+	await _host(Mode.BOMB, _bomb_map(), 3)
+	var bomb: Object = _rules.bomb
+	var points: MatchPoints = _net.match_.points
+	_check("only on its own map", Maps.ALL[_net.map].plays.has(&"bomb") and points.bomb_sites.size() == 2, Maps.ALL[_net.map].name)
+	await _wait(3)
+	_check("a round begins with everyone at home", bomb.stage == Round.FREEZE and not bomb.practice and bomb.round_number == 1, [bomb.stage, bomb.practice, bomb.round_number])
+	_net.match_._kick_off()
+	var spots := {}
+	for id: int in _net.match_.players:
+		var at := _who(id).motor.data.position
+		var home := points.home_spawns(1 if _net.team_of(id) == bomb.attackers else 2)
+		spots[at.snapped(Vector3.ONE * 0.5)] = home.any(func(spot: Vector3) -> bool: return spot.distance_to(at) < 0.5)
+	_check("each in their own place on their own side", spots.size() == 4 and not spots.values().has(false), spots)
+	var from := _who(2).motor.data.position
+	await _hold([2], InputCommand.Action.JUMP, 30)
+	_check("nobody moves before the start", _who(2).motor.data.position.distance_to(from) < 0.1, _who(2).motor.data.position)
+	_check("weapons can be changed now", _who(1).may_change_build, "")
+	await _round_live()
+	_check("then it goes on", bomb.stage == Round.LIVE and bomb.bomb == Bomb.CARRIED and _net.team_of(bomb.carrier) == bomb.attackers, [bomb.stage, bomb.bomb])
+	_check("with the clock", _rules.seconds_left in [114, 115], _rules.seconds_left)
+	_check("and no new weapons", not _who(1).may_change_build, "")
+
+	var attackers := _side(bomb.attackers)
+	var defenders := _side(3 - bomb.attackers)
+	var puppet: int = attackers.filter(func(id: int) -> bool: return id != 1)[0]
+	var friend: int = attackers.filter(func(id: int) -> bool: return id != puppet)[0]
+	bomb.carrier = puppet
+	await _hold([puppet], InputCommand.Action.USE, 200)
+	_check("no planting outside a site", bomb.bomb == Bomb.CARRIED and bomb.acting == 0, bomb.bomb)
+	_put(puppet, bomb.site_place(0))
+	_check("the sites are far from the start", bomb.site_at(_net.match_.points.home_spawns(1)[0]) < 0 and bomb.site_at(bomb.site_place(0)) == 0, "")
+	await _hold([puppet], 0, 20)
+	# Dropped on purpose, and taken by the other.
+	await _hold([puppet], InputCommand.Action.HEAL, 3)
+	_check("the carrier can drop it", bomb.bomb == Bomb.DROPPED and bomb.place.distance_to(_who(puppet).motor.data.position) < 0.5, bomb.bomb)
+	var lies: Vector3 = bomb.place
+	_put(puppet, lies + Vector3(4, 0, 0))
+	_put(defenders[0], lies)
+	await _wait(100)
+	_check("defenders can't take it", bomb.bomb == Bomb.DROPPED, bomb.carrier)
+	_put(defenders[0], points.home_spawns(2)[0])
+	_put(friend, lies)
+	await _wait(3)
+	_check("the other attacker can", bomb.bomb == Bomb.CARRIED and bomb.carrier == friend, bomb.carrier)
+	# Whoever dies is out, and leaves it behind.
+	_hit(defenders[0], friend)
+	await _wait(40)
+	_check("the dead are out and drop it", bomb.bomb == Bomb.DROPPED and not _who(friend).health.is_alive(), [bomb.bomb, _who(friend).health.current])
+	await _wait(200)
+	_check("until the next round", not _who(friend).health.is_alive() and bomb.stage == Round.LIVE, bomb.stage)
+	_put(puppet, bomb.place)
+	await _wait(3)
+
+	# Planting.
+	_put(puppet, bomb.site_place(1) + Vector3(3.5, 0, -2.5))  # Next to the kiln.
+	await _hold([puppet], 0, 20)
+	await _hold([puppet], InputCommand.Action.USE, 120)
+	_check("planting takes a while", bomb.acting == puppet and bomb.stage == Round.LIVE and bomb.act_ticks > 100, bomb.act_ticks)
+	await _hold([puppet], 0, 3)
+	_check("letting go stops it", bomb.acting == 0 and bomb.act_ticks == 0, bomb.acting)
+	await _hold([puppet], InputCommand.Action.USE, 200)
+	_check("held for 3.2 seconds it is down at B", bomb.stage == Round.PLANTED and bomb.site == 1 and _rules.seconds_left in [39, 40], [bomb.stage, bomb.site, _rules.seconds_left])
+	# The last attacker dies, but the bomb still ticks.
+	_hit(defenders[0], puppet)
+	await _wait(5)
+	_check("with all attackers dead it still ticks", bomb.stage == Round.PLANTED, bomb.stage)
+	_put(1, points.home_spawns(1)[0])
+	# Defused.
+	var fixer: int = defenders[-1]
+	_put(fixer, bomb.place + Vector3(0.8, 0, 0))
+	await _hold([fixer], 0, 20)
+	await _hold([fixer], InputCommand.Action.USE, 430)
+	_check("a defender defuses it in 7 seconds", bomb.stage == Round.OVER and bomb.bomb == Bomb.DEFUSED and bomb.winner == 3 - bomb.attackers, [bomb.stage, bomb.bomb, bomb.act_ticks])
+	_check("and that is a round", _rules.team_scores[3 - bomb.attackers] == 1 and _rules.team_scores[bomb.attackers] == 0, _rules.team_scores)
+	await _wait(6 * 60 + 5)
+	_check("then the next round begins with everyone", bomb.round_number == 2 and bomb.stage == Round.FREEZE and _who(puppet).health.is_alive() and _who(friend).health.is_alive(), [bomb.round_number, bomb.stage])
+	await _stop()
+
+
+func _bomb_ends() -> void:
+	await _host(Mode.BOMB, _bomb_map(), 3)
+	var bomb: Object = _rules.bomb
+	_rules.tuning.bomb_freeze_time = 1.0
+	_rules.tuning.bomb_after_time = 0.5
+	bomb.ticks_left = 60
+	await _round_live()
+	# The blast.
+	await _plant(0)
+	_check("it is down at A", bomb.stage == Round.PLANTED and bomb.site == 0, [bomb.stage, bomb.site])
+	var defenders := _side(3 - bomb.attackers)
+	_put(defenders[0], bomb.place + Vector3(3, 0, 0))
+	_put(defenders[1], _net.match_.points.home_spawns(1)[0])
+	bomb.ticks_left = 5
+	await _wait(8)
+	_check("the blast wins for the attackers", bomb.stage == Round.OVER and bomb.bomb == Bomb.EXPLODED and bomb.winner == bomb.attackers, [bomb.stage, bomb.winner])
+	_check("and kills who is near, not who is far", not _who(defenders[0]).health.is_alive() and _who(defenders[1]).health.is_alive(), _who(defenders[1]).health.current)
+	# Time.
+	await _wait(40)
+	await _round_live()
+	bomb.ticks_left = 3
+	await _wait(6)
+	_check("the clock wins for the defenders", bomb.stage == Round.OVER and bomb.winner != bomb.attackers and bomb.why == 0, [bomb.stage, bomb.winner])
+	# Kills.
+	await _wait(40)
+	await _round_live()
+	var foe: int = _side(3 - bomb.attackers)[0]
+	for id: int in _side(bomb.attackers):
+		_hit(foe, id)
+	await _wait(3)
+	_check("killing all attackers wins", bomb.stage == Round.OVER and bomb.winner != bomb.attackers and bomb.why == 1, [bomb.stage, bomb.winner])
+	await _wait(40)
+	await _round_live()
+	foe = _side(bomb.attackers)[0]
+	for id: int in _side(3 - bomb.attackers):
+		_hit(foe, id)
+	await _wait(3)
+	_check("killing all defenders wins", bomb.winner == bomb.attackers and _rules.team_scores == [0, 2, 2], [bomb.winner, _rules.team_scores])
+	# The sides change after six rounds, and seven wins end it.
+	_check("the first team attacks first", bomb.attackers == 1, bomb.attackers)
+	bomb.round_number = 6
+	await _wait(40)
+	_check("then the sides change", bomb.round_number == 7 and bomb.attackers == 2, [bomb.round_number, bomb.attackers])
+	var at := _who(_side(2)[0]).motor.data.position
+	_check("with their places", _net.match_.points.home_spawns(1).any(func(spot: Vector3) -> bool: return spot.distance_to(at) < 0.5), at)
+	_rules.team_scores[2] = 6
+	await _round_live()
+	for id: int in _side(1):
+		_hit(_side(2)[0], id)
+	await _wait(3)
+	_check("seven rounds win the match", _rules.over and _rules.winner_team == 2, [_rules.over, _rules.team_scores])
+	await _stop()
+
+
+func _bomb_alone() -> void:
+	await _host(Mode.BOMB, _bomb_map(), 0)
+	var bomb: Object = _rules.bomb
+	await _wait(60 * 13)
+	_check("alone it is practice, with the bomb", bomb.practice and bomb.stage == Round.LIVE and bomb.carrier == 1, [bomb.stage, bomb.carrier])
+	_hit(1, 1)
+	_put(1, Vector3(0, -40, 0))
+	await _wait(5)
+	_check("and nobody is out", _who(1).health.is_alive(), _who(1).health.current)
+	_net.roster[2] = _net._new_entry("P2")
+	_net.match_._add_player(2)
+	_net.match_._bring_in(2)
+	await _wait(3)
+	_check("with someone on the other side it counts", not bomb.practice and bomb.stage == Round.FREEZE and _rules.team_scores == [0, 0, 0] and _who(2).health.is_alive(), [bomb.practice, bomb.stage])
+	await _round_live()
+	_net.roster[3] = _net._new_entry("P3")
+	_net.match_._add_player(3)
+	_net.match_._bring_in(3)
+	await _wait(3)
+	_check("whoever comes late waits for a round", not _who(3).health.is_alive(), "")
+	await _stop()
+
+
+## Everyone is slower and shoots badly while moving.
+func _slow() -> void:
+	await _host(Mode.BOMB, _bomb_map(), 1)
+	_check("no abilities at all", _who(2).slow_pace and not _who(2).abilities.can_grapple() and not _who(2).abilities.has_sword_moves(), _who(2).slow_pace)
+	await _round_live()
+	_put(2, _net.match_.points.home_spawns(1)[0])
+	var speeds := {}
+	for kit: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SNIPER]:
+		if not WeaponHolder.Kit.values().has(kit):
+			continue
+		_who(2).weapons.data.kit = kit
+		await _run_about(0)
+		speeds[kit] = MovementMotor.flatten(_who(2).motor.data.velocity).length()
+	_check("the rifle runs at 4.4 m/s, the sniper rifle is slower", absf(speeds[WeaponHolder.Kit.GUN] - 4.4) < 0.1 and speeds[WeaponHolder.Kit.SNIPER] < 4.1, speeds)
+	_who(2).weapons.data.kit = WeaponHolder.Kit.GUN
+	await _run_about(InputCommand.Action.WALK)
+	_check("walking is about half of that", absf(MovementMotor.flatten(_who(2).motor.data.velocity).length() - 2.3) < 0.1, MovementMotor.flatten(_who(2).motor.data.velocity).length())
+	# A dash, a slide and a jump chain change nothing.
+	await _run_about(InputCommand.Action.CROUCH)
+	_check("no slides", MovementMotor.flatten(_who(2).motor.data.velocity).length() < 1.9, MovementMotor.flatten(_who(2).motor.data.velocity).length())
+	await _hold([2], 0, 30)
+	var ground: float = _who(2).motor.data.position.y
+	var top := ground
+	for i: int in 60:
+		await _hold([2], InputCommand.Action.JUMP if i == 0 else 0, 1)
+		top = maxf(top, _who(2).motor.data.position.y)
+	_check("a jump gets onto a crate, not a roof", top - ground > 0.9 and top - ground < 1.2, top - ground)
+	await _stop()
+
+
+## Runs in small circles, so that no wall is in the way.
+func _run_about(buttons: int) -> void:
+	_put(2, _net.match_.points.home_spawns(1)[0])
+	for i: int in 50:
+		var command := InputCommand.new()
+		command.tick = _who(2).current_tick
+		command.move = Vector2(0, 1)
+		command.buttons = buttons
+		_who(2).simulate_tick(command)
+		await physics_frame
 
 
 # --- Modes ---
@@ -1043,7 +1289,8 @@ func _points() -> void:
 		for i: int in points.spawns.size():
 			for j: int in i:
 				mean = minf(mean, points.spawns[i].distance_to(points.spawns[j]))
-		_check("%s: enough spawns, well apart" % map.name, points.spawns.size() >= 8 and mean > 4.0 and points.hills.size() >= 4, "%d, %.1f m" % [points.spawns.size(), mean])
+		# In Bomb defusal a whole side starts together.
+		_check("%s: enough spawns, well apart" % map.name, points.spawns.size() >= 8 and mean > (4.0 if not map.plays.has(&"bomb") else 2.0) and points.hills.size() >= 4, "%d, %.1f m" % [points.spawns.size(), mean])
 
 
 func _has_floor(at: Vector3) -> bool:

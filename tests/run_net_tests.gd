@@ -19,7 +19,7 @@ const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BOMB }
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
 const CONTESTED: int = -1
@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netreplay": _replay, "netunlock": _unlock}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netreplay": _replay, "netunlock": _unlock}
 
 
 func _run() -> void:
@@ -1175,6 +1175,65 @@ func _surf() -> void:
 
 
 ## Core Run over a slow connection: kickoff, catching, throwing and goals.
+## Bomb defusal: a client walks as slowly as the host thinks, plants, and waits
+## for the next round after dying.
+func _bomb() -> void:
+	await _start(48020, ["Ann", "Bob"])
+	_net.match_.rules.tuning.bomb_after_time = 1.0
+	_net.start_match(Mode.BOMB, range(Maps.ALL.size()).filter(func(i: int) -> bool: return Maps.ALL[i].plays.has(&"bomb"))[0])
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3:
+			break
+	var ann := _client(0)
+	var bob := _client(1)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	var bomb: Object = _net.match_.rules.bomb
+	# Ann should attack, whichever side she is on.
+	for i: int in 300:
+		await physics_frame
+		if bomb.stage == 0 and bomb.ticks_left > 200 and not bomb.practice:
+			break
+	bomb.attackers = _net.team_of(ann)
+	_net.match_._kick_off()
+	bomb.ticks_left = 150
+	await _wait(1.0)
+	_bench.clear_counts.rpc()
+	_bench.order.rpc_id(ann, {"move": Vector2(0, 1)})
+	await _wait(3.0)
+	var there := await _ask(ann)
+	_check("a client knows the round", there.rules[10 + 1][0] == bomb.stage and bomb.stage == 1, there.rules)
+	_check("and runs at the same slow speed", there.corrections <= 1 and MovementMotor.flatten(_who(ann).motor.data.velocity).length() < 5.0, [there.corrections, _who(ann).motor.data.velocity])
+	_bench.order.rpc_id(ann, {})
+	bomb.carrier = ann
+	_put(ann, bomb.site_place(0) + Vector3(-3.5, 0.1, -2.5))
+	await _wait(0.8)
+	_bench.clear_counts.rpc()
+	_bench.order.rpc_id(ann, {"hold": InputCommand.Action.USE, "move": Vector2(0, 1)})
+	await _wait(1.5)
+	there = await _ask(ann)
+	_check("stands still while planting, without corrections", bomb.acting == ann and there.corrections <= 1, [bomb.acting, there.corrections])
+	await _wait(2.4)
+	there = await _ask(bob)
+	_check("it is down for everyone", bomb.stage == 2 and there.rules[11][0] == 2 and there.rules[11][5].distance_to(bomb.place) < 0.01, there.rules)
+	_check("everyone hears where", there.news.any(func(text: String) -> bool: return text.contains("down at A")), there.news)
+	_bench.order.rpc_id(ann, {})
+	# Someone dies and stays out.
+	var killer: int = [1, bob].filter(func(id: int) -> bool: return _net.team_of(id) != _net.team_of(ann))[0]
+	_net.match_._set_acting(killer)
+	_who(ann).health.apply_damage(99.0)
+	_net.match_._set_acting(0)
+	await _wait(1.0)
+	there = await _ask(ann)
+	_check("the dead stay out on their screen too", there.shown[ann].health <= 0.0 and there.rules[11][0] == 2, there.shown[ann])
+	_check("and the bomb ticks on", bomb.stage == 2, bomb.stage)
+	bomb.ticks_left = 3
+	await _wait(1.8)
+	there = await _ask(ann)
+	_check("the next round has everyone back", there.shown[ann].health > 0.0 and there.rules[11][1] == 2 and there.rules[4][_net.team_of(ann)] == 1, there.rules)
+	await _finish()
+
+
 func _core() -> void:
 	await _start(48010, ["Ann", "Bob"])
 	_net.start_match(Mode.CORE, 0)

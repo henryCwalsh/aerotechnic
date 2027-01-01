@@ -190,7 +190,7 @@ func set_class(mobility: MobilityClass) -> void:
 
 
 func _class_of(loadout: int) -> MobilityClass:
-	if loadout == Classes.AVATAR and slow_pace:
+	if slow_pace:
 		return build.slow_mobility()
 	return build.mobility() if loadout == Classes.AVATAR else Classes.LOADOUTS[loadout].with_kits(build.kits)
 
@@ -219,8 +219,7 @@ func set_slow_pace(on: bool) -> void:
 		return
 	slow_pace = on
 	health.siphon_share = 0.0 if on else player_tuning.siphon_share
-	if _loadout != 0:
-		set_class(_class_of(_loadout))
+	set_class(_class_of(_loadout))
 
 
 func is_avatar() -> bool:
