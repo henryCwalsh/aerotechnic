@@ -27,6 +27,11 @@ attack_us = 1500.0
 release_ms = 300.0
 sidechain = &"Weapons"
 
+[sub_resource type="AudioEffectLowPassFilter" id="roof"]
+resource_name = "Roof"
+cutoff_hz = 16000.0
+resonance = 0.3
+
 [sub_resource type="AudioEffectCompressor" id="duck_feet"]
 resource_name = "Duck"
 threshold = -24.0
@@ -62,6 +67,8 @@ bus/2/volume_db = 0.0
 bus/2/send = &"Master"
 bus/2/effect/0/effect = SubResource("duck_air")
 bus/2/effect/0/enabled = true
+bus/2/effect/1/effect = SubResource("roof")
+bus/2/effect/1/enabled = false
 bus/3/name = &"Interface"
 bus/3/solo = false
 bus/3/mute = false

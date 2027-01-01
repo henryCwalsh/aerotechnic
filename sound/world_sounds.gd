@@ -25,6 +25,11 @@ const OUTSIDE: Vector3 = Vector3(0.035, 0.4, 0.75)
 const ROOM: Vector3 = Vector3(0.12, 0.3, 0.55)
 const HALL: Vector3 = Vector3(0.17, 0.62, 0.45)
 const HALL_FROM: float = 450.0  # Cubic metres.
+## The rain from under a roof: what is left above this many Hz is cut, and how
+## much quieter it gets. Beside an open edge it is half of that.
+const DRY_HZ: float = 900.0
+const OPEN_HZ: float = 16000.0
+const DRY_QUIETER: float = -7.0
 
 static var here: WorldSounds
 
@@ -37,6 +42,8 @@ var _air: AudioStreamPlayer = AudioStreamPlayer.new()
 var _rope: AudioStreamPlayer = AudioStreamPlayer.new()
 var _rope_share: float = 0.0
 var _space: Vector3 = OUTSIDE
+## 0 in the rain to 1 in a room.
+var _sheltered: float = 0.0
 var _wait: float = 0.0
 var _heart: float = 0.0
 ## 0 in the open to 1 behind a wall, for each other player.
@@ -65,6 +72,7 @@ func _ready() -> void:
 		_air.bus = Sounds.AMBIENCE
 		if _air.stream:
 			_air.play()
+	_hear_rain(0.0, true)
 	_follow_volume()
 
 
@@ -149,10 +157,15 @@ func _hear_space(delta: float) -> void:
 	if camera == null:
 		return
 	var wanted := OUTSIDE
+	var in_room := false
 	if atmosphere and atmosphere.light:
 		for room: AABB in atmosphere.light.rooms:
 			if room.has_point(camera.global_position):
+				in_room = true
 				wanted = HALL if room.get_volume() > HALL_FROM else ROOM
+		if atmosphere.mood.rain > 0.0:
+			var shelter := 1.0 if in_room else 0.5 if atmosphere.light.is_covered(camera.global_position) else 0.0
+			_hear_rain(lerpf(_sheltered, shelter, 1.0 - exp(-6.0 * delta)))
 	var before := _space
 	_space = _space.lerp(wanted, 1.0 - exp(-5.0 * delta))
 	if before.is_equal_approx(_space):
@@ -163,6 +176,21 @@ func _hear_space(delta: float) -> void:
 		echo.wet = _space.x
 		echo.room_size = _space.y
 		echo.damping = _space.z
+
+
+## Duller and quieter under a roof. The filter is off on maps without rain.
+func _hear_rain(share: float, starting: bool = false) -> void:
+	if not starting and is_equal_approx(share, _sheltered):
+		return
+	_sheltered = share
+	var rainy := atmosphere != null and atmosphere.mood != null and atmosphere.mood.rain > 0.0
+	var bus := AudioServer.get_bus_index(Sounds.AMBIENCE)
+	if bus >= 0 and AudioServer.get_bus_effect_count(bus) > 1:
+		AudioServer.set_bus_effect_enabled(bus, 1, rainy)
+		# Evenly for the ear.
+		(AudioServer.get_bus_effect(bus, 1) as AudioEffectFilter).cutoff_hz = OPEN_HZ * pow(DRY_HZ / OPEN_HZ, share)
+	if rainy:
+		_air.volume_db = atmosphere.mood.ambience_volume + DRY_QUIETER * share
 
 
 ## Others behind a wall are duller and quieter, and guns far away sound like it.

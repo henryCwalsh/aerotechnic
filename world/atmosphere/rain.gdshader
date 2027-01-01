@@ -12,7 +12,7 @@ varying flat vec3 color;
 
 void vertex() {
 	vec3 dice = random(vec2(float(INSTANCE_ID), 7.0));
-	float rate = mix(0.56, 0.72, fract(dice.x * 17.0));
+	float rate = mix(0.64, 0.82, fract(dice.x * 17.0));
 	float fallen = fract(TIME * rate + dice.y) * space.y;
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec3 place = vec3(dice.x * space.x, -fallen, dice.z * space.z);
@@ -31,7 +31,7 @@ void vertex() {
 	vec2 line = thin(WIDE, far, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
 	vec3 side = normalize(cross(way, place - eye)) * line.x;
 	vec3 corner = mix(foot, top, UV.y) + side * (UV.x - 0.5);
-	color = (water_light(place) * 0.55 + 0.012) * shown * line.y;
+	color = (water_light(place) * 0.8 + 0.02) * shown * line.y;
 	VERTEX = shown > 0.0 ? (VIEW_MATRIX * vec4(corner, 1.0)).xyz : vec3(0.0);
 }
 

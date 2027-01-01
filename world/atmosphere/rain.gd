@@ -7,10 +7,10 @@ extends Node3D
 
 ## Not one that the reflections of guns look at.
 const LAYER: int = 1 << 2
-const STREAKS: int = 7000
-const SPLASHES: int = 1600
+const STREAKS: int = 12000
+const SPLASHES: int = 2600
 ## Around the camera, in metres.
-const STREAK_SPACE: Vector3 = Vector3(26.0, 16.0, 26.0)
+const STREAK_SPACE: Vector3 = Vector3(24.0, 14.0, 24.0)
 const SPLASH_SPACE: Vector3 = Vector3(20.0, 0.0, 20.0)
 
 

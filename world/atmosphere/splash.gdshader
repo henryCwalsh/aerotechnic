@@ -6,7 +6,7 @@ render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://world/atmosphere/rain.gdshaderinc"
 
 const float TIME_SHOWN = 0.32;
-const float SIZE = 0.13;
+const float SIZE = 0.1;
 
 varying flat vec3 color;
 varying flat float age;
@@ -27,7 +27,7 @@ void vertex() {
 	float off = max(max(abs(height_at(place + cell.xyy) - place.y), abs(height_at(place - cell.xyy) - place.y)),
 			max(abs(height_at(place + cell.yyx) - place.y), abs(height_at(place - cell.yyx) - place.y)));
 	float far = distance(place, eye);
-	float shown = step(off, 0.3) * step(NOWHERE + 1.0, place.y) * smoothstep(0.5, 1.2, far) * (1.0 - smoothstep(0.6, 1.0, far / (space.x * 0.5)));
+	float shown = step(off, 0.3) * step(NOWHERE + 1.0, place.y) * smoothstep(0.9, 2.4, far) * (1.0 - smoothstep(0.6, 1.0, far / (space.x * 0.5)));
 	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), place - eye));
 	// Seen from above it lies flatter.
 	vec3 up = normalize(cross(place - eye, side));
@@ -42,7 +42,7 @@ void fragment() {
 	for (int i = 0; i < 5; i++) {
 		float one = fract(dice_shape * 7.13 + float(i) * 0.618);
 		vec2 at = vec2((float(i) - 2.0) * 0.2 * age, (1.5 + one) * age - (1.6 + one) * age * age + 0.04);
-		speck += smoothstep(0.055, 0.02, distance(spot, at));
+		speck += smoothstep(0.042, 0.012, distance(spot, at));
 	}
 	ALBEDO = color;
 	ALPHA = min(speck, 1.0) * (1.0 - age * age);
