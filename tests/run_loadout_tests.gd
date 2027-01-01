@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks the shotgun, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: iron classes picks screen numbers health settings siphon tally visuals feed camera pen holes blood
+## Groups: iron classes picks screen numbers health low settings siphon tally visuals feed camera pen holes blood
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
+	return {"iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "low": _low, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -269,6 +269,67 @@ func _health() -> void:
 	for i: int in 60:
 		bar._process(0.03)
 	_check("full and white again", bar._shown > 4.99 and bar._redness < 0.05, bar._shown)
+
+
+## The red borders with little health left.
+func _low() -> void:
+	_clear()
+	GameSettings._config = null
+	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
+	root.add_child(_world)
+	_player = _world.get_node(^"TestRig/Player")
+	await process_frame
+	var glow: LowHealth = _world.get_node(^"TestRig/HudLayer/LowHealth")
+	glow.set_process(false)
+	# Health, and how strong it gets. The strongest and weakest of a whole breath.
+	var seen: Array[Vector2] = []
+	for health: float in [5.0, 2.5, 2.0, 1.0, 0.5]:
+		_player.health.follow(health)
+		_glow_for(glow, 2.0)
+		var range_seen := Vector2(INF, 0.0)
+		for i: int in 120:
+			glow._process(1.0 / 60.0)
+			var now := glow.self_modulate.a if glow.visible else 0.0
+			range_seen = Vector2(minf(range_seen.x, now), maxf(range_seen.y, now))
+		seen.append(range_seen)
+	_check("nothing with enough health", seen[0].y == 0.0 and seen[1].y == 0.0, seen)
+	_check("steady with 2 ticks", seen[2].x > 0.1 and seen[2].y - seen[2].x < 0.01, seen[2])
+	_check("stronger with less", seen[3].y > seen[2].y * 1.4 and seen[4].y > seen[3].y, seen)
+	_check("breathes with 1, but never goes out", seen[3].x < seen[3].y * 0.9 and seen[3].x > seen[2].y, seen[3])
+	_player.health.follow(5.0)
+	_glow_for(glow, 0.05)
+	_check("fades after healing", glow.visible and glow._strength < seen[4].y * 0.7, glow._strength)
+	_glow_for(glow, 0.4)
+	_check("and is gone soon", not glow.visible, glow._strength)
+	_player.health.follow(1.0)
+	glow._process(1.0 / 60.0)
+	_check("comes in smoothly", glow.visible and glow.self_modulate.a < 0.1, glow.self_modulate.a)
+	_glow_for(glow, 1.0)
+	GameSettings.turn(GameSettings.LOW_HEALTH, false)
+	_glow_for(glow, 0.5)
+	_check("the setting turns it off", not glow.visible, glow._strength)
+	GameSettings.turn(GameSettings.LOW_HEALTH, true)
+	_glow_for(glow, 1.0)
+	_check("and on again", glow.visible, glow._strength)
+	HealthComponent.peace = true
+	_glow_for(glow, 0.5)
+	_check("nothing once the match is over", not glow.visible, glow._strength)
+	HealthComponent.peace = false
+	_glow_for(glow, 1.0)
+	_player.health.follow(0.0)
+	glow._process(1.0 / 60.0)
+	_check("gone at once when dead", not glow.visible, glow._strength)
+	_player.health.follow(0.5)
+	_glow_for(glow, 1.0)
+	_player.respawn()
+	_glow_for(glow, 0.5)
+	_check("and after a respawn", not glow.visible, glow._strength)
+	GameSettings._config = null
+
+
+func _glow_for(glow: LowHealth, seconds: float) -> void:
+	for i: int in roundi(seconds * 60.0):
+		glow._process(1.0 / 60.0)
 
 
 func _settings() -> void:

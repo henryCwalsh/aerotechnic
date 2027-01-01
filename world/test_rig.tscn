@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://ui/ability_bar.gd" id="ability_bar"]
 [ext_resource type="Script" path="res://ui/ammo_counter.gd" id="ammo_counter"]
 [ext_resource type="Script" path="res://ui/health_bar.gd" id="health_bar"]
+[ext_resource type="Script" path="res://ui/low_health.gd" id="low_health"]
 [ext_resource type="Script" path="res://ui/damage_numbers.gd" id="damage_numbers"]
 [ext_resource type="Script" path="res://world/atmosphere/atmosphere.gd" id="atmosphere"]
 [ext_resource type="Script" path="res://sound/world_sounds.gd" id="world_sounds"]
@@ -73,6 +74,14 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("5")
+player = NodePath("../../Player")
+
+[node name="LowHealth" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("low_health")
 player = NodePath("../../Player")
 
 [node name="DamageNumbers" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]

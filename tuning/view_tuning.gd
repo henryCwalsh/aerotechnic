@@ -46,3 +46,16 @@ extends Resource
 @export var stab_hit_pause: float = 0.12
 ## How quickly height, roll and field of view catch up. Higher is snappier.
 @export var smoothing: float = 14.0
+## Ticks of health left when the borders of the screen start to glow red.
+@export var low_health_from: float = 2.0
+## How strong the glow is then, and with the last half tick. 0 is off.
+@export_range(0.0, 1.0) var low_health_faint: float = 0.32
+@export_range(0.0, 1.0) var low_health_strong: float = 0.78
+## How far it comes in from the borders, as a share of the screen's height.
+@export_range(0.05, 0.4) var low_health_reach: float = 0.3
+@export var low_health_color: Color = Color(0.78, 0.03, 0.03)
+## With this many ticks or less it breathes: this much weaker in between, and
+## so many seconds each time.
+@export var low_health_breath_from: float = 1.0
+@export_range(0.0, 1.0) var low_health_breath: float = 0.3
+@export var low_health_breath_time: float = 1.6
