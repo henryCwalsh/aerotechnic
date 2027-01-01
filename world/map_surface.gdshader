@@ -221,16 +221,16 @@ void fragment() {
 		// The paint has the colour of the part. What is below only has its shade.
 		float shade = sqrt(max(COLOR.r, max(COLOR.g, COLOR.b)));
 		// Rust where it came off long ago. New marks on edges show the metal.
-		float old = rust * (1.0 - 0.85 * corner * smoothstep(0.35, 0.65, cloud.r));
-		float halo = smoothstep(-0.10, 0.0, over) * (1.0 - gone) * old * step(0.001, share);
+		float old = 1.0 - rust * (0.85 * corner * smoothstep(0.35, 0.65, cloud.r));
+		float halo = smoothstep(-0.10, 0.0, over) * (1.0 - gone) * rust * old * step(0.001, share);
 		vec3 under = below * mix(vec3(0.65), vec3(1.35, 1.15, 0.95), flake.a) * shade;
 		// Broken stone shows its grains.
 		under *= 1.0 + (1.0 - rust) * 2.5 * near.b;
-		vec3 bare = mix(vec3(0.20, 0.20, 0.21) * shade, under, old);
+		vec3 bare = mix(vec3(0.14, 0.14, 0.15) * shade, under, old);
 		paint = mix(paint, paint * 0.6 + below * 0.25 * shade, halo * 0.55);
 		paint = mix(paint, paint * 1.25 + 0.012, rim * 0.5 * step(0.001, share));
 		paint = mix(paint, bare, gone);
-		rough = mix(rough, mix(rust > 0.0 ? 0.38 : 0.9, 0.9, old), gone);
+		rough = mix(rough, mix(0.38, 0.9, old), gone);
 		metal = mix(metal, rust * (1.0 - old) * 0.9, gone);
 		// The edge of the paint is a small step down.
 		vec2 slope = (flake.gb - 0.5) * 2.4 * smoothstep(0.05 + soft, 0.0, abs(over)) * step(0.001, share) * smoothstep(14.0, 5.0, away);
@@ -239,7 +239,7 @@ void fragment() {
 	if (moss > 0.0) {
 		float low = smoothstep(1.6, 0.0, world_position.y) * (1.0 - size.y);
 		float grown = cloud.a * 0.55 + cloud.r * 0.25 + (1.0 - orm.r) * 0.55 + 0.28 * low + 0.12 * max(out_way.y, 0.0);
-		float green = smoothstep(0.92 - 0.25 * moss, 1.12 - 0.25 * moss, grown) * open * moss;
+		float green = smoothstep(0.92 - 0.36 * moss, 1.12 - 0.36 * moss, grown) * open * moss;
 		paint = mix(paint, vec3(0.055, 0.072, 0.022) * (0.6 + 0.9 * cloud.r + 1.5 * near.b), 0.85 * green);
 		rough = mix(rough, 0.97, green);
 	}

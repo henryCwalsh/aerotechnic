@@ -15,54 +15,10 @@ import numpy as np
 
 import mapkit
 import map_textures as t
-from map_textures import SIZE, U, V, blur, cloud, courses, grains, mix, noise, rng, step
+from map_textures import SIZE, U, V, blur, cloud, courses, crack, drips, grains, mix, noise, rng, scratches, spots, step
 
 
 # --- Small things that make a surface look used ---
-
-def scratches(seed, count, longest, thin=0.0009, lean=None):
-    """Fine straight lines, 0 to 1. longest and thin are shares of the picture.
-    lean: the angle most of them have."""
-    r, out = rng(seed), np.zeros((SIZE, SIZE))
-    for _ in range(count):
-        angle = r.random() * np.pi if lean is None else lean + r.normal() * 0.25
-        long, x, y = longest * (0.25 + 0.75 * r.random()), r.random(), r.random()
-        du, dv = (U - x + 0.5) % 1 - 0.5, (V - y + 0.5) % 1 - 0.5
-        along, across = du * np.cos(angle) + dv * np.sin(angle), dv * np.cos(angle) - du * np.sin(angle)
-        across = across + 0.12 * along * along / longest * r.normal()
-        fade = step(0.5, 0.2, np.abs(along) / long)
-        out = np.maximum(out, fade * step(thin * 1.6, thin * 0.5, np.abs(across)) * (0.35 + 0.65 * r.random()))
-    return out
-
-
-def spots(seed, count, small, large):
-    """Round marks, 0 to 1, each with its own strength."""
-    r, out = rng(seed), np.zeros((SIZE, SIZE))
-    rough = 0.25 * (noise(seed + 1, 40, 3) - 0.5)
-    for _ in range(count):
-        x, y, size = r.random(), r.random(), small + (large - small) * r.random() ** 2
-        d = np.hypot((U - x + 0.5) % 1 - 0.5, (V - y + 0.5) % 1 - 0.5) / size + rough
-        out = np.maximum(out, step(1.0, 0.75, d) * (0.4 + 0.6 * r.random()))
-    return out
-
-
-def drips(seed, places, length, width=0.006):
-    """What ran down from (u, v) in places. V runs down."""
-    r, out = rng(seed), np.zeros((SIZE, SIZE))
-    wave = 0.006 * (noise(seed + 1, 5, 3) - 0.5)
-    for x, y in places:
-        long, wide = length * (0.3 + 0.7 * r.random()), width * (0.5 + r.random())
-        down = (V - y) % 1.0
-        across = np.abs((U - x + wave + 0.5) % 1 - 0.5) / (wide * (0.6 + 0.8 * down / long))
-        out = np.maximum(out, step(1.0, 0.2, across) * np.clip(1 - down / long, 0, 1) * (0.35 + 0.65 * r.random()))
-    return out
-
-
-def crack(seed, count, width=0.006, much=0.5):
-    """Thin wandering lines, only in some places."""
-    n = noise(seed, count, 6, 0.55)
-    return (1 - step(0.0, width, np.abs(n - 0.5))) * step(much, much + 0.12, noise(seed + 1, 3, 3))
-
 
 def grime(color, amount, tone=(0.07, 0.065, 0.055)):
     return mix(color, tone, np.clip(amount, 0, 1))
@@ -493,9 +449,7 @@ def _make(name):
     tile, depth, small, make = SURFACES[name]
     color, height, rough, metal = make()
     rough, metal = np.broadcast_to(rough, (SIZE, SIZE)), np.broadcast_to(metal, (SIZE, SIZE))
-    # Dark where the surface lies lower than what is around it.
-    hollow = np.clip(1 + 1.6 * np.minimum(height - blur(height, 6), 0) + 0.8 * np.minimum(height - blur(height, 2), 0), 0.25, 1)
-    orm = np.stack([np.minimum(0.55 + 0.45 * step(0.1, 0.7, height), hollow), rough, metal], -1)
+    orm = np.stack([t.hollows(height), rough, metal], -1)
     pictures = [color, t.normals(height, depth, tile), orm if name in FINE else t._half(orm)]
     if small:
         pictures = [t._half(one) for one in pictures]
