@@ -121,6 +121,17 @@ def _round_cuts(obj, width, angle, mat):
     return obj
 
 
+def _split(bm, grid):
+    for axis in range(3):
+        places = [v.co[axis] for v in bm.verts]
+        low, high = min(places), max(places)
+        count = int((high - low) / grid)
+        for i in range(1, count):
+            at, way = Vector(), Vector()
+            at[axis], way[axis] = low + (high - low) * i / count, 1
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=0.00002, plane_co=at, plane_no=way)
+
+
 def shape(obj, bevel=0.0012, tools=(), small=0.0004, segments=2, grid=0.0, sharp=50):
     """Rounds the whole shape first and the edges of the cuts after, finer. grid cuts
     big sides into squares, so that shade and rubbed places can change across them."""
@@ -134,14 +145,12 @@ def shape(obj, bevel=0.0012, tools=(), small=0.0004, segments=2, grid=0.0, sharp
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     if grid:
-        for axis in range(3):
-            places = [v.co[axis] for v in bm.verts]
-            low, high = min(places), max(places)
-            count = int((high - low) / grid)
-            for i in range(1, count):
-                at, way = Vector(), Vector()
-                at[axis], way[axis] = low + (high - low) * i / count, 1
-                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=0.00002, plane_co=at, plane_no=way)
+        _split(bm, grid)
+        if any(e.is_boundary for e in bm.edges):  # A face with many bays was lost: split triangles instead.
+            bm.clear()
+            bm.from_mesh(obj.data)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+            _split(bm, grid)
     if any(e.is_boundary for e in bm.edges):
         print("HOLE in", obj.name, [tuple(round(c * 1000) for c in e.verts[0].co) for e in bm.edges if e.is_boundary][:6])
     bm.to_mesh(obj.data)
@@ -522,6 +531,37 @@ def drop_hidden(obj):
     bm.free()
 
 
+def uncover(objects):
+    """Points that lie inside another part are black, and would drag their shade out
+    from under it. They take the shade of the points around them."""
+    for obj in objects:
+        mesh = obj.data
+        layer = mesh.color_attributes["Wear"]
+        tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [p.vertices for p in mesh.polygons])
+        shade, around = {}, {v.index: [] for v in mesh.vertices}
+        for loop in mesh.loops:
+            shade[loop.vertex_index] = layer.data[loop.index].color[1]
+        for a, b in (e.vertices for e in mesh.edges):
+            around[a].append(b)
+            around[b].append(a)
+        buried = set()
+        for v in mesh.vertices:
+            if shade.get(v.index, 1.0) < 0.6:
+                hit = tree.ray_cast(v.co + v.normal * 0.00005, v.normal, 0.03)
+                if hit[0] is not None and hit[1].dot(v.normal) > 0.1:
+                    buried.add(v.index)
+        while buried:
+            ready = {i: [shade[o] for o in around[i] if o not in buried] for i in buried}
+            ready = {i: sum(near) / len(near) for i, near in ready.items() if near}
+            if not ready:
+                break
+            shade.update(ready)
+            buried -= ready.keys()
+        for loop in mesh.loops:
+            c = layer.data[loop.index].color
+            layer.data[loop.index].color = (c[0], shade[loop.vertex_index], c[2], 1.0)
+
+
 def rub(objects, spots):
     """Blue: how much hands have polished each place. spots are (middle, reach in x, y
     and z, how much)."""
@@ -588,6 +628,7 @@ def save_long(name, objects, alone=(), spots=(), light=15000, unused=()):
     for obj in objects:
         if obj.name in alone or obj.name in unused:
             bake_openness([obj], rays=40)
+    uncover(objects)
     rub(objects, spots)
     for obj in objects:
         obj.data.color_attributes.active_color = obj.data.color_attributes["Wear"]
