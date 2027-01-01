@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 33
+const PROTOCOL: int = 38
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -41,6 +41,10 @@ var next_map: int = 0
 var last_notice: String = ""
 ## Points for the ability shop while playing alone. In a match they are in the roster.
 var earned_alone: int = 0
+## Everyone has every ability and wall move for free in this game. The host
+## chooses it for the next one.
+var unlocked: bool = false
+var next_unlocked: bool = false
 ## False while the start screen is up.
 var started: bool = false
 ## Whether hosting also answers players who are looking for games.
@@ -154,6 +158,7 @@ func host(first_port: int = PORT) -> bool:
 	game_mode = next_mode
 	next_map = Maps.fitting(next_map, MatchRules.needs_hoops(next_mode))
 	map = next_map
+	unlocked = next_unlocked
 	round_number = 0
 	_teams_chosen = false
 	roster = {1: _new_entry(player_name)}
@@ -198,6 +203,7 @@ func leave(reason: String = "") -> void:
 	_tell(reason)
 	map = 0
 	game_mode = 0
+	unlocked = false
 	if was_playing:
 		_open_map()
 
@@ -207,6 +213,7 @@ func play_alone() -> void:
 	started = true
 	last_notice = ""
 	earned_alone = 0
+	unlocked = next_unlocked
 	if map != next_map:
 		map = next_map
 		_open_map()
@@ -219,6 +226,7 @@ func start_match(new_mode: int, new_map: int) -> void:
 	new_map = Maps.fitting(new_map, MatchRules.needs_hoops(new_mode))
 	game_mode = new_mode
 	map = new_map
+	unlocked = next_unlocked
 	next_mode = new_mode
 	next_map = new_map
 	round_number = (round_number + 1) % 256
@@ -231,7 +239,7 @@ func start_match(new_mode: int, new_map: int) -> void:
 	if not _teams_chosen:
 		_even_out_teams()
 	_share_roster()
-	_new_match.rpc(game_mode, map, round_number)
+	_new_match.rpc(game_mode, map, round_number, unlocked)
 
 
 ## The same mode on the next map, unless the host chose something else meanwhile.
@@ -248,14 +256,17 @@ func _even_out_teams() -> void:
 		last.team = 3 - larger
 
 
-## All the points for the ability shop that someone got in this match.
+## All the points for the ability shop that someone got in this match, or
+## AbilityShop.UNLOCKED when nobody needs any.
 func earned_by(id: int) -> int:
+	if unlocked:
+		return AbilityShop.UNLOCKED
 	return roster[id].earned if roster.has(id) else 0
 
 
 ## The same for the player of this computer, also alone.
 func earned() -> int:
-	return earned_by(match_.local_id) if is_online() else earned_alone
+	return earned_by(match_.local_id) if is_online() or unlocked else earned_alone
 
 
 func _team_size(team: int) -> int:
@@ -461,7 +472,7 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 		if _teams_chosen:
 			roster[id].team = _gone[key].team
 		_gone.erase(key)
-	_welcome.rpc_id(id, game_mode, map, round_number)
+	_welcome.rpc_id(id, game_mode, map, round_number, unlocked)
 	_share_roster()
 
 
@@ -476,8 +487,9 @@ func _goodbye() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(playing: int, on_map: int, number: int) -> void:
+func _welcome(playing: int, on_map: int, number: int, is_unlocked: bool) -> void:
 	mode = Mode.CLIENT
+	unlocked = is_unlocked
 	game_mode = playing
 	map = on_map
 	round_number = number
@@ -488,8 +500,9 @@ func _welcome(playing: int, on_map: int, number: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _new_match(playing: int, on_map: int, number: int) -> void:
+func _new_match(playing: int, on_map: int, number: int, is_unlocked: bool) -> void:
 	match_.end()
+	unlocked = is_unlocked
 	game_mode = playing
 	map = on_map
 	round_number = number

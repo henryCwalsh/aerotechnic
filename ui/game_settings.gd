@@ -30,6 +30,8 @@ const BULLET_TRAILS: StringName = &"bullet_trails"
 const HURT_FLASH: StringName = &"hurt_flash"
 const KILL_FEED: StringName = &"kill_feed"
 const BULLET_CAMERA: StringName = &"bullet_camera"
+## Where the snitch of Core Run flies. Only for whoever turns it on.
+const SNITCH_PATH: StringName = &"snitch_path"
 const PEN_STYLE: StringName = &"pen_style"
 const QUALITY: StringName = &"quality"
 const CAMERA_SHAKE: StringName = &"camera_shake"
@@ -67,6 +69,7 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	AUTO_CATCH: ["Auto-catch", "A teammate catches a pass that comes close enough.", true],
 	PASS_LOCK: ["Pass lock-on", "Look near a teammate to lock on. The throw curves a little to them.", true],
 	GRAPPLE_SNITCH: ["Grapple the snitch", "Your grapple pulls a loose snitch to you.", true],
+	SNITCH_PATH: ["Snitch path", "Where a loose snitch is flying in gold, and where it goes next in white.", false],
 	HURT_FLASH: ["Red edge when hurt", "The edge of the screen flashes.", true],
 }
 ## Title and what can be picked. The first is what it starts with.
@@ -98,7 +101,7 @@ const SLIDERS: Dictionary[StringName, Array] = {
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
-	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BLOOD, BULLET_TRAILS, SPEED_LINES,
+	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BLOOD, BULLET_TRAILS, SNITCH_PATH, SPEED_LINES,
 	SPEED_VIEW, HURT_FLASH, QUALITY, CAMERA_SHAKE, HEAD_BOB]
 
 ## The places in BULLET_CAMERA's list.
