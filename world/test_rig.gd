@@ -16,6 +16,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	player.add_to_group(&"local_player")
+	player.add_child(OwnShadow.new())
 	if not AvatarBuild.is_test():
 		var build := AvatarBuild.load_saved()
 		build.kits = Loadouts.saved()

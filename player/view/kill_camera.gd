@@ -2,8 +2,9 @@ class_name KillCamera
 extends Node3D
 ## Rides along with the bullet that wins a match, on the screen of whoever
 ## fired it. The settings can also show it for every kill or every shot. The view
-## glides out of your eyes after the bullet, turns around it on the way, and looks
-## back at you when it hits. Everything you see stands still meanwhile. Only the
+## glides out of your eyes to the side and shows you firing, while the bullet
+## creeps out of the gun. Then it follows the bullet, turns around it on the way,
+## and looks back at you when it hits. Everything you see stands still meanwhile. Only the
 ## pictures do: the game itself goes on, so nobody else has to wait.
 ## It has no sounds of its own.
 ## Esc, M or Tab ends it early.
@@ -11,6 +12,18 @@ extends Node3D
 ## Seconds in the air: this much, and more for every meter.
 const FLIGHT_TIME: Vector2 = Vector2(1.15, 0.02)
 const MOST_FLIGHT: float = 2.4
+## Before that, whoever fired is seen from the side for so long, while the bullet
+## gets this far, in meters, and no further than this share of its way.
+const OPENING: float = 0.85
+const OPENING_WAY: float = 0.6
+const OPENING_SHARE: float = 0.3
+## Where the camera stands for that: degrees around the bullet, and how far away.
+## The first with enough space is taken.
+const BESIDE: Array[float] = [78.0, 100.0, 55.0, 125.0, 32.0]
+const BESIDE_FAR: float = 2.8
+## The bullet is this far from the middle then, in degrees, to have both in view.
+const OPENING_ASIDE: float = 10.0
+const FLASH_TIME: float = 0.35
 ## How long it stays after a kill, and after any other hit.
 const AFTER_TIME: Vector2 = Vector2(2.1, 0.7)
 ## How far a bullet is followed into the sky.
@@ -60,6 +73,9 @@ var _last_wave: float = 0.0
 var _shake: float = 0.0
 var _fallen: FallenBody
 var _shooter: ShooterFigure
+## Nobody is shown when there is no gun to show, or no space.
+var _opening: float = 0.0
+var _beside: float = 0.0
 ## Share of the way out to its place that walls leave to the camera.
 var _space: float = 1.0
 var _noise: FastNoiseLite = FastNoiseLite.new()
@@ -187,6 +203,12 @@ func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3, kills: bool, 
 		victim.call(&"hold", at)
 	_around = _roomiest_turn()
 	_leave_gun(from)
+	_opening = 0.0
+	if _shooter:
+		_beside = _roomiest(_from + _aside, BESIDE, BESIDE_FAR, [signf(_around)], 0.1)
+		if _in_front_of_walls(_from + _aside, _beside_eye(_from + _aside)).distance_to(_from + _aside) > 1.1:
+			_opening = OPENING
+			_flight += OPENING
 	player.input.is_still = true
 	hud.hide()
 	debug.covered = true
@@ -269,11 +291,14 @@ func _process(delta: float) -> void:
 	if _time >= _length():
 		finish()
 		return
+	if is_instance_valid(_shooter):
+		_shooter.kick(minf(_time / 0.05, 1.0) * exp(-5.0 * maxf(0.0, _time - 0.12)))
 	if _time > CATCH_UP * 0.3:
 		# The own gun would be in the way, and has sparks at the target.
 		(player.get_node(^"PlayerView") as Node3D).hide()
 		if is_instance_valid(_shooter):
-			_shooter.visible = _camera.global_position.distance_to(_start.origin) > 2.5
+			# As soon as the view is out of their head.
+			_shooter.visible = _camera.global_position.distance_to(_start.origin) > 0.6
 	if _time >= _flight and not _landed:
 		_land()
 	_place(delta)
@@ -287,19 +312,32 @@ func _length() -> float:
 ## with the same gun stays there to look back at.
 func _leave_gun(eye: Vector3) -> void:
 	_aside = Vector3.ZERO
+	_shooter = null
 	var weapons := player.get_node(^"PlayerView/Camera3D/WeaponView")
 	for one: Array in [["Gun", &"rifle", WeaponHolder.Kit.GUN], ["Shotgun", &"rifle", WeaponHolder.Kit.SHOTGUN], ["Sniper", &"sniper", WeaponHolder.Kit.SNIPER]]:
-		var gun := weapons.get_node(one[0] as String) as Node3D
-		if not gun.visible:
+		# Not by what is drawn: a scope hides the gun behind it.
+		if player.weapons.data.kit != one[2]:
 			continue
+		var gun := weapons.get_node(one[0] as String) as Node3D
 		var muzzle := (gun.get_node(^"Muzzle") as Node3D).global_position
-		if gun.is_visible_in_tree() and muzzle.distance_to(eye) < 1.5:
-			_from = eye + _way * clampf((muzzle - eye).dot(_way), 0.2, eye.distance_to(_to) * 0.4)
-			_aside = (muzzle - _from).limit_length(0.5)
 		if absf(_way.y) < 0.95:
-			_shooter = ShooterFigure.stand(self, player, _way, gun.get_node(^"Model") as Node3D, one[1], BodyModel.STOCKS[one[2]])
+			var model := gun.get_node(^"Model") as Node3D
+			_shooter = ShooterFigure.stand(self, player, _way, model, one[1], BodyModel.STOCKS[one[2]])
 			_shooter.hide()
-	_puff(_from + _aside + _way * 0.25, 0.7, Color(1.0, 0.86, 0.62), Color(0.80, 0.80, 0.82), 0.5)
+			var place := model.transform.affine_inverse() * (gun.get_node(^"Muzzle") as Node3D).position
+			muzzle = _shooter.on_weapon(place)
+			_shooter.flash(place, FLASH_TIME)
+		elif not gun.is_visible_in_tree():
+			continue
+		if muzzle.distance_to(eye) < 1.5:
+			_from = eye + _way * clampf((muzzle - eye).dot(_way), 0.2, eye.distance_to(_to) * 0.4)
+			_aside = (muzzle - _from).limit_length(0.6)
+	_puff(_from + _aside + _way * 0.25, 0.7, Color(1.0, 0.86, 0.62), Color(0.80, 0.80, 0.82), 0.9 if _shooter else 0.5)
+
+
+## Where the camera stands to see whoever fired.
+func _beside_eye(bullet: Vector3) -> Vector3:
+	return bullet + (-_way).rotated(_up(), _beside) * BESIDE_FAR + _up() * 0.1
 
 
 func _land() -> void:
@@ -355,9 +393,14 @@ func _up() -> Vector3:
 
 
 func _place(delta: float) -> void:
-	var share := clampf(_time / _flight, 0.0, 1.0)
+	var share := clampf((_time - _opening) / (_flight - _opening), 0.0, 1.0)
 	# Leaves the gun at full speed and gets slower on the way.
 	var gone := lerpf(share, 1.0 - (1.0 - share) * (1.0 - share), 0.5)
+	# It creeps out of it first, when you are shown.
+	var opened := clampf(_time / _opening, 0.0, 1.0) if _opening else 1.0
+	if _opening:
+		var crept := minf(OPENING_WAY / _from.distance_to(_to), OPENING_SHARE) * opened
+		gone = lerpf(crept, 1.0, gone * smoothstep(0.0, 0.25, share))
 	var bullet := _from.lerp(_to, gone) + _aside * (1.0 - smoothstep(0.0, 0.35, gone))
 	var after := maxf(0.0, _time - _flight)
 	var flat := _up()
@@ -382,6 +425,8 @@ func _place(delta: float) -> void:
 	var free := _in_front_of_walls(bullet, eye).distance_to(bullet) / bullet.distance_to(eye)
 	_space = minf(free, _space + delta * 1.5)
 	eye = bullet.lerp(eye, _space)
+	if _opening:
+		eye = _in_front_of_walls(bullet, _beside_eye(bullet)).lerp(eye, smoothstep(0.0, 0.35, share))
 	var joined := smoothstep(0.0, 1.0, clampf(_time / CATCH_UP, 0.0, 1.0))
 	eye = _start.origin.lerp(eye, joined)
 	var middle := bullet
@@ -391,9 +436,14 @@ func _place(delta: float) -> void:
 	# Out of your eyes at first. At the end a little back along its way, to have
 	# whoever fired in view too.
 	var ahead := -_start.basis.z
-	if joined >= 1.0:
+	if _opening and share <= 0.0:
+		ahead = (_from + _aside - _way * 0.8 - eye).normalized()
+	elif joined >= 1.0:
 		ahead = (middle - _way * far * 0.6 * maxf(0.0, -cos(_around)) * smoothstep(0.6, 1.0, share) - eye).normalized()
-	ahead = _keep_near(ahead, (middle - eye).normalized(), deg_to_rad(MOST_ASIDE.x * (1.0 - joined) if joined < 1.0 else MOST_ASIDE.y))
+	var most := lerpf(MOST_ASIDE.x, OPENING_ASIDE, joined) if _opening else MOST_ASIDE.x * (1.0 - joined) if joined < 1.0 else MOST_ASIDE.y
+	if _opening and joined >= 1.0:
+		most = lerpf(OPENING_ASIDE, MOST_ASIDE.y, smoothstep(0.0, 0.2, share))
+	ahead = _keep_near(ahead, (middle - eye).normalized(), deg_to_rad(most))
 	var chase := Transform3D(Basis.looking_at(ahead, flat), eye)
 	# A tilted head straightens up.
 	var tilt := _start.basis.y.signed_angle_to(Basis.looking_at(-_start.basis.z, flat).y, -_start.basis.z) if absf(_start.basis.z.dot(flat)) < 0.98 else 0.0
@@ -438,16 +488,22 @@ func _in_front_of_walls(from: Vector3, to: Vector3) -> Vector3:
 
 ## As far around as there is space for the camera at the end, in radians.
 func _roomiest_turn() -> float:
-	var best := deg_to_rad(AROUND[-1])
+	return _roomiest(_to, AROUND, BEHIND.y, [1.0, -1.0], 0.45)
+
+
+## The first of these turns around a point with enough space for the camera, or
+## the one with the most.
+func _roomiest(at: Vector3, turns: Array[float], far: float, sides: Array[float], up: float) -> float:
+	var best := deg_to_rad(turns[-1]) * sides[0]
 	var most := 0.0
-	for degrees: float in AROUND:
-		for side: float in [1.0, -1.0]:
+	for degrees: float in turns:
+		for side: float in sides:
 			var turn := deg_to_rad(degrees) * side
-			var room := _in_front_of_walls(_to, _to + (-_way).rotated(_up(), turn) * BEHIND.y + _up() * 0.45).distance_to(_to)
+			var room := _in_front_of_walls(at, at + (-_way).rotated(_up(), turn) * far + _up() * up).distance_to(at)
 			if room > most + 0.1:
 				most = room
 				best = turn
-		if most > BEHIND.y * 0.95:
+		if most > far * 0.95:
 			break
 	return best
 

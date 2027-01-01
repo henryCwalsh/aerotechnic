@@ -86,6 +86,7 @@ var _dip_speed: float = 0.0
 var _jolt: float = 0.0
 var _time: float = 0.0
 var _pace: Vector3 = Vector3.ZERO  # Smoothed.
+var _shade: GroundShade = GroundShade.new()
 var _cloth: ShaderMaterial
 var _plate: ShaderMaterial
 var _sleeve: ShaderMaterial
@@ -102,6 +103,7 @@ var _hands: PackedVector3Array = [Vector3(0.27, 0.8, -0.05), Vector3(-0.27, 0.8,
 func _init() -> void:
 	_model = MODEL.instantiate() as Node3D
 	add_child(_model)
+	add_child(_shade)
 	for part: String in ["Torso", "Pelvis", "Head"]:
 		_parts[part] = _model.get_node(part)
 	# Arms and legs are modelled once; the left ones are mirrored.
@@ -222,6 +224,7 @@ func legs() -> PackedVector3Array:
 func lie(neck: Vector3, head: Vector3, shoulders: PackedVector3Array, hips: PackedVector3Array,
 		knees: PackedVector3Array, feet: PackedVector3Array) -> void:
 	var middle := (hips[0] + hips[1]) * 0.5
+	_shade.global_transform = Transform3D(Basis.IDENTITY, middle)
 	var up := (neck - middle).normalized()
 	var right := (shoulders[0] - shoulders[1])
 	right = (right - up * up.dot(right)).normalized()

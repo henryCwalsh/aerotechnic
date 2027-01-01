@@ -16,6 +16,7 @@ var _glow: ShaderMaterial = ShaderMaterial.new()
 var _muzzle: Node3D
 var _size: float = 1.0
 var _flash_left: float = 0.0
+var _flash_time: float = FLASH_TIME
 var _cases: Array[MeshInstance3D] = []
 var _speeds: Array[Vector3] = []
 var _spins: Array[Vector3] = []
@@ -60,10 +61,12 @@ func _ready() -> void:
 		_ages.append(CASE_TIME)
 
 
-func flash(muzzle: Node3D, size: float) -> void:
+## It lasts longer in slow motion.
+func flash(muzzle: Node3D, size: float, time: float = FLASH_TIME) -> void:
 	_muzzle = muzzle
 	_size = size * randf_range(0.85, 1.15)
-	_flash_left = FLASH_TIME
+	_flash_left = time
+	_flash_time = time
 	_glow.set_shader_parameter(&"turn", randf() * TAU)
 
 
@@ -81,7 +84,7 @@ func _process(delta: float) -> void:
 	_flash.visible = _flash_left > 0.0 and is_instance_valid(_muzzle) and _muzzle.is_visible_in_tree()
 	_light.visible = _flash.visible
 	if _flash.visible:
-		var share := _flash_left / FLASH_TIME
+		var share := _flash_left / _flash_time
 		_flash.global_position = _muzzle.global_position - _muzzle.global_basis.z * 0.03
 		_flash.scale = Vector3.ONE * _size * lerpf(1.25, 0.8, share)
 		_light.global_position = _flash.global_position

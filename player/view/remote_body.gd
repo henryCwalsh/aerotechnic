@@ -103,24 +103,7 @@ func _process(delta: float) -> void:
 	(_player.get_node(^"PlayerView") as Node3D).visible = alive
 	if _player.motor == null:
 		return
-	var share := Engine.get_physics_interpolation_fraction()
-	global_position = _player.previous_position.lerp(_player.global_position, share)
-	rotation.y = _player.input.yaw
-	var move := _player.motor.data
-	var turned := Basis(Vector3.UP, -_player.input.yaw)
-	var dashing := move.state == MovementMotor.StateId.DASH
-	_body.dash = turned * MovementMotor.flatten(move.velocity).normalized() if dashing else Vector3.ZERO
-	_body.wall = -signf((turned * _player.abilities.data.wall_normal).x) if move.state == MovementMotor.StateId.WALL_RUN else 0.0
-	_body.rise = move.velocity.y
-	var state := move.state
-	_body.gliding = state == MovementMotor.StateId.GLIDE
-	_body.pounding = state == MovementMotor.StateId.POUND
-	_body.climbing = state == MovementMotor.StateId.WALL_CLIMB
-	_body.stance = 1.0 if _has_gun() else 0.0
-	_body.aiming = _view.aim if _has_gun() else 0.0
-	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
-			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
-			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch)
+	follow(self, _body, _player, _view.aim if _has_gun() else 0.0, _has_gun(), delta)
 	_body.show_upper_arms(_arms.is_visible_in_tree())
 	var joints := _body.joints()
 	_arms.shoulders = [joints[2] - _arms.global_position, joints[3] - _arms.global_position]
@@ -132,6 +115,26 @@ func _process(delta: float) -> void:
 	color = Net.color_of(id)
 	_label.modulate = color.lightened(0.55) if Net.team_of(id) else Color.WHITE
 	_body.paint(color, _flash / FLASH_TIME)
+
+
+## Puts a body where a player is, and moves it the way they move.
+static func follow(place: Node3D, body: BodyModel, player: Player, aim: float, has_gun: bool, delta: float) -> void:
+	var share := Engine.get_physics_interpolation_fraction()
+	place.global_position = player.previous_position.lerp(player.global_position, share)
+	place.rotation.y = player.input.yaw
+	var move := player.motor.data
+	var turned := Basis(Vector3.UP, -player.input.yaw)
+	var state := move.state
+	body.dash = turned * MovementMotor.flatten(move.velocity).normalized() if state == MovementMotor.StateId.DASH else Vector3.ZERO
+	body.wall = -signf((turned * player.abilities.data.wall_normal).x) if state == MovementMotor.StateId.WALL_RUN else 0.0
+	body.rise = move.velocity.y
+	body.gliding = state == MovementMotor.StateId.GLIDE
+	body.pounding = state == MovementMotor.StateId.POUND
+	body.climbing = state == MovementMotor.StateId.WALL_CLIMB
+	body.stance = 1.0 if has_gun else 0.0
+	body.aiming = aim
+	body.animate(delta, MovementMotor.flatten(move.velocity) * place.global_basis, move.body_height,
+			move.grounded or state == MovementMotor.StateId.WALL_RUN, state == MovementMotor.StateId.SLIDE, player.input.pitch)
 
 
 ## In the hands right now, and nothing else is.
@@ -152,7 +155,7 @@ func _hold_weapon(delta: float) -> void:
 	_left_on = lerpf(_left_on, 0.0 if aims_launcher or pen else 1.0, 1.0 - exp(-20.0 * delta))
 	var left_on := _left_on * (1.0 - own_left)
 	var right_on := 1.0 - (_weapon.core.hand if _weapon.core.active else 0.0)
-	var move := _to_shoulder() if _has_gun() else Vector3.ZERO
+	var move := to_shoulder(_player, _view, _arms, _body) if _has_gun() else Vector3.ZERO
 	for i: int in 3:
 		move += _body.too_far(1, right.origin + move * right_on) * right_on
 		move += _body.too_far(-1, left.origin + move * left_on) * left_on
@@ -179,13 +182,13 @@ func _hold_weapon(delta: float) -> void:
 
 ## How far the gun is from the place of its stock on the chest. Leaves out how
 ## it bobs and kicks, so that can still be seen.
-func _to_shoulder() -> Vector3:
+static func to_shoulder(player: Player, view: PlayerView, arms: ArmView, body: BodyModel) -> Vector3:
 	var at := WeaponView.REST
 	var aimed := Vector3(0.0, 0.0, -WeaponView.EYE_RELIEF) - WeaponView.SIGHT
-	match _player.weapons.data.kit:
+	match player.weapons.data.kit:
 		WeaponHolder.Kit.SNIPER:
 			aimed = SniperView.AT_EYE
 		WeaponHolder.Kit.SHOTGUN:
 			aimed = Vector3(0.0, 0.0, -WeaponView.SHOTGUN_RELIEF) - WeaponView.SHOTGUN_SIGHT
-	var stock: Vector3 = BodyModel.STOCKS[_player.weapons.data.kit]
-	return _body.pocket() - _arms.global_transform * (at.lerp(aimed, _view.aim) + stock)
+	var stock: Vector3 = BodyModel.STOCKS[player.weapons.data.kit]
+	return body.pocket() - arms.global_transform * (at.lerp(aimed, view.aim) + stock)

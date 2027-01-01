@@ -485,12 +485,17 @@ func _camera() -> void:
 
 ## What the bullet camera shows of a kill.
 func _ride(camera: Node, title: String) -> void:
-	_check("%s: the bullet is on its way at once" % title, camera._bullet.global_position.distance_to(camera._from + camera._aside) > 0.6 * camera._from.distance_to(camera._to) * camera._time / camera._flight, camera._time)
+	_check("%s: the bullet is on its way at once" % title, camera._bullet.global_position.distance_to(camera._from + camera._aside) > 0.9 * minf(camera.OPENING_WAY, camera.OPENING_SHARE * camera._from.distance_to(camera._to)) * camera._time / camera._opening, camera._time)
+	while camera._time < camera._opening * 0.7:
+		await process_frame
+	var figure: Node3D = camera._shooter
+	var seen: Vector2 = camera._camera.unproject_position(figure.global_position + Vector3.UP * 1.3) / root.get_visible_rect().size
+	_check("%s: whoever fired is in the picture" % title, figure.visible and not camera._camera.is_position_behind(figure.global_position) and Rect2(0, 0, 1, 1).has_point(seen), seen)
 	_check("%s: without a sound of its own" % title, camera.find_children("*", "AudioStreamPlayer", true, false).is_empty(), "")
 	var most := 0.0
 	while not camera._landed and camera.is_playing():
 		var view: Camera3D = camera._camera
-		if camera._time > camera.CATCH_UP:
+		if camera._time > camera._opening + 0.35:
 			most = maxf(most, rad_to_deg((-view.global_basis.z).angle_to(camera._bullet.global_position - view.global_position)))
 		await process_frame
 	_check("%s: the bullet stays in the middle" % title, most < 6.0, most)
