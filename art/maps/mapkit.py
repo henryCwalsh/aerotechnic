@@ -318,6 +318,25 @@ class Model:
     def count(self):
         return sum(len(f[0]) - 2 for one in self.faces.values() for f in one)
 
+    def rough(self, least=0.03):
+        """The same map for a mirror on wet ground: whole, with one surface per material,
+        and without goods, bevels and whatever else is thinner than least. Lights stay."""
+        plain = Model()
+        for (_, _, mat, tier), faces in self.faces.items():
+            if tier == "Clutter":
+                continue
+            for p, normals, uvs, color in faces:
+                if mat not in self.flat:
+                    ends = np.roll(p, -1, 0)
+                    area = np.linalg.norm(np.cross(p - p[0], ends - p[0]).sum(0)) / 2
+                    if area < least * max(np.linalg.norm(ends - p, axis=1).max(), .15):
+                        continue
+                one = plain.faces.setdefault((0, 0, mat, ""), [])
+                one.append((p, normals, uvs, color))
+                if tier:  # Those are there once for both ends.
+                    one.append((p * (-1, 1, -1), np.asarray(normals) * (-1, 1, -1), uvs, color))
+        return plain
+
     def save(self, name):
         """Writes models/maps/<name>.glb. One object per part of the map, with one
         surface per material. MapModel puts the materials on by name."""

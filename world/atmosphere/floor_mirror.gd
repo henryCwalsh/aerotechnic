@@ -14,6 +14,11 @@ const STREET: float = 0.0
 ## Layer of what is mirrored besides the map itself. Lights, rain, effects and
 ## your own arms and body are not on it.
 const LAYER: int = 1 << 5
+## A rough copy of the map, in a few big pieces, that only the mirror sees. The real
+## one has so many that drawing it twice costs the processor too much. What has no
+## copy, like the skyline, is on this layer besides its own.
+const MODELS: String = "res://models/maps/%s_mirror.glb"
+const MODEL_LAYER: int = 1 << 11
 ## Share of the screen's width and height, by quality. None on Low.
 const SIZES: Dictionary[int, float] = {GameSettings.Quality.HIGH: 0.67, GameSettings.Quality.MEDIUM: 0.5}
 ## Height of the blurred copy in dots. It has the shape of the screen.
@@ -34,6 +39,7 @@ var _soft: SubViewport = SubViewport.new()
 var _blur: ColorRect = ColorRect.new()
 var _camera: Camera3D = Camera3D.new()
 var _turn: int = 0
+var _model: MapModel
 
 
 ## The one that a map should have now, or null. Only a wet map has one.
@@ -102,6 +108,15 @@ func _exit_tree() -> void:
 
 ## Things that belong to the map but are not in its model, like the traffic.
 func _add_from(map: Node, but: Node) -> void:
+	var file := MODELS % Atmosphere.map_title(map)
+	if ResourceLoader.exists(file):
+		_model = MapModel.new()
+		_model.shadows = false
+		_model.add_child((load(file) as PackedScene).instantiate())
+		add_child(_model)
+		for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+			part.layers = MODEL_LAYER
+		_camera.cull_mask = MODEL_LAYER | LAYER
 	for part: GeometryInstance3D in map.find_children("*", "GeometryInstance3D", true, false):
 		if part.layers & 1 and not but.is_ancestor_of(part):
 			part.layers |= LAYER
@@ -117,6 +132,10 @@ func show_to(eye: Camera3D) -> void:
 	var mode := SubViewport.UPDATE_ALWAYS if strength > 0.0 else SubViewport.UPDATE_DISABLED
 	picture.render_target_update_mode = mode
 	_soft.render_target_update_mode = mode
+	if _model:
+		_model.visible = strength > 0.0
+		if eye:
+			eye.cull_mask &= ~MODEL_LAYER
 	if strength <= 0.0:
 		RenderingServer.global_shader_parameter_set(&"floor_mirror_eye", Vector4.ZERO)
 		return
