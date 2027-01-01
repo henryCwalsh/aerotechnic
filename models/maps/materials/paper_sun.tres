@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/paper.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/paper_sun.png" id="art"]
+
+[resource]
+resource_name = "paper_sun"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/art = ExtResource("art")
+shader_parameter/drawn = true
+shader_parameter/creases = 0.6
+shader_parameter/cut_out = true
+shader_parameter/thin = 0.35

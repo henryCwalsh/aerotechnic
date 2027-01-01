@@ -9,6 +9,9 @@ extends Node3D
 @export var home_spawns_2: Array[Vector3] = []
 ## The floor in the middle of each hill. They are used in this order.
 @export var hills: Array[Vector3] = []
+## The floor in the middle of each of the three zones: one in the middle of the map and
+## one on the way of each team. Empty where Zones is not played.
+@export var zones: Array[Vector3] = []
 @export var flag_1: Vector3
 @export var flag_2: Vector3
 ## The floor under the core at a kickoff. The goals are CoreHoops.

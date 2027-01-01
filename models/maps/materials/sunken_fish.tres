@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/shoal.gdshader" id="shader"]
+
+[resource]
+resource_name = "sunken_fish"
+shader = ExtResource("shader")
+shader_parameter/color = Color(1, 0.7686, 0.4157, 1)
+shader_parameter/speed = 0.05

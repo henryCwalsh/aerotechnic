@@ -1,0 +1,1750 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/test_rig.tscn" id="rig"]
+[ext_resource type="Script" path="res://world/graybox_block.gd" id="block"]
+[ext_resource type="Script" path="res://world/hull_block.gd" id="hull"]
+[ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
+[ext_resource type="Script" path="res://world/match_points.gd" id="points"]
+[ext_resource type="Script" path="res://world/launch_ramp.gd" id="launch"]
+[ext_resource type="Script" path="res://world/map_model.gd" id="look"]
+[ext_resource type="PackedScene" path="res://models/maps/mirage.glb" id="mirage"]
+
+[node name="Mirage" type="Node3D"]
+
+[node name="TestRig" parent="." instance=ExtResource("rig")]
+position = Vector3(0, 0.05, 21)
+
+[node name="MatchPoints" type="Node3D" parent="."]
+script = ExtResource("points")
+spawns = Array[Vector3]([Vector3(-8, 0.05, 28), Vector3(18, 0.05, 27), Vector3(17, 0.05, 11), Vector3(17, 4.05, 5.6), Vector3(-20.4, 0.05, 23.6), Vector3(-20.2, 0.05, 11), Vector3(7, 0.05, 18), Vector3(-8.6, 0.05, 19.6), Vector3(8, 0.05, -28), Vector3(-18, 0.05, -27), Vector3(-17, 0.05, -11), Vector3(-17, 4.05, -5.6), Vector3(20.4, 0.05, -23.6), Vector3(20.2, 0.05, -11), Vector3(-7, 0.05, -18), Vector3(8.6, 0.05, -19.6)])
+home_spawns_1 = Array[Vector3]([Vector3(-8, 0.05, 28), Vector3(8, 0.05, 28), Vector3(-7.6, 0.05, 24.6), Vector3(7.2, 0.05, 24.6)])
+home_spawns_2 = Array[Vector3]([Vector3(8, 0.05, -28), Vector3(-8, 0.05, -28), Vector3(7.6, 0.05, -24.6), Vector3(-7.2, 0.05, -24.6)])
+hills = Array[Vector3]([Vector3(0, 8, 0), Vector3(16.6, 4, 10.6), Vector3(0, 0, 0), Vector3(-16.6, 4, -10.6), Vector3(0, 0, 18.6), Vector3(0, 0, -18.6)])
+zones = Array[Vector3]([Vector3(0, 0, 0), Vector3(17.6, 0, 11), Vector3(-17.6, 0, -11)])
+flag_1 = Vector3(0, 0.35, 26.8)
+flag_2 = Vector3(0, 0.35, -26.8)
+
+[node name="Look" type="Node3D" parent="."]
+script = ExtResource("look")
+
+[node name="Model" parent="Look" instance=ExtResource("mirage")]
+
+[node name="Map" type="Node3D" parent="."]
+
+[node name="Box1" type="StaticBody3D" parent="Map"]
+position = Vector3(0, -1, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(46, 1, 62)
+
+[node name="Box2S" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 0, 30.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(46, 12, 1)
+
+[node name="Box2N" type="StaticBody3D" parent="Map"]
+position = Vector3(-0, 0, -30.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(46, 12, 1)
+
+[node name="Box3S" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 12, 60)
+
+[node name="Box3N" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 0, -0)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 12, 60)
+
+[node name="Box4S" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 12, 27)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 6)
+
+[node name="Box4N" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 12, -27)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 6)
+
+[node name="Box5S" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 12, 27)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 6)
+
+[node name="Box5N" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 12, -27)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 6)
+
+[node name="Box6S" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 13.4, 28.25)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 3.5)
+
+[node name="Box6N" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 13.4, -28.25)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 3.5)
+
+[node name="Box7S" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 13.4, 28.25)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 3.5)
+
+[node name="Box7N" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 13.4, -28.25)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 3.5)
+
+[node name="Box8S" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 14.8, 29.3)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 1.4)
+
+[node name="Box8N" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 14.8, -29.3)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 1.4)
+
+[node name="Box9S" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 14.8, 29.3)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 1.4)
+
+[node name="Box9N" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 14.8, -29.3)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1.4, 1.4)
+
+[node name="Box10" type="StaticBody3D" parent="Map"]
+position = Vector3(-4.9, 0, -4.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(4.6, 3.5, 4.6)
+
+[node name="Box11" type="StaticBody3D" parent="Map"]
+position = Vector3(-4.9, 0, 4.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(4.6, 3.5, 4.6)
+
+[node name="Box12" type="StaticBody3D" parent="Map"]
+position = Vector3(4.9, 0, -4.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(4.6, 3.5, 4.6)
+
+[node name="Box13" type="StaticBody3D" parent="Map"]
+position = Vector3(4.9, 0, 4.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(4.6, 3.5, 4.6)
+
+[node name="Box14" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 3.5, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(14.4, 0.5, 14.4)
+
+[node name="Hull15" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.6, 0.7, -7.2, -2.6, 0.7, -6.6, -2.4021, 1.695, -7.2, -2.4021, 1.695, -6.6, -2.4021, 3.5, -7.2, -2.4021, 3.5, -6.6, -2.6, 3.5, -7.2, -2.6, 3.5, -6.6)
+
+[node name="Hull16" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.4021, 1.695, -7.2, -2.4021, 1.695, -6.6, -1.8385, 2.5385, -7.2, -1.8385, 2.5385, -6.6, -1.8385, 3.5, -7.2, -1.8385, 3.5, -6.6, -2.4021, 3.5, -7.2, -2.4021, 3.5, -6.6)
+
+[node name="Hull17" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.8385, 2.5385, -7.2, -1.8385, 2.5385, -6.6, -0.995, 3.1021, -7.2, -0.995, 3.1021, -6.6, -0.995, 3.5, -7.2, -0.995, 3.5, -6.6, -1.8385, 3.5, -7.2, -1.8385, 3.5, -6.6)
+
+[node name="Hull18" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.995, 3.1021, -7.2, -0.995, 3.1021, -6.6, 0, 3.3, -7.2, 0, 3.3, -6.6, 0, 3.5, -7.2, 0, 3.5, -6.6, -0.995, 3.5, -7.2, -0.995, 3.5, -6.6)
+
+[node name="Hull19" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 3.3, -7.2, 0, 3.3, -6.6, 0.995, 3.1021, -7.2, 0.995, 3.1021, -6.6, 0.995, 3.5, -7.2, 0.995, 3.5, -6.6, 0, 3.5, -7.2, 0, 3.5, -6.6)
+
+[node name="Hull20" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.995, 3.1021, -7.2, 0.995, 3.1021, -6.6, 1.8385, 2.5385, -7.2, 1.8385, 2.5385, -6.6, 1.8385, 3.5, -7.2, 1.8385, 3.5, -6.6, 0.995, 3.5, -7.2, 0.995, 3.5, -6.6)
+
+[node name="Hull21" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.8385, 2.5385, -7.2, 1.8385, 2.5385, -6.6, 2.4021, 1.695, -7.2, 2.4021, 1.695, -6.6, 2.4021, 3.5, -7.2, 2.4021, 3.5, -6.6, 1.8385, 3.5, -7.2, 1.8385, 3.5, -6.6)
+
+[node name="Hull22" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.4021, 1.695, -7.2, 2.4021, 1.695, -6.6, 2.6, 0.7, -7.2, 2.6, 0.7, -6.6, 2.6, 3.5, -7.2, 2.6, 3.5, -6.6, 2.4021, 3.5, -7.2, 2.4021, 3.5, -6.6)
+
+[node name="Hull23" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 0.7, 2.6, -6.6, 0.7, 2.6, -7.2, 1.695, 2.4021, -6.6, 1.695, 2.4021, -7.2, 3.5, 2.4021, -6.6, 3.5, 2.4021, -7.2, 3.5, 2.6, -6.6, 3.5, 2.6)
+
+[node name="Hull24" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 1.695, 2.4021, -6.6, 1.695, 2.4021, -7.2, 2.5385, 1.8385, -6.6, 2.5385, 1.8385, -7.2, 3.5, 1.8385, -6.6, 3.5, 1.8385, -7.2, 3.5, 2.4021, -6.6, 3.5, 2.4021)
+
+[node name="Hull25" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 2.5385, 1.8385, -6.6, 2.5385, 1.8385, -7.2, 3.1021, 0.995, -6.6, 3.1021, 0.995, -7.2, 3.5, 0.995, -6.6, 3.5, 0.995, -7.2, 3.5, 1.8385, -6.6, 3.5, 1.8385)
+
+[node name="Hull26" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 3.1021, 0.995, -6.6, 3.1021, 0.995, -7.2, 3.3, -0, -6.6, 3.3, -0, -7.2, 3.5, -0, -6.6, 3.5, -0, -7.2, 3.5, 0.995, -6.6, 3.5, 0.995)
+
+[node name="Hull27" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 3.3, -0, -6.6, 3.3, -0, -7.2, 3.1021, -0.995, -6.6, 3.1021, -0.995, -7.2, 3.5, -0.995, -6.6, 3.5, -0.995, -7.2, 3.5, -0, -6.6, 3.5, -0)
+
+[node name="Hull28" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 3.1021, -0.995, -6.6, 3.1021, -0.995, -7.2, 2.5385, -1.8385, -6.6, 2.5385, -1.8385, -7.2, 3.5, -1.8385, -6.6, 3.5, -1.8385, -7.2, 3.5, -0.995, -6.6, 3.5, -0.995)
+
+[node name="Hull29" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 2.5385, -1.8385, -6.6, 2.5385, -1.8385, -7.2, 1.695, -2.4021, -6.6, 1.695, -2.4021, -7.2, 3.5, -2.4021, -6.6, 3.5, -2.4021, -7.2, 3.5, -1.8385, -6.6, 3.5, -1.8385)
+
+[node name="Hull30" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7.2, 1.695, -2.4021, -6.6, 1.695, -2.4021, -7.2, 0.7, -2.6, -6.6, 0.7, -2.6, -7.2, 3.5, -2.6, -6.6, 3.5, -2.6, -7.2, 3.5, -2.4021, -6.6, 3.5, -2.4021)
+
+[node name="Hull31" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.6, 0.7, 6.6, -2.6, 0.7, 7.2, -2.4021, 1.695, 6.6, -2.4021, 1.695, 7.2, -2.4021, 3.5, 6.6, -2.4021, 3.5, 7.2, -2.6, 3.5, 6.6, -2.6, 3.5, 7.2)
+
+[node name="Hull32" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.4021, 1.695, 6.6, -2.4021, 1.695, 7.2, -1.8385, 2.5385, 6.6, -1.8385, 2.5385, 7.2, -1.8385, 3.5, 6.6, -1.8385, 3.5, 7.2, -2.4021, 3.5, 6.6, -2.4021, 3.5, 7.2)
+
+[node name="Hull33" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.8385, 2.5385, 6.6, -1.8385, 2.5385, 7.2, -0.995, 3.1021, 6.6, -0.995, 3.1021, 7.2, -0.995, 3.5, 6.6, -0.995, 3.5, 7.2, -1.8385, 3.5, 6.6, -1.8385, 3.5, 7.2)
+
+[node name="Hull34" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.995, 3.1021, 6.6, -0.995, 3.1021, 7.2, 0, 3.3, 6.6, 0, 3.3, 7.2, 0, 3.5, 6.6, 0, 3.5, 7.2, -0.995, 3.5, 6.6, -0.995, 3.5, 7.2)
+
+[node name="Hull35" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 3.3, 6.6, 0, 3.3, 7.2, 0.995, 3.1021, 6.6, 0.995, 3.1021, 7.2, 0.995, 3.5, 6.6, 0.995, 3.5, 7.2, 0, 3.5, 6.6, 0, 3.5, 7.2)
+
+[node name="Hull36" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.995, 3.1021, 6.6, 0.995, 3.1021, 7.2, 1.8385, 2.5385, 6.6, 1.8385, 2.5385, 7.2, 1.8385, 3.5, 6.6, 1.8385, 3.5, 7.2, 0.995, 3.5, 6.6, 0.995, 3.5, 7.2)
+
+[node name="Hull37" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.8385, 2.5385, 6.6, 1.8385, 2.5385, 7.2, 2.4021, 1.695, 6.6, 2.4021, 1.695, 7.2, 2.4021, 3.5, 6.6, 2.4021, 3.5, 7.2, 1.8385, 3.5, 6.6, 1.8385, 3.5, 7.2)
+
+[node name="Hull38" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.4021, 1.695, 6.6, 2.4021, 1.695, 7.2, 2.6, 0.7, 6.6, 2.6, 0.7, 7.2, 2.6, 3.5, 6.6, 2.6, 3.5, 7.2, 2.4021, 3.5, 6.6, 2.4021, 3.5, 7.2)
+
+[node name="Hull39" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 0.7, 2.6, 7.2, 0.7, 2.6, 6.6, 1.695, 2.4021, 7.2, 1.695, 2.4021, 6.6, 3.5, 2.4021, 7.2, 3.5, 2.4021, 6.6, 3.5, 2.6, 7.2, 3.5, 2.6)
+
+[node name="Hull40" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 1.695, 2.4021, 7.2, 1.695, 2.4021, 6.6, 2.5385, 1.8385, 7.2, 2.5385, 1.8385, 6.6, 3.5, 1.8385, 7.2, 3.5, 1.8385, 6.6, 3.5, 2.4021, 7.2, 3.5, 2.4021)
+
+[node name="Hull41" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 2.5385, 1.8385, 7.2, 2.5385, 1.8385, 6.6, 3.1021, 0.995, 7.2, 3.1021, 0.995, 6.6, 3.5, 0.995, 7.2, 3.5, 0.995, 6.6, 3.5, 1.8385, 7.2, 3.5, 1.8385)
+
+[node name="Hull42" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 3.1021, 0.995, 7.2, 3.1021, 0.995, 6.6, 3.3, -0, 7.2, 3.3, -0, 6.6, 3.5, -0, 7.2, 3.5, -0, 6.6, 3.5, 0.995, 7.2, 3.5, 0.995)
+
+[node name="Hull43" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 3.3, -0, 7.2, 3.3, -0, 6.6, 3.1021, -0.995, 7.2, 3.1021, -0.995, 6.6, 3.5, -0.995, 7.2, 3.5, -0.995, 6.6, 3.5, -0, 7.2, 3.5, -0)
+
+[node name="Hull44" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 3.1021, -0.995, 7.2, 3.1021, -0.995, 6.6, 2.5385, -1.8385, 7.2, 2.5385, -1.8385, 6.6, 3.5, -1.8385, 7.2, 3.5, -1.8385, 6.6, 3.5, -0.995, 7.2, 3.5, -0.995)
+
+[node name="Hull45" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 2.5385, -1.8385, 7.2, 2.5385, -1.8385, 6.6, 1.695, -2.4021, 7.2, 1.695, -2.4021, 6.6, 3.5, -2.4021, 7.2, 3.5, -2.4021, 6.6, 3.5, -1.8385, 7.2, 3.5, -1.8385)
+
+[node name="Hull46" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(6.6, 1.695, -2.4021, 7.2, 1.695, -2.4021, 6.6, 0.7, -2.6, 7.2, 0.7, -2.6, 6.6, 3.5, -2.6, 7.2, 3.5, -2.6, 6.6, 3.5, -2.4021, 7.2, 3.5, -2.4021)
+
+[node name="Box47" type="StaticBody3D" parent="Map"]
+position = Vector3(-3.3, 4, -3.3)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 3.5, 1.8)
+
+[node name="Box48" type="StaticBody3D" parent="Map"]
+position = Vector3(-3.3, 4, 3.3)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 3.5, 1.8)
+
+[node name="Box49" type="StaticBody3D" parent="Map"]
+position = Vector3(3.3, 4, -3.3)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 3.5, 1.8)
+
+[node name="Box50" type="StaticBody3D" parent="Map"]
+position = Vector3(3.3, 4, 3.3)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 3.5, 1.8)
+
+[node name="Box51" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 7.5, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(8.4, 0.5, 8.4)
+
+[node name="Hull52S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.4, 4, 3.7, -2.4, 4, 4.2, -2, 4, 3.7, -2, 4, 4.2, -2, 7.5, 3.7, -2, 7.5, 4.2, -2.4, 7.5, 3.7, -2.4, 7.5, 4.2)
+
+[node name="Hull52N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.4, 4, -3.7, 2.4, 4, -4.2, 2, 4, -3.7, 2, 4, -4.2, 2, 7.5, -3.7, 2, 7.5, -4.2, 2.4, 7.5, -3.7, 2.4, 7.5, -4.2)
+
+[node name="Hull53S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2, 5.1, 3.7, -2, 5.1, 4.2, -1.8478, 5.8654, 3.7, -1.8478, 5.8654, 4.2, -1.8478, 7.5, 3.7, -1.8478, 7.5, 4.2, -2, 7.5, 3.7, -2, 7.5, 4.2)
+
+[node name="Hull53N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2, 5.1, -3.7, 2, 5.1, -4.2, 1.8478, 5.8654, -3.7, 1.8478, 5.8654, -4.2, 1.8478, 7.5, -3.7, 1.8478, 7.5, -4.2, 2, 7.5, -3.7, 2, 7.5, -4.2)
+
+[node name="Hull54S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.8478, 5.8654, 3.7, -1.8478, 5.8654, 4.2, -1.4142, 6.5142, 3.7, -1.4142, 6.5142, 4.2, -1.4142, 7.5, 3.7, -1.4142, 7.5, 4.2, -1.8478, 7.5, 3.7, -1.8478, 7.5, 4.2)
+
+[node name="Hull54N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.8478, 5.8654, -3.7, 1.8478, 5.8654, -4.2, 1.4142, 6.5142, -3.7, 1.4142, 6.5142, -4.2, 1.4142, 7.5, -3.7, 1.4142, 7.5, -4.2, 1.8478, 7.5, -3.7, 1.8478, 7.5, -4.2)
+
+[node name="Hull55S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.4142, 6.5142, 3.7, -1.4142, 6.5142, 4.2, -0.7654, 6.9478, 3.7, -0.7654, 6.9478, 4.2, -0.7654, 7.5, 3.7, -0.7654, 7.5, 4.2, -1.4142, 7.5, 3.7, -1.4142, 7.5, 4.2)
+
+[node name="Hull55N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.4142, 6.5142, -3.7, 1.4142, 6.5142, -4.2, 0.7654, 6.9478, -3.7, 0.7654, 6.9478, -4.2, 0.7654, 7.5, -3.7, 0.7654, 7.5, -4.2, 1.4142, 7.5, -3.7, 1.4142, 7.5, -4.2)
+
+[node name="Hull56S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.7654, 6.9478, 3.7, -0.7654, 6.9478, 4.2, 0, 7.1, 3.7, 0, 7.1, 4.2, 0, 7.5, 3.7, 0, 7.5, 4.2, -0.7654, 7.5, 3.7, -0.7654, 7.5, 4.2)
+
+[node name="Hull56N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.7654, 6.9478, -3.7, 0.7654, 6.9478, -4.2, 0, 7.1, -3.7, 0, 7.1, -4.2, 0, 7.5, -3.7, 0, 7.5, -4.2, 0.7654, 7.5, -3.7, 0.7654, 7.5, -4.2)
+
+[node name="Hull57S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 7.1, 3.7, 0, 7.1, 4.2, 0.7654, 6.9478, 3.7, 0.7654, 6.9478, 4.2, 0.7654, 7.5, 3.7, 0.7654, 7.5, 4.2, 0, 7.5, 3.7, 0, 7.5, 4.2)
+
+[node name="Hull57N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 7.1, -3.7, 0, 7.1, -4.2, -0.7654, 6.9478, -3.7, -0.7654, 6.9478, -4.2, -0.7654, 7.5, -3.7, -0.7654, 7.5, -4.2, 0, 7.5, -3.7, 0, 7.5, -4.2)
+
+[node name="Hull58S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.7654, 6.9478, 3.7, 0.7654, 6.9478, 4.2, 1.4142, 6.5142, 3.7, 1.4142, 6.5142, 4.2, 1.4142, 7.5, 3.7, 1.4142, 7.5, 4.2, 0.7654, 7.5, 3.7, 0.7654, 7.5, 4.2)
+
+[node name="Hull58N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.7654, 6.9478, -3.7, -0.7654, 6.9478, -4.2, -1.4142, 6.5142, -3.7, -1.4142, 6.5142, -4.2, -1.4142, 7.5, -3.7, -1.4142, 7.5, -4.2, -0.7654, 7.5, -3.7, -0.7654, 7.5, -4.2)
+
+[node name="Hull59S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.4142, 6.5142, 3.7, 1.4142, 6.5142, 4.2, 1.8478, 5.8654, 3.7, 1.8478, 5.8654, 4.2, 1.8478, 7.5, 3.7, 1.8478, 7.5, 4.2, 1.4142, 7.5, 3.7, 1.4142, 7.5, 4.2)
+
+[node name="Hull59N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.4142, 6.5142, -3.7, -1.4142, 6.5142, -4.2, -1.8478, 5.8654, -3.7, -1.8478, 5.8654, -4.2, -1.8478, 7.5, -3.7, -1.8478, 7.5, -4.2, -1.4142, 7.5, -3.7, -1.4142, 7.5, -4.2)
+
+[node name="Hull60S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.8478, 5.8654, 3.7, 1.8478, 5.8654, 4.2, 2, 5.1, 3.7, 2, 5.1, 4.2, 2, 7.5, 3.7, 2, 7.5, 4.2, 1.8478, 7.5, 3.7, 1.8478, 7.5, 4.2)
+
+[node name="Hull60N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.8478, 5.8654, -3.7, -1.8478, 5.8654, -4.2, -2, 5.1, -3.7, -2, 5.1, -4.2, -2, 7.5, -3.7, -2, 7.5, -4.2, -1.8478, 7.5, -3.7, -1.8478, 7.5, -4.2)
+
+[node name="Hull61S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2, 4, 3.7, 2, 4, 4.2, 2.4, 4, 3.7, 2.4, 4, 4.2, 2.4, 7.5, 3.7, 2.4, 7.5, 4.2, 2, 7.5, 3.7, 2, 7.5, 4.2)
+
+[node name="Hull61N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2, 4, -3.7, -2, 4, -4.2, -2.4, 4, -3.7, -2.4, 4, -4.2, -2.4, 7.5, -3.7, -2.4, 7.5, -4.2, -2, 7.5, -3.7, -2, 7.5, -4.2)
+
+[node name="Hull62S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 4, 2.4, 4.2, 4, 2.4, 3.7, 4, 2, 4.2, 4, 2, 3.7, 7.5, 2, 4.2, 7.5, 2, 3.7, 7.5, 2.4, 4.2, 7.5, 2.4)
+
+[node name="Hull62N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 4, -2.4, -4.2, 4, -2.4, -3.7, 4, -2, -4.2, 4, -2, -3.7, 7.5, -2, -4.2, 7.5, -2, -3.7, 7.5, -2.4, -4.2, 7.5, -2.4)
+
+[node name="Hull63S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 5.1, 2, 4.2, 5.1, 2, 3.7, 5.8654, 1.8478, 4.2, 5.8654, 1.8478, 3.7, 7.5, 1.8478, 4.2, 7.5, 1.8478, 3.7, 7.5, 2, 4.2, 7.5, 2)
+
+[node name="Hull63N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 5.1, -2, -4.2, 5.1, -2, -3.7, 5.8654, -1.8478, -4.2, 5.8654, -1.8478, -3.7, 7.5, -1.8478, -4.2, 7.5, -1.8478, -3.7, 7.5, -2, -4.2, 7.5, -2)
+
+[node name="Hull64S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 5.8654, 1.8478, 4.2, 5.8654, 1.8478, 3.7, 6.5142, 1.4142, 4.2, 6.5142, 1.4142, 3.7, 7.5, 1.4142, 4.2, 7.5, 1.4142, 3.7, 7.5, 1.8478, 4.2, 7.5, 1.8478)
+
+[node name="Hull64N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 5.8654, -1.8478, -4.2, 5.8654, -1.8478, -3.7, 6.5142, -1.4142, -4.2, 6.5142, -1.4142, -3.7, 7.5, -1.4142, -4.2, 7.5, -1.4142, -3.7, 7.5, -1.8478, -4.2, 7.5, -1.8478)
+
+[node name="Hull65S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 6.5142, 1.4142, 4.2, 6.5142, 1.4142, 3.7, 6.9478, 0.7654, 4.2, 6.9478, 0.7654, 3.7, 7.5, 0.7654, 4.2, 7.5, 0.7654, 3.7, 7.5, 1.4142, 4.2, 7.5, 1.4142)
+
+[node name="Hull65N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 6.5142, -1.4142, -4.2, 6.5142, -1.4142, -3.7, 6.9478, -0.7654, -4.2, 6.9478, -0.7654, -3.7, 7.5, -0.7654, -4.2, 7.5, -0.7654, -3.7, 7.5, -1.4142, -4.2, 7.5, -1.4142)
+
+[node name="Hull66S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 6.9478, 0.7654, 4.2, 6.9478, 0.7654, 3.7, 7.1, -0, 4.2, 7.1, -0, 3.7, 7.5, -0, 4.2, 7.5, -0, 3.7, 7.5, 0.7654, 4.2, 7.5, 0.7654)
+
+[node name="Hull66N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 6.9478, -0.7654, -4.2, 6.9478, -0.7654, -3.7, 7.1, -0, -4.2, 7.1, -0, -3.7, 7.5, -0, -4.2, 7.5, -0, -3.7, 7.5, -0.7654, -4.2, 7.5, -0.7654)
+
+[node name="Hull67S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 7.1, -0, 4.2, 7.1, -0, 3.7, 6.9478, -0.7654, 4.2, 6.9478, -0.7654, 3.7, 7.5, -0.7654, 4.2, 7.5, -0.7654, 3.7, 7.5, -0, 4.2, 7.5, -0)
+
+[node name="Hull67N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 7.1, -0, -4.2, 7.1, -0, -3.7, 6.9478, 0.7654, -4.2, 6.9478, 0.7654, -3.7, 7.5, 0.7654, -4.2, 7.5, 0.7654, -3.7, 7.5, -0, -4.2, 7.5, -0)
+
+[node name="Hull68S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 6.9478, -0.7654, 4.2, 6.9478, -0.7654, 3.7, 6.5142, -1.4142, 4.2, 6.5142, -1.4142, 3.7, 7.5, -1.4142, 4.2, 7.5, -1.4142, 3.7, 7.5, -0.7654, 4.2, 7.5, -0.7654)
+
+[node name="Hull68N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 6.9478, 0.7654, -4.2, 6.9478, 0.7654, -3.7, 6.5142, 1.4142, -4.2, 6.5142, 1.4142, -3.7, 7.5, 1.4142, -4.2, 7.5, 1.4142, -3.7, 7.5, 0.7654, -4.2, 7.5, 0.7654)
+
+[node name="Hull69S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 6.5142, -1.4142, 4.2, 6.5142, -1.4142, 3.7, 5.8654, -1.8478, 4.2, 5.8654, -1.8478, 3.7, 7.5, -1.8478, 4.2, 7.5, -1.8478, 3.7, 7.5, -1.4142, 4.2, 7.5, -1.4142)
+
+[node name="Hull69N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 6.5142, 1.4142, -4.2, 6.5142, 1.4142, -3.7, 5.8654, 1.8478, -4.2, 5.8654, 1.8478, -3.7, 7.5, 1.8478, -4.2, 7.5, 1.8478, -3.7, 7.5, 1.4142, -4.2, 7.5, 1.4142)
+
+[node name="Hull70S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 5.8654, -1.8478, 4.2, 5.8654, -1.8478, 3.7, 5.1, -2, 4.2, 5.1, -2, 3.7, 7.5, -2, 4.2, 7.5, -2, 3.7, 7.5, -1.8478, 4.2, 7.5, -1.8478)
+
+[node name="Hull70N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 5.8654, 1.8478, -4.2, 5.8654, 1.8478, -3.7, 5.1, 2, -4.2, 5.1, 2, -3.7, 7.5, 2, -4.2, 7.5, 2, -3.7, 7.5, 1.8478, -4.2, 7.5, 1.8478)
+
+[node name="Hull71S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.7, 4, -2, 4.2, 4, -2, 3.7, 4, -2.4, 4.2, 4, -2.4, 3.7, 7.5, -2.4, 4.2, 7.5, -2.4, 3.7, 7.5, -2, 4.2, 7.5, -2)
+
+[node name="Hull71N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.7, 4, 2, -4.2, 4, 2, -3.7, 4, 2.4, -4.2, 4, 2.4, -3.7, 7.5, 2.4, -4.2, 7.5, 2.4, -3.7, 7.5, 2, -4.2, 7.5, 2)
+
+[node name="Box72S" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 8, 1.45)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 0.9, 0.3)
+
+[node name="Box72N" type="StaticBody3D" parent="Map"]
+position = Vector3(-0, 8, -1.45)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 0.9, 0.3)
+
+[node name="Ramp73S" type="StaticBody3D" parent="Map"]
+position = Vector3(-5, 0, 12.2)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(3, 4, 10)
+
+[node name="Ramp73N" type="StaticBody3D" parent="Map"]
+position = Vector3(5, 0, -12.2)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(3, 4, 10)
+
+[node name="Ramp74S" type="StaticBody3D" parent="Map"]
+position = Vector3(5.75, 4, 2.4)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(2.7, 4, 9)
+
+[node name="Ramp74N" type="StaticBody3D" parent="Map"]
+position = Vector3(-5.75, 4, -2.4)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(2.7, 4, 9)
+
+[node name="Box75S" type="StaticBody3D" parent="Map"]
+position = Vector3(5.75, 7.5, -3.35)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.7, 0.5, 2.5)
+
+[node name="Box75N" type="StaticBody3D" parent="Map"]
+position = Vector3(-5.75, 7.5, 3.35)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.7, 0.5, 2.5)
+
+[node name="Box76S" type="StaticBody3D" parent="Map"]
+position = Vector3(4.3, 7.5, -3.15)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.2, 0.5, 2.1)
+
+[node name="Box76N" type="StaticBody3D" parent="Map"]
+position = Vector3(-4.3, 7.5, 3.15)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.2, 0.5, 2.1)
+
+[node name="Box77S" type="StaticBody3D" parent="Map"]
+position = Vector3(17.5, 3.5, 11)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(9, 0.5, 16)
+
+[node name="Box77N" type="StaticBody3D" parent="Map"]
+position = Vector3(-17.5, 3.5, -11)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(9, 0.5, 16)
+
+[node name="Hull78S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 0, 19, 13.6, 0, 19, 13, 0, 17.8, 13.6, 0, 17.8, 13, 3.5, 17.8, 13.6, 3.5, 17.8, 13, 3.5, 19, 13.6, 3.5, 19)
+
+[node name="Hull78N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 0, -19, -13.6, 0, -19, -13, 0, -17.8, -13.6, 0, -17.8, -13, 3.5, -17.8, -13.6, 3.5, -17.8, -13, 3.5, -19, -13.6, 3.5, -19)
+
+[node name="Hull79S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 1.4, 17.8, 13.6, 1.4, 17.8, 13, 2.0506, 17.6706, 13.6, 2.0506, 17.6706, 13, 3.5, 17.6706, 13.6, 3.5, 17.6706, 13, 3.5, 17.8, 13.6, 3.5, 17.8)
+
+[node name="Hull79N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 1.4, -17.8, -13.6, 1.4, -17.8, -13, 2.0506, -17.6706, -13.6, 2.0506, -17.6706, -13, 3.5, -17.6706, -13.6, 3.5, -17.6706, -13, 3.5, -17.8, -13.6, 3.5, -17.8)
+
+[node name="Hull80S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.0506, 17.6706, 13.6, 2.0506, 17.6706, 13, 2.6021, 17.3021, 13.6, 2.6021, 17.3021, 13, 3.5, 17.3021, 13.6, 3.5, 17.3021, 13, 3.5, 17.6706, 13.6, 3.5, 17.6706)
+
+[node name="Hull80N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.0506, -17.6706, -13.6, 2.0506, -17.6706, -13, 2.6021, -17.3021, -13.6, 2.6021, -17.3021, -13, 3.5, -17.3021, -13.6, 3.5, -17.3021, -13, 3.5, -17.6706, -13.6, 3.5, -17.6706)
+
+[node name="Hull81S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.6021, 17.3021, 13.6, 2.6021, 17.3021, 13, 2.9706, 16.7506, 13.6, 2.9706, 16.7506, 13, 3.5, 16.7506, 13.6, 3.5, 16.7506, 13, 3.5, 17.3021, 13.6, 3.5, 17.3021)
+
+[node name="Hull81N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.6021, -17.3021, -13.6, 2.6021, -17.3021, -13, 2.9706, -16.7506, -13.6, 2.9706, -16.7506, -13, 3.5, -16.7506, -13.6, 3.5, -16.7506, -13, 3.5, -17.3021, -13.6, 3.5, -17.3021)
+
+[node name="Hull82S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.9706, 16.7506, 13.6, 2.9706, 16.7506, 13, 3.1, 16.1, 13.6, 3.1, 16.1, 13, 3.5, 16.1, 13.6, 3.5, 16.1, 13, 3.5, 16.7506, 13.6, 3.5, 16.7506)
+
+[node name="Hull82N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.9706, -16.7506, -13.6, 2.9706, -16.7506, -13, 3.1, -16.1, -13.6, 3.1, -16.1, -13, 3.5, -16.1, -13.6, 3.5, -16.1, -13, 3.5, -16.7506, -13.6, 3.5, -16.7506)
+
+[node name="Hull83S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 3.1, 16.1, 13.6, 3.1, 16.1, 13, 2.9706, 15.4494, 13.6, 2.9706, 15.4494, 13, 3.5, 15.4494, 13.6, 3.5, 15.4494, 13, 3.5, 16.1, 13.6, 3.5, 16.1)
+
+[node name="Hull83N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 3.1, -16.1, -13.6, 3.1, -16.1, -13, 2.9706, -15.4494, -13.6, 2.9706, -15.4494, -13, 3.5, -15.4494, -13.6, 3.5, -15.4494, -13, 3.5, -16.1, -13.6, 3.5, -16.1)
+
+[node name="Hull84S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.9706, 15.4494, 13.6, 2.9706, 15.4494, 13, 2.6021, 14.8979, 13.6, 2.6021, 14.8979, 13, 3.5, 14.8979, 13.6, 3.5, 14.8979, 13, 3.5, 15.4494, 13.6, 3.5, 15.4494)
+
+[node name="Hull84N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.9706, -15.4494, -13.6, 2.9706, -15.4494, -13, 2.6021, -14.8979, -13.6, 2.6021, -14.8979, -13, 3.5, -14.8979, -13.6, 3.5, -14.8979, -13, 3.5, -15.4494, -13.6, 3.5, -15.4494)
+
+[node name="Hull85S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.6021, 14.8979, 13.6, 2.6021, 14.8979, 13, 2.0506, 14.5294, 13.6, 2.0506, 14.5294, 13, 3.5, 14.5294, 13.6, 3.5, 14.5294, 13, 3.5, 14.8979, 13.6, 3.5, 14.8979)
+
+[node name="Hull85N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.6021, -14.8979, -13.6, 2.6021, -14.8979, -13, 2.0506, -14.5294, -13.6, 2.0506, -14.5294, -13, 3.5, -14.5294, -13.6, 3.5, -14.5294, -13, 3.5, -14.8979, -13.6, 3.5, -14.8979)
+
+[node name="Hull86S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.0506, 14.5294, 13.6, 2.0506, 14.5294, 13, 1.4, 14.4, 13.6, 1.4, 14.4, 13, 3.5, 14.4, 13.6, 3.5, 14.4, 13, 3.5, 14.5294, 13.6, 3.5, 14.5294)
+
+[node name="Hull86N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.0506, -14.5294, -13.6, 2.0506, -14.5294, -13, 1.4, -14.4, -13.6, 1.4, -14.4, -13, 3.5, -14.4, -13.6, 3.5, -14.4, -13, 3.5, -14.5294, -13.6, 3.5, -14.5294)
+
+[node name="Hull87S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 0, 14.4, 13.6, 0, 14.4, 13, 0, 12.7, 13.6, 0, 12.7, 13, 3.5, 12.7, 13.6, 3.5, 12.7, 13, 3.5, 14.4, 13.6, 3.5, 14.4)
+
+[node name="Hull87N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 0, -14.4, -13.6, 0, -14.4, -13, 0, -12.7, -13.6, 0, -12.7, -13, 3.5, -12.7, -13.6, 3.5, -12.7, -13, 3.5, -14.4, -13.6, 3.5, -14.4)
+
+[node name="Hull88S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 1.4, 12.7, 13.6, 1.4, 12.7, 13, 2.0506, 12.5706, 13.6, 2.0506, 12.5706, 13, 3.5, 12.5706, 13.6, 3.5, 12.5706, 13, 3.5, 12.7, 13.6, 3.5, 12.7)
+
+[node name="Hull88N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 1.4, -12.7, -13.6, 1.4, -12.7, -13, 2.0506, -12.5706, -13.6, 2.0506, -12.5706, -13, 3.5, -12.5706, -13.6, 3.5, -12.5706, -13, 3.5, -12.7, -13.6, 3.5, -12.7)
+
+[node name="Hull89S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.0506, 12.5706, 13.6, 2.0506, 12.5706, 13, 2.6021, 12.2021, 13.6, 2.6021, 12.2021, 13, 3.5, 12.2021, 13.6, 3.5, 12.2021, 13, 3.5, 12.5706, 13.6, 3.5, 12.5706)
+
+[node name="Hull89N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.0506, -12.5706, -13.6, 2.0506, -12.5706, -13, 2.6021, -12.2021, -13.6, 2.6021, -12.2021, -13, 3.5, -12.2021, -13.6, 3.5, -12.2021, -13, 3.5, -12.5706, -13.6, 3.5, -12.5706)
+
+[node name="Hull90S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.6021, 12.2021, 13.6, 2.6021, 12.2021, 13, 2.9706, 11.6506, 13.6, 2.9706, 11.6506, 13, 3.5, 11.6506, 13.6, 3.5, 11.6506, 13, 3.5, 12.2021, 13.6, 3.5, 12.2021)
+
+[node name="Hull90N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.6021, -12.2021, -13.6, 2.6021, -12.2021, -13, 2.9706, -11.6506, -13.6, 2.9706, -11.6506, -13, 3.5, -11.6506, -13.6, 3.5, -11.6506, -13, 3.5, -12.2021, -13.6, 3.5, -12.2021)
+
+[node name="Hull91S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.9706, 11.6506, 13.6, 2.9706, 11.6506, 13, 3.1, 11, 13.6, 3.1, 11, 13, 3.5, 11, 13.6, 3.5, 11, 13, 3.5, 11.6506, 13.6, 3.5, 11.6506)
+
+[node name="Hull91N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.9706, -11.6506, -13.6, 2.9706, -11.6506, -13, 3.1, -11, -13.6, 3.1, -11, -13, 3.5, -11, -13.6, 3.5, -11, -13, 3.5, -11.6506, -13.6, 3.5, -11.6506)
+
+[node name="Hull92S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 3.1, 11, 13.6, 3.1, 11, 13, 2.9706, 10.3494, 13.6, 2.9706, 10.3494, 13, 3.5, 10.3494, 13.6, 3.5, 10.3494, 13, 3.5, 11, 13.6, 3.5, 11)
+
+[node name="Hull92N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 3.1, -11, -13.6, 3.1, -11, -13, 2.9706, -10.3494, -13.6, 2.9706, -10.3494, -13, 3.5, -10.3494, -13.6, 3.5, -10.3494, -13, 3.5, -11, -13.6, 3.5, -11)
+
+[node name="Hull93S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.9706, 10.3494, 13.6, 2.9706, 10.3494, 13, 2.6021, 9.7979, 13.6, 2.6021, 9.7979, 13, 3.5, 9.7979, 13.6, 3.5, 9.7979, 13, 3.5, 10.3494, 13.6, 3.5, 10.3494)
+
+[node name="Hull93N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.9706, -10.3494, -13.6, 2.9706, -10.3494, -13, 2.6021, -9.7979, -13.6, 2.6021, -9.7979, -13, 3.5, -9.7979, -13.6, 3.5, -9.7979, -13, 3.5, -10.3494, -13.6, 3.5, -10.3494)
+
+[node name="Hull94S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.6021, 9.7979, 13.6, 2.6021, 9.7979, 13, 2.0506, 9.4294, 13.6, 2.0506, 9.4294, 13, 3.5, 9.4294, 13.6, 3.5, 9.4294, 13, 3.5, 9.7979, 13.6, 3.5, 9.7979)
+
+[node name="Hull94N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.6021, -9.7979, -13.6, 2.6021, -9.7979, -13, 2.0506, -9.4294, -13.6, 2.0506, -9.4294, -13, 3.5, -9.4294, -13.6, 3.5, -9.4294, -13, 3.5, -9.7979, -13.6, 3.5, -9.7979)
+
+[node name="Hull95S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.0506, 9.4294, 13.6, 2.0506, 9.4294, 13, 1.4, 9.3, 13.6, 1.4, 9.3, 13, 3.5, 9.3, 13.6, 3.5, 9.3, 13, 3.5, 9.4294, 13.6, 3.5, 9.4294)
+
+[node name="Hull95N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.0506, -9.4294, -13.6, 2.0506, -9.4294, -13, 1.4, -9.3, -13.6, 1.4, -9.3, -13, 3.5, -9.3, -13.6, 3.5, -9.3, -13, 3.5, -9.4294, -13.6, 3.5, -9.4294)
+
+[node name="Hull96S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 0, 9.3, 13.6, 0, 9.3, 13, 0, 7.6, 13.6, 0, 7.6, 13, 3.5, 7.6, 13.6, 3.5, 7.6, 13, 3.5, 9.3, 13.6, 3.5, 9.3)
+
+[node name="Hull96N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 0, -9.3, -13.6, 0, -9.3, -13, 0, -7.6, -13.6, 0, -7.6, -13, 3.5, -7.6, -13.6, 3.5, -7.6, -13, 3.5, -9.3, -13.6, 3.5, -9.3)
+
+[node name="Hull97S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 1.4, 7.6, 13.6, 1.4, 7.6, 13, 2.0506, 7.4706, 13.6, 2.0506, 7.4706, 13, 3.5, 7.4706, 13.6, 3.5, 7.4706, 13, 3.5, 7.6, 13.6, 3.5, 7.6)
+
+[node name="Hull97N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 1.4, -7.6, -13.6, 1.4, -7.6, -13, 2.0506, -7.4706, -13.6, 2.0506, -7.4706, -13, 3.5, -7.4706, -13.6, 3.5, -7.4706, -13, 3.5, -7.6, -13.6, 3.5, -7.6)
+
+[node name="Hull98S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.0506, 7.4706, 13.6, 2.0506, 7.4706, 13, 2.6021, 7.1021, 13.6, 2.6021, 7.1021, 13, 3.5, 7.1021, 13.6, 3.5, 7.1021, 13, 3.5, 7.4706, 13.6, 3.5, 7.4706)
+
+[node name="Hull98N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.0506, -7.4706, -13.6, 2.0506, -7.4706, -13, 2.6021, -7.1021, -13.6, 2.6021, -7.1021, -13, 3.5, -7.1021, -13.6, 3.5, -7.1021, -13, 3.5, -7.4706, -13.6, 3.5, -7.4706)
+
+[node name="Hull99S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.6021, 7.1021, 13.6, 2.6021, 7.1021, 13, 2.9706, 6.5506, 13.6, 2.9706, 6.5506, 13, 3.5, 6.5506, 13.6, 3.5, 6.5506, 13, 3.5, 7.1021, 13.6, 3.5, 7.1021)
+
+[node name="Hull99N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.6021, -7.1021, -13.6, 2.6021, -7.1021, -13, 2.9706, -6.5506, -13.6, 2.9706, -6.5506, -13, 3.5, -6.5506, -13.6, 3.5, -6.5506, -13, 3.5, -7.1021, -13.6, 3.5, -7.1021)
+
+[node name="Hull100S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.9706, 6.5506, 13.6, 2.9706, 6.5506, 13, 3.1, 5.9, 13.6, 3.1, 5.9, 13, 3.5, 5.9, 13.6, 3.5, 5.9, 13, 3.5, 6.5506, 13.6, 3.5, 6.5506)
+
+[node name="Hull100N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.9706, -6.5506, -13.6, 2.9706, -6.5506, -13, 3.1, -5.9, -13.6, 3.1, -5.9, -13, 3.5, -5.9, -13.6, 3.5, -5.9, -13, 3.5, -6.5506, -13.6, 3.5, -6.5506)
+
+[node name="Hull101S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 3.1, 5.9, 13.6, 3.1, 5.9, 13, 2.9706, 5.2494, 13.6, 2.9706, 5.2494, 13, 3.5, 5.2494, 13.6, 3.5, 5.2494, 13, 3.5, 5.9, 13.6, 3.5, 5.9)
+
+[node name="Hull101N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 3.1, -5.9, -13.6, 3.1, -5.9, -13, 2.9706, -5.2494, -13.6, 2.9706, -5.2494, -13, 3.5, -5.2494, -13.6, 3.5, -5.2494, -13, 3.5, -5.9, -13.6, 3.5, -5.9)
+
+[node name="Hull102S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.9706, 5.2494, 13.6, 2.9706, 5.2494, 13, 2.6021, 4.6979, 13.6, 2.6021, 4.6979, 13, 3.5, 4.6979, 13.6, 3.5, 4.6979, 13, 3.5, 5.2494, 13.6, 3.5, 5.2494)
+
+[node name="Hull102N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.9706, -5.2494, -13.6, 2.9706, -5.2494, -13, 2.6021, -4.6979, -13.6, 2.6021, -4.6979, -13, 3.5, -4.6979, -13.6, 3.5, -4.6979, -13, 3.5, -5.2494, -13.6, 3.5, -5.2494)
+
+[node name="Hull103S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.6021, 4.6979, 13.6, 2.6021, 4.6979, 13, 2.0506, 4.3294, 13.6, 2.0506, 4.3294, 13, 3.5, 4.3294, 13.6, 3.5, 4.3294, 13, 3.5, 4.6979, 13.6, 3.5, 4.6979)
+
+[node name="Hull103N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.6021, -4.6979, -13.6, 2.6021, -4.6979, -13, 2.0506, -4.3294, -13.6, 2.0506, -4.3294, -13, 3.5, -4.3294, -13.6, 3.5, -4.3294, -13, 3.5, -4.6979, -13.6, 3.5, -4.6979)
+
+[node name="Hull104S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 2.0506, 4.3294, 13.6, 2.0506, 4.3294, 13, 1.4, 4.2, 13.6, 1.4, 4.2, 13, 3.5, 4.2, 13.6, 3.5, 4.2, 13, 3.5, 4.3294, 13.6, 3.5, 4.3294)
+
+[node name="Hull104N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 2.0506, -4.3294, -13.6, 2.0506, -4.3294, -13, 1.4, -4.2, -13.6, 1.4, -4.2, -13, 3.5, -4.2, -13.6, 3.5, -4.2, -13, 3.5, -4.3294, -13.6, 3.5, -4.3294)
+
+[node name="Hull105S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13, 0, 4.2, 13.6, 0, 4.2, 13, 0, 3, 13.6, 0, 3, 13, 3.5, 3, 13.6, 3.5, 3, 13, 3.5, 4.2, 13.6, 3.5, 4.2)
+
+[node name="Hull105N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13, 0, -4.2, -13.6, 0, -4.2, -13, 0, -3, -13.6, 0, -3, -13, 3.5, -3, -13.6, 3.5, -3, -13, 3.5, -4.2, -13.6, 3.5, -4.2)
+
+[node name="Hull106S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13.6, 0, 18.4, 13.6, 0, 19, 15.5, 0, 18.4, 15.5, 0, 19, 15.5, 3.5, 18.4, 15.5, 3.5, 19, 13.6, 3.5, 18.4, 13.6, 3.5, 19)
+
+[node name="Hull106N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13.6, 0, -18.4, -13.6, 0, -19, -15.5, 0, -18.4, -15.5, 0, -19, -15.5, 3.5, -18.4, -15.5, 3.5, -19, -13.6, 3.5, -18.4, -13.6, 3.5, -19)
+
+[node name="Hull107S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(15.5, 1.4, 18.4, 15.5, 1.4, 19, 15.6294, 2.0506, 18.4, 15.6294, 2.0506, 19, 15.6294, 3.5, 18.4, 15.6294, 3.5, 19, 15.5, 3.5, 18.4, 15.5, 3.5, 19)
+
+[node name="Hull107N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-15.5, 1.4, -18.4, -15.5, 1.4, -19, -15.6294, 2.0506, -18.4, -15.6294, 2.0506, -19, -15.6294, 3.5, -18.4, -15.6294, 3.5, -19, -15.5, 3.5, -18.4, -15.5, 3.5, -19)
+
+[node name="Hull108S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(15.6294, 2.0506, 18.4, 15.6294, 2.0506, 19, 15.9979, 2.6021, 18.4, 15.9979, 2.6021, 19, 15.9979, 3.5, 18.4, 15.9979, 3.5, 19, 15.6294, 3.5, 18.4, 15.6294, 3.5, 19)
+
+[node name="Hull108N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-15.6294, 2.0506, -18.4, -15.6294, 2.0506, -19, -15.9979, 2.6021, -18.4, -15.9979, 2.6021, -19, -15.9979, 3.5, -18.4, -15.9979, 3.5, -19, -15.6294, 3.5, -18.4, -15.6294, 3.5, -19)
+
+[node name="Hull109S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(15.9979, 2.6021, 18.4, 15.9979, 2.6021, 19, 16.5494, 2.9706, 18.4, 16.5494, 2.9706, 19, 16.5494, 3.5, 18.4, 16.5494, 3.5, 19, 15.9979, 3.5, 18.4, 15.9979, 3.5, 19)
+
+[node name="Hull109N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-15.9979, 2.6021, -18.4, -15.9979, 2.6021, -19, -16.5494, 2.9706, -18.4, -16.5494, 2.9706, -19, -16.5494, 3.5, -18.4, -16.5494, 3.5, -19, -15.9979, 3.5, -18.4, -15.9979, 3.5, -19)
+
+[node name="Hull110S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(16.5494, 2.9706, 18.4, 16.5494, 2.9706, 19, 17.2, 3.1, 18.4, 17.2, 3.1, 19, 17.2, 3.5, 18.4, 17.2, 3.5, 19, 16.5494, 3.5, 18.4, 16.5494, 3.5, 19)
+
+[node name="Hull110N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-16.5494, 2.9706, -18.4, -16.5494, 2.9706, -19, -17.2, 3.1, -18.4, -17.2, 3.1, -19, -17.2, 3.5, -18.4, -17.2, 3.5, -19, -16.5494, 3.5, -18.4, -16.5494, 3.5, -19)
+
+[node name="Hull111S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(17.2, 3.1, 18.4, 17.2, 3.1, 19, 17.8506, 2.9706, 18.4, 17.8506, 2.9706, 19, 17.8506, 3.5, 18.4, 17.8506, 3.5, 19, 17.2, 3.5, 18.4, 17.2, 3.5, 19)
+
+[node name="Hull111N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-17.2, 3.1, -18.4, -17.2, 3.1, -19, -17.8506, 2.9706, -18.4, -17.8506, 2.9706, -19, -17.8506, 3.5, -18.4, -17.8506, 3.5, -19, -17.2, 3.5, -18.4, -17.2, 3.5, -19)
+
+[node name="Hull112S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(17.8506, 2.9706, 18.4, 17.8506, 2.9706, 19, 18.4021, 2.6021, 18.4, 18.4021, 2.6021, 19, 18.4021, 3.5, 18.4, 18.4021, 3.5, 19, 17.8506, 3.5, 18.4, 17.8506, 3.5, 19)
+
+[node name="Hull112N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-17.8506, 2.9706, -18.4, -17.8506, 2.9706, -19, -18.4021, 2.6021, -18.4, -18.4021, 2.6021, -19, -18.4021, 3.5, -18.4, -18.4021, 3.5, -19, -17.8506, 3.5, -18.4, -17.8506, 3.5, -19)
+
+[node name="Hull113S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18.4021, 2.6021, 18.4, 18.4021, 2.6021, 19, 18.7706, 2.0506, 18.4, 18.7706, 2.0506, 19, 18.7706, 3.5, 18.4, 18.7706, 3.5, 19, 18.4021, 3.5, 18.4, 18.4021, 3.5, 19)
+
+[node name="Hull113N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18.4021, 2.6021, -18.4, -18.4021, 2.6021, -19, -18.7706, 2.0506, -18.4, -18.7706, 2.0506, -19, -18.7706, 3.5, -18.4, -18.7706, 3.5, -19, -18.4021, 3.5, -18.4, -18.4021, 3.5, -19)
+
+[node name="Hull114S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18.7706, 2.0506, 18.4, 18.7706, 2.0506, 19, 18.9, 1.4, 18.4, 18.9, 1.4, 19, 18.9, 3.5, 18.4, 18.9, 3.5, 19, 18.7706, 3.5, 18.4, 18.7706, 3.5, 19)
+
+[node name="Hull114N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18.7706, 2.0506, -18.4, -18.7706, 2.0506, -19, -18.9, 1.4, -18.4, -18.9, 1.4, -19, -18.9, 3.5, -18.4, -18.9, 3.5, -19, -18.7706, 3.5, -18.4, -18.7706, 3.5, -19)
+
+[node name="Hull115S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18.9, 0, 18.4, 18.9, 0, 19, 22, 0, 18.4, 22, 0, 19, 22, 3.5, 18.4, 22, 3.5, 19, 18.9, 3.5, 18.4, 18.9, 3.5, 19)
+
+[node name="Hull115N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18.9, 0, -18.4, -18.9, 0, -19, -22, 0, -18.4, -22, 0, -19, -22, 3.5, -18.4, -22, 3.5, -19, -18.9, 3.5, -18.4, -18.9, 3.5, -19)
+
+[node name="Hull116S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(13.6, 0, 3, 13.6, 0, 3.6, 16.3, 0, 3, 16.3, 0, 3.6, 16.3, 3.5, 3, 16.3, 3.5, 3.6, 13.6, 3.5, 3, 13.6, 3.5, 3.6)
+
+[node name="Hull116N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-13.6, 0, -3, -13.6, 0, -3.6, -16.3, 0, -3, -16.3, 0, -3.6, -16.3, 3.5, -3, -16.3, 3.5, -3.6, -13.6, 3.5, -3, -13.6, 3.5, -3.6)
+
+[node name="Hull117S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(16.3, 1.4, 3, 16.3, 1.4, 3.6, 16.4294, 2.0506, 3, 16.4294, 2.0506, 3.6, 16.4294, 3.5, 3, 16.4294, 3.5, 3.6, 16.3, 3.5, 3, 16.3, 3.5, 3.6)
+
+[node name="Hull117N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-16.3, 1.4, -3, -16.3, 1.4, -3.6, -16.4294, 2.0506, -3, -16.4294, 2.0506, -3.6, -16.4294, 3.5, -3, -16.4294, 3.5, -3.6, -16.3, 3.5, -3, -16.3, 3.5, -3.6)
+
+[node name="Hull118S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(16.4294, 2.0506, 3, 16.4294, 2.0506, 3.6, 16.7979, 2.6021, 3, 16.7979, 2.6021, 3.6, 16.7979, 3.5, 3, 16.7979, 3.5, 3.6, 16.4294, 3.5, 3, 16.4294, 3.5, 3.6)
+
+[node name="Hull118N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-16.4294, 2.0506, -3, -16.4294, 2.0506, -3.6, -16.7979, 2.6021, -3, -16.7979, 2.6021, -3.6, -16.7979, 3.5, -3, -16.7979, 3.5, -3.6, -16.4294, 3.5, -3, -16.4294, 3.5, -3.6)
+
+[node name="Hull119S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(16.7979, 2.6021, 3, 16.7979, 2.6021, 3.6, 17.3494, 2.9706, 3, 17.3494, 2.9706, 3.6, 17.3494, 3.5, 3, 17.3494, 3.5, 3.6, 16.7979, 3.5, 3, 16.7979, 3.5, 3.6)
+
+[node name="Hull119N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-16.7979, 2.6021, -3, -16.7979, 2.6021, -3.6, -17.3494, 2.9706, -3, -17.3494, 2.9706, -3.6, -17.3494, 3.5, -3, -17.3494, 3.5, -3.6, -16.7979, 3.5, -3, -16.7979, 3.5, -3.6)
+
+[node name="Hull120S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(17.3494, 2.9706, 3, 17.3494, 2.9706, 3.6, 18, 3.1, 3, 18, 3.1, 3.6, 18, 3.5, 3, 18, 3.5, 3.6, 17.3494, 3.5, 3, 17.3494, 3.5, 3.6)
+
+[node name="Hull120N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-17.3494, 2.9706, -3, -17.3494, 2.9706, -3.6, -18, 3.1, -3, -18, 3.1, -3.6, -18, 3.5, -3, -18, 3.5, -3.6, -17.3494, 3.5, -3, -17.3494, 3.5, -3.6)
+
+[node name="Hull121S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18, 3.1, 3, 18, 3.1, 3.6, 18.6506, 2.9706, 3, 18.6506, 2.9706, 3.6, 18.6506, 3.5, 3, 18.6506, 3.5, 3.6, 18, 3.5, 3, 18, 3.5, 3.6)
+
+[node name="Hull121N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18, 3.1, -3, -18, 3.1, -3.6, -18.6506, 2.9706, -3, -18.6506, 2.9706, -3.6, -18.6506, 3.5, -3, -18.6506, 3.5, -3.6, -18, 3.5, -3, -18, 3.5, -3.6)
+
+[node name="Hull122S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18.6506, 2.9706, 3, 18.6506, 2.9706, 3.6, 19.2021, 2.6021, 3, 19.2021, 2.6021, 3.6, 19.2021, 3.5, 3, 19.2021, 3.5, 3.6, 18.6506, 3.5, 3, 18.6506, 3.5, 3.6)
+
+[node name="Hull122N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18.6506, 2.9706, -3, -18.6506, 2.9706, -3.6, -19.2021, 2.6021, -3, -19.2021, 2.6021, -3.6, -19.2021, 3.5, -3, -19.2021, 3.5, -3.6, -18.6506, 3.5, -3, -18.6506, 3.5, -3.6)
+
+[node name="Hull123S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(19.2021, 2.6021, 3, 19.2021, 2.6021, 3.6, 19.5706, 2.0506, 3, 19.5706, 2.0506, 3.6, 19.5706, 3.5, 3, 19.5706, 3.5, 3.6, 19.2021, 3.5, 3, 19.2021, 3.5, 3.6)
+
+[node name="Hull123N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-19.2021, 2.6021, -3, -19.2021, 2.6021, -3.6, -19.5706, 2.0506, -3, -19.5706, 2.0506, -3.6, -19.5706, 3.5, -3, -19.5706, 3.5, -3.6, -19.2021, 3.5, -3, -19.2021, 3.5, -3.6)
+
+[node name="Hull124S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(19.5706, 2.0506, 3, 19.5706, 2.0506, 3.6, 19.7, 1.4, 3, 19.7, 1.4, 3.6, 19.7, 3.5, 3, 19.7, 3.5, 3.6, 19.5706, 3.5, 3, 19.5706, 3.5, 3.6)
+
+[node name="Hull124N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-19.5706, 2.0506, -3, -19.5706, 2.0506, -3.6, -19.7, 1.4, -3, -19.7, 1.4, -3.6, -19.7, 3.5, -3, -19.7, 3.5, -3.6, -19.5706, 3.5, -3, -19.5706, 3.5, -3.6)
+
+[node name="Hull125S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(19.7, 0, 3, 19.7, 0, 3.6, 22, 0, 3, 22, 0, 3.6, 22, 3.5, 3, 22, 3.5, 3.6, 19.7, 3.5, 3, 19.7, 3.5, 3.6)
+
+[node name="Hull125N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-19.7, 0, -3, -19.7, 0, -3.6, -22, 0, -3, -22, 0, -3.6, -22, 3.5, -3, -22, 3.5, -3.6, -19.7, 3.5, -3, -19.7, 3.5, -3.6)
+
+[node name="Box126S" type="StaticBody3D" parent="Map"]
+position = Vector3(10.1, 3.5, 4.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(5.8, 0.5, 2.6)
+
+[node name="Box126N" type="StaticBody3D" parent="Map"]
+position = Vector3(-10.1, 3.5, -4.9)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(5.8, 0.5, 2.6)
+
+[node name="Ramp127S" type="StaticBody3D" parent="Map"]
+position = Vector3(19.9, 0, 23.6)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(3.4, 4, 9.2)
+
+[node name="Ramp127N" type="StaticBody3D" parent="Map"]
+position = Vector3(-19.9, 0, -23.6)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(3.4, 4, 9.2)
+
+[node name="Box128S" type="StaticBody3D" parent="Map"]
+position = Vector3(20.5, 4, 11)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(3, 1.1, 6)
+
+[node name="Box128N" type="StaticBody3D" parent="Map"]
+position = Vector3(-20.5, 4, -11)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(3, 1.1, 6)
+
+[node name="Box129S" type="StaticBody3D" parent="Map"]
+position = Vector3(20.8, 5.1, 11)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.4, 1.1, 6)
+
+[node name="Box129N" type="StaticBody3D" parent="Map"]
+position = Vector3(-20.8, 5.1, -11)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.4, 1.1, 6)
+
+[node name="Box130S" type="StaticBody3D" parent="Map"]
+position = Vector3(21.1, 6.2, 11)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.1, 6)
+
+[node name="Box130N" type="StaticBody3D" parent="Map"]
+position = Vector3(-21.1, 6.2, -11)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.1, 6)
+
+[node name="Box131S" type="StaticBody3D" parent="Map"]
+position = Vector3(21.4, 7.3, 11)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.2, 1.1, 6)
+
+[node name="Box131N" type="StaticBody3D" parent="Map"]
+position = Vector3(-21.4, 7.3, -11)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.2, 1.1, 6)
+
+[node name="Box132S" type="StaticBody3D" parent="Map"]
+position = Vector3(21.7, 8.4, 11)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 1.1, 6)
+
+[node name="Box132N" type="StaticBody3D" parent="Map"]
+position = Vector3(-21.7, 8.4, -11)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 1.1, 6)
+
+[node name="Box133S" type="StaticBody3D" parent="Map"]
+position = Vector3(13.2, 4, 11)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.4, 1.1, 5.2)
+
+[node name="Box133N" type="StaticBody3D" parent="Map"]
+position = Vector3(-13.2, 4, -11)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.4, 1.1, 5.2)
+
+[node name="Box134S" type="StaticBody3D" parent="Map"]
+position = Vector3(16, 4, 16.2)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.2, 1.6)
+
+[node name="Box134N" type="StaticBody3D" parent="Map"]
+position = Vector3(-16, 4, -16.2)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.2, 1.6)
+
+[node name="Hull135S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18, 0, 21.2, -17.1966, 0, 21.0727, -16.4718, 0, 20.7034, -15.8966, 0, 20.1282, -15.5273, 0, 19.4034, -15.4, 0, 18.6, -15.5273, 0, 17.7966, -15.8966, 0, 17.0718, -16.4718, 0, 16.4966, -17.1966, 0, 16.1273, -18, 0, 16, -18.8034, 0, 16.1273, -19.5282, 0, 16.4966, -20.1034, 0, 17.0718, -20.4727, 0, 17.7966, -20.6, 0, 18.6, -20.4727, 0, 19.4034, -20.1034, 0, 20.1282, -19.5282, 0, 20.7034, -18.8034, 0, 21.0727, -18, 9.4, 21.2, -17.1966, 9.4, 21.0727, -16.4718, 9.4, 20.7034, -15.8966, 9.4, 20.1282, -15.5273, 9.4, 19.4034, -15.4, 9.4, 18.6, -15.5273, 9.4, 17.7966, -15.8966, 9.4, 17.0718, -16.4718, 9.4, 16.4966, -17.1966, 9.4, 16.1273, -18, 9.4, 16, -18.8034, 9.4, 16.1273, -19.5282, 9.4, 16.4966, -20.1034, 9.4, 17.0718, -20.4727, 9.4, 17.7966, -20.6, 9.4, 18.6, -20.4727, 9.4, 19.4034, -20.1034, 9.4, 20.1282, -19.5282, 9.4, 20.7034, -18.8034, 9.4, 21.0727)
+
+[node name="Hull135N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18, 0, -21.2, 17.1966, 0, -21.0727, 16.4718, 0, -20.7034, 15.8966, 0, -20.1282, 15.5273, 0, -19.4034, 15.4, 0, -18.6, 15.5273, 0, -17.7966, 15.8966, 0, -17.0718, 16.4718, 0, -16.4966, 17.1966, 0, -16.1273, 18, 0, -16, 18.8034, 0, -16.1273, 19.5282, 0, -16.4966, 20.1034, 0, -17.0718, 20.4727, 0, -17.7966, 20.6, 0, -18.6, 20.4727, 0, -19.4034, 20.1034, 0, -20.1282, 19.5282, 0, -20.7034, 18.8034, 0, -21.0727, 18, 9.4, -21.2, 17.1966, 9.4, -21.0727, 16.4718, 9.4, -20.7034, 15.8966, 9.4, -20.1282, 15.5273, 9.4, -19.4034, 15.4, 9.4, -18.6, 15.5273, 9.4, -17.7966, 15.8966, 9.4, -17.0718, 16.4718, 9.4, -16.4966, 17.1966, 9.4, -16.1273, 18, 9.4, -16, 18.8034, 9.4, -16.1273, 19.5282, 9.4, -16.4966, 20.1034, 9.4, -17.0718, 20.4727, 9.4, -17.7966, 20.6, 9.4, -18.6, 20.4727, 9.4, -19.4034, 20.1034, 9.4, -20.1282, 19.5282, 9.4, -20.7034, 18.8034, 9.4, -21.0727)
+
+[node name="Hull136S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18, 9.4, 21.6, -17.0729, 9.4, 21.4532, -16.2366, 9.4, 21.0271, -15.5729, 9.4, 20.3634, -15.1468, 9.4, 19.5271, -15, 9.4, 18.6, -15.1468, 9.4, 17.6729, -15.5729, 9.4, 16.8366, -16.2366, 9.4, 16.1729, -17.0729, 9.4, 15.7468, -18, 9.4, 15.6, -18.9271, 9.4, 15.7468, -19.7634, 9.4, 16.1729, -20.4271, 9.4, 16.8366, -20.8532, 9.4, 17.6729, -21, 9.4, 18.6, -20.8532, 9.4, 19.5271, -20.4271, 9.4, 20.3634, -19.7634, 9.4, 21.0271, -18.9271, 9.4, 21.4532, -18, 9.9, 21.6, -17.0729, 9.9, 21.4532, -16.2366, 9.9, 21.0271, -15.5729, 9.9, 20.3634, -15.1468, 9.9, 19.5271, -15, 9.9, 18.6, -15.1468, 9.9, 17.6729, -15.5729, 9.9, 16.8366, -16.2366, 9.9, 16.1729, -17.0729, 9.9, 15.7468, -18, 9.9, 15.6, -18.9271, 9.9, 15.7468, -19.7634, 9.9, 16.1729, -20.4271, 9.9, 16.8366, -20.8532, 9.9, 17.6729, -21, 9.9, 18.6, -20.8532, 9.9, 19.5271, -20.4271, 9.9, 20.3634, -19.7634, 9.9, 21.0271, -18.9271, 9.9, 21.4532)
+
+[node name="Hull136N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18, 9.4, -21.6, 17.0729, 9.4, -21.4532, 16.2366, 9.4, -21.0271, 15.5729, 9.4, -20.3634, 15.1468, 9.4, -19.5271, 15, 9.4, -18.6, 15.1468, 9.4, -17.6729, 15.5729, 9.4, -16.8366, 16.2366, 9.4, -16.1729, 17.0729, 9.4, -15.7468, 18, 9.4, -15.6, 18.9271, 9.4, -15.7468, 19.7634, 9.4, -16.1729, 20.4271, 9.4, -16.8366, 20.8532, 9.4, -17.6729, 21, 9.4, -18.6, 20.8532, 9.4, -19.5271, 20.4271, 9.4, -20.3634, 19.7634, 9.4, -21.0271, 18.9271, 9.4, -21.4532, 18, 9.9, -21.6, 17.0729, 9.9, -21.4532, 16.2366, 9.9, -21.0271, 15.5729, 9.9, -20.3634, 15.1468, 9.9, -19.5271, 15, 9.9, -18.6, 15.1468, 9.9, -17.6729, 15.5729, 9.9, -16.8366, 16.2366, 9.9, -16.1729, 17.0729, 9.9, -15.7468, 18, 9.9, -15.6, 18.9271, 9.9, -15.7468, 19.7634, 9.9, -16.1729, 20.4271, 9.9, -16.8366, 20.8532, 9.9, -17.6729, 21, 9.9, -18.6, 20.8532, 9.9, -19.5271, 20.4271, 9.9, -20.3634, 19.7634, 9.9, -21.0271, 18.9271, 9.9, -21.4532)
+
+[node name="Hull137S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-18, 9.9, 21, -17.2584, 9.9, 20.8825, -16.5893, 9.9, 20.5416, -16.0584, 9.9, 20.0107, -15.7175, 9.9, 19.3416, -15.6, 9.9, 18.6, -15.7175, 9.9, 17.8584, -16.0584, 9.9, 17.1893, -16.5893, 9.9, 16.6584, -17.2584, 9.9, 16.3175, -18, 9.9, 16.2, -18.7416, 9.9, 16.3175, -19.4107, 9.9, 16.6584, -19.9416, 9.9, 17.1893, -20.2825, 9.9, 17.8584, -20.4, 9.9, 18.6, -20.2825, 9.9, 19.3416, -19.9416, 9.9, 20.0107, -19.4107, 9.9, 20.5416, -18.7416, 9.9, 20.8825, -18, 11.4, 18.65, -17.9845, 11.4, 18.6476, -17.9706, 11.4, 18.6405, -17.9595, 11.4, 18.6294, -17.9524, 11.4, 18.6155, -17.95, 11.4, 18.6, -17.9524, 11.4, 18.5845, -17.9595, 11.4, 18.5706, -17.9706, 11.4, 18.5595, -17.9845, 11.4, 18.5524, -18, 11.4, 18.55, -18.0155, 11.4, 18.5524, -18.0294, 11.4, 18.5595, -18.0405, 11.4, 18.5706, -18.0476, 11.4, 18.5845, -18.05, 11.4, 18.6, -18.0476, 11.4, 18.6155, -18.0405, 11.4, 18.6294, -18.0294, 11.4, 18.6405, -18.0155, 11.4, 18.6476)
+
+[node name="Hull137N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(18, 9.9, -21, 17.2584, 9.9, -20.8825, 16.5893, 9.9, -20.5416, 16.0584, 9.9, -20.0107, 15.7175, 9.9, -19.3416, 15.6, 9.9, -18.6, 15.7175, 9.9, -17.8584, 16.0584, 9.9, -17.1893, 16.5893, 9.9, -16.6584, 17.2584, 9.9, -16.3175, 18, 9.9, -16.2, 18.7416, 9.9, -16.3175, 19.4107, 9.9, -16.6584, 19.9416, 9.9, -17.1893, 20.2825, 9.9, -17.8584, 20.4, 9.9, -18.6, 20.2825, 9.9, -19.3416, 19.9416, 9.9, -20.0107, 19.4107, 9.9, -20.5416, 18.7416, 9.9, -20.8825, 18, 11.4, -18.65, 17.9845, 11.4, -18.6476, 17.9706, 11.4, -18.6405, 17.9595, 11.4, -18.6294, 17.9524, 11.4, -18.6155, 17.95, 11.4, -18.6, 17.9524, 11.4, -18.5845, 17.9595, 11.4, -18.5706, 17.9706, 11.4, -18.5595, 17.9845, 11.4, -18.5524, 18, 11.4, -18.55, 18.0155, 11.4, -18.5524, 18.0294, 11.4, -18.5595, 18.0405, 11.4, -18.5706, 18.0476, 11.4, -18.5845, 18.05, 11.4, -18.6, 18.0476, 11.4, -18.6155, 18.0405, 11.4, -18.6294, 18.0294, 11.4, -18.6405, 18.0155, 11.4, -18.6476)
+
+[node name="Box138S" type="StaticBody3D" parent="Map"]
+position = Vector3(-19.2, 0, 3.8)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(5.6, 3, 3.6)
+
+[node name="Box138N" type="StaticBody3D" parent="Map"]
+position = Vector3(19.2, 0, -3.8)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(5.6, 3, 3.6)
+
+[node name="Ramp139S" type="StaticBody3D" parent="Map"]
+position = Vector3(-12.9, 0, 3.8)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(2.2, 3, 7)
+
+[node name="Ramp139N" type="StaticBody3D" parent="Map"]
+position = Vector3(12.9, 0, -3.8)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("block")
+shown = false
+kind = 1
+size = Vector3(2.2, 3, 7)
+
+[node name="Box140S" type="StaticBody3D" parent="Map"]
+position = Vector3(-20.4, 3, 3.8)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(3.2, 2.6, 3.6)
+
+[node name="Box140N" type="StaticBody3D" parent="Map"]
+position = Vector3(20.4, 3, -3.8)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(3.2, 2.6, 3.6)
+
+[node name="Box141S" type="StaticBody3D" parent="Map"]
+position = Vector3(-10.2, 0, 16.4)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.3, 2)
+
+[node name="Box141N" type="StaticBody3D" parent="Map"]
+position = Vector3(10.2, 0, -16.4)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.3, 2)
+
+[node name="Box142S" type="StaticBody3D" parent="Map"]
+position = Vector3(-14.8, 0, 10.4)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.8, 0.9, 0.8)
+
+[node name="Box142N" type="StaticBody3D" parent="Map"]
+position = Vector3(14.8, 0, -10.4)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.8, 0.9, 0.8)
+
+[node name="Hull143S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-5.2, 0, 22.2, -5.2, 0, 23, -3.5, 0, 22.2, -3.5, 0, 23, -3.5, 9.4, 22.2, -3.5, 9.4, 23, -5.2, 9.4, 22.2, -5.2, 9.4, 23)
+
+[node name="Hull143N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(5.2, 0, -22.2, 5.2, 0, -23, 3.5, 0, -22.2, 3.5, 0, -23, 3.5, 9.4, -22.2, 3.5, 9.4, -23, 5.2, 9.4, -22.2, 5.2, 9.4, -23)
+
+[node name="Hull144S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.5, 4.1, 22.2, -3.5, 4.1, 23, -3.3807, 5.0059, 22.2, -3.3807, 5.0059, 23, -3.3807, 9.4, 22.2, -3.3807, 9.4, 23, -3.5, 9.4, 22.2, -3.5, 9.4, 23)
+
+[node name="Hull144N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.5, 4.1, -22.2, 3.5, 4.1, -23, 3.3807, 5.0059, -22.2, 3.3807, 5.0059, -23, 3.3807, 9.4, -22.2, 3.3807, 9.4, -23, 3.5, 9.4, -22.2, 3.5, 9.4, -23)
+
+[node name="Hull145S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.3807, 5.0059, 22.2, -3.3807, 5.0059, 23, -3.0311, 5.85, 22.2, -3.0311, 5.85, 23, -3.0311, 9.4, 22.2, -3.0311, 9.4, 23, -3.3807, 9.4, 22.2, -3.3807, 9.4, 23)
+
+[node name="Hull145N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.3807, 5.0059, -22.2, 3.3807, 5.0059, -23, 3.0311, 5.85, -22.2, 3.0311, 5.85, -23, 3.0311, 9.4, -22.2, 3.0311, 9.4, -23, 3.3807, 9.4, -22.2, 3.3807, 9.4, -23)
+
+[node name="Hull146S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.0311, 5.85, 22.2, -3.0311, 5.85, 23, -2.4749, 6.5749, 22.2, -2.4749, 6.5749, 23, -2.4749, 9.4, 22.2, -2.4749, 9.4, 23, -3.0311, 9.4, 22.2, -3.0311, 9.4, 23)
+
+[node name="Hull146N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.0311, 5.85, -22.2, 3.0311, 5.85, -23, 2.4749, 6.5749, -22.2, 2.4749, 6.5749, -23, 2.4749, 9.4, -22.2, 2.4749, 9.4, -23, 3.0311, 9.4, -22.2, 3.0311, 9.4, -23)
+
+[node name="Hull147S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.4749, 6.5749, 22.2, -2.4749, 6.5749, 23, -1.75, 7.1311, 22.2, -1.75, 7.1311, 23, -1.75, 9.4, 22.2, -1.75, 9.4, 23, -2.4749, 9.4, 22.2, -2.4749, 9.4, 23)
+
+[node name="Hull147N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.4749, 6.5749, -22.2, 2.4749, 6.5749, -23, 1.75, 7.1311, -22.2, 1.75, 7.1311, -23, 1.75, 9.4, -22.2, 1.75, 9.4, -23, 2.4749, 9.4, -22.2, 2.4749, 9.4, -23)
+
+[node name="Hull148S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.75, 7.1311, 22.2, -1.75, 7.1311, 23, -0.9059, 7.4807, 22.2, -0.9059, 7.4807, 23, -0.9059, 9.4, 22.2, -0.9059, 9.4, 23, -1.75, 9.4, 22.2, -1.75, 9.4, 23)
+
+[node name="Hull148N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.75, 7.1311, -22.2, 1.75, 7.1311, -23, 0.9059, 7.4807, -22.2, 0.9059, 7.4807, -23, 0.9059, 9.4, -22.2, 0.9059, 9.4, -23, 1.75, 9.4, -22.2, 1.75, 9.4, -23)
+
+[node name="Hull149S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.9059, 7.4807, 22.2, -0.9059, 7.4807, 23, 0, 7.6, 22.2, 0, 7.6, 23, 0, 9.4, 22.2, 0, 9.4, 23, -0.9059, 9.4, 22.2, -0.9059, 9.4, 23)
+
+[node name="Hull149N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.9059, 7.4807, -22.2, 0.9059, 7.4807, -23, 0, 7.6, -22.2, 0, 7.6, -23, 0, 9.4, -22.2, 0, 9.4, -23, 0.9059, 9.4, -22.2, 0.9059, 9.4, -23)
+
+[node name="Hull150S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 7.6, 22.2, 0, 7.6, 23, 0.9059, 7.4807, 22.2, 0.9059, 7.4807, 23, 0.9059, 9.4, 22.2, 0.9059, 9.4, 23, 0, 9.4, 22.2, 0, 9.4, 23)
+
+[node name="Hull150N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 7.6, -22.2, 0, 7.6, -23, -0.9059, 7.4807, -22.2, -0.9059, 7.4807, -23, -0.9059, 9.4, -22.2, -0.9059, 9.4, -23, 0, 9.4, -22.2, 0, 9.4, -23)
+
+[node name="Hull151S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.9059, 7.4807, 22.2, 0.9059, 7.4807, 23, 1.75, 7.1311, 22.2, 1.75, 7.1311, 23, 1.75, 9.4, 22.2, 1.75, 9.4, 23, 0.9059, 9.4, 22.2, 0.9059, 9.4, 23)
+
+[node name="Hull151N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.9059, 7.4807, -22.2, -0.9059, 7.4807, -23, -1.75, 7.1311, -22.2, -1.75, 7.1311, -23, -1.75, 9.4, -22.2, -1.75, 9.4, -23, -0.9059, 9.4, -22.2, -0.9059, 9.4, -23)
+
+[node name="Hull152S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.75, 7.1311, 22.2, 1.75, 7.1311, 23, 2.4749, 6.5749, 22.2, 2.4749, 6.5749, 23, 2.4749, 9.4, 22.2, 2.4749, 9.4, 23, 1.75, 9.4, 22.2, 1.75, 9.4, 23)
+
+[node name="Hull152N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.75, 7.1311, -22.2, -1.75, 7.1311, -23, -2.4749, 6.5749, -22.2, -2.4749, 6.5749, -23, -2.4749, 9.4, -22.2, -2.4749, 9.4, -23, -1.75, 9.4, -22.2, -1.75, 9.4, -23)
+
+[node name="Hull153S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.4749, 6.5749, 22.2, 2.4749, 6.5749, 23, 3.0311, 5.85, 22.2, 3.0311, 5.85, 23, 3.0311, 9.4, 22.2, 3.0311, 9.4, 23, 2.4749, 9.4, 22.2, 2.4749, 9.4, 23)
+
+[node name="Hull153N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.4749, 6.5749, -22.2, -2.4749, 6.5749, -23, -3.0311, 5.85, -22.2, -3.0311, 5.85, -23, -3.0311, 9.4, -22.2, -3.0311, 9.4, -23, -2.4749, 9.4, -22.2, -2.4749, 9.4, -23)
+
+[node name="Hull154S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.0311, 5.85, 22.2, 3.0311, 5.85, 23, 3.3807, 5.0059, 22.2, 3.3807, 5.0059, 23, 3.3807, 9.4, 22.2, 3.3807, 9.4, 23, 3.0311, 9.4, 22.2, 3.0311, 9.4, 23)
+
+[node name="Hull154N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.0311, 5.85, -22.2, -3.0311, 5.85, -23, -3.3807, 5.0059, -22.2, -3.3807, 5.0059, -23, -3.3807, 9.4, -22.2, -3.3807, 9.4, -23, -3.0311, 9.4, -22.2, -3.0311, 9.4, -23)
+
+[node name="Hull155S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.3807, 5.0059, 22.2, 3.3807, 5.0059, 23, 3.5, 4.1, 22.2, 3.5, 4.1, 23, 3.5, 9.4, 22.2, 3.5, 9.4, 23, 3.3807, 9.4, 22.2, 3.3807, 9.4, 23)
+
+[node name="Hull155N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.3807, 5.0059, -22.2, -3.3807, 5.0059, -23, -3.5, 4.1, -22.2, -3.5, 4.1, -23, -3.5, 9.4, -22.2, -3.5, 9.4, -23, -3.3807, 9.4, -22.2, -3.3807, 9.4, -23)
+
+[node name="Hull156S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(3.5, 0, 22.2, 3.5, 0, 23, 5.2, 0, 22.2, 5.2, 0, 23, 5.2, 9.4, 22.2, 5.2, 9.4, 23, 3.5, 9.4, 22.2, 3.5, 9.4, 23)
+
+[node name="Hull156N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-3.5, 0, -22.2, -3.5, 0, -23, -5.2, 0, -22.2, -5.2, 0, -23, -5.2, 9.4, -22.2, -5.2, 9.4, -23, -3.5, 9.4, -22.2, -3.5, 9.4, -23)
+
+[node name="Hull157S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-5.2, 0, 23, -5.2, 0, 23.8, -2.7, 0, 23, -2.7, 0, 23.8, -2.7, 8.7, 23, -2.7, 8.7, 23.8, -5.2, 8.7, 23, -5.2, 8.7, 23.8)
+
+[node name="Hull157N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(5.2, 0, -23, 5.2, 0, -23.8, 2.7, 0, -23, 2.7, 0, -23.8, 2.7, 8.7, -23, 2.7, 8.7, -23.8, 5.2, 8.7, -23, 5.2, 8.7, -23.8)
+
+[node name="Hull158S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.7, 3.5, 23, -2.7, 3.5, 23.8, -2.608, 4.1988, 23, -2.608, 4.1988, 23.8, -2.608, 8.7, 23, -2.608, 8.7, 23.8, -2.7, 8.7, 23, -2.7, 8.7, 23.8)
+
+[node name="Hull158N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.7, 3.5, -23, 2.7, 3.5, -23.8, 2.608, 4.1988, -23, 2.608, 4.1988, -23.8, 2.608, 8.7, -23, 2.608, 8.7, -23.8, 2.7, 8.7, -23, 2.7, 8.7, -23.8)
+
+[node name="Hull159S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.608, 4.1988, 23, -2.608, 4.1988, 23.8, -2.3383, 4.85, 23, -2.3383, 4.85, 23.8, -2.3383, 8.7, 23, -2.3383, 8.7, 23.8, -2.608, 8.7, 23, -2.608, 8.7, 23.8)
+
+[node name="Hull159N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.608, 4.1988, -23, 2.608, 4.1988, -23.8, 2.3383, 4.85, -23, 2.3383, 4.85, -23.8, 2.3383, 8.7, -23, 2.3383, 8.7, -23.8, 2.608, 8.7, -23, 2.608, 8.7, -23.8)
+
+[node name="Hull160S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.3383, 4.85, 23, -2.3383, 4.85, 23.8, -1.9092, 5.4092, 23, -1.9092, 5.4092, 23.8, -1.9092, 8.7, 23, -1.9092, 8.7, 23.8, -2.3383, 8.7, 23, -2.3383, 8.7, 23.8)
+
+[node name="Hull160N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.3383, 4.85, -23, 2.3383, 4.85, -23.8, 1.9092, 5.4092, -23, 1.9092, 5.4092, -23.8, 1.9092, 8.7, -23, 1.9092, 8.7, -23.8, 2.3383, 8.7, -23, 2.3383, 8.7, -23.8)
+
+[node name="Hull161S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.9092, 5.4092, 23, -1.9092, 5.4092, 23.8, -1.35, 5.8383, 23, -1.35, 5.8383, 23.8, -1.35, 8.7, 23, -1.35, 8.7, 23.8, -1.9092, 8.7, 23, -1.9092, 8.7, 23.8)
+
+[node name="Hull161N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.9092, 5.4092, -23, 1.9092, 5.4092, -23.8, 1.35, 5.8383, -23, 1.35, 5.8383, -23.8, 1.35, 8.7, -23, 1.35, 8.7, -23.8, 1.9092, 8.7, -23, 1.9092, 8.7, -23.8)
+
+[node name="Hull162S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.35, 5.8383, 23, -1.35, 5.8383, 23.8, -0.6988, 6.108, 23, -0.6988, 6.108, 23.8, -0.6988, 8.7, 23, -0.6988, 8.7, 23.8, -1.35, 8.7, 23, -1.35, 8.7, 23.8)
+
+[node name="Hull162N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.35, 5.8383, -23, 1.35, 5.8383, -23.8, 0.6988, 6.108, -23, 0.6988, 6.108, -23.8, 0.6988, 8.7, -23, 0.6988, 8.7, -23.8, 1.35, 8.7, -23, 1.35, 8.7, -23.8)
+
+[node name="Hull163S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.6988, 6.108, 23, -0.6988, 6.108, 23.8, 0, 6.2, 23, 0, 6.2, 23.8, 0, 8.7, 23, 0, 8.7, 23.8, -0.6988, 8.7, 23, -0.6988, 8.7, 23.8)
+
+[node name="Hull163N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.6988, 6.108, -23, 0.6988, 6.108, -23.8, 0, 6.2, -23, 0, 6.2, -23.8, 0, 8.7, -23, 0, 8.7, -23.8, 0.6988, 8.7, -23, 0.6988, 8.7, -23.8)
+
+[node name="Hull164S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 6.2, 23, 0, 6.2, 23.8, 0.6988, 6.108, 23, 0.6988, 6.108, 23.8, 0.6988, 8.7, 23, 0.6988, 8.7, 23.8, 0, 8.7, 23, 0, 8.7, 23.8)
+
+[node name="Hull164N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 6.2, -23, 0, 6.2, -23.8, -0.6988, 6.108, -23, -0.6988, 6.108, -23.8, -0.6988, 8.7, -23, -0.6988, 8.7, -23.8, 0, 8.7, -23, 0, 8.7, -23.8)
+
+[node name="Hull165S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.6988, 6.108, 23, 0.6988, 6.108, 23.8, 1.35, 5.8383, 23, 1.35, 5.8383, 23.8, 1.35, 8.7, 23, 1.35, 8.7, 23.8, 0.6988, 8.7, 23, 0.6988, 8.7, 23.8)
+
+[node name="Hull165N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.6988, 6.108, -23, -0.6988, 6.108, -23.8, -1.35, 5.8383, -23, -1.35, 5.8383, -23.8, -1.35, 8.7, -23, -1.35, 8.7, -23.8, -0.6988, 8.7, -23, -0.6988, 8.7, -23.8)
+
+[node name="Hull166S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.35, 5.8383, 23, 1.35, 5.8383, 23.8, 1.9092, 5.4092, 23, 1.9092, 5.4092, 23.8, 1.9092, 8.7, 23, 1.9092, 8.7, 23.8, 1.35, 8.7, 23, 1.35, 8.7, 23.8)
+
+[node name="Hull166N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.35, 5.8383, -23, -1.35, 5.8383, -23.8, -1.9092, 5.4092, -23, -1.9092, 5.4092, -23.8, -1.9092, 8.7, -23, -1.9092, 8.7, -23.8, -1.35, 8.7, -23, -1.35, 8.7, -23.8)
+
+[node name="Hull167S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.9092, 5.4092, 23, 1.9092, 5.4092, 23.8, 2.3383, 4.85, 23, 2.3383, 4.85, 23.8, 2.3383, 8.7, 23, 2.3383, 8.7, 23.8, 1.9092, 8.7, 23, 1.9092, 8.7, 23.8)
+
+[node name="Hull167N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.9092, 5.4092, -23, -1.9092, 5.4092, -23.8, -2.3383, 4.85, -23, -2.3383, 4.85, -23.8, -2.3383, 8.7, -23, -2.3383, 8.7, -23.8, -1.9092, 8.7, -23, -1.9092, 8.7, -23.8)
+
+[node name="Hull168S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.3383, 4.85, 23, 2.3383, 4.85, 23.8, 2.608, 4.1988, 23, 2.608, 4.1988, 23.8, 2.608, 8.7, 23, 2.608, 8.7, 23.8, 2.3383, 8.7, 23, 2.3383, 8.7, 23.8)
+
+[node name="Hull168N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.3383, 4.85, -23, -2.3383, 4.85, -23.8, -2.608, 4.1988, -23, -2.608, 4.1988, -23.8, -2.608, 8.7, -23, -2.608, 8.7, -23.8, -2.3383, 8.7, -23, -2.3383, 8.7, -23.8)
+
+[node name="Hull169S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.608, 4.1988, 23, 2.608, 4.1988, 23.8, 2.7, 3.5, 23, 2.7, 3.5, 23.8, 2.7, 8.7, 23, 2.7, 8.7, 23.8, 2.608, 8.7, 23, 2.608, 8.7, 23.8)
+
+[node name="Hull169N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.608, 4.1988, -23, -2.608, 4.1988, -23.8, -2.7, 3.5, -23, -2.7, 3.5, -23.8, -2.7, 8.7, -23, -2.7, 8.7, -23.8, -2.608, 8.7, -23, -2.608, 8.7, -23.8)
+
+[node name="Hull170S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(2.7, 0, 23, 2.7, 0, 23.8, 5.2, 0, 23, 5.2, 0, 23.8, 5.2, 8.7, 23, 5.2, 8.7, 23.8, 2.7, 8.7, 23, 2.7, 8.7, 23.8)
+
+[node name="Hull170N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-2.7, 0, -23, -2.7, 0, -23.8, -5.2, 0, -23, -5.2, 0, -23.8, -5.2, 8.7, -23, -5.2, 8.7, -23.8, -2.7, 8.7, -23, -2.7, 8.7, -23.8)
+
+[node name="Hull171S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-5.2, 0, 23.8, -5.2, 0, 24.6, -1.9, 0, 23.8, -1.9, 0, 24.6, -1.9, 8, 23.8, -1.9, 8, 24.6, -5.2, 8, 23.8, -5.2, 8, 24.6)
+
+[node name="Hull171N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(5.2, 0, -23.8, 5.2, 0, -24.6, 1.9, 0, -23.8, 1.9, 0, -24.6, 1.9, 8, -23.8, 1.9, 8, -24.6, 5.2, 8, -23.8, 5.2, 8, -24.6)
+
+[node name="Hull172S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.9, 2.9, 23.8, -1.9, 2.9, 24.6, -1.8353, 3.3918, 23.8, -1.8353, 3.3918, 24.6, -1.8353, 8, 23.8, -1.8353, 8, 24.6, -1.9, 8, 23.8, -1.9, 8, 24.6)
+
+[node name="Hull172N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.9, 2.9, -23.8, 1.9, 2.9, -24.6, 1.8353, 3.3918, -23.8, 1.8353, 3.3918, -24.6, 1.8353, 8, -23.8, 1.8353, 8, -24.6, 1.9, 8, -23.8, 1.9, 8, -24.6)
+
+[node name="Hull173S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.8353, 3.3918, 23.8, -1.8353, 3.3918, 24.6, -1.6454, 3.85, 23.8, -1.6454, 3.85, 24.6, -1.6454, 8, 23.8, -1.6454, 8, 24.6, -1.8353, 8, 23.8, -1.8353, 8, 24.6)
+
+[node name="Hull173N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.8353, 3.3918, -23.8, 1.8353, 3.3918, -24.6, 1.6454, 3.85, -23.8, 1.6454, 3.85, -24.6, 1.6454, 8, -23.8, 1.6454, 8, -24.6, 1.8353, 8, -23.8, 1.8353, 8, -24.6)
+
+[node name="Hull174S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.6454, 3.85, 23.8, -1.6454, 3.85, 24.6, -1.3435, 4.2435, 23.8, -1.3435, 4.2435, 24.6, -1.3435, 8, 23.8, -1.3435, 8, 24.6, -1.6454, 8, 23.8, -1.6454, 8, 24.6)
+
+[node name="Hull174N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.6454, 3.85, -23.8, 1.6454, 3.85, -24.6, 1.3435, 4.2435, -23.8, 1.3435, 4.2435, -24.6, 1.3435, 8, -23.8, 1.3435, 8, -24.6, 1.6454, 8, -23.8, 1.6454, 8, -24.6)
+
+[node name="Hull175S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.3435, 4.2435, 23.8, -1.3435, 4.2435, 24.6, -0.95, 4.5454, 23.8, -0.95, 4.5454, 24.6, -0.95, 8, 23.8, -0.95, 8, 24.6, -1.3435, 8, 23.8, -1.3435, 8, 24.6)
+
+[node name="Hull175N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.3435, 4.2435, -23.8, 1.3435, 4.2435, -24.6, 0.95, 4.5454, -23.8, 0.95, 4.5454, -24.6, 0.95, 8, -23.8, 0.95, 8, -24.6, 1.3435, 8, -23.8, 1.3435, 8, -24.6)
+
+[node name="Hull176S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.95, 4.5454, 23.8, -0.95, 4.5454, 24.6, -0.4918, 4.7353, 23.8, -0.4918, 4.7353, 24.6, -0.4918, 8, 23.8, -0.4918, 8, 24.6, -0.95, 8, 23.8, -0.95, 8, 24.6)
+
+[node name="Hull176N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.95, 4.5454, -23.8, 0.95, 4.5454, -24.6, 0.4918, 4.7353, -23.8, 0.4918, 4.7353, -24.6, 0.4918, 8, -23.8, 0.4918, 8, -24.6, 0.95, 8, -23.8, 0.95, 8, -24.6)
+
+[node name="Hull177S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.4918, 4.7353, 23.8, -0.4918, 4.7353, 24.6, 0, 4.8, 23.8, 0, 4.8, 24.6, 0, 8, 23.8, 0, 8, 24.6, -0.4918, 8, 23.8, -0.4918, 8, 24.6)
+
+[node name="Hull177N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.4918, 4.7353, -23.8, 0.4918, 4.7353, -24.6, 0, 4.8, -23.8, 0, 4.8, -24.6, 0, 8, -23.8, 0, 8, -24.6, 0.4918, 8, -23.8, 0.4918, 8, -24.6)
+
+[node name="Hull178S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 4.8, 23.8, 0, 4.8, 24.6, 0.4918, 4.7353, 23.8, 0.4918, 4.7353, 24.6, 0.4918, 8, 23.8, 0.4918, 8, 24.6, 0, 8, 23.8, 0, 8, 24.6)
+
+[node name="Hull178N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 4.8, -23.8, 0, 4.8, -24.6, -0.4918, 4.7353, -23.8, -0.4918, 4.7353, -24.6, -0.4918, 8, -23.8, -0.4918, 8, -24.6, 0, 8, -23.8, 0, 8, -24.6)
+
+[node name="Hull179S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.4918, 4.7353, 23.8, 0.4918, 4.7353, 24.6, 0.95, 4.5454, 23.8, 0.95, 4.5454, 24.6, 0.95, 8, 23.8, 0.95, 8, 24.6, 0.4918, 8, 23.8, 0.4918, 8, 24.6)
+
+[node name="Hull179N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.4918, 4.7353, -23.8, -0.4918, 4.7353, -24.6, -0.95, 4.5454, -23.8, -0.95, 4.5454, -24.6, -0.95, 8, -23.8, -0.95, 8, -24.6, -0.4918, 8, -23.8, -0.4918, 8, -24.6)
+
+[node name="Hull180S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0.95, 4.5454, 23.8, 0.95, 4.5454, 24.6, 1.3435, 4.2435, 23.8, 1.3435, 4.2435, 24.6, 1.3435, 8, 23.8, 1.3435, 8, 24.6, 0.95, 8, 23.8, 0.95, 8, 24.6)
+
+[node name="Hull180N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-0.95, 4.5454, -23.8, -0.95, 4.5454, -24.6, -1.3435, 4.2435, -23.8, -1.3435, 4.2435, -24.6, -1.3435, 8, -23.8, -1.3435, 8, -24.6, -0.95, 8, -23.8, -0.95, 8, -24.6)
+
+[node name="Hull181S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.3435, 4.2435, 23.8, 1.3435, 4.2435, 24.6, 1.6454, 3.85, 23.8, 1.6454, 3.85, 24.6, 1.6454, 8, 23.8, 1.6454, 8, 24.6, 1.3435, 8, 23.8, 1.3435, 8, 24.6)
+
+[node name="Hull181N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.3435, 4.2435, -23.8, -1.3435, 4.2435, -24.6, -1.6454, 3.85, -23.8, -1.6454, 3.85, -24.6, -1.6454, 8, -23.8, -1.6454, 8, -24.6, -1.3435, 8, -23.8, -1.3435, 8, -24.6)
+
+[node name="Hull182S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.6454, 3.85, 23.8, 1.6454, 3.85, 24.6, 1.8353, 3.3918, 23.8, 1.8353, 3.3918, 24.6, 1.8353, 8, 23.8, 1.8353, 8, 24.6, 1.6454, 8, 23.8, 1.6454, 8, 24.6)
+
+[node name="Hull182N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.6454, 3.85, -23.8, -1.6454, 3.85, -24.6, -1.8353, 3.3918, -23.8, -1.8353, 3.3918, -24.6, -1.8353, 8, -23.8, -1.8353, 8, -24.6, -1.6454, 8, -23.8, -1.6454, 8, -24.6)
+
+[node name="Hull183S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.8353, 3.3918, 23.8, 1.8353, 3.3918, 24.6, 1.9, 2.9, 23.8, 1.9, 2.9, 24.6, 1.9, 8, 23.8, 1.9, 8, 24.6, 1.8353, 8, 23.8, 1.8353, 8, 24.6)
+
+[node name="Hull183N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.8353, 3.3918, -23.8, -1.8353, 3.3918, -24.6, -1.9, 2.9, -23.8, -1.9, 2.9, -24.6, -1.9, 8, -23.8, -1.9, 8, -24.6, -1.8353, 8, -23.8, -1.8353, 8, -24.6)
+
+[node name="Hull184S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(1.9, 0, 23.8, 1.9, 0, 24.6, 5.2, 0, 23.8, 5.2, 0, 24.6, 5.2, 8, 23.8, 5.2, 8, 24.6, 1.9, 8, 23.8, 1.9, 8, 24.6)
+
+[node name="Hull184N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-1.9, 0, -23.8, -1.9, 0, -24.6, -5.2, 0, -23.8, -5.2, 0, -24.6, -5.2, 8, -23.8, -5.2, 8, -24.6, -1.9, 8, -23.8, -1.9, 8, -24.6)
+
+[node name="Box185S" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 0, 26.8)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(4, 0.35, 3.6)
+
+[node name="Box185N" type="StaticBody3D" parent="Map"]
+position = Vector3(-0, 0, -26.8)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(4, 0.35, 3.6)
+
+[node name="Box186S" type="StaticBody3D" parent="Map"]
+position = Vector3(-11.3, 0, 23.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.2, 1.4, 2.2)
+
+[node name="Box186N" type="StaticBody3D" parent="Map"]
+position = Vector3(11.3, 0, -23.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.2, 1.4, 2.2)
+
+[node name="Box187S" type="StaticBody3D" parent="Map"]
+position = Vector3(-11.3, 1.4, 23.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1, 1)
+
+[node name="Box187N" type="StaticBody3D" parent="Map"]
+position = Vector3(11.3, 1.4, -23.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 1, 1)
+
+[node name="Box188S" type="StaticBody3D" parent="Map"]
+position = Vector3(10.6, 0, 21.4)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.3, 2)
+
+[node name="Box188N" type="StaticBody3D" parent="Map"]
+position = Vector3(-10.6, 0, -21.4)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.3, 2)
+
+[node name="Box189S" type="StaticBody3D" parent="Map"]
+position = Vector3(2.6, 0, 16.1)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.2, 1)
+
+[node name="Box189N" type="StaticBody3D" parent="Map"]
+position = Vector3(-2.6, 0, -16.1)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.2, 1)
+
+[node name="Box190S" type="StaticBody3D" parent="Map"]
+position = Vector3(-0.7, 0, 11.45)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.2, 0.9)
+
+[node name="Box190N" type="StaticBody3D" parent="Map"]
+position = Vector3(0.7, 0, -11.45)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.2, 0.9)
+
+[node name="Box191S" type="StaticBody3D" parent="Map"]
+position = Vector3(10, 0, 10.8)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.2, 1.3, 2.4)
+
+[node name="Box191N" type="StaticBody3D" parent="Map"]
+position = Vector3(-10, 0, -10.8)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.2, 1.3, 2.4)
+
+[node name="Launch192S" type="StaticBody3D" parent="Map"]
+position = Vector3(13.4, 0, 26)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+shown = false
+width = 3
+height = 3
+top = 0.4
+
+[node name="Launch192N" type="StaticBody3D" parent="Map"]
+position = Vector3(-13.4, 0, -26)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("launch")
+shown = false
+width = 3
+height = 3
+top = 0.4
+
+[node name="Hull193S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-8.6454, 15.8464, 12, -8.7492, 15.8464, 12.2508, -9, 15.8464, 12.3546, -9.2508, 15.8464, 12.2508, -9.3546, 15.8464, 12, -9.2508, 15.8464, 11.7492, -9, 15.8464, 11.6454, -8.7492, 15.8464, 11.7492, -8.0342, 15.4122, 12, -8.3171, 15.4122, 12.6829, -9, 15.4122, 12.9658, -9.6829, 15.4122, 12.6829, -9.9658, 15.4122, 12, -9.6829, 15.4122, 11.3171, -9, 15.4122, 11.0342, -8.3171, 15.4122, 11.3171, -7.8, 14.7, 12, -8.1515, 14.7, 12.8485, -9, 14.7, 13.2, -9.8485, 14.7, 12.8485, -10.2, 14.7, 12, -9.8485, 14.7, 11.1515, -9, 14.7, 10.8, -8.1515, 14.7, 11.1515, -8.0342, 13.9878, 12, -8.3171, 13.9878, 12.6829, -9, 13.9878, 12.9658, -9.6829, 13.9878, 12.6829, -9.9658, 13.9878, 12, -9.6829, 13.9878, 11.3171, -9, 13.9878, 11.0342, -8.3171, 13.9878, 11.3171, -8.6454, 13.5536, 12, -8.7492, 13.5536, 12.2508, -9, 13.5536, 12.3546, -9.2508, 13.5536, 12.2508, -9.3546, 13.5536, 12, -9.2508, 13.5536, 11.7492, -9, 13.5536, 11.6454, -8.7492, 13.5536, 11.7492)
+
+[node name="Hull193N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(8.6454, 15.8464, -12, 8.7492, 15.8464, -12.2508, 9, 15.8464, -12.3546, 9.2508, 15.8464, -12.2508, 9.3546, 15.8464, -12, 9.2508, 15.8464, -11.7492, 9, 15.8464, -11.6454, 8.7492, 15.8464, -11.7492, 8.0342, 15.4122, -12, 8.3171, 15.4122, -12.6829, 9, 15.4122, -12.9658, 9.6829, 15.4122, -12.6829, 9.9658, 15.4122, -12, 9.6829, 15.4122, -11.3171, 9, 15.4122, -11.0342, 8.3171, 15.4122, -11.3171, 7.8, 14.7, -12, 8.1515, 14.7, -12.8485, 9, 14.7, -13.2, 9.8485, 14.7, -12.8485, 10.2, 14.7, -12, 9.8485, 14.7, -11.1515, 9, 14.7, -10.8, 8.1515, 14.7, -11.1515, 8.0342, 13.9878, -12, 8.3171, 13.9878, -12.6829, 9, 13.9878, -12.9658, 9.6829, 13.9878, -12.6829, 9.9658, 13.9878, -12, 9.6829, 13.9878, -11.3171, 9, 13.9878, -11.0342, 8.3171, 13.9878, -11.3171, 8.6454, 13.5536, -12, 8.7492, 13.5536, -12.2508, 9, 13.5536, -12.3546, 9.2508, 13.5536, -12.2508, 9.3546, 13.5536, -12, 9.2508, 13.5536, -11.7492, 9, 13.5536, -11.6454, 8.7492, 13.5536, -11.7492)
+
+[node name="Hull194S" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(11.2955, 17.4553, 20, 11.209, 17.4553, 20.209, 11, 17.4553, 20.2955, 10.791, 17.4553, 20.209, 10.7045, 17.4553, 20, 10.791, 17.4553, 19.791, 11, 17.4553, 19.7045, 11.209, 17.4553, 19.791, 11.8048, 17.0935, 20, 11.5691, 17.0935, 20.5691, 11, 17.0935, 20.8048, 10.4309, 17.0935, 20.5691, 10.1952, 17.0935, 20, 10.4309, 17.0935, 19.4309, 11, 17.0935, 19.1952, 11.5691, 17.0935, 19.4309, 12, 16.5, 20, 11.7071, 16.5, 20.7071, 11, 16.5, 21, 10.2929, 16.5, 20.7071, 10, 16.5, 20, 10.2929, 16.5, 19.2929, 11, 16.5, 19, 11.7071, 16.5, 19.2929, 11.8048, 15.9065, 20, 11.5691, 15.9065, 20.5691, 11, 15.9065, 20.8048, 10.4309, 15.9065, 20.5691, 10.1952, 15.9065, 20, 10.4309, 15.9065, 19.4309, 11, 15.9065, 19.1952, 11.5691, 15.9065, 19.4309, 11.2955, 15.5447, 20, 11.209, 15.5447, 20.209, 11, 15.5447, 20.2955, 10.791, 15.5447, 20.209, 10.7045, 15.5447, 20, 10.791, 15.5447, 19.791, 11, 15.5447, 19.7045, 11.209, 15.5447, 19.791)
+
+[node name="Hull194N" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-11.2955, 17.4553, -20, -11.209, 17.4553, -20.209, -11, 17.4553, -20.2955, -10.791, 17.4553, -20.209, -10.7045, 17.4553, -20, -10.791, 17.4553, -19.791, -11, 17.4553, -19.7045, -11.209, 17.4553, -19.791, -11.8048, 17.0935, -20, -11.5691, 17.0935, -20.5691, -11, 17.0935, -20.8048, -10.4309, 17.0935, -20.5691, -10.1952, 17.0935, -20, -10.4309, 17.0935, -19.4309, -11, 17.0935, -19.1952, -11.5691, 17.0935, -19.4309, -12, 16.5, -20, -11.7071, 16.5, -20.7071, -11, 16.5, -21, -10.2929, 16.5, -20.7071, -10, 16.5, -20, -10.2929, 16.5, -19.2929, -11, 16.5, -19, -11.7071, 16.5, -19.2929, -11.8048, 15.9065, -20, -11.5691, 15.9065, -20.5691, -11, 15.9065, -20.8048, -10.4309, 15.9065, -20.5691, -10.1952, 15.9065, -20, -10.4309, 15.9065, -19.4309, -11, 15.9065, -19.1952, -11.5691, 15.9065, -19.4309, -11.2955, 15.5447, -20, -11.209, 15.5447, -20.209, -11, 15.5447, -20.2955, -10.791, 15.5447, -20.209, -10.7045, 15.5447, -20, -10.791, 15.5447, -19.791, -11, 15.5447, -19.7045, -11.209, 15.5447, -19.791)
+
+[node name="SkyWalls" type="StaticBody3D" parent="."]
+script = ExtResource("sky")
+half_size = Vector2(23, 31)

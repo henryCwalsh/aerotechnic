@@ -22,6 +22,18 @@ const ALL: Array[Dictionary] = [
 		"plays": [&"core", &"teams", &"flags"]},
 	{"name": "Brutal", "path": "res://world/brutal.tscn", "about": "Concrete towers, slopes and a bridge",
 		"plays": [&"core", &"teams", &"flags"]},
+	{"name": "Monolith", "path": "res://world/monolith.tscn", "about": "Bare concrete, still water and one red line",
+		"plays": [&"free", &"teams"]},
+	{"name": "Paper West", "path": "res://world/paperwest.tscn", "about": "A frontier town folded from a picture book",
+		"plays": [&"free", &"teams", &"flags"]},
+	{"name": "Inkwash", "path": "res://world/inkwash.tscn", "about": "A garden painted in ink, with one red gate",
+		"plays": [&"free", &"hill"]},
+	{"name": "Afterglow", "path": "res://world/afterglow.tscn", "about": "A night market under a sun that never sets",
+		"plays": [&"free", &"teams"]},
+	{"name": "Mirage", "path": "res://world/mirage.tscn", "about": "Stairs, arches and terraces in sunset colors",
+		"plays": [&"free", &"hill"]},
+	{"name": "Sunken", "path": "res://world/sunken.tscn", "about": "A drowned temple below the waves",
+		"plays": [&"teams", &"flags"]},
 ]
 const CARD: String = "res://ui/maps/%s.webp"
 

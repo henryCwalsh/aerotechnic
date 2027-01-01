@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/night.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "night_house"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.2471, 0.2314, 0.3451, 1)
+shader_parameter/rough = 0.7
+shader_parameter/windows = Vector2(1.5, 2)
+shader_parameter/lit_share = 0.42
+shader_parameter/light_a = Color(1, 0.702, 0.3608, 1)
+shader_parameter/light_b = Color(0.3333, 0.8392, 1, 1)
+shader_parameter/from_height = 4.0

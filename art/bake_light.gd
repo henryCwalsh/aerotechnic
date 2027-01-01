@@ -4,7 +4,8 @@ extends SceneTree
 ##   godot --headless --path . -s art/bake_light.gd -- [map ...]
 ## A quick look with fewer rays: add "fast". Writes world/moods/<map>_light.res.
 
-const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal"]
+const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal",
+	"monolith", "paperwest", "inkwash", "afterglow", "mirage", "sunken"]
 ## Metres between two samples, and rays for each.
 const CELL: float = 0.75
 const RAYS: int = 96

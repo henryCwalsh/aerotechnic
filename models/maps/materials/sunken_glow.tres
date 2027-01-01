@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/glow.gdshader" id="shader"]
+
+[resource]
+resource_name = "sunken_glow"
+shader = ExtResource("shader")
+shader_parameter/color = Color(0.4157, 1, 0.8784, 1)
+shader_parameter/strength = 1.6
+shader_parameter/breathe = 0.3

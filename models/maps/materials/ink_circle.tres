@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/ink.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/ink_circle.png" id="art"]
+
+[resource]
+resource_name = "ink_circle"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/art = ExtResource("art")
+shader_parameter/drawn = true
+shader_parameter/cut_out = true
+shader_parameter/foot = 0.0
+shader_parameter/stain = 0.0

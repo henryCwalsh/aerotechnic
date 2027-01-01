@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/ink.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "ink_raked"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/paper = Color(0.9255, 0.902, 0.8392, 1)
+shader_parameter/stain = 0.08
+shader_parameter/raked = 0.3
+shader_parameter/foot = 0.0

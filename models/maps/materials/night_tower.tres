@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/night.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "night_tower"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.1137, 0.102, 0.1882, 1)
+shader_parameter/rough = 0.8
+shader_parameter/windows = Vector2(2.6, 3.4)
+shader_parameter/lit_share = 0.34
+shader_parameter/light_a = Color(1, 0.6157, 0.3608, 1)
+shader_parameter/light_b = Color(1, 0.3098, 0.6275, 1)
+shader_parameter/from_height = 0.0

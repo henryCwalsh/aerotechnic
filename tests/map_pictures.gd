@@ -2,7 +2,8 @@ extends SceneTree
 ## Pictures of a map from any place, to look at while building one. Hidden:
 ##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 55 -Arguments "-s tests/map_pictures.gd -- thornwick C:/out front:0,1.7,20:0,5,0 roof:9,14,3:0,0,0:50"
 ## Each view is title:from:to, and :degrees for the field of view. "sheet" as a
-## view puts all of them on one picture, two beside each other.
+## view puts all of them on one picture, two beside each other. "quick" draws them
+## small and with the lowest quality.
 
 const SIZE: Vector2i = Vector2i(1600, 900)
 
@@ -10,6 +11,9 @@ const SIZE: Vector2i = Vector2i(1600, 900)
 func _initialize() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	root.size = SIZE
+	if OS.get_cmdline_user_args().has("quick"):
+		root.size = SIZE / 2
+		GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.LOW)
 	_go.call_deferred()
 
 
@@ -19,6 +23,9 @@ func _go() -> void:
 	var net := root.get_node(^"Net")
 	net.announce = false
 	net.started = true
+	# Without a graphics card every frame counts, so nothing is drawn while it loads.
+	# Waits are counted in frames: add --fixed-fps 60.
+	RenderingServer.render_loop_enabled = false
 	change_scene_to_file("res://world/%s.tscn" % words[0])
 	for i: int in 20:
 		await process_frame
@@ -35,14 +42,15 @@ func _go() -> void:
 	camera.make_current()
 	var pictures: Array[Image] = []
 	for word: String in words.slice(2):
-		if word == "sheet":
+		if word in ["sheet", "quick"]:
 			continue
 		var parts := word.split(":")
 		var from := _vector(parts[1])
 		var to := _vector(parts[2])
 		camera.fov = float(parts[3]) if parts.size() > 3 else 75.0
 		camera.look_at_from_position(from, to, Vector3.FORWARD if absf((to - from).normalized().y) > 0.99 else Vector3.UP)
-		for i: int in 4:
+		RenderingServer.render_loop_enabled = true
+		for i: int in 2:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()

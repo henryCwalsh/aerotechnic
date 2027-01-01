@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/evening_sun.gdshader" id="shader"]
+
+[resource]
+resource_name = "evening_sun"
+shader = ExtResource("shader")

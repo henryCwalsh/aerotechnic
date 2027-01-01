@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/plain.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "mirage_coral"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.851, 0.3922, 0.298, 1)
+shader_parameter/high = Color(0.9412, 0.5843, 0.4784, 1)
+shader_parameter/fade_to = 11.0
+shader_parameter/cloudy = 0.035
+shader_parameter/rough = 0.95

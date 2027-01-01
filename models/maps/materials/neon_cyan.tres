@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/glow.gdshader" id="shader"]
+
+[resource]
+resource_name = "neon_cyan"
+shader = ExtResource("shader")
+shader_parameter/color = Color(0.06275, 0.8157, 1, 1)
+shader_parameter/strength = 1.0
+shader_parameter/breathe = 0.1

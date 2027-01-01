@@ -15,6 +15,12 @@ const VIEWS: Dictionary[String, Array] = {
 	"skyring": [Vector3(13, 9, 21), Vector3(-2, 7.5, -37), 55.0],
 	"thornwick": [Vector3(13, 6.5, 22), Vector3(-4, 8, -37), 62.0],
 	"brutal": [Vector3(11, 5.5, 25), Vector3(-4, 7, -30), 62.0],
+	"monolith": [Vector3(12, 5.5, 25), Vector3(-3, 3, -6), 62.0],
+	"paperwest": [Vector3(4, 4.5, 26), Vector3(-2, 3, -4), 66.0],
+	"inkwash": [Vector3(11, 5.5, 24), Vector3(-3, 3, -4), 62.0],
+	"afterglow": [Vector3(9, 7, 23), Vector3(-9, 4, 0), 66.0],
+	"mirage": [Vector3(13, 8, 21), Vector3(-4, 3.5, 0), 62.0],
+	"sunken": [Vector3(11, 5, 24), Vector3(-3, 4, 0), 64.0],
 }
 
 

@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/plain.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "mono_wall"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.6392, 0.6196, 0.5882, 1)
+shader_parameter/high = Color(0.7412, 0.7216, 0.6902, 1)
+shader_parameter/fade_to = 14.0
+shader_parameter/joints = Vector2(5, 2.5)
+shader_parameter/joint_dark = 0.42
+shader_parameter/cloudy = 0.07
+shader_parameter/rough = 0.9
+shader_parameter/bolts = 0.9

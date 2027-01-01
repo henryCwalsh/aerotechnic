@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/sunken.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "sunken_marble"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.6392, 0.6902, 0.6588, 1)
+shader_parameter/growth = Color(0.2471, 0.4784, 0.3608, 1)
+shader_parameter/grown = 0.35
+shader_parameter/caustics = 0.8

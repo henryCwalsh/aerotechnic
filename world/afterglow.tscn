@@ -1,0 +1,1079 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/test_rig.tscn" id="rig"]
+[ext_resource type="Script" path="res://world/graybox_block.gd" id="block"]
+[ext_resource type="Script" path="res://world/hull_block.gd" id="hull"]
+[ext_resource type="Script" path="res://world/sky_walls.gd" id="sky"]
+[ext_resource type="Script" path="res://world/match_points.gd" id="points"]
+[ext_resource type="Script" path="res://world/launch_ramp.gd" id="launch"]
+[ext_resource type="Script" path="res://world/map_model.gd" id="look"]
+[ext_resource type="PackedScene" path="res://models/maps/afterglow.glb" id="afterglow"]
+[ext_resource type="PackedScene" path="res://models/maps/afterglow_skyline.glb" id="afterglow_skyline"]
+
+[node name="Afterglow" type="Node3D"]
+
+[node name="TestRig" parent="." instance=ExtResource("rig")]
+position = Vector3(0, 0.35, 23.6)
+
+[node name="MatchPoints" type="Node3D" parent="."]
+script = ExtResource("points")
+spawns = Array[Vector3]([Vector3(-8.6, 0.05, 27.6), Vector3(10.4, 0.05, 27.6), Vector3(20, 0.05, 21.6), Vector3(18.6, 0.05, 3.4), Vector3(-20.6, 0.05, 14.2), Vector3(-20.4, 0.05, 27.6), Vector3(14.4, 4.05, 10.2), Vector3(-16, 4.05, 8), Vector3(8.6, 0.05, -27.6), Vector3(-10.4, 0.05, -27.6), Vector3(-20, 0.05, -21.6), Vector3(-18.6, 0.05, -3.4), Vector3(20.6, 0.05, -14.2), Vector3(20.4, 0.05, -27.6), Vector3(-14.4, 4.05, -10.2), Vector3(16, 4.05, -8)])
+home_spawns_1 = Array[Vector3]([Vector3(-8.6, 0.05, 27.6), Vector3(8.6, 0.05, 27.6), Vector3(-4, 0.05, 24), Vector3(4.4, 0.05, 24)])
+home_spawns_2 = Array[Vector3]([Vector3(8.6, 0.05, -27.6), Vector3(-8.6, 0.05, -27.6), Vector3(4, 0.05, -24), Vector3(-4.4, 0.05, -24)])
+hills = Array[Vector3]([Vector3(0, 0.35, 0), Vector3(13.6, 4, 9.8), Vector3(0, 0, 14.4), Vector3(-13.6, 4, -9.8), Vector3(0, 0, -14.4)])
+flag_1 = Vector3(0, 0.3, 24)
+flag_2 = Vector3(0, 0.3, -24)
+
+[node name="Look" type="Node3D" parent="."]
+script = ExtResource("look")
+
+[node name="Model" parent="Look" instance=ExtResource("afterglow")]
+
+[node name="Skyline" type="Node3D" parent="."]
+script = ExtResource("look")
+shadows = false
+
+[node name="Model" parent="Skyline" instance=ExtResource("afterglow_skyline")]
+
+[node name="Map" type="Node3D" parent="."]
+
+[node name="Box1" type="StaticBody3D" parent="Map"]
+position = Vector3(0, -1, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(46, 1, 62)
+
+[node name="Box2S" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 0, 30.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(46, 13, 1)
+
+[node name="Box2N" type="StaticBody3D" parent="Map"]
+position = Vector3(-0, 0, -30.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(46, 13, 1)
+
+[node name="Box3S" type="StaticBody3D" parent="Map"]
+position = Vector3(22.5, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 13, 60)
+
+[node name="Box3N" type="StaticBody3D" parent="Map"]
+position = Vector3(-22.5, 0, -0)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1, 13, 60)
+
+[node name="Box4" type="StaticBody3D" parent="Map"]
+position = Vector3(-5.55, 3.65, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(3.9, 0.35, 15)
+
+[node name="Box5" type="StaticBody3D" parent="Map"]
+position = Vector3(5.55, 3.65, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(3.9, 0.35, 15)
+
+[node name="Box6" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 3.65, 5.55)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(7.2, 0.35, 3.9)
+
+[node name="Box7" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 3.65, -5.55)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(7.2, 0.35, 3.9)
+
+[node name="Hull8" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7, 0, -6.68, -6.7737, 0, -6.7737, -6.68, 0, -7, -6.7737, 0, -7.2263, -7, 0, -7.32, -7.2263, 0, -7.2263, -7.32, 0, -7, -7.2263, 0, -6.7737, -7, 3.65, -6.68, -6.7737, 3.65, -6.7737, -6.68, 3.65, -7, -6.7737, 3.65, -7.2263, -7, 3.65, -7.32, -7.2263, 3.65, -7.2263, -7.32, 3.65, -7, -7.2263, 3.65, -6.7737)
+
+[node name="Hull9" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(-7, 0, 7.32, -6.7737, 0, 7.2263, -6.68, 0, 7, -6.7737, 0, 6.7737, -7, 0, 6.68, -7.2263, 0, 6.7737, -7.32, 0, 7, -7.2263, 0, 7.2263, -7, 3.65, 7.32, -6.7737, 3.65, 7.2263, -6.68, 3.65, 7, -6.7737, 3.65, 6.7737, -7, 3.65, 6.68, -7.2263, 3.65, 6.7737, -7.32, 3.65, 7, -7.2263, 3.65, 7.2263)
+
+[node name="Hull10" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(7, 0, -6.68, 7.2263, 0, -6.7737, 7.32, 0, -7, 7.2263, 0, -7.2263, 7, 0, -7.32, 6.7737, 0, -7.2263, 6.68, 0, -7, 6.7737, 0, -6.7737, 7, 3.65, -6.68, 7.2263, 3.65, -6.7737, 7.32, 3.65, -7, 7.2263, 3.65, -7.2263, 7, 3.65, -7.32, 6.7737, 3.65, -7.2263, 6.68, 3.65, -7, 6.7737, 3.65, -6.7737)
+
+[node name="Hull11" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(7, 0, 7.32, 7.2263, 0, 7.2263, 7.32, 0, 7, 7.2263, 0, 6.7737, 7, 0, 6.68, 6.7737, 0, 6.7737, 6.68, 0, 7, 6.7737, 0, 7.2263, 7, 3.65, 7.32, 7.2263, 3.65, 7.2263, 7.32, 3.65, 7, 7.2263, 3.65, 6.7737, 7, 3.65, 6.68, 6.7737, 3.65, 6.7737, 6.68, 3.65, 7, 6.7737, 3.65, 7.2263)
+
+[node name="Ramp12S" type="StaticBody3D" parent="Map"]
+position = Vector3(-5.6, 0, 12)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 1
+size = Vector3(3, 4, 9)
+
+[node name="Ramp12N" type="StaticBody3D" parent="Map"]
+position = Vector3(5.6, 0, -12)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 1
+size = Vector3(3, 4, 9)
+
+[node name="Box13S" type="StaticBody3D" parent="Map"]
+position = Vector3(3.2, 4, 7)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4.4, 1.1, 0.2)
+
+[node name="Box13N" type="StaticBody3D" parent="Map"]
+position = Vector3(-3.2, 4, -7)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4.4, 1.1, 0.2)
+
+[node name="Box14S" type="StaticBody3D" parent="Map"]
+position = Vector3(-7.4, 4, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.2, 1.1, 6)
+
+[node name="Box14N" type="StaticBody3D" parent="Map"]
+position = Vector3(7.4, 4, -0)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.2, 1.1, 6)
+
+[node name="Hull15" type="StaticBody3D" parent="Map"]
+script = ExtResource("hull")
+points = PackedVector3Array(0, 0, 2.7, 1.9092, 0, 1.9092, 2.7, 0, 0, 1.9092, 0, -1.9092, 0, 0, -2.7, -1.9092, 0, -1.9092, -2.7, 0, -0, -1.9092, 0, 1.9092, 0, 0.35, 2.7, 1.9092, 0.35, 1.9092, 2.7, 0.35, 0, 1.9092, 0.35, -1.9092, 0, 0.35, -2.7, -1.9092, 0.35, -1.9092, -2.7, 0.35, -0, -1.9092, 0.35, 1.9092)
+color = Color(0.45, 0.6, 0.7, 1)
+
+[node name="Box16S" type="StaticBody3D" parent="Map"]
+position = Vector3(13.5, 0, 12)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(5.8, 4, 16)
+
+[node name="Box16N" type="StaticBody3D" parent="Map"]
+position = Vector3(-13.5, 0, -12)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(5.8, 4, 16)
+
+[node name="Box17S" type="StaticBody3D" parent="Map"]
+position = Vector3(9.05, 3.7, 5.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(3.1, 0.3, 2.6)
+
+[node name="Box17N" type="StaticBody3D" parent="Map"]
+position = Vector3(-9.05, 3.7, -5.9)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(3.1, 0.3, 2.6)
+
+[node name="Box18S" type="StaticBody3D" parent="Map"]
+position = Vector3(14.4, 4, 14.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4, 4.6, 5)
+
+[node name="Box18N" type="StaticBody3D" parent="Map"]
+position = Vector3(-14.4, 4, -14.9)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4, 4.6, 5)
+
+[node name="Ramp19S" type="StaticBody3D" parent="Map"]
+position = Vector3(19.2, 0, 11.4)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 1
+size = Vector3(3.6, 4, 9.6)
+
+[node name="Ramp19N" type="StaticBody3D" parent="Map"]
+position = Vector3(-19.2, 0, -11.4)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 1
+size = Vector3(3.6, 4, 9.6)
+
+[node name="Box20S" type="StaticBody3D" parent="Map"]
+position = Vector3(18.7, 3.7, 17.7)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4.6, 0.3, 3)
+
+[node name="Box20N" type="StaticBody3D" parent="Map"]
+position = Vector3(-18.7, 3.7, -17.7)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4.6, 0.3, 3)
+
+[node name="Box21S" type="StaticBody3D" parent="Map"]
+position = Vector3(10.7, 4, 9.9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.2, 1.1, 3.4)
+
+[node name="Box21N" type="StaticBody3D" parent="Map"]
+position = Vector3(-10.7, 4, -9.9)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.2, 1.1, 3.4)
+
+[node name="Box22S" type="StaticBody3D" parent="Map"]
+position = Vector3(-16.7, 3.65, 12)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(10.6, 0.35, 14)
+
+[node name="Box22N" type="StaticBody3D" parent="Map"]
+position = Vector3(16.7, 3.65, -12)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(10.6, 0.35, 14)
+
+[node name="Box23S" type="StaticBody3D" parent="Map"]
+position = Vector3(-11.8, 0, 5.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box23N" type="StaticBody3D" parent="Map"]
+position = Vector3(11.8, 0, -5.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box24S" type="StaticBody3D" parent="Map"]
+position = Vector3(-11.8, 0, 9.8)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box24N" type="StaticBody3D" parent="Map"]
+position = Vector3(11.8, 0, -9.8)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box25S" type="StaticBody3D" parent="Map"]
+position = Vector3(-11.8, 0, 14.2)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box25N" type="StaticBody3D" parent="Map"]
+position = Vector3(11.8, 0, -14.2)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box26S" type="StaticBody3D" parent="Map"]
+position = Vector3(-11.8, 0, 18.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box26N" type="StaticBody3D" parent="Map"]
+position = Vector3(11.8, 0, -18.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(0.6, 3.65, 0.6)
+
+[node name="Box27S" type="StaticBody3D" parent="Map"]
+position = Vector3(-18.4, 0, 7.6)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 1.1, 1.8)
+
+[node name="Box27N" type="StaticBody3D" parent="Map"]
+position = Vector3(18.4, 0, -7.6)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 1.1, 1.8)
+
+[node name="Box28S" type="StaticBody3D" parent="Map"]
+position = Vector3(-18.4, 0, 12)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 1.1, 1.8)
+
+[node name="Box28N" type="StaticBody3D" parent="Map"]
+position = Vector3(18.4, 0, -12)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 1.1, 1.8)
+
+[node name="Box29S" type="StaticBody3D" parent="Map"]
+position = Vector3(-18.4, 0, 16.4)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 1.1, 1.8)
+
+[node name="Box29N" type="StaticBody3D" parent="Map"]
+position = Vector3(18.4, 0, -16.4)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2.8, 1.1, 1.8)
+
+[node name="Box30S" type="StaticBody3D" parent="Map"]
+position = Vector3(-14.8, 0, 11.8)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.4, 2.7, 5.6)
+
+[node name="Box30N" type="StaticBody3D" parent="Map"]
+position = Vector3(14.8, 0, -11.8)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.4, 2.7, 5.6)
+
+[node name="Ramp31S" type="StaticBody3D" parent="Map"]
+position = Vector3(-13.8, 0, 23.4)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 1
+size = Vector3(3.2, 4, 8.8)
+
+[node name="Ramp31N" type="StaticBody3D" parent="Map"]
+position = Vector3(13.8, 0, -23.4)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 1
+size = Vector3(3.2, 4, 8.8)
+
+[node name="Box32S" type="StaticBody3D" parent="Map"]
+position = Vector3(-11.5, 4, 8.5)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.2, 1.1, 5)
+
+[node name="Box32N" type="StaticBody3D" parent="Map"]
+position = Vector3(11.5, 4, -8.5)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(0.2, 1.1, 5)
+
+[node name="Box33S" type="StaticBody3D" parent="Map"]
+position = Vector3(-20, 4, 12)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4, 2.6, 4)
+
+[node name="Box33N" type="StaticBody3D" parent="Map"]
+position = Vector3(20, 4, -12)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4, 2.6, 4)
+
+[node name="Box34S" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 0, 28.3)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(12, 8.4, 3.4)
+
+[node name="Box34N" type="StaticBody3D" parent="Map"]
+position = Vector3(-0, 0, -28.3)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(12, 8.4, 3.4)
+
+[node name="Box35S" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 2.9, 25.6)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(6, 0.3, 2)
+
+[node name="Box35N" type="StaticBody3D" parent="Map"]
+position = Vector3(-0, 2.9, -25.6)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(6, 0.3, 2)
+
+[node name="Box36S" type="StaticBody3D" parent="Map"]
+position = Vector3(0, 0, 24.2)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4, 0.3, 3.6)
+
+[node name="Box36N" type="StaticBody3D" parent="Map"]
+position = Vector3(-0, 0, -24.2)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(4, 0.3, 3.6)
+
+[node name="Box37S" type="StaticBody3D" parent="Map"]
+position = Vector3(8, 0, 24.6)
+rotation_degrees = Vector3(0, -160, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(1.2, 2, 0.9)
+
+[node name="Box37N" type="StaticBody3D" parent="Map"]
+position = Vector3(-8, 0, -24.6)
+rotation_degrees = Vector3(0, 20, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(1.2, 2, 0.9)
+
+[node name="Box38S" type="StaticBody3D" parent="Map"]
+position = Vector3(-8.9, 0, 9.4)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(1.2, 2, 0.9)
+
+[node name="Box38N" type="StaticBody3D" parent="Map"]
+position = Vector3(8.9, 0, -9.4)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(1.2, 2, 0.9)
+
+[node name="Box39S" type="StaticBody3D" parent="Map"]
+position = Vector3(2.6, 0, 11.6)
+rotation_degrees = Vector3(0, 15, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.3, 1.8)
+
+[node name="Box39N" type="StaticBody3D" parent="Map"]
+position = Vector3(-2.6, 0, -11.6)
+rotation_degrees = Vector3(0, -165, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.3, 1.8)
+
+[node name="Box40S" type="StaticBody3D" parent="Map"]
+position = Vector3(5.6, 0, 16)
+rotation_degrees = Vector3(0, -20, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.3, 1.6)
+
+[node name="Box40N" type="StaticBody3D" parent="Map"]
+position = Vector3(-5.6, 0, -16)
+rotation_degrees = Vector3(0, 160, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.3, 1.6)
+
+[node name="Box41S" type="StaticBody3D" parent="Map"]
+position = Vector3(-1.8, 0, 17.2)
+rotation_degrees = Vector3(0, 8, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.2, 2)
+
+[node name="Box41N" type="StaticBody3D" parent="Map"]
+position = Vector3(1.8, 0, -17.2)
+rotation_degrees = Vector3(0, -172, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.2, 2)
+
+[node name="Box42S" type="StaticBody3D" parent="Map"]
+position = Vector3(-8.6, 0, 15.8)
+rotation_degrees = Vector3(0, 30, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.5, 1.4, 1.5)
+
+[node name="Box42N" type="StaticBody3D" parent="Map"]
+position = Vector3(8.6, 0, -15.8)
+rotation_degrees = Vector3(0, -150, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.5, 1.4, 1.5)
+
+[node name="Box43S" type="StaticBody3D" parent="Map"]
+position = Vector3(13.6, 0, 23.4)
+rotation_degrees = Vector3(0, -12, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.4, 2)
+
+[node name="Box43N" type="StaticBody3D" parent="Map"]
+position = Vector3(-13.6, 0, -23.4)
+rotation_degrees = Vector3(0, 168, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(2, 1.4, 2)
+
+[node name="Box44S" type="StaticBody3D" parent="Map"]
+position = Vector3(19.6, 0, 24.6)
+rotation_degrees = Vector3(0, 20, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.3, 1.6)
+
+[node name="Box44N" type="StaticBody3D" parent="Map"]
+position = Vector3(-19.6, 0, -24.6)
+rotation_degrees = Vector3(0, -160, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.6, 1.3, 1.6)
+
+[node name="Box45S" type="StaticBody3D" parent="Map"]
+position = Vector3(-19.6, 0, 23.6)
+rotation_degrees = Vector3(0, 5, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.4, 1.8)
+
+[node name="Box45N" type="StaticBody3D" parent="Map"]
+position = Vector3(19.6, 0, -23.6)
+rotation_degrees = Vector3(0, -175, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.8, 1.4, 1.8)
+
+[node name="Box46S" type="StaticBody3D" parent="Map"]
+position = Vector3(9, 0, 1.2)
+rotation_degrees = Vector3(0, 10, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.5, 1.3, 1.5)
+
+[node name="Box46N" type="StaticBody3D" parent="Map"]
+position = Vector3(-9, 0, -1.2)
+rotation_degrees = Vector3(0, -170, 0)
+script = ExtResource("block")
+shown = false
+kind = 0
+size = Vector3(1.5, 1.3, 1.5)
+
+[node name="Box47S" type="StaticBody3D" parent="Map"]
+position = Vector3(14, 4, 7)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(1.6, 1.2, 2)
+
+[node name="Box47N" type="StaticBody3D" parent="Map"]
+position = Vector3(-14, 4, -7)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(1.6, 1.2, 2)
+
+[node name="Launch48S" type="StaticBody3D" parent="Map"]
+position = Vector3(17.6, 0, 27.4)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("launch")
+shown = false
+width = 3
+height = 3
+top = 0.4
+
+[node name="Launch48N" type="StaticBody3D" parent="Map"]
+position = Vector3(-17.6, 0, -27.4)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("launch")
+shown = false
+width = 3
+height = 3
+top = 0.4
+
+[node name="Box49S" type="StaticBody3D" parent="Map"]
+position = Vector3(9, 13.5, 2)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(2.2, 0.6, 2.2)
+
+[node name="Box49N" type="StaticBody3D" parent="Map"]
+position = Vector3(-9, 13.5, -2)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(2.2, 0.6, 2.2)
+
+[node name="Box50S" type="StaticBody3D" parent="Map"]
+position = Vector3(-8, 15, 20)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(2.2, 0.6, 2.2)
+
+[node name="Box50N" type="StaticBody3D" parent="Map"]
+position = Vector3(8, 15, -20)
+rotation_degrees = Vector3(0, -180, 0)
+script = ExtResource("block")
+shown = false
+color = Color(0.45, 0.6, 0.7, 1)
+kind = 0
+size = Vector3(2.2, 0.6, 2.2)
+
+[node name="Neon0" type="OmniLight3D" parent="."]
+position = Vector3(0.01, 2.6, 0.01)
+light_color = Color(0.498, 0.722, 1, 1)
+light_energy = 1.6
+light_specular = 1.4
+omni_range = 9
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon1" type="OmniLight3D" parent="."]
+position = Vector3(-0.01, 2.6, -0.01)
+light_color = Color(0.498, 0.722, 1, 1)
+light_energy = 1.6
+light_specular = 1.4
+omni_range = 9
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon2" type="OmniLight3D" parent="."]
+position = Vector3(9.4, 1.7, 6)
+light_color = Color(1, 0.722, 0.471, 1)
+light_energy = 1.1
+light_specular = 1.4
+omni_range = 5
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon3" type="OmniLight3D" parent="."]
+position = Vector3(-9.4, 1.7, -6)
+light_color = Color(1, 0.722, 0.471, 1)
+light_energy = 1.1
+light_specular = 1.4
+omni_range = 5
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon4" type="OmniLight3D" parent="."]
+position = Vector3(9.4, 1.7, 10)
+light_color = Color(0.243, 0.902, 0.847, 1)
+light_energy = 1.1
+light_specular = 1.4
+omni_range = 5
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon5" type="OmniLight3D" parent="."]
+position = Vector3(-9.4, 1.7, -10)
+light_color = Color(0.243, 0.902, 0.847, 1)
+light_energy = 1.1
+light_specular = 1.4
+omni_range = 5
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon6" type="OmniLight3D" parent="."]
+position = Vector3(9.4, 1.7, 18)
+light_color = Color(1, 0.722, 0.471, 1)
+light_energy = 1.1
+light_specular = 1.4
+omni_range = 5
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon7" type="OmniLight3D" parent="."]
+position = Vector3(-9.4, 1.7, -18)
+light_color = Color(1, 0.722, 0.471, 1)
+light_energy = 1.1
+light_specular = 1.4
+omni_range = 5
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon8" type="OmniLight3D" parent="."]
+position = Vector3(9.3, 4.675, 15.4)
+light_color = Color(1, 0.18, 0.533, 1)
+light_energy = 2.2
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon9" type="OmniLight3D" parent="."]
+position = Vector3(-9.3, 4.675, -15.4)
+light_color = Color(1, 0.18, 0.533, 1)
+light_energy = 2.2
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon10" type="OmniLight3D" parent="."]
+position = Vector3(11.1, 6.76, 14.9)
+light_color = Color(0.133, 0.878, 1, 1)
+light_energy = 1.6
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon11" type="OmniLight3D" parent="."]
+position = Vector3(-11.1, 6.76, -14.9)
+light_color = Color(0.133, 0.878, 1, 1)
+light_energy = 1.6
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon12" type="OmniLight3D" parent="."]
+position = Vector3(17.7, 3.31, 7)
+light_color = Color(1, 0.541, 0.165, 1)
+light_energy = 1.8
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon13" type="OmniLight3D" parent="."]
+position = Vector3(-17.7, 3.31, -7)
+light_color = Color(1, 0.541, 0.165, 1)
+light_energy = 1.8
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon14" type="OmniLight3D" parent="."]
+position = Vector3(-10.1, 4.5, 15)
+light_color = Color(0.604, 0.361, 1, 1)
+light_energy = 2
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon15" type="OmniLight3D" parent="."]
+position = Vector3(10.1, 4.5, -15)
+light_color = Color(0.604, 0.361, 1, 1)
+light_energy = 2
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon16" type="OmniLight3D" parent="."]
+position = Vector3(-16, 2.4, 12)
+light_color = Color(0.604, 0.361, 1, 1)
+light_energy = 1.6
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon17" type="OmniLight3D" parent="."]
+position = Vector3(16, 2.4, -12)
+light_color = Color(0.604, 0.361, 1, 1)
+light_energy = 1.6
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon18" type="OmniLight3D" parent="."]
+position = Vector3(0, 4.775, 25.3)
+light_color = Color(1, 0.188, 0.22, 1)
+light_energy = 2.8
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon19" type="OmniLight3D" parent="."]
+position = Vector3(-0, 4.775, -25.3)
+light_color = Color(0.227, 0.49, 1, 1)
+light_energy = 2.8
+light_specular = 1.4
+omni_range = 8
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon20" type="OmniLight3D" parent="."]
+position = Vector3(0, 2, 24.6)
+light_color = Color(1, 0.722, 0.471, 1)
+light_energy = 1.2
+light_specular = 1.4
+omni_range = 6
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon21" type="OmniLight3D" parent="."]
+position = Vector3(0, 2, -24.6)
+light_color = Color(1, 0.722, 0.471, 1)
+light_energy = 1.2
+light_specular = 1.4
+omni_range = 6
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon22" type="OmniLight3D" parent="."]
+position = Vector3(7.658, 1.2, 23.6603)
+light_color = Color(0.243, 0.902, 0.847, 1)
+light_energy = 0.9
+light_specular = 1.4
+omni_range = 4
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon23" type="OmniLight3D" parent="."]
+position = Vector3(-7.658, 1.2, -23.6603)
+light_color = Color(0.243, 0.902, 0.847, 1)
+light_energy = 0.9
+light_specular = 1.4
+omni_range = 4
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon24" type="OmniLight3D" parent="."]
+position = Vector3(-7.9, 1.2, 9.4)
+light_color = Color(0.243, 0.902, 0.847, 1)
+light_energy = 0.9
+light_specular = 1.4
+omni_range = 4
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="Neon25" type="OmniLight3D" parent="."]
+position = Vector3(7.9, 1.2, -9.4)
+light_color = Color(0.243, 0.902, 0.847, 1)
+light_energy = 0.9
+light_specular = 1.4
+omni_range = 4
+omni_attenuation = 1.3
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="SkyWalls" type="StaticBody3D" parent="."]
+script = ExtResource("sky")
+half_size = Vector2(23, 31)

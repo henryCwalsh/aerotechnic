@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/paper.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "paper_graph"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.9373, 0.9137, 0.8471, 1)
+shader_parameter/line_color = Color(0.5882, 0.7686, 0.698, 1)
+shader_parameter/ruled = Vector2(0.5, 0.5)
+shader_parameter/creases = 1.0
