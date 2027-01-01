@@ -166,7 +166,7 @@ func _draw() -> void:
 	var middle := left + width * 0.55
 	_write(Vector2(left + 26.0, y + 34.0), (MatchRules.MODES[Net.game_mode].name as String if online else "Practice").to_upper(), 26, Color.WHITE,
 			0.0, middle - left - 40.0, MenuStyle.title_font())
-	_write(Vector2(left + 20.0, y + 56.0), Maps.ALL[Net.map].name, 16, Color(1, 1, 1, 0.6))
+	_write(Vector2(left + 20.0, y + 56.0), Maps.title_of(Net.map, Net.weather), 16, Color(1, 1, 1, 0.6))
 	_write(Vector2(left + width - 20.0, y + 35.0), words[0], 27, Color.WHITE, 1.0, left + width - middle - 20.0, MenuStyle.BOLD)
 	_write(Vector2(left + width - 26.0, y + 56.0), words[1], 16, Color(1, 1, 1, 0.6), 1.0)
 	y += HEAD

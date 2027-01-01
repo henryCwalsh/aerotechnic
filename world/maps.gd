@@ -17,6 +17,27 @@ static func path_of(index: int) -> String:
 	return ALL[index].path
 
 
+## The name, and the weather where there is a choice.
+static func title_of(index: int, weather: int) -> String:
+	var choice := weathers_of(index)
+	return "%s, %s" % [ALL[index].name, choice[fitting_weather(index, weather)]] if choice else ALL[index].name
+
+
+## Names of the weathers a map can have, or none.
+static func weathers_of(index: int) -> Array:
+	return ALL[index].get("weathers", [])
+
+
+## This weather if the map has it, or else the first. 0 on maps without a choice.
+static func fitting_weather(index: int, weather: int) -> int:
+	return weather if weather > 0 and weather < weathers_of(index).size() else 0
+
+
+## The weather after this one, or before it.
+static func weather_after(index: int, weather: int, way: int = 1) -> int:
+	return posmod(weather + way, maxi(1, weathers_of(index).size()))
+
+
 ## The map after this one, or before it. Some modes need a map with hoops.
 static func after(index: int, needs_hoops: bool = false, way: int = 1) -> int:
 	return fitting(posmod(index + way, ALL.size()), needs_hoops, way)

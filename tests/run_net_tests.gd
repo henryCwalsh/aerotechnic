@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netgungame": _gun_game}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netgungame": _gun_game, "netweather": _weather}
 
 
 func _run() -> void:
@@ -1385,6 +1385,43 @@ func _match() -> void:
 	_check("and can be played", off < 0.01, "%.4f m off, %d corrections" % [off, there.corrections])
 	_net.next_mode = 0
 	_net.next_map = 0
+	await _finish()
+
+
+## Everyone has the weather that the host picked, also who comes later.
+func _weather() -> void:
+	var map: int = range(Maps.ALL.size()).filter(func(i: int) -> bool: return not Maps.weathers_of(i).is_empty()).front()
+	_net.next_mode = Mode.CORE
+	_net.next_map = map
+	_net.next_weather = 1
+	await _start(48060, ["Ann"])
+	var ann := _client()
+	var there := await _ask(ann)
+	_check("who joins gets the rain", there.map == Maps.path_of(map) and there.weather == 1 and there.mood.ends_with("_rain.tres"), there.mood)
+	_bench.send_nonsense.rpc_id(ann)
+	await _wait(0.5)
+	_check("a guest cannot change it", _net.map == map and _net.weather == 1 and _net.game_mode == Mode.CORE and _net.is_host(), [_net.map, _net.weather])
+	for weather: int in [0, 1]:
+		var number: int = _net.round_number
+		_net.start_match(Mode.CORE, map, weather)
+		for i: int in 900:
+			await physics_frame
+			if _net.round_number != number and _net.match_.running and _net.match_.players.size() == 2:
+				break
+		await _wait(1.0)
+		there = await _ask(ann)
+		_check("the next match in the %s" % Maps.weathers_of(map)[weather], there.weather == weather and there.mood.ends_with("_rain.tres") == (weather == 1), there.mood)
+	_net.start_match(Mode.CORE, 5, 1)
+	for i: int in 900:
+		await physics_frame
+		if _net.map == 5 and _net.match_.running and _net.match_.players.size() == 2:
+			break
+	await _wait(1.0)
+	there = await _ask(ann)
+	_check("no rain on a map without", there.map == Maps.path_of(5) and there.weather == 0 and _net.weather == 0, there.weather)
+	_net.next_mode = 0
+	_net.next_map = 0
+	_net.next_weather = 0
 	await _finish()
 
 

@@ -2,7 +2,8 @@ extends SceneTree
 ## Pictures of a map from any place, to look at while building one. Hidden:
 ##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 55 -Arguments "-s tests/map_pictures.gd -- thornwick C:/out front:0,1.7,20:0,5,0 roof:9,14,3:0,0,0:50"
 ## Each view is title:from:to, and :degrees for the field of view. "sheet" as a
-## view puts all of them on one picture, two beside each other.
+## view puts all of them on one picture, two beside each other, and "rain" shows
+## the map in the rain, if it has that.
 
 const SIZE: Vector2i = Vector2i(1600, 900)
 
@@ -19,6 +20,7 @@ func _go() -> void:
 	var net := root.get_node(^"Net")
 	net.announce = false
 	net.started = true
+	net.weather = 1 if words.has("rain") else 0
 	change_scene_to_file("res://world/%s.tscn" % words[0])
 	for i: int in 20:
 		await process_frame
@@ -35,7 +37,7 @@ func _go() -> void:
 	camera.make_current()
 	var pictures: Array[Image] = []
 	for word: String in words.slice(2):
-		if word == "sheet":
+		if word in ["sheet", "rain"]:
 			continue
 		var parts := word.split(":")
 		var from := _vector(parts[1])

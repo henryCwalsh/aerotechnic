@@ -1,17 +1,24 @@
 class_name Atmosphere
 extends Node3D
 ## Gives the map it is in its own light, sky and air, from the mood with the
-## same name in world/moods. A map without one gets the neutral mood. Only for
-## show: it changes nothing about the match.
+## same name in world/moods. A map without one gets the neutral mood, and one
+## with a choice of weathers has a mood for each. Only for show: it changes
+## nothing about the match.
 
 const MOODS: String = "res://world/moods/%s.tres"
 const LIGHTS: String = "res://world/moods/%s_light.res"
 const SKY: Shader = preload("res://world/atmosphere/sky.gdshader")
 ## Repeats of the cloud texture per second.
 const DRIFT: float = 0.0035
+## Added to the name of the map, by the number of the weather. See Maps.
+const WEATHERS: Array[String] = ["", "_rain"]
 const LAMP: Vector3 = Vector3(1.5, 0.07, 0.14)
 ## No light of the sun or the lamps is drawn sharper than this far away.
 const MOST_SHADOW: float = 130.0
+## The strongest signs also shine on players and guns. At most this many, this
+## many metres apart.
+const MOST_GLOWS: int = 28
+const GLOW_GAP: float = 4.5
 
 @export var world: WorldEnvironment
 @export var sun: DirectionalLight3D
@@ -23,11 +30,15 @@ var _drift: float = 0.0
 var _quality: int = -1
 var _fogs: Array[FogVolume] = []
 var _lamp_lights: Array[SpotLight3D] = []
+var _glow_lights: Array[OmniLight3D] = []
 var _motes: Motes
 
 
 func _ready() -> void:
-	var title := map_title(owner.get_parent() if owner else get_parent())
+	var map := owner.get_parent() if owner else get_parent()
+	# Not by its name: tests read this script before "Net" exists.
+	var net := get_node_or_null(^"/root/Net")
+	var title := weather_title(map_title(map), net.weather if net else 0)
 	mood = mood_of(title)
 	var path := LIGHTS % title
 	light = load(path) if ResourceLoader.exists(path) else null
@@ -36,11 +47,16 @@ func _ready() -> void:
 	_set_picture()
 	_set_light()
 	_add_lamps()
+	_add_glows(MapGlows.of(map))
 	_add_haze()
 	_add_ramp_lights()
 	_motes = Motes.new()
 	_motes.set_up(mood)
 	add_child(_motes)
+	if mood.rain > 0.0 and light and light.heights:
+		var rain := Rain.new()
+		rain.set_up(mood, light)
+		add_child(rain)
 	_follow_quality()
 
 
@@ -55,6 +71,13 @@ static func map_title(map: Node) -> String:
 	return map.scene_file_path.get_file().get_basename() if map else ""
 
 
+## The name of the mood and light for a map in a weather. Without a mood for
+## that weather it is the one of the map.
+static func weather_title(title: String, weather: int) -> String:
+	var wanted := title + WEATHERS[clampi(weather, 0, WEATHERS.size() - 1)]
+	return wanted if ResourceLoader.exists(MOODS % wanted) else title
+
+
 static func mood_of(title: String) -> MapMood:
 	var path := MOODS % title
 	return load(path if ResourceLoader.exists(path) else MOODS % "neutral") as MapMood
@@ -66,7 +89,8 @@ func _set_sky() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = SKY
 	for value: StringName in [&"zenith", &"horizon", &"below", &"haze", &"clouds", &"cloud_color", &"sun_glow",
-			&"sun_glow_strength", &"sun_size", &"sun_color", &"sun_energy", &"sky_light", &"cloud_sea"]:
+			&"sun_glow_strength", &"sun_size", &"sun_color", &"sun_energy", &"sky_light", &"cloud_sea",
+			&"city_glow", &"city_glow_strength", &"city_glow_height"]:
 		material.set_shader_parameter(value, mood.get(value))
 	material.set_shader_parameter(&"sun_way", mood.sun_way())
 	material.set_shader_parameter(&"grain", Surfaces.GRAIN)
@@ -109,6 +133,7 @@ func _set_picture() -> void:
 	look.adjustment_contrast = mood.contrast
 	look.adjustment_saturation = mood.saturation
 	look.adjustment_color_correction = _grade()
+	RenderingServer.global_shader_parameter_set(&"wetness", mood.wetness)
 
 
 ## A curve for each colour, that tints the dark and the bright parts.
@@ -168,6 +193,38 @@ func _add_lamps() -> void:
 		lamp.global_position = spot + Vector3.DOWN * 0.12
 		lamp.global_rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 		_lamp_lights.append(lamp)
+
+
+## The light of the signs on the walls is in the light volume too. These only
+## tint players and guns, strongest first.
+func _add_glows(glows: MapGlows) -> void:
+	if light == null or glows == null or mood.glow_energy <= 0.0:
+		return
+	var order: Array = range(glows.spots.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return glows.colors[a].a > glows.colors[b].a or (glows.colors[a].a == glows.colors[b].a and a < b))
+	var taken: Array[Vector3] = []
+	for i: int in order:
+		var spot := glows.to_global(glows.spots[i])
+		if taken.size() >= MOST_GLOWS:
+			break
+		if taken.any(func(other: Vector3) -> bool: return other.distance_to(spot) < GLOW_GAP):
+			continue
+		taken.append(spot)
+		var color := glows.colors[i]
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color(color, 1.0)
+		lamp.light_energy = mood.glow_energy * color.a * 0.45
+		lamp.light_specular = 0.6
+		lamp.omni_range = minf(MapGlows.reach(color.a), 9.0)
+		lamp.omni_attenuation = 1.0
+		lamp.light_cull_mask = 0xFFFFF & ~GrayboxBlock.LAYER
+		lamp.light_volumetric_fog_energy = 1.0
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 26.0
+		lamp.distance_fade_length = 8.0
+		add_child(lamp)
+		lamp.global_position = spot
+		_glow_lights.append(lamp)
 
 
 func _bars(spots: PackedVector3Array, size: Vector3, move: Vector3, material: Material) -> void:
@@ -286,6 +343,8 @@ func _follow_quality() -> void:
 	for fog: FogVolume in _fogs:
 		fog.visible = not low
 	for lamp: SpotLight3D in _lamp_lights:
+		lamp.visible = not low
+	for lamp: OmniLight3D in _glow_lights:
 		lamp.visible = not low
 	_motes.emitting = not low
 	_motes.visible = not low

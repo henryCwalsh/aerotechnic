@@ -25,6 +25,11 @@ extends Resource
 @export_range(0.0, 3.0) var sky_light: float = 0.7
 ## A sea of clouds below the map.
 @export var cloud_sea: bool = false
+## Light of a city around the map, low in the sky and on the clouds. 0 is none.
+@export var city_glow: Color = Color(1.0, 0.45, 0.6)
+@export_range(0.0, 2.0) var city_glow_strength: float = 0.0
+## How far up it reaches. Lower is a thinner band.
+@export_range(0.02, 1.0) var city_glow_height: float = 0.15
 
 @export_group("Sun")
 ## Where it stands, in degrees. 90 is east and -90 west. The teams start north
@@ -67,6 +72,10 @@ extends Resource
 ## Thin lights along the top of the surf ramps.
 @export var ramp_lights: Color = Color(0, 0, 0)
 
+@export_group("Glows")
+## How bright the signs of MapGlows shine on what is around them. 0 is off.
+@export_range(0.0, 20.0) var glow_energy: float = 3.0
+
 @export_group("Picture")
 @export_range(0.2, 3.0) var exposure: float = 1.0
 @export_range(0.5, 1.5) var contrast: float = 1.0
@@ -99,6 +108,8 @@ func sky_at(way: Vector3) -> Color:
 	var near := maxf(way.dot(sun_way()), 0.0)
 	var glow := sun_glow.srgb_to_linear() * sun_glow_strength * (pow(near, 6.0) * 0.5 + pow(near, 40.0))
 	color += glow
+	if city_glow_strength > 0.0:
+		color += city_glow.srgb_to_linear() * city_glow_strength * exp(-high / city_glow_height)
 	if way.y < 0.0:
 		color = horizon.srgb_to_linear().lerp(below.srgb_to_linear(), smoothstep(0.0, -0.25, way.y))
 	return color * sky_light

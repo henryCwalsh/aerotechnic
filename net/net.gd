@@ -33,11 +33,14 @@ var port: int = PORT
 ## What is being played, as numbers in MatchRules.MODES and Maps.ALL.
 var game_mode: int = 0
 var map: int = 0
+## Number in the "weathers" of the map. 0 on maps without. Only for show.
+var weather: int = 0
 ## Counts the matches, so late packets from the last one can be told apart.
 var round_number: int = 0
 ## What the player chose for the next match they host.
 var next_mode: int = 0
 var next_map: int = 0
+var next_weather: int = 0
 var last_notice: String = ""
 ## False while the start screen is up.
 var started: bool = false
@@ -74,7 +77,7 @@ func _ready() -> void:
 	finder.name = "Finder"
 	finder.describe = func() -> Dictionary:
 		return {"name": player_name, "players": roster.size(), "limit": MAX_PLAYERS, "port": port, "protocol": PROTOCOL,
-				"what": "%s on %s" % [MatchRules.MODES[game_mode].name, Maps.ALL[map].name]}
+				"what": "%s on %s" % [MatchRules.MODES[game_mode].name, Maps.title_of(map, weather)]}
 	add_child(finder)
 	door = NetDoor.new()
 	door.name = "Door"
@@ -148,6 +151,8 @@ func host(first_port: int = PORT) -> bool:
 	game_mode = next_mode
 	next_map = Maps.fitting(next_map, MatchRules.needs_hoops(next_mode))
 	map = next_map
+	next_weather = Maps.fitting_weather(map, next_weather)
+	weather = next_weather
 	round_number = 0
 	_teams_chosen = false
 	roster = {1: _new_entry(player_name)}
@@ -191,6 +196,7 @@ func leave(reason: String = "") -> void:
 		started = false
 	_tell(reason)
 	map = 0
+	weather = 0
 	game_mode = 0
 	if was_playing:
 		_open_map()
@@ -200,20 +206,24 @@ func leave(reason: String = "") -> void:
 func play_alone() -> void:
 	started = true
 	last_notice = ""
-	if map != next_map:
+	next_weather = Maps.fitting_weather(next_map, next_weather)
+	if map != next_map or weather != next_weather:
 		map = next_map
+		weather = next_weather
 		_open_map()
 
 
 ## Host only. Starts a new match with everyone who is here.
-func start_match(new_mode: int, new_map: int) -> void:
+func start_match(new_mode: int, new_map: int, new_weather: int = 0) -> void:
 	if not is_host():
 		return
 	new_map = Maps.fitting(new_map, MatchRules.needs_hoops(new_mode))
 	game_mode = new_mode
 	map = new_map
+	weather = Maps.fitting_weather(new_map, new_weather)
 	next_mode = new_mode
 	next_map = new_map
+	next_weather = weather
 	round_number = (round_number + 1) % 256
 	for entry: Dictionary in roster.values():
 		for what: String in MatchRules.COUNTED:
@@ -222,13 +232,13 @@ func start_match(new_mode: int, new_map: int) -> void:
 	if not _teams_chosen:
 		_even_out_teams()
 	_share_roster()
-	_new_match.rpc(game_mode, map, round_number)
+	_new_match.rpc(game_mode, map, round_number, weather)
 
 
 ## The same mode on the next map, unless the host chose something else meanwhile.
 func _play_next() -> void:
-	var chosen := next_mode != game_mode or next_map != map
-	start_match.call_deferred(next_mode, next_map if chosen else Maps.after(map, MatchRules.needs_hoops(next_mode)))
+	var chosen := next_mode != game_mode or next_map != map or next_weather != weather
+	start_match.call_deferred(next_mode, next_map if chosen else Maps.after(map, MatchRules.needs_hoops(next_mode)), next_weather)
 
 
 ## People who left can leave one team short.
@@ -442,7 +452,7 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 		if _teams_chosen:
 			roster[id].team = _gone[key].team
 		_gone.erase(key)
-	_welcome.rpc_id(id, game_mode, map, round_number)
+	_welcome.rpc_id(id, game_mode, map, round_number, weather)
 	_share_roster()
 
 
@@ -457,10 +467,11 @@ func _goodbye() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(playing: int, on_map: int, number: int) -> void:
+func _welcome(playing: int, on_map: int, number: int, in_weather: int) -> void:
 	mode = Mode.CLIENT
 	game_mode = playing
 	map = on_map
+	weather = Maps.fitting_weather(map, in_weather)
 	round_number = number
 	rejoining = false
 	started = true
@@ -469,10 +480,11 @@ func _welcome(playing: int, on_map: int, number: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _new_match(playing: int, on_map: int, number: int) -> void:
+func _new_match(playing: int, on_map: int, number: int, in_weather: int) -> void:
 	match_.end()
 	game_mode = playing
 	map = on_map
+	weather = Maps.fitting_weather(map, in_weather)
 	round_number = number
 	_open_map()
 

@@ -33,7 +33,7 @@ var _aim: StringName = &""
 
 var _games: VBoxContainer
 var _address: LineEdit
-## Every pair of pickers shows the same choice, as [mode, map, words].
+## Every pair of pickers shows the same choice, as [mode, map, weather].
 var _pickers: Array[Array] = []
 ## One line about the mode below each of them.
 var _abouts: Array[Label] = []
@@ -227,7 +227,7 @@ func _build() -> void:
 	_build_join(_new_page(&"join"))
 	var now := _new_page(&"match")
 	_add_pickers(now)
-	_buttons(now, [["Start", func() -> void: Net.start_match(Net.next_mode, Net.next_map), true]])
+	_buttons(now, [["Start", func() -> void: Net.start_match(Net.next_mode, Net.next_map, Net.next_weather), true]])
 	_build_invite(_new_page(&"invite"))
 	_build_settings(_new_page(&"settings"))
 
@@ -304,10 +304,10 @@ func _build_settings(page: Control) -> void:
 	show_section(false)
 
 
-## What is played, and where.
+## What is played, where, and in which weather.
 func _add_pickers(page: Control) -> void:
 	var steppers: Array[Stepper] = []
-	for title: String in ["Mode", "Map"]:
+	for title: String in ["Mode", "Map", "Weather"]:
 		var line := _line(page)
 		MenuStyle.text(line, title, 17, MenuStyle.QUIET).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var stepper := Stepper.new(330.0, PICKER_LETTERS)
@@ -316,9 +316,14 @@ func _add_pickers(page: Control) -> void:
 	steppers[0].stepped.connect(func(way: int) -> void:
 		Net.next_mode = posmod(Net.next_mode + way, MatchRules.MODES.size())
 		Net.next_map = Maps.fitting(Net.next_map, MatchRules.needs_hoops(Net.next_mode))
+		Net.next_weather = Maps.fitting_weather(Net.next_map, Net.next_weather)
 		_show_choice())
 	steppers[1].stepped.connect(func(way: int) -> void:
 		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode), way)
+		Net.next_weather = Maps.fitting_weather(Net.next_map, Net.next_weather)
+		_show_choice())
+	steppers[2].stepped.connect(func(way: int) -> void:
+		Net.next_weather = Maps.weather_after(Net.next_map, Net.next_weather, way)
 		_show_choice())
 	_abouts.append(MenuStyle.text(page, "", 15, MenuStyle.QUIET))
 	_pickers.append(steppers)
@@ -406,9 +411,14 @@ func _refresh() -> void:
 func _show_choice() -> void:
 	var mode := MatchRules.MODES[Net.next_mode]
 	var map := Maps.ALL[Net.next_map]
+	var weathers := Maps.weathers_of(Net.next_map)
 	for picker: Array in _pickers:
 		(picker[0] as Stepper).show_text(mode.name)
 		(picker[1] as Stepper).show_text(map.name)
+		# Only maps with a choice have this line.
+		(picker[2].get_parent() as Control).visible = not weathers.is_empty()
+		if weathers:
+			(picker[2] as Stepper).show_text(weathers[Maps.fitting_weather(Net.next_map, Net.next_weather)])
 	for about: Label in _abouts:
 		about.text = mode.about
 
