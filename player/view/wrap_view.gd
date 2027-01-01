@@ -39,6 +39,8 @@ func follow(delta: float) -> void:
 	if _model == null:
 		_model = WRAPPED.instantiate() as Node3D
 		WorldLook.apply(_model)
+		for part: GeometryInstance3D in _model.find_children("*", "GeometryInstance3D", true, false):
+			part.lod_bias = 0.3  # Thin cords, hardly seen from far.
 		add_child(_model)
 	_model.show()
 
