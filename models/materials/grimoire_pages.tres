@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://models/grimoire_page.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://models/textures/grimoire_pages.png" id="2"]
+[ext_resource type="Texture2D" path="res://models/textures/grimoire_paper_normal.png" id="3"]
+[ext_resource type="Texture2D" path="res://models/textures/grimoire_leather.png" id="4"]
+[ext_resource type="Texture2D" path="res://weapons/effects/fire_noise.png" id="5"]
+
+[resource]
+resource_name = "grimoire_pages"
+shader = ExtResource("1")
+shader_parameter/z_clip = 0.3
+shader_parameter/loose = false
+shader_parameter/pages = ExtResource("2")
+shader_parameter/paper_normal = ExtResource("3")
+shader_parameter/streaks = ExtResource("4")
+shader_parameter/fire_noise = ExtResource("5")
