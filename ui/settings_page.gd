@@ -1,7 +1,7 @@
 class_name SettingsPage
 extends HBoxContainer
-## Lines of settings with their names on the left. VisualsPage and GeneralPage
-## say which ones. Everything here comes from GameSettings.
+## Lines of settings with their names on the left. Each section
+## says which ones. Most of it comes from GameSettings.
 
 const COLUMN: float = 400.0
 
@@ -46,16 +46,22 @@ func _stepper(parent: Node, title: String, shown: Callable, go: Callable) -> Con
 
 func _switch(parent: Node, setting: StringName, usable: Callable = Callable()) -> MenuStyle.Toggle:
 	var line: Array = GameSettings.SWITCHES[setting]
-	var row := _row(parent, line[0])
-	row.tooltip_text = line[1]
+	return _toggle(parent, line[0], line[1], GameSettings.is_on.bind(setting), func() -> void:
+		GameSettings.turn(setting, not GameSettings.is_on(setting)), usable)
+
+
+## On or off, for something that is not in GameSettings.
+func _toggle(parent: Node, title: String, about: String, is_on: Callable, turn_over: Callable, usable: Callable = Callable()) -> MenuStyle.Toggle:
+	var row := _row(parent, title)
+	row.tooltip_text = about
 	var toggle := MenuStyle.Toggle.new()
-	toggle.tooltip_text = line[1]
+	toggle.tooltip_text = about
 	toggle.pressed.connect(func() -> void:
-		GameSettings.turn(setting, not GameSettings.is_on(setting))
+		turn_over.call()
 		refresh())
 	row.add_child(toggle)
 	_refreshers.append(func() -> void:
-		toggle.on = GameSettings.is_on(setting)
+		toggle.on = is_on.call()
 		toggle.disabled = usable.is_valid() and not usable.call()
 		row.modulate.a = 0.35 if toggle.disabled else 1.0)
 	return toggle

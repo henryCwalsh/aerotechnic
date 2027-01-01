@@ -48,7 +48,7 @@ var _screen: Control = Control.new()
 var _aim: Hud
 var _title: Label
 var _count: Label
-var _shop: ShopCards = ShopCards.new(true)
+var _shop: ShopCards = ShopCards.new()
 var _panel: PanelContainer = PanelContainer.new()
 var _note: Label
 
@@ -201,7 +201,7 @@ func finish() -> void:
 
 func _other_screen_open() -> bool:
 	return (hud.get_node(^"MultiplayerMenu") as MultiplayerMenu).is_open() or (hud.get_node(^"LoadoutScreen") as Control).visible \
-			or (hud.get_node(^"AvatarScreen") as Control).visible
+			or (hud.get_node(^"BuyScreen") as Control).visible
 
 
 ## The real players go on without being seen or heard here.
@@ -357,9 +357,9 @@ func _show_screen() -> void:
 		_screen.move_child(_aim, 0)
 	_aim.process_mode = Node.PROCESS_MODE_INHERIT
 	_aim.show()
-	var abilities := hud.get_node(^"AvatarScreen") as AvatarScreen
-	if abilities.visible:
-		abilities.put_away()
+	var buying := hud.get_node(^"BuyScreen") as BuyScreen
+	if buying.visible:
+		buying.put_away()
 	for part: NodePath in OWN_PARTS:
 		(hud.get_node(part) as Control).hide()
 	(hud.get_node(^"MatchHud") as MatchHud).shows_markers = false
@@ -381,5 +381,4 @@ func _buy(what: StringName) -> void:
 	_note.text = AbilityShop.trade(build, what, Net.earned())
 	if _note.text.is_empty():
 		player.use_build(build)
-		build.save()
 	_fill_shop()

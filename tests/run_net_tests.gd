@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netreplay": _replay}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netreplay": _replay, "netunlock": _unlock}
 
 
 func _run() -> void:
@@ -1515,3 +1515,25 @@ func _many() -> void:
 			total / 900000.0, slowest / 1000.0, kills])
 	_check("packets fit in one piece", _net.match_.largest_packet < 1390, "%d bytes" % _net.match_.largest_packet)
 	await _finish()
+
+
+## The host unlocks everything for the next match, and then not for the one after.
+func _unlock() -> void:
+	await _start(47990, ["Ann"])
+	for unlocked: bool in [true, false]:
+		_net.next_unlocked = unlocked
+		_net.start_match(Mode.FREE_FOR_ALL, 0)
+		for i: int in 900:
+			await physics_frame
+			if _net.match_.running and _net.match_.players.size() == 2:
+				break
+		await _wait(1.0)
+		var id := _client()
+		_bench.change_build.rpc_id(id, {&"dash": true, &"wall_run": true, &"wall_climb": true})
+		await _set_up({1: _lane + Vector3(16, 0, 0), id: _lane}, {1: AVATAR, id: AVATAR})
+		await _wait(0.5)
+		var there := await _ask(id)
+		var build := _who(id).build
+		var got := [build.picked().size(), build.switches[&"wall_run"] and build.switches[&"wall_kick"]]
+		_check("a client has %s" % ("everything" if unlocked else "one ability and one wall move"), got == ([4, true] if unlocked else [1, false])
+				and there.shown[id].moves == _bench.fingerprint(_who(id)), got)

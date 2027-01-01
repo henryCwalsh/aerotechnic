@@ -1,7 +1,7 @@
 class_name AvatarTuning
 extends Resource
 ## Moves only the Avatar has. Edit avatar.tres in the inspector. Players change
-## their own copy on the Avatar screen, see AvatarBuild.
+## their own copy in the dev tools, see AvatarBuild.
 ## Speeds are m/s, times are seconds, distances are meters.
 
 @export_group("Power slide")
