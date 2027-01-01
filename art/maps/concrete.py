@@ -52,6 +52,12 @@ class Concrete(Model):
             self.solid = old
 
     @contextmanager
+    def small(self, tier="Clutter"):
+        """Only looks, and only from near. See Model.only()."""
+        with self.thin(), self.only(tier):
+            yield
+
+    @contextmanager
     def unseen(self):
         """Only solid, for what is drawn in more detail elsewhere."""
         old, self.drawn = self.drawn, False
@@ -175,15 +181,18 @@ def _piece(m, x0, x1, y0, y1, k, mat, shade):
         if side < 2:
             x, out = (x0, 1) if side == 0 else (x1, -1)
             p = [(x + out * size, y0 + b, 0), (x + out * size, y1 - t, 0), (x, y1 - past(k[3], size), -size), (x, y0 + past(k[2], size), -size)]
-            m.face(p, mat, [low * dark, high * dark, high * dark, low * dark], flip=side == 1)
+            # A cut-off corner is shaded from one wall to the other, and looks round.
+            soft = [(0, 0, 1)] * 2 + [(-out, 0, 0)] * 2 if k[side] == "c" else None
+            m.face(p, mat, [low * dark, high * dark, high * dark, low * dark], normals=soft, flip=side == 1)
         else:
             y, out, tone = (y0, 1, low) if side == 2 else (y1, -1, high)
             p = [(x0 + l, y + out * size, 0), (x1 - r, y + out * size, 0), (x1 - past(k[1], size), y, -size), (x0 + past(k[0], size), y, -size)]
-            m.face(p, mat, np.clip(tone * dark, 0, 1), flip=side == 2)
+            soft = [(0, 0, 1)] * 2 + [(0, -out, 0)] * 2 if k[side] == "c" else None
+            m.face(p, mat, np.clip(tone * dark, 0, 1), normals=soft, flip=side == 2)
     for a, x, sx in ((0, x0, 1), (1, x1, -1)):
         for c, y, sy in ((2, y0, 1), (3, y1, -1)):
             if k[a] == "c" and k[c] == "c":
-                m.face([(x, y + sy * EDGE, -EDGE), (x + sx * EDGE, y + sy * EDGE, 0), (x + sx * EDGE, y, -EDGE)], mat, low, flip=sx * sy < 0)
+                m.face([(x, y + sy * EDGE, -EDGE), (x + sx * EDGE, y + sy * EDGE, 0), (x + sx * EDGE, y, -EDGE)], mat, low, normals=[(-sx, 0, 0), (0, 0, 1), (0, -sy, 0)], flip=sx * sy < 0)
 
 
 def _recess(m, o, d, mat, tone):

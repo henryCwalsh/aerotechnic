@@ -74,7 +74,8 @@ def floor():
             n = round(long / 1.2)
             for i in range(n):
                 t = [(a + (b - a) * i / n + .012, a + (b - a) * (i + 1) / n - .012) if b - a == long else (a, b) for a, b in ((x0, x1), (z0, z1))]
-                stripe(m, *t[0], *t[1], RAW, .8 + .2 * m.r.random(), .004)
+                # A finger high, with round edges.
+                plain(m, *t[0], 0, .012, *t[1], RAW, .8 + .2 * m.r.random(), "-y", bevel=.008)
         # Crossings, lanes and the rest of the paint.
         for x in np.arange(-9.2, 9.3, 1.15):
             stripe(m, x - .28, x + .28, 8.2, 11.2, "road_paint", .9)
@@ -121,20 +122,85 @@ def house(name, side, z0, z1, top, out, mat, tint, ground_holes, seed, floors=(4
         plane = {"w": -X + out, "e": X - out, "s": Z - out}[side]
         long = z1 - z0
         with wall(m, face, plane, (z0 + z1) / 2):
-            # A coping, and a ledge above the shops.
-            put(m, 0, top - .28, .06, (long, .3, .12), RAW, .8, .02, skip="-z")
-            if more.get("ledge", True):
-                put(m, 0, 3.72, .1, (long - .04, .2, .2), RAW, .75, .02, skip="-z")
+            # A coping, and a ledge above the shops. What one sees of them has steps.
+            with m.unseen():
+                put(m, 0, top - .28, .06, (long, .3, .12), RAW, .8, .02, skip="-z")
+                if more.get("ledge", True):
+                    put(m, 0, 3.72, .1, (long - .04, .2, .2), RAW, .75, .02, skip="-z")
+            with m.thin():
+                with m.at(ry=-90):
+                    m.prism([(0, top - .36), (.03, top - .36), (.045, top - .28), (.085, top - .24), (.085, top - .12), (.125, top - .09), (.13, top), (.11, top + .02), (0, top + .02)], -long / 2, long / 2, RAW, .8)
+                    if more.get("ledge", True):
+                        m.prism([(0, 3.66), (.05, 3.66), (.07, 3.73), (.15, 3.77), (.195, 3.79), (.2, 3.88), (.185, 3.9), (0, 3.925)], -long / 2 + .02, long / 2 - .02, RAW, .75)
+                for x in np.arange(-long / 2 + .4, long / 2 - .2, .8):
+                    put(m, x, top - .47, .035, (.12, .2, .07), RAW, .72, .01, skip="-z+y")
         for h in holes:
             if h["y0"] > 4.3 and h["fill"]:
                 with wall(m, face, plane, (h["x0"] + h["x1"]) / 2, 0):
-                    with m.thin():
-                        sill(m, -(h["x1"] - h["x0"]) / 2, (h["x1"] - h["x0"]) / 2, h["y0"])
                     if r.random() < .26 and h["x1"] - h["x0"] < 1.5:
                         with m.at(0, h["y0"] - .95, 0):
                             aircon(m, r.uniform(.8, 1.05), min(.86, h["x1"] - h["x0"] + .1))
+        with m.thin():
+            # Rain pipes where there is room, and what stands on the roof behind the front.
+            free = lambda a: all(h["x1"] < a - .22 or h["x0"] > a + .22 for h in holes)
+            for a in [a for a in (z0 + .3, z1 - .3, z0 + 3.4) if free(a) and (side != "s" or abs(a) > 8)][:2]:
+                with wall(m, face, plane, a):
+                    rain_pipe(m, top)
+            with wall(m, face, plane, (z0 + z1) / 2):
+                with m.small("Beyond"):
+                    roof_scape(m, name, long, top, -1.0 - out, low=name == "S3")
     thing("Houses", name, draw)
     return {"w": "+x", "e": "-x", "s": "-z"}[side], {"w": -X + out, "e": X - out, "s": Z - out}[side]
+
+
+def rain_pipe(m, top):
+    """From the coping down to the street."""
+    put(m, 0, top - .78, .11, (.24, .24, .18), "steel", .8, .02, skip="-z")
+    with m.at(0, top - .9, .11):
+        m.lathe([(.055, 0), (.1, .12)], "steel", .8, 10, caps=False)
+    pipe(m, [(0, top - .8, .11), (0, .3, .11), (.0, .12, .2)], .05, "steel", .75, 2.1)
+
+
+def roof_scape(m, name, long, top, z, low=False):
+    """Behind the front of a house, where nobody gets to: its roof, and what sticks up
+    there breaks the straight edge."""
+    r = random.Random("roof " + name)
+    deep = 3.2
+    m.quad((-long / 2, top - .5, z), (long / 2, top - .5, z), (long / 2, top - .5, z - deep), (-long / 2, top - .5, z - deep), "roof_felt", .8)
+    plain(m, -long / 2, long / 2, top - .5, top + .1, z - deep - .2, z - deep, PLASTER, .7, "-y-z-x+x")
+    x = -long / 2 + r.uniform(.6, 1.4)
+    while x < long / 2 - 1.2:
+        kind = r.choice(("unit", "pipes") if low else ("unit", "pipes", "pipes", "head", "tank", "mast", "rail", "dish"))
+        with m.at(x + .6, top - .5, z - 1.3):
+            if kind == "unit":
+                roof_unit(m, r.uniform(1.3, 2.0), r.uniform(.9, 1.4), 1.2, 1)
+            elif kind == "pipes":
+                for i in range(r.randrange(2, 5)):
+                    h, q = r.uniform(.8, 1.3 if low else 2.2), r.uniform(.07, .14)
+                    with m.at(i * .42 - .5, 0, r.uniform(-.3, .6)):
+                        m.cylinder(q, h, r.choice(("steel", "rust")), .8, 10)
+                        with m.at(0, h, 0):  # A hat against the rain.
+                            m.lathe([(q * .5, .0), (q * .5, .07), (q * 1.9, .07), (.01, .07 + q * 1.2)], "steel", .75, 10, caps=False)
+            elif kind == "head":
+                # Where the stairs come up.
+                put(m, .4, 0, -.2, (2.2, 2.5, 1.8), PLASTER, .75, .03, skip="-y")
+                put(m, .4, 2.5, -.2, (2.5, .12, 2.1), RAW, .7, .02)
+                put(m, .4, 1.9, .71, (.3, .12, .1), "lamp_warm", .7, .01, skip="-z")
+            elif kind == "tank":
+                tank(m, r.uniform(.7, .95), r.uniform(1.1, 1.6), r.uniform(.8, 1.3))
+            elif kind == "mast":
+                antenna(m, r.uniform(2.6, 4.4))
+            elif kind == "rail":
+                rail(m, [(-1.2, .5, 1.0), (1.4, .5, 1.0)], 1, "steel", .7)
+            else:
+                dish(m, r.uniform(.45, .7))
+        x += r.uniform(2.4, 4.0)
+
+
+def trim(m, side, plane, a, b, lo, hi, tone=.6, foot=True):
+    """A frame around an opening in a wall, which faces that side. a to b as in the map."""
+    with wall(m, side, plane, b if side in ("+x", "-z") else a, lo):
+        surround(m, b - a, hi - lo, .07, .025, PAINT, tone, foot)
 
 
 def portal():
@@ -205,6 +271,19 @@ def viaduct():
                     digits(m, 10 + i, .4, "paint_yellow")
                 with m.at(x, 2.75, 4.75 - .6, ry=180):
                     digits(m, 10 + i, .4, "paint_yellow")
+                # Steel on the corners, a foot, and a rain pipe from the track.
+                for sx in (-1, 1):
+                    for sz in (-1, 1):
+                        with m.at(x + sx * .6, .36, 4.75 + sz * .6):
+                            put(m, -sx * .05, 0, sz * .004, (.1, 1.15, .012), "steel", .9, .004, skip="-y")
+                            put(m, sx * .004, 0, -sz * .05, (.012, 1.15, .1), "steel", .9, .004, skip="-y")
+                            with m.small():
+                                for y in (.12, .58, 1.04):
+                                    for q, ry in ((vec(-sx * .06, y, sz * .010), 0 if sz > 0 else 180), (vec(sx * .010, y, -sz * .06), 90 * sx)):
+                                        with m.at(*q, ry=ry):
+                                            disc(m, .012, "steel", 1.3, 6, .002)
+                side = -1 if x > 0 else 1
+                pipe(m, [(x + side * .68, TRACK - 1.3, 4.5), (x + side * .68, .25, 4.5), (x + side * .78, .08, 4.5)], .055, "rust", .9, 1.5)
             with m.at(x + .6, 2.4, 4.75, ry=90):
                 junction(m, .4, .6)
         thing(g, f"PierHead{i}", dress)
@@ -328,7 +407,9 @@ def draw_deck(m):
         for z, r, mat in ((3.1, .08, "rust"), (3.35, .06, "steel"), (6.3, .1, "steel")):
             m.tube([(-X, y0 - .3, z), (X, y0 - .3, z)], r, mat, .8, 8, caps=False)
         for z in (6.55, 6.62, 6.69):
-            cable(m, (-X, y0 - .12, z), (X, y0 - .12, z), 0, .025)
+            # It hangs from hook to hook.
+            pts = [vec(-X + 2 * X * i / 88, y0 - .12 - (.09 if i % 4 == 2 else .065 if i % 2 else 0) * (1 + (z * 40 % 3) * .3), z) for i in range(89)]
+            m.tube(pts, .022, "steel", .3, 5, caps=False)
         for x in (-22, -12, -3, 3, 12, 22):
             light_bar(m, (x - .7, y0 - .1, 4.75), (x + .7, y0 - .1, 4.75), "lamp_cold" if abs(x) > 5 else "lamp_warm", .07)
     for x in (-22, -12, 0, 12, 22):
@@ -337,7 +418,10 @@ def draw_deck(m):
     for x0, x1 in ((-30, -17.0), (-13.0, -6.5), (-2.5, 3.5), (8.0, 19.6), (22.4, 30)):
         plain(m, x0, x1, y1, y1 + .95, FAR - .14, FAR, PAINT, 1, "-y", color=(.3, .33, .4), bevel=.03)
         with m.thin():
-            m.beam((x0, y1 + .97, FAR - .07), (x1, y1 + .97, FAR - .07), .2, .05, "steel", .8)
+            m.beam((x0, y1 + .97, FAR - .07), (x1, y1 + .97, FAR - .07), .2, .05, "steel", .8, .012)
+            plain(m, x0, x1, y1 + .02, y1 + .12, FAR - .17, FAR - .14, PAINT, .5, "+z-y", bevel=.008)
+            for x in np.arange(x0 + .9, x1 - .4, 1.8):
+                plain(m, x - .04, x + .04, y1 + .05, y1 + .93, FAR - .165, FAR - .14, PAINT, .6, "+z-y", bevel=.006)
             for x in np.arange(x0 + .9, x1 - .4, 1.8):
                 plain(m, x - .03, x + .03, y1 + .05, y1 + .9, FAR, FAR + .02, PAINT, .5, "-z", bevel=0)
             m.beam((x0 + .1, y1 + .5, FAR + .012), (x1 - .1, y1 + .5, FAR + .012), .02, .05, "neon_violet", .8)
@@ -410,6 +494,7 @@ def train(m):
                     with m.at(q * 1.05, .62, 0):
                         put(m, 0, 0, .03, (.42, .2, .06), "lamp_cold" if s > 0 else "neon_pink", .9, .02, skip="-z")
                     put(m, q * .96, 1.2, .005, (.6, .95, .01), "window_dark", 1, skip="-z")
+        train_details(m, wins)
         # Inside.
         for s in (-1, 1):
             light_bar(m, (x0 + .5, top - .08, mid + s * .55), (x1 - .5, top - .08, mid + s * .55), "lamp_cold", .07)
@@ -430,6 +515,60 @@ def train(m):
             plain(m, a, b, f, f + .44, c, d, "tarp", 1, "-y" + ("-z" if s > 0 else "+z"), color=(.3, .34, .5), bevel=.03)
     for x in (4, 9, 14):
         m.glow((x, f + 1.9, mid), NEON["lamp_cold"], 1.1)
+
+
+def train_details(m, wins):
+    """Frames, cushions, poles and plates. All of it lies flat on what is solid, or is thin."""
+    x0, x1, z0, z1 = TRAIN
+    f, top, mid = PLATFORM, PLATFORM + 2.75, (TRAIN[2] + TRAIN[3]) / 2
+    for o in wins:
+        door_ = o["y0"] == f
+        for side, z in (("-z", z0), ("+z", z1), ("+z", z0 + .12), ("-z", z1 - .12)):
+            with wall(m, side, z, o["x0"] if side == "+z" else o["x1"], o["y0"]):
+                surround(m, o["x1"] - o["x0"], o["y1"] - o["y0"], .045, .014, SOFT, (.13, .13, .15), not door_)
+        if door_:
+            plain(m, o["x0"], o["x1"], f, f + .006, z0, z0 + .2, "steel", 1.3, "-y", bevel=.003)
+            plain(m, o["x0"], o["x1"], f, f + .006, z1 - .2, z1, "steel", 1.3, "-y", bevel=.003)
+    for a, b in ((4.45, 8.35), (10.45, 14.85)):
+        n = round((b - a) / .49)
+        for z, s in ((z0 + .12, 1), (z1 - .12, -1)):
+            for i in range(n):
+                # A cushion and a back for each.
+                p, q = a + (b - a) * i / n + .008, a + (b - a) * (i + 1) / n - .008
+                plain(m, p, q, f + .40, f + .465, *sorted((z + s * .04, z + s * .515)), "tarp", 1, "-y", color=(.34, .38, .58), bevel=.022)
+                plain(m, p, q, f + .48, f + .88, *sorted((z, z + s * .05)), "tarp", 1, "+z" if s < 0 else "-z", color=(.3, .34, .52), bevel=.02)
+            plain(m, a, b, f + .30, f + .36, *sorted((z + s * .5, z + s * .512)), "steel", 1, "-z" if s > 0 else "+z", bevel=.004)
+            for x in (a - .03, b + .03):  # Poles at the ends.
+                m.tube(bent([(x, f, z + s * .48), (x, top - .02, z + s * .48)], .05), .016, "steel", 1.3, 8)
+                with m.at(x, f, z + s * .48):
+                    m.lathe([(.04, 0), (.036, .012), (.018, .02)], "steel", 1.2, 10, caps=False)
+    for x in np.arange(x0 + 1.0, x1 - .5, 1.5):
+        # Joints in the ceiling, with the air coming out between them.
+        plain(m, x - .012, x + .012, top - .012, top, z0 + .12, z1 - .12, SOFT, .3, "+y", bevel=0)
+        with m.small():
+            for i in range(5):
+                plain(m, x + .3, x + 1.1, top - .008, top, mid - .1 + i * .045, mid - .08 + i * .045, "void", 1, "+y", bevel=0)
+    # Round edges for the corners and the ways through, where the lacquer wears off first.
+    for x, s in ((x0, -1), (x1, 1)):
+        for z, t in ((z0, -1), (z1, 1)):
+            plain(m, *sorted((x + s * .005, x - s * .055)), f - .16, top + .02, *sorted((z + t * .005, z - t * .055)), "enamel", 1, "-y", color=(.55, .57, .63), bevel=.014)
+        for z, t in ((4.1, 1), (5.4, -1)):
+            plain(m, *sorted((x + s * .005, x - s * .125)), f, f + 2.2, *sorted((z + t * .005, z - t * .045)), "enamel", 1, "-y+y", color=(.55, .57, .63), bevel=.012)
+    # Ribs over the roof, and a gutter along its edge.
+    for x in np.arange(x0 + .6, x1 - .3, .9):
+        plain(m, x - .02, x + .02, top + .33, top + .345, mid - 1.15, mid + 1.15, "enamel", .5, "-y", bevel=.006)
+    for z, s in ((z0, -1), (z1, 1)):
+        m.beam((x0 + .03, top + .03, z + s * .012), (x1 - .03, top + .03, z + s * .012), .03, .05, "enamel", .45, .008)
+        m.beam((x0 + .03, f - .05, z + s * .008), (x1 - .03, f - .05, z + s * .008), .025, .07, "enamel", .35, .008)
+        # Frames and springs that carry the wheels.
+        for x in (3.3, 15.5):
+            plain(m, x - 1.5, x + 1.5, TRACK + .3, TRACK + .42, *sorted((z - s * .2, z - s * .1)), PAINT, .35, "", bevel=.02)
+            for q in (-1.1, 1.1):
+                with m.at(x + q, TRACK + .2, z - s * .12):
+                    put(m, 0, 0, 0, (.26, .24, .12), PAINT, .3, .02)
+                for d in (-.24, .24):
+                    with m.at(x + q + d, TRACK + .1, z - s * .14):
+                        m.lathe([(.05, .03 * i) if i % 2 else (.035, .03 * i) for i in range(8)], "steel", .5, 8, caps=False)
 
 
 def thin_sides(m, x0, x1, y0, y1, z0, z1, mat, wins):
@@ -736,6 +875,15 @@ def sign_post(m, cell, h):
 def stairs_look(m, size):
     w, h, d = size
     m.stairs(w, h, d, "street_tiles", .95, .16, PANEL)
+    with m.thin():
+        n = max(1, round(h / .16))
+        for i in range(n):
+            # A round strip of steel on the edge of every step.
+            y, z = h * (i + 1) / n, d / 2 - d * (i + 1) / n
+            with m.at(0, y, z):
+                q = [(-.035, .0), (.0015, .0), (.004, -.004), (.004, -.03)]
+                for (za, ya), (zb, yb), na, nb in zip(q, q[1:], ((0, 1, 0), (0, 1, 0), (0, 0, 1)), ((0, 1, 0), (0, 0, 1), (0, 0, 1))):
+                    m.face([(-w / 2, yb + .002, zb), (w / 2, yb + .002, zb), (w / 2, ya + .002, za), (-w / 2, ya + .002, za)], "steel", 1.1, normals=[nb, nb, na, na])
     m.quad((w / 2, 0, -d / 2), (-w / 2, 0, -d / 2), (-w / 2, h, -d / 2), (w / 2, h, -d / 2), PANEL, .8)
     for s in (-1, 1):
         m.beam((s * (w / 2 + .01), -.1, d / 2), (s * (w / 2 + .01), h - .1, -d / 2), .03, .05, "neon_amber", .8)
@@ -771,6 +919,23 @@ def market():
     thing(g, "Roof", roof)
     for i, (x, z) in enumerate([(x, z) for z in (10.3, 18.2, 26.0, 33.7) for x in (-12.3, -19.4, -24.9)]):
         box(g, f"Post{i}", x - .2, x + .2, 0, under, z - .2, z + .2, PAINT, 1, "-y+y", color=(.36, .3, .36), bevel=.03)
+
+    def feet(m):
+        """Plates and bolts under the posts, and steel arms under the roof."""
+        with m.small():
+            for x in (-12.3, -19.4, -24.9):
+                for z in (10.3, 18.2, 26.0, 33.7):
+                    with m.at(x, 0, z):
+                        put(m, 0, 0, 0, (.5, .014, .5), "steel", .8, .004, skip="-y")
+                        for ry in (0, 90, 180, 270):
+                            with m.at(ry=ry):
+                                with m.at(.205, .014, .205):
+                                    m.cylinder(.016, .02, "steel", 1.2, 6)
+                                put(m, 0, .3, .2, (.3, .9, .008), "paint_yellow" if x > -20 else PAINT, .55, .003, skip="-z")
+                                # An arm in the corner between post and roof.
+                                m.beam((0, under - .5, .19), (0, under - .1, .55), .06, .05, "steel", .7)
+                                put(m, 0, under - .6, .2, (.14, .2, .02), "steel", .8, .005, skip="-z")
+    look(feet, "feet")
     # Two rows of stalls back to back with the lanes.
     for i, (x, z, ry) in enumerate(((-13.6, 14.3, 90), (-13.6, 22.2, 90), (-13.6, 29.8, 90), (-16.1, 12.8, -90), (-16.1, 16.8, -90), (-16.1, 23.8, -90), (-16.1, 28.2, -90),
                                     (-22.2, 13.9, 90), (-22.2, 20.6, 90), (-22.2, 24.4, 90), (-22.2, 31.0, 90))):
@@ -967,6 +1132,20 @@ def tenement():
         thin_wall_z(m, x1 - t, x1, FIRST, lid, 20.5, 34, PLASTER, [op(21.3, 22.9, FIRST, FIRST + 2.4), op(24.4, 28.0, FIRST + 1.1, FIRST + 2.4), op(30.8, 32.6, FIRST, FIRST + 2.4)])
         thin_sides(m, x0 + t, x1 - t, FIRST, lid, 34 - t, 34, PLASTER, [op(13.4, 15.6, FIRST + 1.0, FIRST + 2.5), op(16.4, 18.6, FIRST, FIRST + 2.5)])
         m.quad((x0 + t, FIRST, 20.5), (x1 - t, FIRST, 20.5), (x1 - t, lid, 20.5), (x0 + t, lid, 20.5), PLASTER, .9)
+        with m.thin():
+            # Frames around what is open, and a strip along the floor.
+            for side, plane, list_ in (("+x", x0 + t, ((21.4, 23.6, 1.0, 2.5), (24.2, 26.0, 1.0, 2.5), (27.2, 29.2, 0, 2.5), (30.4, 33.0, 1.0, 2.5))),
+                                       ("-x", x1 - t, ((21.3, 22.9, 0, 2.4), (24.4, 28.0, 1.1, 2.4), (30.8, 32.6, 0, 2.4))), ("-z", 34 - t, ((13.4, 15.6, 1.0, 2.5), (16.4, 18.6, 0, 2.5)))):
+                other, far = {"+x": ("-x", x0), "-x": ("+x", x1), "-z": ("+z", 34)}[side]
+                for a, b, lo, hi in list_:
+                    for one, where in ((side, plane), (other, far)):
+                        trim(m, one, where, a, b, FIRST + lo, FIRST + hi, .5, lo > 0)
+                doors = [(a - .07, b + .07) for a, b, lo, _ in list_ if lo == 0]
+                start, end = (20.5, 34 - t) if side[1] == "x" else (x0 + t, x1 - t)
+                cuts = [start] + [v for one in doors for v in one] + [end]
+                for a, b in zip(cuts[::2], cuts[1::2]):
+                    with wall(m, side, plane, (a + b) / 2, FIRST):
+                        put(m, 0, 0, .012, (b - a, .12, .024), SOFT, (.16, .15, .2), .006, skip="-z-y")
         # Machines back to back, and along the blind wall.
         for i in range(5):
             with m.at(13.6 + i * .8, FIRST, 20.52):
@@ -1272,6 +1451,8 @@ tenement()
 alley()
 street()
 
+m.flat = {"asphalt", "cast_floor", "road_paint", "street_tiles", "posters", "screen", "sign_square", "sign_tall", "sign_wide", "hologram", "glass", "window_warm", "glow_red", "glow_blue",
+          "lamp", "lamp_cold", "lamp_warm", "neon_amber", "neon_cyan", "neon_green", "neon_pink", "neon_violet"}
 m.save("neon")
 home_spawns = [(-5.4, FIRST, 50), (4.6, FIRST, 50.6), (16.4, 0, 45.4), (-24.0, 0, 45.4), (20.6, 0, 50.6), (-20.6, 0, 50.6)]
 spawns = [(-2.2, FIRST, 21.6), (-4.4, FIRST, 50), (16.4, 0, 44.8), (-24.4, 0, 46.4), (24.4, 0, 23.4), (16.0, FIRST, 30.8), (-18.6, 0, 21), (-25.6, FIRST, 25.8)]
