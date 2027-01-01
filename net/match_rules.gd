@@ -11,13 +11,14 @@ signal finished
 enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
 enum FlagState { HOME, CARRIED, DROPPED }
 
-## The number in this list is sent to the others.
+## The number in this list is sent to the others, and is the same as in Mode. New ones go to the
+## end. Maps says by the key where each can be played.
 const MODES: Array[Dictionary] = [
-	{"name": "Free for all", "teams": false, "about": "Everyone against everyone"},
-	{"name": "Team fight", "teams": true, "about": "Red against blue, every kill counts"},
-	{"name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves"},
-	{"name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
-	{"name": "Core Run", "teams": true, "hoops": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
+	{"key": &"free", "name": "Free for all", "teams": false, "about": "Everyone against everyone"},
+	{"key": &"teams", "name": "Team fight", "teams": true, "about": "Red against blue, every kill counts"},
+	{"key": &"hill", "name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves"},
+	{"key": &"flags", "name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
+	{"key": &"core", "name": "Core Run", "teams": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
 ]
 const TEAM_NAMES: Array[String] = ["", "Red", "Blue"]
 const TEAM_COLORS: Array[Color] = [Color(0.62, 0.64, 0.68), Color(0.84, 0.30, 0.24), Color(0.26, 0.50, 0.86)]
@@ -56,8 +57,9 @@ func _init() -> void:
 	core.scored.connect(_on_core_goal)
 
 
-static func needs_hoops(of_mode: int) -> bool:
-	return MODES[of_mode].has("hoops")
+## The name that Maps knows a mode by.
+static func key_of(of_mode: int) -> StringName:
+	return MODES[of_mode].key
 
 
 ## Nobody gets hurt after the match, or while a goal is celebrated.

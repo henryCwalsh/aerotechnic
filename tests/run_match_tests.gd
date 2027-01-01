@@ -18,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -390,7 +390,7 @@ func _core() -> void:
 	await _host(Mode.CORE, 0, 3)
 	var core: Object = _rules.core
 	var middle: Vector3 = _net.match_.points.core_start
-	_check("only on a map with rings", Maps.ALL[_net.map].has("hoops") and core.hoops.size() == 2, Maps.ALL[_net.map].name)
+	_check("only on a map with rings", Maps.ALL[_net.map].plays.has(&"core") and core.hoops.size() == 2, Maps.ALL[_net.map].name)
 	var mine: int = _net.team_of(1)
 	var friend: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == mine)[0]
 	var enemy: int = [2, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) != mine)[0]
@@ -548,7 +548,7 @@ func _core_goals() -> void:
 	await _wait(3)
 	await _loaded()
 	await _wait(5)
-	_check("and the next match needs a ring too", Maps.ALL[_net.map].has("hoops") and _rules.mode == Mode.CORE and _rules.team_scores == [0, 0, 0], _net.map)
+	_check("and the next match needs a ring too", Maps.ALL[_net.map].plays.has(&"core") and _rules.mode == Mode.CORE and _rules.team_scores == [0, 0, 0], _net.map)
 	_net.next_mode = 0
 	_net.next_map = 0
 	await _stop()
@@ -774,20 +774,49 @@ func _next() -> void:
 	_net._remove(2)
 	await _loaded()
 	await _wait(5)
-	_check("the next match is on the next map", _net.map == 1 and current_scene.scene_file_path == Maps.path_of(1) and _net.match_.running and not _rules.over, current_scene.scene_file_path)
+	_check("the next match is on the next map for the mode", _net.map == 2 and current_scene.scene_file_path == Maps.path_of(2) and _net.match_.running and not _rules.over, current_scene.scene_file_path)
 	_check("with fresh scores", _net.roster[1].kills == 0 and _rules.seconds_left == 600 and not HealthComponent.peace, _net.roster)
 	_net.next_mode = Mode.FLAGS
-	_net.next_map = 3
+	_net.next_map = 4
 	_rules._end()
 	_rules._ticks_left = 2
 	await _wait(3)
 	await _loaded()
 	await _wait(5)
-	_check("unless the host chose something", _net.map == 3 and _net.game_mode == Mode.FLAGS and _rules.mode == Mode.FLAGS, _net.map)
+	_check("unless the host chose something", _net.map == 4 and _net.game_mode == Mode.FLAGS and _rules.mode == Mode.FLAGS, _net.map)
 	_net.next_mode = 0
 	_net.next_map = 0
 	await _stop()
 	_check("back to the start map", current_scene.scene_file_path == Maps.path_of(0), current_scene.scene_file_path)
+
+
+## Every mode has maps, and only those can be played or picked in the menu.
+func _choice() -> void:
+	var modes: Array = _rules_script().MODES
+	for mode: Dictionary in modes:
+		_check("%s has maps" % mode.name, not Maps.for_mode(mode.key).is_empty(), Maps.for_mode(mode.key))
+	var keys: Array = modes.map(func(mode: Dictionary) -> StringName: return mode.key)
+	for map: Dictionary in Maps.ALL:
+		_check("%s is for modes that exist" % map.name, not map.plays.is_empty() and map.plays.all(func(key: StringName) -> bool: return key in keys), map.plays)
+	await _host(Mode.CORE, 0, 0)
+	_check("a map that does not fit is not played", Maps.plays(_net.map, &"core"), _net.map)
+	var menu: Variant = current_scene.get_node(^"TestRig/HudLayer/MultiplayerMenu")
+	menu.open()
+	menu.show_page(&"match")
+	var picker: Variant = menu._pickers.filter(func(one: Control) -> bool: return one.is_visible_in_tree())[0]
+	for i: int in modes.size():
+		picker._modes[i].pressed.emit()
+		var shown: Array = picker._cards.filter(func(card: Control) -> bool: return card.visible).map(func(card: Variant) -> int: return card.map)
+		_check("%s: the menu offers its maps, and one is picked" % modes[i].name, shown == Maps.for_mode(keys[i]) and _net.next_map in shown, shown)
+	picker._modes[0].pressed.emit()
+	picker._cards[3].pressed.emit()
+	_check("a click picks a map", _net.next_map == 3 and _net.next_mode == 0, _net.next_map)
+	_net.next_map = 0
+	await _stop()
+
+
+func _rules_script() -> Variant:
+	return load("res://net/match_rules.gd")
 
 
 # --- Surfing ---
