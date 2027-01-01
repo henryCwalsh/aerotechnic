@@ -110,8 +110,7 @@ func start(new_points: MatchPoints) -> void:
 	_flight = null
 	if Net.is_host():
 		read_help()
-		_flight = BallFlight.new(FlightMap.new(points.core_start), tuning.radius,
-				tuning.fly_slowest, tuning.fly_fastest, tuning.fly_turn, randi())
+		_flight = _new_flight()
 	_send_down(tuning.kickoff_time, true)
 
 
@@ -215,6 +214,11 @@ func is_peaceful() -> bool:
 	return stage == Stage.SCORED
 
 
+## The floor under it at a kickoff.
+func start_place() -> Vector3:
+	return points.core_start
+
+
 ## How long a player who appears now has to stand still.
 func ticks_to_wait() -> int:
 	return ticks_left if stage == Stage.WAITING and is_kickoff else 0
@@ -301,8 +305,7 @@ func tick_guess(own_id: int) -> void:
 func host_tick(players: Dictionary[int, Player]) -> void:
 	previous_position = position
 	read_help()
-	if not _flight.map.ready:
-		_flight.map.build(points.get_world_3d().direct_space_state)
+	_build_map()
 	for id: int in _waits.keys():
 		_waits[id] -= 1
 		if _waits[id] <= 0:
@@ -341,6 +344,15 @@ func on_hooked(id: int) -> void:
 	_waits.erase(id)
 
 
+func _new_flight() -> BallFlight:
+	return BallFlight.new(FlightMap.new(points.core_start), tuning.radius, tuning.fly_slowest, tuning.fly_fastest, tuning.fly_turn, randi())
+
+
+func _build_map() -> void:
+	if not _flight.map.ready:
+		_flight.map.build(points.get_world_3d().direct_space_state)
+
+
 ## Whoever dies, leaves or changes sides leaves the core behind.
 func on_gone(id: int, at: Vector3) -> void:
 	if stage == Stage.CARRIED and holder == id:
@@ -373,13 +385,13 @@ func _send_down(seconds: float, for_everyone: bool) -> void:
 func _come_down() -> void:
 	var total := tuning.kickoff_time if is_kickoff else tuning.kickoff_time * 0.5
 	var share := 1.0 - ticks_left * Ticks.DELTA / total
-	position = points.core_start + Vector3.UP * (tuning.radius + tuning.kickoff_height * (1.0 - share * share))
+	position = start_place() + Vector3.UP * (tuning.radius + tuning.kickoff_height * (1.0 - share * share))
 	ticks_left -= 1
 	if ticks_left < 0:
 		ticks_left = 0
 		stage = Stage.LOOSE
 		_alone_ticks = 0
-		_ball.throw(points.core_start + Vector3.UP * (tuning.radius + 0.01), Vector3.ZERO)
+		_ball.throw(start_place() + Vector3.UP * (tuning.radius + 0.01), Vector3.ZERO)
 		position = _ball.position
 
 

@@ -164,6 +164,7 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 	var random := RandomNumberGenerator.new()
 	random.seed = test_seed
 	var half: Vector2 = map[1]
+	var lowest: float = map[3] if map.size() > 3 else 0.0
 	var yaw := 0.0
 	var pitch := 0.0
 	var move := FORWARD
@@ -196,7 +197,7 @@ func _chaos_run(map: Array, test_seed: int, often: Array[int], rarely: Array[int
 			else:
 				over += 1
 				_player.motor.teleport(start)
-		elif not at.is_finite() or at.y < -0.05:
+		elif not at.is_finite() or at.y < lowest - 0.05:
 			problem = "fell through at %s" % at
 		elif at.distance_to(before) > (furthest_step if not blinked else furthest_blink):
 			problem = "teleported %s -> %s" % [before, at]

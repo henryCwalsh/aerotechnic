@@ -16,6 +16,9 @@ extends Resource
 @export var flag_captures: int = 3
 ## Core Run: a throw is 1, carrying it in is 2. See CoreTuning.
 @export var core_points: int = 7
+## Bedlam: the same points, but with several bludgers at once. The snitch wins
+## at any score.
+@export var bedlam_points: int = 15
 
 @export var bomb_rounds: int = 7
 

@@ -11,8 +11,10 @@ config_version=5
 [application]
 
 config/name="aerotechnic"
-run/main_scene="res://world/arena.tscn"
+run/main_scene="res://ui/start.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/bg_color=Color(0.012, 0.012, 0.015, 1)
+boot_splash/show_image=false
 
 [autoload]
 
