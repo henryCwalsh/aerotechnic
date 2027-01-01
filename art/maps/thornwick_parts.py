@@ -123,6 +123,14 @@ def course(m, x0, x1, y0, y1, out, mat="stone_trim", color=0.95, long=1.1):
         m.face([(x, p, z) for p, z, _ in shape], mat, 0.8 * color, flip=s < 0)
 
 
+def plinth(m, x0, x1, h, out, color=0.9):
+    """The foot of a wall: large dark stones with a slanted upper edge."""
+    n = max(1, round((x1 - x0) / 1.05))
+    cuts = [x0] + [x0 + (x1 - x0) * (i + float(D.uniform(-0.25, 0.25))) / n for i in range(1, n)] + [x1]
+    for a, b in zip(cuts, cuts[1:]):
+        stone(m, [(a + 0.004, -0.02), (b - 0.004, -0.02), (b - 0.004, h), (a + 0.004, h)], out - float(D.uniform(0, 0.015)), "stone_dark", color, 0.035)
+
+
 def rough(m, x0, x1, y0, y1, chance=0.07, free=lambda x0, x1, y0, y1: True, color=0.84):
     """Here and there a stone stands out of the rows of a wall a little."""
     for a, b in courses(m, y0, y1):
@@ -289,7 +297,7 @@ def column(m, r, h, sides=10, base=0.2, mat="stone_trim", color=1.0, start=0.0):
              (r * 1.05, h - base * 1.25), (r * 1.55, h - base * 0.4), (r * 1.6, h - base * 0.4), (r * 1.6, h)], mat, c, sides, start=start)
 
 
-def door(m, w, h, mat="planks"):
+def door(m, w, h):
     """A heavy pointed door with iron straps in a stone frame."""
     border, steps = 0.22, 6
     inner, outer = gothic(w, h, steps=steps), gothic(w + 2 * border, h + border * 1.35, steps=steps)
@@ -299,7 +307,7 @@ def door(m, w, h, mat="planks"):
     n = 2 * max(2, round(w / 0.42))
     for i in range(n):  # Every board by itself
         a, b = -w / 2 + w * i / n, -w / 2 + w * (i + 1) / n
-        stone(m, [(a + 0.004, 0.01), (b - 0.004, 0.01), (b - 0.004, head(b) + 0.02), (a + 0.004, head(a) + 0.02)], 0.022, mat, 0.82, 0.007, True, 0.0)
+        stone(m, [(a + 0.004, 0.01), (b - 0.004, 0.01), (b - 0.004, head(b) + 0.02), (a + 0.004, head(a) + 0.02)], 0.022, "timber", (1.0, 0.9, 0.78), 0.007, True, 0.0)
     molding(m, inner, outer, 0.11, "stone_trim", vary=0.14)
     with m.only("Clutter"):  # Studs
         for i in range(n):
@@ -1180,7 +1188,7 @@ def ivy(m, w, h, count=320, seed=0, spread=0.0):
                 loose_ = max(0.06, 0.30 * (1.15 - y / (h * 1.1)) + spread)
                 out = abs(float(r.normal(0, 1)))  # Thick along the stem, thin beside it
                 x, y = x + loose_ * out * (1 if r.random() < 0.5 else -1), max(0.04, y + float(r.normal(0, 0.18)))
-                deep = float(r.uniform(0.02, 0.11 * math.exp(-0.5 * out)))
+                deep = float(r.uniform(0.02, 0.02 + 0.09 * math.exp(-0.5 * out)))
                 leaf(m, vec(x, y, deep), float(r.uniform(0.05, 0.1)) * big, r, 0.55 + 4.5 * deep)
 
 
