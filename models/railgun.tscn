@@ -10,11 +10,13 @@
 [ext_resource type="Material" path="res://models/materials/gun_copper.tres" id="copper"]
 [ext_resource type="Material" path="res://models/materials/gun_grip.tres" id="grip"]
 [ext_resource type="Material" path="res://models/materials/gun_lens.tres" id="lens"]
+[ext_resource type="Material" path="res://models/materials/gun_panel.tres" id="panel"]
 [ext_resource type="Material" path="res://models/materials/gun_polymer.tres" id="polymer"]
 [ext_resource type="Material" path="res://models/materials/gun_receiver.tres" id="receiver"]
 [ext_resource type="Material" path="res://models/materials/gun_rubber.tres" id="rubber"]
 [ext_resource type="Material" path="res://models/materials/gun_slate.tres" id="slate"]
 [ext_resource type="Material" path="res://models/materials/gun_steel.tres" id="steel"]
+[ext_resource type="Material" path="res://models/materials/gun_tinted.tres" id="tinted"]
 
 [node name="RailgunModel" instance=ExtResource("1")]
 
@@ -28,8 +30,11 @@ surface_material_override/3 = ExtResource("slate")
 surface_material_override/4 = ExtResource("steel")
 surface_material_override/5 = ExtResource("brushed")
 surface_material_override/6 = ExtResource("bead")
-surface_material_override/7 = ExtResource("rubber")
-surface_material_override/8 = ExtResource("cable")
+surface_material_override/7 = ExtResource("copper")
+surface_material_override/8 = ExtResource("rubber")
+surface_material_override/9 = ExtResource("tinted")
+surface_material_override/10 = ExtResource("panel")
+surface_material_override/11 = ExtResource("cable")
 
 [node name="Cell" parent="." index="1"]
 layers = 2
@@ -68,3 +73,4 @@ surface_material_override/2 = ExtResource("bead")
 layers = 2
 cast_shadow = 0
 surface_material_override/0 = ExtResource("bright")
+surface_material_override/1 = ExtResource("steel")
