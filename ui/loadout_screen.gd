@@ -110,13 +110,14 @@ func show_abilities() -> void:
 	abilities.open()
 
 
-## To the next weapon or the one before. The one in the other slot is taken.
+## To the next weapon or the one before. The one in the other slot is taken, and
+## some only go in the second.
 func scroll(way: int) -> void:
 	var here := _place()
 	var count := Loadouts.WEAPONS.size()
 	for i: int in count:
 		here = posmod(here + way, count)
-		if not picks.has(Loadouts.WEAPONS[here].kit):
+		if not picks.has(Loadouts.WEAPONS[here].kit) and Loadouts.fits(Loadouts.WEAPONS[here].kit, slot):
 			break
 	_pick(Loadouts.WEAPONS[here].kit, way)
 
@@ -129,7 +130,7 @@ func choose_slot(index: int) -> void:
 
 
 func _pick(kit: int, way: int) -> void:
-	if picks.has(kit):
+	if picks.has(kit) or not Loadouts.fits(kit, slot):
 		return
 	picks[slot] = kit
 	_way = way
@@ -229,7 +230,7 @@ func _show_weapon() -> void:
 		MenuStyle.fill(_slots[i], on)
 	for i: int in _marks.get_child_count():
 		var kit: int = Loadouts.WEAPONS[i].kit
-		(_marks.get_child(i) as ColorRect).color = Color(1, 1, 1, 1.0 if kit == picks[slot] else 0.12 if picks.has(kit) else 0.35)
+		(_marks.get_child(i) as ColorRect).color = Color(1, 1, 1, 1.0 if kit == picks[slot] else 0.12 if picks.has(kit) or not Loadouts.fits(kit, slot) else 0.35)
 
 
 # --- Building the screen ---
@@ -324,7 +325,9 @@ func _new_model(weapon: Dictionary) -> Node3D:
 	var holder := Node3D.new()
 	_pivot.add_child(holder)
 	holder.add_child(model)
-	model.basis = Basis(Vector3.BACK, deg_to_rad(weapon.roll)) * Basis(Vector3.UP, PI / 2) * model.basis
+	var turn := (Basis.from_euler(weapon.turn * PI / 180.0) if weapon.has("turn")
+			else Basis(Vector3.BACK, deg_to_rad(weapon.roll)) * Basis(Vector3.UP, PI / 2))
+	model.basis = turn * model.basis
 	var box := AABB()
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var bounds := _pivot.global_transform.affine_inverse() * part.global_transform * part.get_aabb()

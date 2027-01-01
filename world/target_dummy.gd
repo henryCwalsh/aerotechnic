@@ -42,6 +42,7 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	simulate_tick()
+	health.burn_tick()
 
 
 func simulate_tick() -> void:

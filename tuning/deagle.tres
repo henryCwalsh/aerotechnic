@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="RifleTuning" format=3]
+
+[ext_resource type="Script" path="res://tuning/rifle_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+damage = 2.5
+falloff_start = 25.0
+falloff_end = 50.0
+damage_at_falloff_end = 1.5
+max_range = 150.0
+headshot_multiplier = 2.0
+block_cost = 2.0
+shots_per_second = 2.5
+magazine_size = 7
+reload_time = 1.9
+fire_buffer_time = 0.12
+automatic = false
+aim_time = 0.14
+aim_speed_multiplier = 0.75
+aim_spread_multiplier = 0.2
+aim_recoil_multiplier = 0.8
+recoil_up = 6.5
+recoil_side = 1.2
+recoil_max_up = 18.0
+recoil_recovery_delay = 0.12
+recoil_recovery_rate = 7.0
+recoil_recovery_speed = 4.0
+spread_base = 0.4
+spread_moving = 1.2
+spread_air = 3.0
+spread_per_shot = 1.2
+spread_per_shot_max = 2.4
+spread_recovery_speed = 3.5
