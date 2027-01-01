@@ -8,6 +8,10 @@ extends Node
 ## saw them before it checks a hit.
 
 signal respawned
+## Someone killed the player of this computer in this tick of the host. lag is how
+## many ticks ago the killer saw everyone else. bullet is where it came from, where
+## it hit and where you stood, or empty.
+signal killed(killer: int, at_tick: int, lag: int, bullet: PackedVector3Array)
 ## You killed someone with a bullet. body is whoever it hit, at is where they
 ## stood, and won is true if that decided the match.
 signal bullet_kill(body: RemoteBody, from: Vector3, to: Vector3, at: Vector3, won: bool)
@@ -90,6 +94,8 @@ var tick_usec: int = 0
 ## The score, the clock and the goals of the mode.
 var rules: MatchRules = MatchRules.new()
 var points: MatchPoints
+## What just happened, for replays.
+var record: MatchRecord = MatchRecord.new()
 
 var local: Player
 var local_id: int = 0
@@ -109,6 +115,10 @@ var _clients: Dictionary[int, ClientInput] = {}
 var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, yaw]}.
 var _core_past: Dictionary[int, Vector3] = {}  # Tick to where the grapple could take it, or INF.
 var _fallen: Array[int] = []  # Died this tick.
+## Peer id to ticks until they come back, for everyone who was killed.
+var _down: Dictionary[int, int] = {}
+## The tick that whoever acts now saw the others in.
+var _acting_view: float = 0.0
 var _acting: int = 0
 var _outbox: Array = []
 var _told: Array = []  # What the others know about the rules.
@@ -126,6 +136,8 @@ var _heard_msec: int = 0
 var _clock: int = 0
 var _view_tick: float = -1.0
 var _waiting_events: Array = []
+## While the host's word on this player's own actions is passed on.
+var _repeating: bool = false
 var _looks: Dictionary[int, Array] = {}  # Peer id to [yaw and pitch before, now].
 
 
@@ -181,8 +193,9 @@ func end() -> void:
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past]:
+			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _down]:
 		store.clear()
+	record.clear()
 	HealthComponent.acting = null
 	HealthComponent.peace = false
 	HealthComponent.take_hits()
@@ -206,7 +219,7 @@ func remove_player(id: int) -> void:
 	if player and Net.is_host():
 		rules.on_gone(id, player.motor.data.position)
 	players.erase(id)
-	for store: Dictionary in [_clients, _past, _looks, _builds]:
+	for store: Dictionary in [_clients, _past, _looks, _builds, _down]:
 		store.erase(id)
 	_untold.erase(id)
 	if player and player != local:
@@ -257,10 +270,20 @@ func _register(id: int, player: Player) -> void:
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
 			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> void:
-				_on_event(id, i, [a, b, c, d].filter(func(value: Variant) -> bool: return value != null)))
+				_on_event(id, i, _given([a, b, c, d])))
 	elif id == local_id:
 		player.weapons.core_thrown.connect(rules.core.guess_throw)
 		player.abilities.core_hooked.connect(rules.core.guess_haul.bind(player))
+		# The host does not send your own actions back.
+		for i: int in EVENTS.size():
+			var sender: Object = player.get(EVENTS[i][0])
+			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> void:
+				if not _repeating:
+					record.keep_event(tick + 1, [id, i, NetState.pack_event(_given([a, b, c, d]))]))
+
+
+static func _given(arguments: Array) -> Array:
+	return arguments.filter(func(value: Variant) -> bool: return value != null)
 
 
 func _add_player(id: int) -> void:
@@ -310,6 +333,7 @@ func changed_side(id: int) -> void:
 
 func _place_at_spawn(id: int) -> void:
 	var player := players[id]
+	_down.erase(id)
 	player.respawn_at(_spawn_point(id))
 	player.collision_layer = 2
 	if rules.mode == MatchRules.Mode.CORE:
@@ -340,7 +364,7 @@ func _ready_to_play(build: Variant = null) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if running and Net.is_host() and Net.roster.has(id) and not players.has(id):
 		# Before their first command, so an Avatar never starts with the wrong moves.
-		_builds[id] = _clean_build(build)
+		_builds[id] = _clean_build(id, build)
 		_add_player(id)
 		_clients[id] = ClientInput.new()
 		_clients[id].heard = tick
@@ -365,8 +389,8 @@ func _change_build(first_command: Variant, build: Variant) -> void:
 		client.builds.pop_front()
 
 
-static func _clean_build(build: Variant) -> PackedFloat32Array:
-	return AvatarBuild.from_wire(build if AvatarBuild.is_wire(build) else PackedFloat32Array()).to_wire()
+func _clean_build(id: int, build: Variant) -> PackedFloat32Array:
+	return AbilityShop.fit(AvatarBuild.from_wire(build if AvatarBuild.is_wire(build) else PackedFloat32Array()), Net.earned_by(id)).to_wire()
 
 
 ## The newest build that is due by this command.
@@ -376,7 +400,7 @@ func _use_build_for(id: int, client: ClientInput, command: int) -> void:
 		due = client.builds.pop_front()[1]
 	if due == null:
 		return
-	var build := AvatarBuild.from_wire(due)
+	var build := AbilityShop.fit(AvatarBuild.from_wire(due), Net.earned_by(id))
 	_builds[id] = build.to_wire()
 	players[id].use_build(build)
 	if not _untold.has(id):
@@ -428,6 +452,7 @@ func _host_tick() -> void:
 			_untold.append(local_id)
 	_tell_builds()
 	_set_acting(local_id)
+	_acting_view = tick
 	local.simulate_tick(local.input.sample(local.current_tick))
 	_set_acting(0)
 	_tell_damage()
@@ -521,6 +546,7 @@ func _run_client(id: int, client: ClientInput) -> void:
 		client.credit -= 1.0
 		var command: InputCommand = sent[0]
 		_set_acting(id)
+		_acting_view = sent[1]
 		_use_build_for(id, client, number)
 		_rewind(id, sent[1])
 		player.abilities.core_at = _core_seen_at(sent[1])
@@ -580,7 +606,24 @@ func _on_died(id: int) -> void:
 	for other: int in players:
 		if players[other].weapons.returning_bullet:
 			killer = other
+	if killer != id and players.has(killer) and rules.tuning.replay_time > 0.0:
+		_down[id] = Ticks.from_seconds(rules.tuning.replay_time)
+		players[id].collision_layer = 0
+		var lag := roundi(clampf(tick - _acting_view, 0.0, MOST_REWIND)) if killer == _acting else 0
+		var bullet := players[id].health.killed_by_bullet.duplicate()
+		if bullet:
+			bullet.append(players[id].health.died_at)
+		if id == local_id:
+			_hear_death.call_deferred(killer, tick, lag, bullet, Net.round_number)
+		else:
+			_hear_death.rpc_id(id, killer, tick, lag, bullet, Net.round_number)
 	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _hear_death(killer: int, at_tick: int, lag: int, bullet: PackedVector3Array, number: int) -> void:
+	if running and number == Net.round_number:
+		killed.emit(killer, at_tick, lag, bullet)
 
 
 ## Host only. Tells the killer, and nobody else, what their bullet did.
@@ -612,11 +655,29 @@ func _kick_off() -> void:
 			_place_at_spawn(id)
 
 
-## Free for all: everyone who died this tick is back at once, far from the others.
+## Whoever fell is back at once, far from the others. Whoever was killed watches
+## that first, see DeathReplay.
 func _bring_back() -> void:
 	for id: int in _fallen:
-		_place_at_spawn(id)
+		if _down.has(id):
+			_put_away(players[id])
+		else:
+			_place_at_spawn(id)
 	_fallen.clear()
+	for id: int in _down.keys():
+		_down[id] -= 1
+		if _down[id] > 0:
+			continue
+		_down.erase(id)
+		if not _clients.has(id) or not _clients[id].away:
+			_place_at_spawn(id)
+
+
+## What a dead player had in the air is gone, as it would be after respawning.
+func _put_away(player: Player) -> void:
+	player.weapons.data.projectiles.clear()
+	player.abilities.data.satchel_stage = Satchel.Stage.NONE
+	player.abilities.data.harpoon = AbilityData.Harpoon.STOWED
 
 
 ## Keeps what just happened, for the players who did not see it themselves.
@@ -626,6 +687,7 @@ func _on_event(owner_id: int, event: int, arguments: Array) -> void:
 	# Your own actions were already shown on your screen. The harm they did was not.
 	var expected := _acting == owner_id and event != MELEE_HIT and event != HIT_CONFIRMED
 	_outbox.append([owner_id, event, NetState.pack_event(arguments), expected])
+	record.keep_event(tick, _outbox[-1])
 	if _acting == owner_id:
 		var harm := _harm_of(arguments)
 		if harm > 0:
@@ -652,12 +714,16 @@ static func _hit_a_head(argument: Variant) -> bool:
 
 
 func _send_snapshots() -> void:
-	if _clients.is_empty():
+	if players.size() < 2:
 		_outbox.clear()
 		return
 	var everyone := {}
 	for id: int in players:
 		everyone[id] = _describe(id)
+	record.keep_state(tick, everyone)
+	if _clients.is_empty():
+		_outbox.clear()
+		return
 	# The same for everybody, so it is only packed once.
 	var snapshot := _squeeze([tick, everyone, Net.round_number, rules.core.pack() if rules.mode == MatchRules.Mode.CORE else []])
 	for id: int in _clients:
@@ -732,6 +798,7 @@ func _receive_snapshot(bytes: PackedByteArray) -> void:
 		_offsets.pop_front()
 	if _snapshots.any(func(one: Dictionary) -> bool: return one.tick == number):
 		return
+	record.keep_state(number, sent[1])
 	_snapshots.append({"tick": number, "players": sent[1], "core": sent[3]})
 	_snapshots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick)
 	if number > tick:
@@ -757,16 +824,24 @@ func _receive_events(bytes: PackedByteArray) -> void:
 	if sent[2] != Net.round_number:
 		return
 	for event: Array in sent[1]:
+		record.keep_event(sent[0], event)
 		if event[0] == local_id:
+			_repeating = true
 			_replay_event(event)
+			_repeating = false
 		else:
 			_waiting_events.append([sent[0], event])
 
 
 func _replay_event(event: Array) -> void:
 	var player: Player = players.get(event[0])
-	if player == null:
-		return
+	if player:
+		act_out(player, event)
+
+
+## Lets a player's signals tell again what happened, for everything that is seen
+## and heard of it.
+static func act_out(player: Player, event: Array) -> void:
 	var source: Object = player.get(EVENTS[event[1]][0])
 	var name: StringName = EVENTS[event[1]][1]
 	source.callv(&"emit_signal", [name] + NetState.unpack_event(event[2]))
@@ -880,7 +955,13 @@ func _show_others() -> void:
 
 func _show(id: int, a: Array, b: Array, share: float) -> void:
 	var player := players[id]
-	var look: Array = _looks[id]
+	pose(player, _looks[id], a, b, share)
+	player.collision_layer = 2 if player.health.is_alive() else 0
+
+
+## Puts a player between two states from _describe(). look is where they looked,
+## as [before, now].
+static func pose(player: Player, look: Array, a: Array, b: Array, share: float) -> void:
 	look[0] = look[1]
 	look[1] = Vector2(lerp_angle(a[0].x, b[0].x, share), lerpf(a[0].y, b[0].y, share))
 	var old_projectiles := {}
@@ -904,7 +985,6 @@ func _show(id: int, a: Array, b: Array, share: float) -> void:
 	player.motor.data.position = at
 	player.motor.place_now(at, player.motor.data.body_height, player.motor.data.look_yaw)
 	player.health.follow(a[1])
-	player.collision_layer = 2 if player.health.is_alive() else 0
 
 
 # --- Sending ---

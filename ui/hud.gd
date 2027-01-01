@@ -20,8 +20,15 @@ const OUTLINE: Color = Color(0, 0, 0, 0.6)
 @export var player: Player
 
 const HOPPING: Color = Color(1.0, 0.92, 0.2)
-## An Avatar's fastest speed stays readable this long after slowing down.
-const BEST_TIME: float = 2.5
+## How long "New best" stays, and the least speed that is worth it.
+const BEST_TIME: float = 2.0
+const BEST_FROM: float = 10.0
+## The baseline of the speed, from the top left corner. Below the frames per
+## second when those are on.
+const SPEED_PLACE: Vector2 = Vector2(28, 50)
+const BELOW_FPS: float = 26.0
+const SATCHEL: Color = Color(1.0, 0.56, 0.10)
+const SATCHEL_DARK: Color = Color(0.80, 0.30, 0.02)
 const LINES_FROM: float = 13.0
 const LINES_FULL: float = 32.0
 
@@ -37,7 +44,10 @@ var _hurt_time_left: float = 0.0
 ## 0 to 1, how much the sword marks show that an enemy is in reach.
 var _reach: float = 0.0
 var _heal_time_left: float = 0.0
+## False for the replay of a death, which shows someone else's.
+var shows_speed: bool = true
 var _enemy_in_reach: bool = false
+## Of this match: every match loads this again.
 var _best_speed: float = 0.0
 var _best_time_left: float = 0.0
 
@@ -194,16 +204,15 @@ func _follow_best_speed(delta: float) -> void:
 		return
 	var speed := MovementMotor.flatten(player.motor.data.velocity).length()
 	_best_time_left = maxf(0.0, _best_time_left - delta)
-	if speed >= _best_speed or _best_time_left == 0.0:
+	if speed > _best_speed + 0.05:
 		_best_speed = speed
-	if speed >= _best_speed * 0.9:
-		_best_time_left = BEST_TIME
+		if speed >= BEST_FROM:
+			_best_time_left = BEST_TIME
 
 
-## Speed, bunny hops in a row, and how far a high jump is charged.
+## The speed in the top left corner, and how far a high jump is charged.
 func _draw_avatar(center: Vector2) -> void:
 	var abilities := player.abilities
-	var speed := MovementMotor.flatten(player.motor.data.velocity).length()
 	_draw_speed_lines(center, clampf(inverse_lerp(LINES_FROM, LINES_FULL, player.motor.data.velocity.length()), 0.0, 1.0))
 	if abilities.mobility.satchels or abilities.data.hops_left > 0:
 		_draw_satchels(center)
@@ -212,21 +221,21 @@ func _draw_avatar(center: Vector2) -> void:
 		var share := clampf(float(abilities.data.charge_ticks) / maxi(1, Ticks.from_seconds(abilities.avatar_tuning.charge_jump_time)), 0.0, 1.0)
 		var bar := Rect2(center + Vector2(-BAR_SIZE.x * 0.5, 46.0), BAR_SIZE)
 		_draw_share(bar, share, HOPPING if share >= 1.0 else Color.WHITE)
-	if not speedometer:
+	# The debug menu is in the same corner and has the speed too.
+	if not speedometer or not shows_speed or GameSettings.is_on(GameSettings.DEBUG_MENU):
 		return
-	var at := center + Vector2(0.0, 150.0 * zoom)
-	_number("%.1f" % speed, at, 26.0 * zoom, Color(1, 1, 1, 0.9))
-	if abilities.data.hop_chain > 0:
-		_number("x%d" % abilities.data.hop_chain, at + Vector2(58.0, 0.0) * zoom, 22.0 * zoom, HOPPING)
-	if _best_speed > speed + 1.0:
-		_number("best %.1f" % _best_speed, at + Vector2(0.0, 22.0) * zoom, 15.0 * zoom, Color(1, 1, 1, 0.7 * minf(1.0, _best_time_left)))
+	var at := SPEED_PLACE * zoom
+	if GameSettings.is_on(GameSettings.SHOW_FPS):
+		at.y += BELOW_FPS
+	_number("%.1f" % MovementMotor.flatten(player.motor.data.velocity).length(), at, 32.0 * zoom, Color(1, 1, 1, 0.95))
+	if _best_time_left > 0.0:
+		_number("New best", at + Vector2(72.0, 0.0) * zoom, 18.0 * zoom, Color(HOPPING, minf(1.0, _best_time_left * 2.0)))
 
 
-## Centered on at.x, with at.y on the baseline.
-func _number(text: String, at: Vector2, font_size: float, color: Color) -> void:
+## Starts at at.x, with at.y on the baseline.
+func _number(text: String, start: Vector2, font_size: float, color: Color) -> void:
 	var font := MenuStyle.BOLD
 	var points := maxi(8, roundi(font_size))
-	var start := at - Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x * 0.5, 0.0)
 	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, 3, Color(0, 0, 0, 0.4 * color.a))
 	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, color)
 
@@ -246,19 +255,31 @@ func _draw_speed_lines(center: Vector2, strength: float) -> void:
 				Color(1, 1, 1, 0.38 * strength), 2.0, true)
 
 
-## A red dot means a satchel is out and waiting to be set off. The marks below
+## The orange button means a satchel is out and waiting to be set off. The marks below
 ## are the bunny hops left. AbilityBar shows how many satchels there are.
 func _draw_satchels(center: Vector2) -> void:
 	var data := player.abilities.data
 	# Below the crosshair, which grows with the screen.
 	var below := size.y * 0.1
 	if data.satchel_stage != Satchel.Stage.NONE:
-		draw_circle(center + Vector2(0.0, below), 6.5, OUTLINE)
-		draw_circle(center + Vector2(0.0, below), 4.5, Color(1.0, 0.3, 0.2))
+		_draw_button(center + Vector2(0.0, below), size.y / 900.0)
 	for i: int in data.hops_left:
 		var at := center + Vector2((i - (data.hops_left - 1) * 0.5) * 18.0, below + 18.0)
 		Crosshair.line(self, at + Vector2(-5, 3), at + Vector2(0, -3), Color.WHITE)
 		Crosshair.line(self, at + Vector2(0, -3), at + Vector2(5, 3), Color.WHITE)
+
+
+## A glossy round button: lighter towards the top, with a soft shine on it.
+func _draw_button(at: Vector2, zoom: float) -> void:
+	draw_set_transform(at, 0.0, Vector2.ONE * zoom)
+	draw_circle(Vector2.ZERO, 9.6, Color(0, 0, 0, 0.45), true, -1.0, true)
+	for i: int in 7:
+		var share := i / 6.0
+		draw_circle(Vector2(0.0, -1.1 * share), 8.0 - 2.6 * share, SATCHEL_DARK.lerp(SATCHEL, sqrt(share)), true, -1.0, true)
+	draw_set_transform(at + Vector2(0.0, -3.7) * zoom, 0.0, Vector2(1.0, 0.5) * zoom)
+	draw_circle(Vector2.ZERO, 4.4, Color(1.0, 0.93, 0.82, 0.38), true, -1.0, true)
+	draw_circle(Vector2(0.0, -0.8), 3.0, Color(1.0, 0.98, 0.94, 0.5), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _spread_pixels() -> float:

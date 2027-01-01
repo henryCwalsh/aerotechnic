@@ -21,6 +21,10 @@ var _originals: Array[Node3D] = []
 @onready var _left: Skeleton3D = _arms.get_node(^"LeftRig/Skeleton3D")
 
 
+func _init() -> void:
+	name = &"OwnShadow"
+
+
 func _ready() -> void:
 	top_level = true
 	process_priority = 10  # After the arms and the weapon, like RemoteBody.

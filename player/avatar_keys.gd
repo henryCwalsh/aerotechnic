@@ -11,10 +11,10 @@ const ALL: Array[Array] = [
 	[&"move_right", "Right", [KEY_D], "Movement"],
 	[&"jump", "Jump", [KEY_SPACE], "Movement"],
 	[&"crouch", "Crouch, slide", [KEY_CTRL, KEY_C], "Movement"],
-	[&"avatar_ability_1", "Ability 1", [KEY_Q], "Abilities"],
-	[&"avatar_ability_2", "Ability 2", [KEY_E], "Abilities"],
-	[&"avatar_ability_3", "Ability 3", [KEY_F], "Abilities"],
-	[&"avatar_ability_4", "Ability 4", [KEY_SHIFT], "Abilities"],
+	[&"avatar_ability_1", "Satchel", [KEY_Q], "Abilities"],
+	[&"avatar_ability_2", "Grapple", [KEY_E], "Abilities"],
+	[&"avatar_ability_3", "Updraft", [KEY_F], "Abilities"],
+	[&"avatar_ability_4", "Dash", [KEY_SHIFT], "Abilities"],
 	[&"avatar_speed_shot", "Heal", [KEY_G], "Abilities"],  # Named after what it was, so that changed keys stay.
 	[&"fire", "Fire, slash", [-MOUSE_BUTTON_LEFT], "Fighting"],
 	[&"block", "Aim, block, push shot", [-MOUSE_BUTTON_RIGHT], "Fighting"],
@@ -37,6 +37,7 @@ const SECTION: String = "keys"
 const TAKEN: Array[int] = [KEY_ESCAPE, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
 
 
+## The abilities are in the order of AbilityShop.ABILITIES.
 static func of_slot(slot: int) -> StringName:
 	return StringName("avatar_ability_%d" % (slot + 1))
 

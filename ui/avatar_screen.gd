@@ -1,8 +1,9 @@
 class_name AvatarScreen
 extends Control
 ## The abilities screen, opened with B: what you can do, how that feels and
-## which keys do it. Up to four abilities go in slots, which are empty
-## at the start of every game. The heal is always there, and passive moves are switched on and off beside them.
+## which keys do it. Abilities and wall moves are bought here, anew in every game,
+## see AbilityShop. The heal is always there, and passive moves are switched on
+## and off beside them.
 ## The weapons are picked on the loadout screen. Everything shown comes from
 ## AvatarBuild and AvatarKeys, and the look from MenuStyle. Every change works at
 ## once and is saved on closing.
@@ -20,42 +21,22 @@ const NOTE_TIME: float = 4.0
 ## A slider that is being dragged takes effect this often, in seconds.
 const APPLY_EVERY: float = 0.2
 const WEAPONS: String = "Weapons"
-## The icon of each ability.
-const ABILITY_ICONS: Dictionary[StringName, String] = {
-	&"dash": "Dash", &"grapple": "Grapple", &"updraft": "Updraft", &"satchels": "Satchel", &"blink": "Blink", &"ground_pound": "Pound",
-}
-const HEAL_ICON: String = "Heal"
 const HEAL_KEY: StringName = &"avatar_speed_shot"
 const PASSIVES_WIDTH: float = 690.0
 ## Which column each group of passives is in.
-const PASSIVE_COLUMNS: Array[Array] = [["In the air", "Ground"], ["Jumping", "Walls", "Better abilities"]]
+const PASSIVE_COLUMNS: Array[Array] = [["In the air", "Ground"], ["Jumping", "Better abilities"]]
 ## Switches that do nothing without another one.
 const NEEDS: Dictionary[StringName, StringName] = {
-	&"auto_hop": &"bunny_hop", &"fast_harpoon": &"grapple", &"blink_any_way": &"blink",
+	&"auto_hop": &"bunny_hop", &"fast_harpoon": &"grapple",
 }
-
-## An ability drawn like on the bar in play.
-class Icon:
-	extends Control
-	var _name: String = ""
-	var _color: Color = Color.WHITE
-
-	func show_icon(icon: String, color: Color) -> void:
-		_name = icon
-		_color = color
-		queue_redraw()
-
-	func _draw() -> void:
-		if _name:
-			var half := minf(size.x, size.y) * 0.42
-			AbilityBar.draw_icon(self, _name, size * 0.5, half, _color, maxf(2.0, half * 0.12))
-
+## Passives of abilities that are not for sale.
+const LEFT_OUT: Array[StringName] = [&"blink_any_way"]
 
 @export var player: Player
 @export var menu: MultiplayerMenu
 @export var loadout_screen: LoadoutScreen
 
-## Opens by itself once in every game, because the slots start empty. Each game
+## Opens by itself once in every game, because the first ability is free. Each game
 ## loads the map and this screen again.
 var _offered: bool = true
 
@@ -65,11 +46,7 @@ var _pages: Array[Control] = []
 var _page_buttons: Array[Button] = []
 ## The switch of each passive move.
 var _cards: Dictionary[StringName, Button] = {}
-## The abilities to choose from, and the slots they go in.
-var _choices: Dictionary[StringName, Button] = {}
-var _slots: Array[Button] = []
-## The slot the next chosen ability goes in.
-var _slot_now: int = 0
+var _shop: ShopCards = ShopCards.new()
 var _groups: Dictionary[String, Control] = {}
 var _group_buttons: Dictionary[String, Button] = {}
 ## Slider key to {line, slider, number, reset, title}.
@@ -94,6 +71,10 @@ func _ready() -> void:
 	_build_screen()
 	resized.connect(_fit)
 	_fit()
+	_shop.wanted.connect(buy)
+	Net.roster_changed.connect(func() -> void:
+		if visible:
+			_fill_shop())  # There may be new points.
 
 
 func _draw() -> void:
@@ -142,8 +123,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	_offered = false
 	build = player.build.copy()
-	build.limit()
-	_slot_now = maxi(0, build.slots.find(&""))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_fill()
 	show()
@@ -168,7 +147,7 @@ func put_away() -> void:
 
 ## No other screen is open.
 func _is_free() -> bool:
-	return not visible and not loadout_screen.visible and not menu.is_open()
+	return not visible and not loadout_screen.visible and not menu.is_open() and not DeathReplay.playing
 
 
 # --- Changing the build ---
@@ -178,18 +157,12 @@ func _apply() -> void:
 	player.use_build(build.copy())
 
 
-func choose_slot(slot: int) -> void:
-	_slot_now = slot
-	_fill()
-
-
-## Puts an ability in the chosen slot, or takes it out if it is in there. After
-## that the next empty slot is up.
-func choose_ability(ability: StringName) -> void:
-	build.pick(_slot_now, ability)
-	var free := build.slots.find(&"")
-	if build.slots[_slot_now] != &"" and free >= 0:
-		_slot_now = free
+## Buys an ability or a wall move, or gives it back.
+func buy(what: StringName) -> void:
+	var problem := AbilityShop.trade(build, what, Net.earned())
+	if problem:
+		_say(problem, WARNING)
+		return
 	_apply()
 	_fill()
 
@@ -224,14 +197,15 @@ func save_slot(number: int) -> void:
 
 func load_slot(number: int) -> void:
 	if AvatarBuild.has_saved(_slot(number)):
-		_use(AvatarBuild.load_from(AvatarBuild.settings(), _slot(number)), "Loaded slot %d." % number)
+		var saved := AvatarBuild.load_from(AvatarBuild.settings(), _slot(number))
+		AbilityShop.copy_bought(build, saved)  # Those cost points.
+		_use(saved, "Loaded slot %d." % number)
 
 
 func _use(new_build: AvatarBuild, note: String) -> void:
 	new_build.kits = build.kits.duplicate()
 	new_build.butterfly = build.butterfly
 	build = new_build
-	_slot_now = maxi(0, build.slots.find(&""))
 	_apply()
 	_fill()
 	_say(note)
@@ -296,7 +270,7 @@ func _fill() -> void:
 		card.disabled = needs != &"" and not build.switches[needs]
 		card.modulate.a = 0.4 if card.disabled else 1.0
 		(card.get_meta(&"toggle") as MenuStyle.Toggle).on = on and not card.disabled
-	_fill_slots()
+	_fill_shop()
 	for key: StringName in _rows:
 		(_rows[key].slider as HSlider).value = build.numbers[key]
 		_show_number(key)
@@ -306,36 +280,8 @@ func _fill() -> void:
 	_fill_keys()
 
 
-func _fill_slots() -> void:
-	for i: int in _slots.size():
-		var ability := build.slots[i]
-		var chosen := i == _slot_now
-		var ink := Color.BLACK if chosen else Color.WHITE
-		MenuStyle.fill(_slots[i], chosen)
-		_ink(_slots[i], ink)
-		var title: Label = _slots[i].get_meta(&"title")
-		title.text = _name_of(ability) if ability else "Empty"
-		title.modulate.a = 1.0 if ability else MenuStyle.QUIET
-		(_slots[i].get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability] if ability else "", ink)
-	for ability: StringName in _choices:
-		var place := build.slots.find(ability)
-		var card := _choices[ability]
-		card.add_theme_stylebox_override(&"normal", MenuStyle.plate(false, place >= 0))
-		(card.get_meta(&"icon") as Icon).show_icon(ABILITY_ICONS[ability], Color.WHITE)
-		(card.get_meta(&"key") as Label).text = "Ability %d" % (place + 1) if place >= 0 else ""
-
-
-## The color of all the words on a card.
-static func _ink(card: Button, color: Color) -> void:
-	for label: Node in card.find_children("*", "Label", true, false):
-		(label as Label).add_theme_color_override(&"font_color", color)
-
-
-static func _name_of(property: StringName) -> String:
-	for line: Array in AvatarBuild.SWITCHES:
-		if line[0] == property:
-			return line[2]
-	return ""
+func _fill_shop() -> void:
+	_shop.show_build(build, Net.earned())
 
 
 func _show_number(key: StringName) -> void:
@@ -355,10 +301,7 @@ func _show_number(key: StringName) -> void:
 
 func _fill_keys() -> void:
 	_heal_key.text = AbilityBar.key_name(HEAL_KEY)
-	for i: int in _slots.size():
-		(_slots[i].get_meta(&"key") as Label).text = AbilityBar.key_name(AvatarKeys.of_slot(i))
-		var ability := build.slots[i]
-		_key_labels[AvatarKeys.of_slot(i)].text = "Ability %d" % (i + 1) + (":  %s" % _name_of(ability) if ability else "")
+	_fill_shop()
 	for action: StringName in _key_buttons:
 		var button := _key_buttons[action]
 		button.text = _keys_text(action)
@@ -442,35 +385,18 @@ func _build_screen() -> void:
 	_show_group(AvatarBuild.SLIDERS[0][2])
 
 
-## The slots and what can go in them on the left, passive moves on the right.
+## What is for sale on the left, passive moves on the right.
 func _moves_page() -> Control:
 	var page := HBoxContainer.new()
 	page.add_theme_constant_override(&"separation", 34)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override(&"separation", 12)
+	left.add_theme_constant_override(&"separation", 18)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(left)
-	_text(left, "Your abilities", 22)
-	var row := _line(_indented(left), 12)
-	for i: int in AvatarBuild.SLOTS:
-		_slots.append(_add_slot(row, "Ability %d" % (i + 1), choose_slot.bind(i)))
-	var heal := _add_slot(row, "Everyone has", Callable())
-	heal.disabled = true
-	heal.add_theme_stylebox_override(&"disabled", MenuStyle.plate(false, false))
-	(heal.get_meta(&"title") as Label).text = "Heal"
-	(heal.get_meta(&"icon") as Icon).show_icon(HEAL_ICON, Color.WHITE)
-	_heal_key = heal.get_meta(&"key")
-	_text(left, "Pick up to four for this game: click a slot, then an ability below. Click it again to take it out.", 16, MenuStyle.QUIET)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 6
-	left.add_child(gap)
-	_text(left, "Choose from", 22)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override(&"h_separation", 12)
-	grid.add_theme_constant_override(&"v_separation", 12)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_indented(left).add_child(grid)
+	left.add_child(_shop)
+	var heal := _line(left, 10)
+	_text(heal, "Everyone can heal:", 16, MenuStyle.QUIET)
+	_heal_key = _text(heal, "", 16)
 
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override(&"separation", 8)
@@ -492,22 +418,9 @@ func _moves_page() -> Control:
 		for group: String in groups:
 			_text(column, group, 16, MenuStyle.QUIET)
 			for line: Array in AvatarBuild.SWITCHES:
-				if line[1] == group:
+				if line[1] == group and line[0] not in LEFT_OUT:
 					_add_passive(column, line)
-	for line: Array in AvatarBuild.SWITCHES:
-		if line[1] == AvatarBuild.ABILITY:
-			_add_choice(grid, line)
 	return page
-
-
-## Room at both sides for the slanted ends of tall cards.
-func _indented(parent: Control) -> MarginContainer:
-	var box := MarginContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override(&"margin_left", 22)
-	box.add_theme_constant_override(&"margin_right", 22)
-	parent.add_child(box)
-	return box
 
 
 ## The contents of a card, which let clicks through to it. The plate is slanted,
@@ -521,48 +434,6 @@ func _inside(card: Button, gap: int, room: float) -> VBoxContainer:
 	rows.offset_left = room
 	rows.offset_right = -room
 	return rows
-
-
-func _add_icon(parent: Control, tall: float) -> Icon:
-	var icon := Icon.new()
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.custom_minimum_size = Vector2(tall, tall)
-	parent.add_child(icon)
-	return icon
-
-
-func _add_slot(parent: Control, heading: String, action: Callable) -> Button:
-	var card := _button(parent, "", action)
-	card.custom_minimum_size = Vector2(0, 168)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rows := _inside(card, 4, 10.0)
-	var above := _text(rows, heading, 14)
-	above.modulate.a = 0.6
-	card.set_meta(&"icon", _add_icon(rows, 58.0))
-	card.set_meta(&"title", _text(rows, "", 18))
-	card.set_meta(&"key", _text(rows, "", 16))
-	for label: Node in rows.get_children():
-		if label is Label:
-			(label as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return card
-
-
-func _add_choice(parent: Control, line: Array) -> void:
-	var card := _button(parent, "", choose_ability.bind(line[0]))
-	card.custom_minimum_size = Vector2(0, 142)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rows := _inside(card, 4, 32.0)
-	var top := _line(rows, 10)
-	card.set_meta(&"icon", _add_icon(top, 38.0))
-	var title := _text(top, line[2], 19)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.set_meta(&"title", title)
-	var about := _text(rows, line[3], 15)
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	about.modulate.a = MenuStyle.QUIET
-	card.set_meta(&"key", _text(rows, "", 14))
-	_choices[line[0]] = card
 
 
 ## A line like in the settings. All of it can be clicked.
@@ -653,7 +524,7 @@ func _add_slider(parent: Control, line: Array) -> void:
 ## Only for this computer, so it is not part of the build.
 func _add_speed_choice(parent: Control) -> void:
 	var choice := CheckBox.new()
-	choice.text = "Show my speed below the crosshair"
+	choice.text = "Show my speed in the top left corner"
 	choice.focus_mode = Control.FOCUS_NONE
 	choice.add_theme_font_size_override(&"font_size", 17)
 	choice.button_pressed = AvatarBuild.settings().get_value("hud", "speedometer", true) == true

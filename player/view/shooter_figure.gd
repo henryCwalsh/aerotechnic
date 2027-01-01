@@ -17,15 +17,15 @@ var _rest: Transform3D
 
 ## weapon is what you see in your hands. A copy of it is held here, with the end
 ## of its stock at the shoulder.
-static func stand(parent: Node3D, player: Player, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> ShooterFigure:
+static func stand(parent: Node3D, player: Player, color: Color, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> ShooterFigure:
 	var figure := ShooterFigure.new()
 	figure.top_level = true
 	parent.add_child(figure)
-	figure._pose(player, way, weapon, grip, stock)
+	figure._pose(player, color, way, weapon, grip, stock)
 	return figure
 
 
-func _pose(player: Player, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> void:
+func _pose(player: Player, color: Color, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> void:
 	add_child(_body)
 	add_child(_arms)
 	WorldLook.apply(_arms)
@@ -38,7 +38,7 @@ func _pose(player: Player, way: Vector3, weapon: Node3D, grip: StringName, stock
 	# Long enough for every part to be where it belongs.
 	for i: int in 30:
 		_body.animate(0.05, Vector3.ZERO, move.body_height, true, false, asin(clampf(way.y, -1.0, 1.0)))
-	_body.paint(Net.color_of(Net.match_.local_id) if Net.is_online() else Color(0.62, 0.64, 0.68), 0.0)
+	_body.paint(color, 0.0)
 	var flat := Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT
 	_held = weapon.duplicate() as Node3D
 	add_child(_held)

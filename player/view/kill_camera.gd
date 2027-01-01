@@ -6,7 +6,8 @@ extends Node3D
 ## creeps out of the gun. Then it follows the bullet, turns around it on the way,
 ## and looks back at you when it hits. Everything you see stands still meanwhile. Only the
 ## pictures do: the game itself goes on, so nobody else has to wait.
-## It has no sounds of its own.
+## It has no sounds of its own. The replay of a death ends with a quick one, see
+## play_quick().
 ## Esc, M or Tab ends it early.
 
 ## Seconds in the air: this much, and more for every meter.
@@ -26,6 +27,10 @@ const OPENING_ASIDE: float = 10.0
 const FLASH_TIME: float = 0.35
 ## How long it stays after a kill, and after any other hit.
 const AFTER_TIME: Vector2 = Vector2(2.1, 0.7)
+## The same two for the end of a DeathReplay, and how much of it goes to whoever
+## fired.
+const QUICK: Vector2 = Vector2(0.65, 1.15)
+const QUICK_OPENING: float = 0.45
 ## How far a bullet is followed into the sky.
 const MOST_WAY: float = 70.0
 ## Until the camera has caught up with the bullet.
@@ -59,6 +64,11 @@ static var _wave: Mesh = BulletEffects.shape(QuadMesh.new(), preload("res://play
 ## RemoteBody or TargetDummy, or null for a bullet that hit nobody.
 var _victim: Node3D
 var _kills: bool = false
+## At the end of a DeathReplay, which has the screen and hides the players.
+var _quick: bool = false
+## Whoever fired. Only another than player in a quick one.
+var _gunner: Player
+var _gunner_color: Color
 ## What it hit when it is not somebody, for the sparks.
 var _wall: Vector3
 var _from: Vector3
@@ -177,8 +187,28 @@ func _follow(shot: ShotResult) -> void:
 
 ## wall is which way the surface faces, if it hits one.
 func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3, kills: bool, wall: Vector3 = Vector3.ZERO) -> void:
+	if is_playing() or DeathReplay.playing or from.distance_to(to) < 0.3:
+		return
+	_quick = false
+	_gunner = player
+	_gunner_color = Net.color_of(Net.match_.local_id) if Net.is_online() else Color(0.62, 0.64, 0.68)
+	_begin(victim, from, to, at, kills, wall)
+
+
+## A short one that kills, out of the eyes of a copy of whoever fired. others are
+## the nodes that stand still meanwhile. Stays until finish().
+func play_quick(gunner: Player, color: Color, victim: RemoteBody, from: Vector3, to: Vector3, at: Vector3, others: Array[Node]) -> void:
 	if is_playing() or from.distance_to(to) < 0.3:
 		return
+	_quick = true
+	_gunner = gunner
+	_gunner_color = color
+	for one: Node in others:
+		_stop(one)
+	_begin(victim, from, to, at, true, Vector3.ZERO)
+
+
+func _begin(victim: Node3D, from: Vector3, to: Vector3, at: Vector3, kills: bool, wall: Vector3) -> void:
 	_before = get_viewport().get_camera_3d()
 	if _before == null:
 		return
@@ -191,14 +221,15 @@ func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3, kills: bool, 
 	_at = at
 	_time = 0.0
 	_landed = false
-	_flight = minf(FLIGHT_TIME.x + FLIGHT_TIME.y * from.distance_to(to), MOST_FLIGHT)
+	_flight = QUICK.x if _quick else minf(FLIGHT_TIME.x + FLIGHT_TIME.y * from.distance_to(to), MOST_FLIGHT)
 	_start = _before.global_transform
 	_start_view = _before.fov
 	_last_wave = -INF
 	_shake = 0.0
 	_fallen = null
 	_space = 1.0
-	_stop_everything()
+	if not _quick:
+		_stop_everything()
 	if victim:
 		victim.call(&"hold", at)
 	_around = _roomiest_turn()
@@ -207,11 +238,13 @@ func play(victim: Node3D, from: Vector3, to: Vector3, at: Vector3, kills: bool, 
 	if _shooter:
 		_beside = _roomiest(_from + _aside, BESIDE, BESIDE_FAR, [signf(_around)], 0.1)
 		if _in_front_of_walls(_from + _aside, _beside_eye(_from + _aside)).distance_to(_from + _aside) > 1.1:
-			_opening = OPENING
-			_flight += OPENING
-	player.input.is_still = true
-	hud.hide()
-	debug.covered = true
+			_opening = QUICK_OPENING if _quick else OPENING
+			_flight += _opening
+	_layer.layer = hud.layer - 1 if _quick else hud.layer
+	if not _quick:
+		player.input.is_still = true
+		hud.hide()
+		debug.covered = true
 	_camera.current = true
 	_show_parts(true)
 	_place(0.0)
@@ -232,8 +265,8 @@ func finish() -> void:
 	_sounding.clear()
 	if is_instance_valid(_victim):
 		_victim.call(&"let_go")
-	var view := player.get_node(^"PlayerView") as Node3D
-	view.show()
+	if is_instance_valid(_gunner):
+		(_gunner.get_node(^"PlayerView") as Node3D).show()
 	if is_instance_valid(_fallen):
 		_fallen.pace = 1.0
 	if is_instance_valid(_shooter):
@@ -241,6 +274,8 @@ func finish() -> void:
 	_show_parts(false)
 	if is_instance_valid(_before):
 		_before.current = true
+	if _quick:
+		return
 	hud.show()
 	debug.covered = false
 	player.input.is_still = false
@@ -248,7 +283,7 @@ func finish() -> void:
 
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if is_playing() and (event.is_action_pressed(&"open_menu") or event.is_action_pressed(&"open_weapons")
+	if is_playing() and not _quick and (event.is_action_pressed(&"open_menu") or event.is_action_pressed(&"open_weapons")
 			or key and key.pressed and key.physical_keycode == KEY_ESCAPE):
 		finish()
 		get_viewport().set_input_as_handled()
@@ -288,14 +323,16 @@ func _process(delta: float) -> void:
 	if not is_playing():
 		return
 	_time += delta
-	if _time >= _length():
+	if _time >= _length() and not _quick:
 		finish()
 		return
 	if is_instance_valid(_shooter):
 		_shooter.kick(minf(_time / 0.05, 1.0) * exp(-5.0 * maxf(0.0, _time - 0.12)))
 	if _time > CATCH_UP * 0.3:
 		# The own gun would be in the way, and has sparks at the target.
-		(player.get_node(^"PlayerView") as Node3D).hide()
+		(_gunner.get_node(^"PlayerView") as Node3D).hide()
+		if _gunner.has_node(^"OwnShadow"):
+			(_gunner.get_node(^"OwnShadow") as Node3D).hide()
 		if is_instance_valid(_shooter):
 			# As soon as the view is out of their head.
 			_shooter.visible = _camera.global_position.distance_to(_start.origin) > 0.6
@@ -305,6 +342,8 @@ func _process(delta: float) -> void:
 
 
 func _length() -> float:
+	if _quick:
+		return QUICK.x + QUICK.y
 	return _flight + (AFTER_TIME.x if _kills else AFTER_TIME.y)
 
 
@@ -313,16 +352,16 @@ func _length() -> float:
 func _leave_gun(eye: Vector3) -> void:
 	_aside = Vector3.ZERO
 	_shooter = null
-	var weapons := player.get_node(^"PlayerView/Camera3D/WeaponView")
+	var weapons := _gunner.get_node(^"PlayerView/Camera3D/WeaponView")
 	for one: Array in [["Gun", &"rifle", WeaponHolder.Kit.GUN], ["Shotgun", &"rifle", WeaponHolder.Kit.SHOTGUN], ["Sniper", &"sniper", WeaponHolder.Kit.SNIPER]]:
 		# Not by what is drawn: a scope hides the gun behind it.
-		if player.weapons.data.kit != one[2]:
+		if _gunner.weapons.data.kit != one[2]:
 			continue
 		var gun := weapons.get_node(one[0] as String) as Node3D
 		var muzzle := (gun.get_node(^"Muzzle") as Node3D).global_position
 		if absf(_way.y) < 0.95:
 			var model := gun.get_node(^"Model") as Node3D
-			_shooter = ShooterFigure.stand(self, player, _way, model, one[1], BodyModel.STOCKS[one[2]])
+			_shooter = ShooterFigure.stand(self, _gunner, _gunner_color, _way, model, one[1], BodyModel.STOCKS[one[2]])
 			_shooter.hide()
 			var place := model.transform.affine_inverse() * (gun.get_node(^"Muzzle") as Node3D).position
 			muzzle = _shooter.on_weapon(place)
@@ -427,7 +466,7 @@ func _place(delta: float) -> void:
 	eye = bullet.lerp(eye, _space)
 	if _opening:
 		eye = _in_front_of_walls(bullet, _beside_eye(bullet)).lerp(eye, smoothstep(0.0, 0.35, share))
-	var joined := smoothstep(0.0, 1.0, clampf(_time / CATCH_UP, 0.0, 1.0))
+	var joined := smoothstep(0.0, 1.0, clampf(_time / minf(CATCH_UP, _flight * 0.5), 0.0, 1.0))
 	eye = _start.origin.lerp(eye, joined)
 	var middle := bullet
 	if is_instance_valid(_fallen):
@@ -455,7 +494,7 @@ func _place(delta: float) -> void:
 	# Opens up while it catches up, and closes in on the hit.
 	_camera.fov = lerpf(_start_view, VIEW, joined) + 14.0 * sin(PI * joined) - 7.0 * _shake * _shake
 
-	var closed := smoothstep(0.0, 0.3, _time) * smoothstep(0.0, 0.25, _length() - _time)
+	var closed := smoothstep(0.0, 0.3, _time) * (1.0 if _quick else smoothstep(0.0, 0.25, _length() - _time))
 	_lens.set_shader_parameter(&"rush", sin(PI * sqrt(share)) * (1.0 - 0.6 * swing))
 	_lens.set_shader_parameter(&"hit", _shake * _shake if _landed else 0.0)
 	_lens.set_shader_parameter(&"shown", closed)

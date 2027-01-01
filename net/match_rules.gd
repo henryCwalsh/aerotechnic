@@ -168,6 +168,7 @@ func add_score(id: int, amount: int) -> void:
 
 func _on_core_goal(by: int, team: int, worth: int, own_goal: bool) -> void:
 	if Net.roster.has(by) and not own_goal:
+		Net.roster[by].earned += AbilityShop.GOAL
 		add_score(by, worth)
 	_add_team_score(team, worth)
 
@@ -255,6 +256,7 @@ func _carry(team: int, carrier: Player) -> void:
 		_send_home(team, "")
 	elif flags[own][0] == FlagState.HOME and _near(at, flags[own][2]):
 		_send_home(team, "%s captured the %s flag" % [Net.name_of(id), TEAM_NAMES[team].to_lower()])
+		Net.roster[id].earned += AbilityShop.GOAL
 		add_score(id, 1)
 		_add_team_score(own)
 

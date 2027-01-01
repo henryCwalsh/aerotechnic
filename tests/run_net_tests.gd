@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netreplay": _replay}
 
 
 func _run() -> void:
@@ -87,6 +87,7 @@ func _start(port: int, names: Array[String], finding: bool = false) -> void:
 	_net.player_name = "Host"
 	_net.announce = finding
 	NetFinder.port = FIND_PORT
+	_net.match_.rules.tuning.replay_time = 0.0  # See _replay().
 	_net.host(port)
 	for player_name: String in names:
 		var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_%s.log" % [_net.port, player_name])
@@ -524,10 +525,50 @@ func _sword() -> void:
 	await _finish()
 
 
+## The client and the host each watch how the other killed them.
+func _replay() -> void:
+	await _start(47985, ["Ann"])
+	_net.match_.rules.tuning.replay_time = 5.0
+	var id := _client()
+	_find_lane()
+	for victim: int in [id, 1]:
+		var killer := 1 if victim == id else id
+		var order := func(one: int, what: Dictionary) -> void:
+			if one == 1:
+				_bench.order(what)
+			else:
+				_bench.order.rpc_id(one, what)
+		await _set_up({killer: _lane, victim: _lane + Vector3(10, 0, 0)}, {1: GUN, id: GUN})
+		order.call(killer, {"aim": victim})
+		await _wait(2.0)
+		_who(victim).health.current = 0.5
+		order.call(killer, {"aim": victim, "hold": FIRE})
+		await _wait(0.5)
+		order.call(killer, {})
+		var who := "the client" if victim == id else "the host"
+		var now := await _ask(victim) if victim != 1 else _bench.describe() as Dictionary
+		_check("%s watches their death" % who, now.replay[0] and not _who(victim).health.is_alive(), now.replay)
+		await _wait(1.8)
+		now = await _ask(victim) if victim != 1 else _bench.describe() as Dictionary
+		_check("%s looks out of the killer's eyes" % who, (now.replay[1] as Vector3).distance_to(_who(killer).global_position + Vector3(0, 1.6, 0)) < 0.5
+				and (now.replay[2] as Vector3).dot(Vector3.RIGHT) > 0.95, [now.replay, _who(killer).global_position])
+		await _wait(1.6)
+		now = await _ask(victim) if victim != 1 else _bench.describe() as Dictionary
+		_check("%s sees the last bullet" % who, now.final, now.replay)
+		await _wait(1.6)
+		now = await _ask(victim) if victim != 1 else _bench.describe() as Dictionary
+		_check("then %s is back" % who, not now.replay[0] and not now.final and _who(victim).health.is_alive() and now.shown[victim].health == 5.0, now.replay)
+		_check("and %s saw the shot in it" % who, now.acted > 0, now.acted)
+	await _finish()
+
+
 func _avatar() -> void:
 	await _start(47900, ["Ann"])
 	var id := _client()
 	_find_lane()
+	_net.roster[id].earned = 10000
+	_net._share_roster()
+	await _wait(0.3)
 	var near := _lane
 	var far := _lane + Vector3(16, 0, 0)
 	_bench.change_build({&"movement/jump_height": 3.0, &"glide": false})
@@ -616,8 +657,6 @@ func _avatar() -> void:
 	_bench.bad_connection.rpc_id(id, Vector2.ZERO, 0.0)
 	await _wait(0.3)
 
-	await _pound_online(id)
-
 	# Someone who comes later hears about both.
 	var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_Bob.log" % _net.port)
 	_logs.append(log_path)
@@ -646,25 +685,6 @@ func _avatar() -> void:
 
 
 ## Skipped while the ground pound does nothing.
-func _pound_online(id: int) -> void:
-	_bench.change_build.rpc_id(id, {&"dash": false, &"ground_pound": true})  # Only four fit.
-	await _set_up({1: _lane + Vector3(1.5, 0, 0), id: _lane}, {1: AVATAR, id: AVATAR})
-	_put(id, _lane + Vector3.UP * 7.0)
-	_bench.order.rpc_id(id, {"yaw": 0.0, "press": InputCommand.Action.POUND, "press_every": 6})
-	var pounding := false
-	for i: int in 60:
-		await physics_frame
-		pounding = pounding or _who(id).abilities.data.pound_ticks > 0
-	_bench.order.rpc_id(id, {})
-	if not pounding:
-		print("skip  ground pound online")
-		return
-	await _wait(0.6)
-	var there := await _ask(id)
-	_check("a client's ground pound hurts the host", _who(1).health.current < 5.0 and there.hits >= 1
-			and there.seen.get("%d:pounded" % id, 0) >= 1, "health %.1f, %d hits, %s" % [_who(1).health.current, there.hits, there.seen])
-
-
 ## Uneven Wi-Fi: 20 to 50 ms each way and 5% of packets lost.
 func _falcon() -> void:
 	await _start(47885, ["Ann"])
@@ -1244,6 +1264,9 @@ func _passing() -> void:
 	var bob := _client(1)
 	var core: Object = _net.match_.rules.core
 	GameSettings.slide(GameSettings.CATCH_REACH, 4.0)
+	_net.roster[ann].earned = 10000
+	_net._share_roster()
+	await _wait(0.2)
 	_bench.change_build.rpc_id(ann, {})
 	_bench.order.rpc_id(ann, {"tap": AVATAR})
 	for i: int in 400:

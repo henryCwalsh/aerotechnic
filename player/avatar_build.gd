@@ -9,9 +9,14 @@ const FILE: String = "user://avatar.cfg"
 ## The group of the moves that take up a slot. All other moves are passive: any
 ## number of them can be on. The heal is not in here, because everyone has it.
 const ABILITY: String = "Abilities"
-## How many abilities a player can have.
+## The keys for abilities. How many a player can have is up to AbilityShop.
 const SLOTS: int = 4
 const SLOTS_KEY: String = "abilities"
+## Saved with each build. Numbers from before this version that are in RENEWED
+## are not taken over, because the game changed what they start with.
+const VERSION_KEY: String = "version"
+const VERSION: int = 1
+const RENEWED: Array[StringName] = [&"updraft_cooldown", &"dash_cooldown", &"grapple_cooldown", &"satchel_charges", &"satchel_recharge"]
 
 ## MobilityClass property, group, label and what it does.
 const SWITCHES: Array[Array] = [
@@ -104,12 +109,12 @@ const SLIDERS: Array[Array] = [
 	[&"gun_movement", &"fuel_time", "In the air", "Hover fuel", 0.2, 8.0, 0.1, 1.6],
 	[&"gun_movement", &"hover_rise_speed", "In the air", "Hover climb speed", 0.0, 10.0, 0.1, 1.9],
 	[&"updraft", &"updraft_height", "In the air", "Updraft height", 2.0, 25.0, 0.5, 8.0],
-	[&"updraft", &"updraft_cooldown", "In the air", "Updraft recharge", 0.2, 15.0, 0.1, 4.0],
+	[&"updraft", &"updraft_cooldown", "In the air", "Updraft recharge", 0.2, 15.0, 0.1, 2.0],
 	[&"avatar", &"updraft_carry", "In the air", "Speed kept in an updraft", 0.0, 1.0, 0.05, 1.0],
 
 	[&"sword_movement", &"dash_speed", "Dash and blink", "Dash speed", 10.0, 50.0, 1.0, 22.0],
 	[&"sword_movement", &"dash_time", "Dash and blink", "Dash length", 0.1, 0.8, 0.05, 0.25],
-	[&"sword_movement", &"dash_cooldown", "Dash and blink", "Dash recharge", 0.2, 10.0, 0.1, 1.5],
+	[&"sword_movement", &"dash_cooldown", "Dash and blink", "Dash recharge", 0.2, 10.0, 0.05, 2.25],
 	[&"sword_movement", &"dash_exit_speed", "Dash and blink", "Speed after a dash", 4.0, 30.0, 0.5, 13.0],
 	[&"gun_movement", &"blink_distance", "Dash and blink", "Blink distance", 2.0, 15.0, 0.5, 7.0],
 	[&"gun_movement", &"blink_cooldown", "Dash and blink", "Blink recharge", 0.2, 15.0, 0.1, 2.0],
@@ -128,12 +133,12 @@ const SLIDERS: Array[Array] = [
 	[&"updraft", &"grapple_range", "Grapple and satchel", "Harpoon range", 10.0, 60.0, 1.0, 33.0],
 	[&"updraft", &"speed_gain", "Grapple and satchel", "Speed gained per hook", 0.0, 15.0, 0.5, 5.0],
 	[&"updraft", &"pull_speed_max", "Grapple and satchel", "Harpoon top speed", 24.0, 60.0, 1.0, 40.0],
-	[&"updraft", &"grapple_cooldown", "Grapple and satchel", "Harpoon recharge", 0.1, 10.0, 0.1, 0.2],
+	[&"updraft", &"grapple_cooldown", "Grapple and satchel", "Harpoon recharge", 5.0, 20.0, 0.1, 5.0],
 	[&"updraft", &"aim_help", "Grapple and satchel", "Harpoon aim help", 0.0, 20.0, 1.0, 12.0],
 	[&"sword_movement", &"grapple_range", "Grapple and satchel", "Katana grapple range", 10.0, 60.0, 1.0, 22.0],
-	[&"sword_movement", &"grapple_cooldown", "Grapple and satchel", "Katana grapple recharge", 0.0, 10.0, 0.1, 0.0],
-	[&"blast_movement", &"satchel_charges", "Grapple and satchel", "Satchels", 1.0, 10.0, 1.0, 3.0],
-	[&"blast_movement", &"satchel_recharge", "Grapple and satchel", "Satchel recharge", 0.2, 15.0, 0.1, 2.0],
+	[&"sword_movement", &"grapple_cooldown", "Grapple and satchel", "Katana grapple recharge", 5.0, 20.0, 0.1, 5.0],
+	[&"blast_movement", &"satchel_charges", "Grapple and satchel", "Satchels", 1.0, 2.0, 1.0, 2.0],
+	[&"blast_movement", &"satchel_recharge", "Grapple and satchel", "Satchel recharge", 0.2, 15.0, 0.1, 4.0],
 	[&"blast_movement", &"launch_up", "Grapple and satchel", "Blast throws up", 0.0, 30.0, 0.2, 11.6],
 	[&"blast_movement", &"launch_away", "Grapple and satchel", "Blast throws away", 0.0, 30.0, 0.1, 6.3],
 	[&"blast_movement", &"blast_speed_cap", "Grapple and satchel", "Top speed from blasts and kicks", 15.0, 50.0, 1.0, 24.0],
@@ -173,11 +178,10 @@ static func key_of(line: Array) -> StringName:
 	return StringName("%s/%s" % [line[0], line[1]])
 
 
-## What a new player begins with: the passive moves, and four empty slots to
-## fill on the abilities screen.
+## What a new player begins with: the passive moves, and nothing that is for sale.
 static func starting() -> AvatarBuild:
 	var build := AvatarBuild.new()
-	build.set_slots([])
+	AbilityShop.clear(build)
 	return build
 
 
@@ -334,6 +338,7 @@ func save_to(config: ConfigFile, section: String) -> void:
 	for key: StringName in numbers:
 		config.set_value(section, key, numbers[key])
 	config.set_value(section, SLOTS_KEY, slots)
+	config.set_value(section, VERSION_KEY, VERSION)
 
 
 static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
@@ -346,7 +351,11 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 		var saved: Variant = config.get_value(section, line[0], usual)
 		if saved is bool:
 			build.switches[line[0]] = saved
+	var version: Variant = config.get_value(section, VERSION_KEY, 0)
+	var is_old: bool = not version is int or version < VERSION
 	for line: Array in SLIDERS:
+		if is_old and line[1] in RENEWED:
+			continue
 		var saved: Variant = config.get_value(section, key_of(line), line[7])
 		if line[1] == &"pound_damage" and (saved is float or saved is int) and saved > line[5]:
 			# Builds from when health was out of 100.
@@ -359,11 +368,11 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	return build
 
 
-## What this computer's player used last, but with empty slots: the abilities are
-## picked anew every game.
+## What this computer's player used last, but without anything that is for sale:
+## that is bought anew every game.
 static func load_saved() -> AvatarBuild:
 	var build := load_from(settings(), "build")
-	build.set_slots([])
+	AbilityShop.clear(build)
 	return build
 
 

@@ -12,6 +12,10 @@ const DRIFT: float = 0.0035
 const LAMP: Vector3 = Vector3(1.5, 0.07, 0.14)
 ## No light of the sun or the lamps is drawn sharper than this far away.
 const MOST_SHADOW: float = 130.0
+## Render layer of your own arms and weapon.
+const OWN_LAYER: int = 2
+## Points around the eye from where it looks for the sun.
+const EYES: Array[Vector3] = [Vector3(0.0, 0.0, 0.0), Vector3(0.3, -0.25, 0.0), Vector3(-0.3, -0.25, 0.0), Vector3(0.1, -0.2, -0.6)]
 
 @export var world: WorldEnvironment
 @export var sun: DirectionalLight3D
@@ -24,6 +28,10 @@ var _quality: int = -1
 var _fogs: Array[FogVolume] = []
 var _lamp_lights: Array[SpotLight3D] = []
 var _motes: Motes
+## The sun on your own arms and weapon. It has no shadows, or your own would lie
+## on them. It is dimmed where the map keeps the sun from you.
+var _own_sun: DirectionalLight3D = DirectionalLight3D.new()
+var _own_share: float = 1.0
 
 
 func _ready() -> void:
@@ -49,6 +57,7 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"cloud_drift", _drift)
 	if GameSettings.choice(GameSettings.QUALITY) != _quality:
 		_follow_quality()
+	_dim_own_sun(delta)
 
 
 static func map_title(map: Node) -> String:
@@ -90,6 +99,31 @@ func _set_sun() -> void:
 	sun.directional_shadow_split_3 = 0.48
 	sun.directional_shadow_fade_start = 0.9
 	sun.light_volumetric_fog_energy = 4.0
+	sun.light_cull_mask = 0xFFFFF & ~OWN_LAYER
+	_own_sun.visible = sun.visible
+	_own_sun.light_cull_mask = OWN_LAYER
+	_own_sun.light_color = mood.sun_color
+	_own_sun.light_energy = mood.sun_energy
+	_own_sun.light_volumetric_fog_energy = 0.0
+	_own_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_own_sun.top_level = true
+	add_child(_own_sun)
+	_own_sun.global_basis = sun.global_basis
+
+
+func _dim_own_sun(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not sun.visible:
+		return
+	var space := get_world_3d().direct_space_state
+	var free := 0.0
+	for place: Vector3 in EYES:
+		var from := camera.global_transform * place
+		var ray := PhysicsRayQueryParameters3D.create(from, from + mood.sun_way() * MOST_SHADOW, MovementMotor.WORLD_MASK)
+		if space.intersect_ray(ray).is_empty():
+			free += 1.0 / EYES.size()
+	_own_share = lerpf(_own_share, free, 1.0 - exp(-14.0 * delta))
+	_own_sun.light_energy = mood.sun_energy * _own_share
 
 
 func _set_picture() -> void:

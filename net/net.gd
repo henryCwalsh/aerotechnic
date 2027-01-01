@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 32
+const PROTOCOL: int = 33
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -26,7 +26,7 @@ const REJOIN_EVERY: float = 4.0
 const SETTINGS: String = "user://multiplayer.cfg"
 
 var mode: Mode = Mode.OFFLINE
-## Peer id to {name, color, team, score, kills, deaths}. The host is always 1.
+## Peer id to {name, color, team, score, kills, deaths, earned}. The host is always 1.
 var roster: Dictionary[int, Dictionary] = {}
 var player_name: String = ""
 var port: int = PORT
@@ -39,6 +39,8 @@ var round_number: int = 0
 var next_mode: int = 0
 var next_map: int = 0
 var last_notice: String = ""
+## Points for the ability shop while playing alone. In a match they are in the roster.
+var earned_alone: int = 0
 ## False while the start screen is up.
 var started: bool = false
 ## Whether hosting also answers players who are looking for games.
@@ -200,6 +202,7 @@ func leave(reason: String = "") -> void:
 func play_alone() -> void:
 	started = true
 	last_notice = ""
+	earned_alone = 0
 	if map != next_map:
 		map = next_map
 		_open_map()
@@ -219,6 +222,7 @@ func start_match(new_mode: int, new_map: int) -> void:
 		entry.score = 0
 		entry.kills = 0
 		entry.deaths = 0
+		entry.earned = 0
 	_gone.clear()
 	if not _teams_chosen:
 		_even_out_teams()
@@ -238,6 +242,16 @@ func _even_out_teams() -> void:
 		var larger := 1 if _team_size(1) > _team_size(2) else 2
 		var last: Dictionary = roster.values().filter(func(entry: Dictionary) -> bool: return entry.team == larger).back()
 		last.team = 3 - larger
+
+
+## All the points for the ability shop that someone got in this match.
+func earned_by(id: int) -> int:
+	return roster[id].earned if roster.has(id) else 0
+
+
+## The same for the player of this computer, also alone.
+func earned() -> int:
+	return earned_by(match_.local_id) if is_online() else earned_alone
 
 
 func _team_size(team: int) -> int:
@@ -326,6 +340,8 @@ func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bo
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
 		roster[killer].kills += 1
+		if not match_.rules.over:
+			roster[killer].earned += AbilityShop.KILL
 	var was_over := match_.rules.over
 	match_.rules.on_kill(killer, victim)
 	match_.show_bullet_kill(killer, victim, match_.rules.over and not was_over)
@@ -355,6 +371,7 @@ func _close() -> void:
 
 
 func _open_map() -> void:
+	earned_alone = 0
 	get_tree().change_scene_to_file.call_deferred(Maps.path_of(map))
 
 
@@ -373,7 +390,7 @@ func _new_entry(wanted: String) -> Dictionary:
 	while roster.values().any(func(entry: Dictionary) -> bool: return entry.color == color):
 		color += 1
 	var team := 1 if _team_size(1) <= _team_size(2) else 2
-	return {"name": unique, "color": color, "team": team, "score": 0, "kills": 0, "deaths": 0}
+	return {"name": unique, "color": color, "team": team, "score": 0, "kills": 0, "deaths": 0, "earned": 0}
 
 
 func _on_peer_left(id: int) -> void:
@@ -430,7 +447,7 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 	roster[id] = _new_entry(clean_name(wanted_name))
 	_keys[id] = key
 	if key and _gone.has(key):
-		for what: String in ["kills", "deaths", "score"]:
+		for what: String in ["kills", "deaths", "score", "earned"]:
 			roster[id][what] = _gone[key][what]
 		if _teams_chosen:
 			roster[id].team = _gone[key].team

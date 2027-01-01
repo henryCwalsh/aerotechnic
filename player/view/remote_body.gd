@@ -1,6 +1,6 @@
 class_name RemoteBody
 extends Node3D
-## The body of another player, with their name above it.
+## The body of another player, with their health and name above it.
 ## Only reads the simulation and never changes it.
 
 const FLASH_TIME: float = 0.15
@@ -10,6 +10,9 @@ var id: int = 0
 
 var _flash: float = 0.0
 var _label: Label3D
+var _bar: HeadBar = HeadBar.new()
+## While a replay of a death is on the screen. Nothing falls here then.
+var covered: bool = false
 var _fallen: FallenBody
 ## Held up for the final kill, and how far from where they were last drawn.
 var _held: bool = false
@@ -39,6 +42,7 @@ func _ready() -> void:
 	_label.font_size = 56
 	_label.outline_size = 14
 	add_child(_label)
+	add_child(_bar)
 	await _player.ready
 	_player.health.damaged.connect(func(_amount: float) -> void:
 		_flash = FLASH_TIME
@@ -48,7 +52,7 @@ func _ready() -> void:
 
 ## The player is back somewhere else at once. The body stays.
 func _fall() -> void:
-	if _held:
+	if _held or covered:
 		return
 	var move := _player.motor.data
 	# Where they were when it happened. The host may show them a little behind.
@@ -79,6 +83,7 @@ func hold(at: Vector3) -> void:
 	show()
 	view.show()
 	_label.hide()
+	_bar.hide()
 	_flash = 0.0
 	_body.paint(Net.color_of(id), 0.0)
 
@@ -95,6 +100,7 @@ func let_go() -> void:
 	_held = false
 	_shift = Vector3.ZERO
 	_label.show()
+	_bar.show()
 
 
 func _process(delta: float) -> void:
@@ -109,7 +115,7 @@ func _process(delta: float) -> void:
 	_arms.shoulders = [joints[2] - _arms.global_position, joints[3] - _arms.global_position]
 	if _arms.is_visible_in_tree():
 		_hold_weapon(delta)
-	_label.position = Vector3(0, _body.height + 0.25, 0)
+	_label.position = Vector3(0, _bar.follow(_player.health, _body.height + 0.14, delta) + 0.14, 0)
 	_label.text = Net.name_of(id)
 	_flash = maxf(0.0, _flash - delta)
 	color = Net.color_of(id)
