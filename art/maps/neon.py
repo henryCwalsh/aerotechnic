@@ -77,12 +77,12 @@ def floor():
                 stripe(m, *t[0], *t[1], RAW, .8 + .2 * m.r.random(), .004)
         # Crossings, lanes and the rest of the paint.
         for x in np.arange(-9.2, 9.3, 1.15):
-            stripe(m, x - .28, x + .28, 8.2, 11.2, "plaster", .8)
+            stripe(m, x - .28, x + .28, 8.2, 11.2, "road_paint", .9)
         for a in np.arange(20, 33, 2.6):
             for x in (-9.5, 9.5):
-                stripe(m, x - .06, x + .06, a, a + 1.4, "paint_yellow", .8)
+                stripe(m, x - .06, x + .06, a, a + 1.4, "road_paint", (.95, .66, .16))
         for a in np.arange(-10.5, 10, 2.6):
-            stripe(m, a, a + 1.4, 41.0, 41.14, "paint_yellow", .8)
+            stripe(m, a, a + 1.4, 41.0, 41.14, "road_paint", (.95, .66, .16))
         stripe(m, -29.9, -12.3, 34.5, 34.62, "paint_red", .9)
         stripe(m, 12.3, 19.9, 34.5, 34.62, "paint_red", .9)
         # Drains along the kerbs and in the alley.

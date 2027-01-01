@@ -10,7 +10,7 @@ import map_textures
 from concrete import *
 
 import neon_textures
-mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel"), "Color(0.45, 0.6, 0.7, 1)"))
+mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel", "galvanised"), "Color(0.45, 0.6, 0.7, 1)"))
 
 PAINT, TILES, PLATES, PLASTER, DARK, PANEL, RAW = "painted_steel", "wall_tiles", "metal_panels", "dark_plaster", "dark_concrete", "panel_concrete", "raw_concrete"
 NEON = {"neon_pink": (1.0, 0.16, 0.55), "neon_cyan": (0.10, 0.85, 1.0), "neon_amber": (1.0, 0.55, 0.12), "neon_violet": (0.55, 0.25, 1.0), "neon_green": (0.25, 1.0, 0.45),
@@ -191,7 +191,7 @@ def goods(m, w, h, d, r):
             s = r.uniform(.1, .24)
             tall = r.uniform(.12, .34)
             if r.random() < .88:
-                put(m, min(x + s / 2, w - .15), y + .03, -d + .17, (s * .92, tall, .2), r.choice((PAINT, "tarp", PAINT)), tinted(r, GOODS), skip="-z-y")
+                put(m, min(x + s / 2, w - .15), y + .03, -d + .17, (s * .92, tall, .2), r.choice(("plastic", "tarp", "cardboard")), tinted(r, GOODS), skip="-z-y")
             x += s + .02
     return rows
 
@@ -223,7 +223,7 @@ def shop(seed, light="lamp_warm", look="goods", glow=0.35, mullion=1.3):
                 x = .35 + i * .6
                 if r.random() < .8:
                     with m.at(x, 1.0, -d * .58):
-                        m.lathe([(.1, 0), (.16, .16), (.17, .17), (.12, .17)], r.choice(("steel", PAINT)), tinted(r, GOODS), 10)
+                        m.lathe([(.1, 0), (.16, .16), (.17, .17), (.12, .17)], r.choice(("steel", "plastic")), tinted(r, GOODS), 10)
                 with m.at(x, 0, -d * .2):
                     m.cylinder(.025, .6, "steel", .8, 6)
                     with m.at(0, .6, 0):
@@ -500,7 +500,7 @@ def skip(m, w=1.9, tint=(.28, .42, .36)):
             for z in (-.35, .35):
                 with m.at(s * (w / 2 - .18), 0, z, basis=turn((0, 0, 1), 90)):
                     with m.at(.07, -.03, 0):
-                        m.cylinder(.07, .06, "steel", .3, 10)
+                        m.cylinder(.07, .06, "rubber", .7, 10)
         with m.at(-w * .2, .6, d / 2 + .003):
             poster(m, 5, .4, 4)
 
@@ -529,7 +529,7 @@ def vending(m, seed, cell=0):
             put(m, 0, y - .025, z + .03, (w * .88, .02, .06), PAINT, .4, skip="-z")
             for i in range(7):
                 with m.at(-w * .38 + i * w * .127, y, z + .035):
-                    m.cylinder(.036, .155, PAINT, tinted(r, GOODS, 1, 1.25), 7)
+                    m.cylinder(.036, .155, "plastic", tinted(r, GOODS, 1, 1.25), 7)
                 put(m, -w * .38 + i * w * .127, y - .024, z + .061, (.06, .016, .004), r.choice(("neon_amber", "neon_cyan", "neon_green")), .8, skip="-z")
         with m.at(0, h - .17, z):
             picture(m, "sign_wide", cell, .92, .23, .002)
@@ -607,7 +607,7 @@ def box_van(m, tint=(.62, .62, .6), cell=3, long=4.6):
                 picture(m, "sign_wide", cell, 1.9, .475, .006, .35)
             for z in (-f + .85, f - .85):
                 with m.at(s * (w / 2 - .2), .34, z, basis=turn((0, 0, 1), -90 * s)):
-                    m.lathe([(.34, 0), (.34, .2), (.3, .215), (.2, .215), (.19, .19), (0, .19)], "steel", .22, 16, smooth=False, caps=False)
+                    m.lathe([(.34, 0), (.34, .2), (.3, .215), (.2, .215), (.19, .19), (0, .19)], "rubber", .6, 16, smooth=False, caps=False)
                 with m.at(s * (w / 2 + .008), .34, z, ry=90 * s):
                     hoop(m, .05, .19, "steel", .8, 10, .008)
             put(m, s * (w / 2 + .1), 1.2, f - .55, (.14, .22, .08), PAINT, .3, .01)
@@ -650,10 +650,10 @@ def stall(m, seed, w=2.9, d=2.1, h=2.45, lamp="lamp_warm"):
                             with m.at(px, .1, pz):
                                 m.lathe([(.035, 0), (.058, .035), (.04, .085), (0, .1)], "tarp", np.clip(np.multiply(c, r.uniform(.85, 1.1)), 0, 1), 6, caps=False)
                         elif (a + b) % 2 or kind < .8:
-                            put(m, px, .1, pz, (w / n * .17, r.uniform(.05, .16), .12), PAINT, np.clip(np.multiply(c, r.uniform(.8, 1.1)), 0, 1), skip="-y")
+                            put(m, px, .1, pz, (w / n * .17, r.uniform(.05, .16), .12), "cardboard", np.clip(np.multiply(c, r.uniform(.8, 1.1)), 0, 1), skip="-y")
         put(m, 0, 0, -d / 2 + .175, (w, 1.3, .35), PAINT, tinted(r, GOODS, .5, .7), .01, skip="-y")
         for i in range(int(w / .4)):
-            put(m, -w / 2 + .25 + i * .4, 1.3, -d / 2 + .18, (r.uniform(.2, .34), r.uniform(.15, .4), .26), r.choice((PAINT, "tarp")), tinted(r, GOODS), skip="-y")
+            put(m, -w / 2 + .25 + i * .4, 1.3, -d / 2 + .18, (r.uniform(.2, .34), r.uniform(.15, .4), .26), r.choice(("cardboard", "tarp")), tinted(r, GOODS), skip="-y")
         for x in (-w / 2 + .05, w / 2 - .05):
             for z in (-d / 2 + .05, d / 2 - .03):
                 m.tube([(x, 0, z), (x, h + (.28 if z < 0 else 0), z)], .025, "steel", .7, 6)
@@ -728,7 +728,7 @@ def roof_unit(m, w=2.2, h=1.25, d=1.5, fans=2):
                     put(m, 0, .08, 0, (2 * r, .012, .016), "steel", .8, ry=a)
 
 
-def duct(m, path, w=.5, h=.42, mat=PAINT, tone=(.55, .57, .58)):
+def duct(m, path, w=.5, h=.42, mat="galvanised", tone=(.55, .57, .58)):
     """A square air duct with joints."""
     for a, b in zip(path, path[1:]):
         m.beam(a, b, w, h, mat, tone)
