@@ -6,6 +6,7 @@ something here: writes models/maps/textures/*.png and models/maps/materials/*.tr
     python map_textures.py materials   all materials, without the pictures
 """
 from concurrent.futures import ProcessPoolExecutor
+import math
 import os
 import struct
 import sys
@@ -240,6 +241,55 @@ def grating(a, seed=131, bars=16):
     return mix((0.018, 0.02, 0.022), np.asarray(a) * (0.75 + 0.4 * n)[..., None], bar), bar, 0.9 - 0.35 * bar
 
 
+def azulejo(ink, second, seed=301, tiles=8):
+    """Painted and glazed tiles. Four of them make one flower with a star around it."""
+    d = np.minimum.reduce([(U * tiles) % 1, 1 - (U * tiles) % 1, (V * tiles) % 1, 1 - (V * tiles) % 1])
+    x, y = np.abs(((U * tiles / 2) % 1) - 0.5) * 2, np.abs(((V * tiles / 2) % 1) - 0.5) * 2
+    r, turned = np.hypot(x, y), np.arctan2(y, x)
+    corner = np.hypot(1 - x, 1 - y)
+    petals = np.abs(np.cos(4 * turned))
+    line = lambda what, width: 1 - step(width, width + 0.035, np.abs(what))
+    strong = np.maximum.reduce([1 - step(0.10, 0.13, r), line(r - 0.20 - 0.24 * petals, 0.030), line(corner - 0.62, 0.030), 1 - step(0.13, 0.17, corner), line(corner - 0.30, 0.022)])
+    soft = np.maximum(1 - step(0.02, 0.06, r - 0.16 - 0.20 * petals), (1 - step(0.50, 0.54, corner)) * step(0.34, 0.38, corner))
+    brush, tone = noise(seed, 26, 4, 0.6), rng(seed + 1).random((tiles, tiles))[(V * tiles).astype(int), (U * tiles).astype(int)]
+    color = mix((0.80, 0.79, 0.75), second, soft * (0.50 + 0.35 * brush))
+    color = mix(color, ink, strong * (0.72 + 0.28 * brush)) * (0.90 + 0.10 * tone)[..., None]
+    glaze = step(0.018, 0.045, d)
+    return mix((0.50, 0.47, 0.42), color, glaze), glaze * (0.9 + 0.1 * tone), 0.62 - 0.40 * glaze + 0.1 * brush
+
+
+def calcada(seed=311, count=26, waves=False):
+    """Little blocks of limestone, as in the streets of Lisbon. The dark ones make waves."""
+    d, tone = cells(seed, count)
+    grain = noise(seed + 1, 40, 4, 0.6)
+    dark = 1 - step(0.235, 0.255, np.abs((V * 2 + 0.16 * np.sin(2 * np.pi * U * 2)) % 1 - 0.5)) if waves else np.zeros_like(U)
+    color = mix(mix((0.60, 0.57, 0.51), (0.78, 0.75, 0.68), tone), mix((0.13, 0.135, 0.15), (0.22, 0.22, 0.235), tone), dark)
+    stone = step(0.02, 0.16, d)
+    return mix((0.36, 0.33, 0.28), color * (0.84 + 0.24 * grain)[..., None], stone), stone * 0.8 + 0.15 * grain, 0.82 - 0.22 * stone * tone
+
+
+def sign(letter, ink, seed=321):
+    """A wall picture of painted tiles with one large letter. One repeat is the whole picture."""
+    from PIL import Image, ImageDraw, ImageFont
+    page = Image.new("L", (SIZE, SIZE), 0)
+    draw, mid = ImageDraw.Draw(page), SIZE // 2
+    font = ImageFont.load_default(SIZE * 0.66)
+    draw.text((mid, mid), letter, 255, font, anchor="mm", stroke_width=SIZE // 60, stroke_fill=255)
+    for inset, width in ((0.045, 0.022), (0.085, 0.006)):
+        draw.rounded_rectangle([SIZE * inset] * 2 + [SIZE * (1 - inset)] * 2, SIZE * 0.07, outline=255, width=int(SIZE * width))
+    for a in (0.155, 0.845):
+        for b in (0.155, 0.845):
+            for k in range(4):
+                x, y = SIZE * a + math.cos(k * math.pi / 2) * SIZE * 0.022, SIZE * b + math.sin(k * math.pi / 2) * SIZE * 0.022
+                draw.ellipse((x - SIZE * 0.018, y - SIZE * 0.018, x + SIZE * 0.018, y + SIZE * 0.018), fill=255)
+    tiles, brush = 8, noise(seed, 20, 4, 0.6)
+    d = np.minimum.reduce([(U * tiles) % 1, 1 - (U * tiles) % 1, (V * tiles) % 1, 1 - (V * tiles) % 1])
+    tone = rng(seed + 1).random((tiles, tiles))[(V * tiles).astype(int), (U * tiles).astype(int)]
+    color = mix((0.82, 0.81, 0.77), ink, np.asarray(page) / 255.0 * (0.78 + 0.22 * brush)) * (0.91 + 0.09 * tone)[..., None]
+    glaze = step(0.012, 0.03, d)
+    return mix((0.50, 0.47, 0.42), color, glaze), glaze * (0.9 + 0.1 * tone), 0.62 - 0.40 * glaze
+
+
 # name: (metres per repeat, height of the relief in metres, metallic, texture)
 RED, BLUE = (0.42, 0.045, 0.04), (0.045, 0.10, 0.36)
 SURFACES = {
@@ -275,6 +325,12 @@ SURFACES = {
     "paint_red": (2.0, 0.003, 0.1, lambda: rust((0.50, 0.075, 0.05), (0.27, 0.13, 0.08), 161)),
     "paint_blue": (2.0, 0.003, 0.1, lambda: rust((0.055, 0.15, 0.42), (0.25, 0.15, 0.10), 161)),
     "paint_yellow": (2.0, 0.003, 0.1, lambda: rust((0.72, 0.47, 0.07), (0.33, 0.19, 0.09), 171)),
+    # A town by the sea
+    "azulejo": (1.28, 0.002, 0, lambda: azulejo((0.05, 0.13, 0.40), (0.30, 0.46, 0.70))),
+    "azulejo_gold": (1.28, 0.002, 0, lambda: azulejo((0.07, 0.16, 0.38), (0.80, 0.53, 0.13), 331)),
+    "calcada": (2.0, 0.010, 0, calcada), "calcada_wave": (3.2, 0.012, 0, lambda: calcada(341, 30, True)),
+    "limewash": (2.6, 0.005, 0, lambda: plaster((0.76, 0.74, 0.70), (0.88, 0.86, 0.82), 351)),
+    "sign_a": (1.0, 0.002, 0, lambda: sign("A", (0.05, 0.13, 0.40))), "sign_b": (1.0, 0.002, 0, lambda: sign("B", (0.05, 0.13, 0.40))),
 }
 # Without a texture: (colour, roughness, metallic, how bright it shines by itself)
 PLAIN = {
@@ -294,7 +350,7 @@ mapkit.TILE.update({name: one[0] for name, one in SURFACES.items()})
 
 # Little to see in these, so half the size is enough.
 SMALL = {"stone_trim", "timber", "plaster", "iron", "gold", "copper", "cloth_red", "cloth_blue", "cloth_cream", "leaves", "grass", "rock", "steel", "rust", "grating",
-         "paint_red", "paint_blue", "paint_yellow"}
+         "paint_red", "paint_blue", "paint_yellow", "sign_a", "sign_b"}
 
 
 IMPORT = """[remap]

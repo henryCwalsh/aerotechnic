@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/target_dummy.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://world/shooting_dummy.tscn" id="2"]
+
+[node name="Targets" type="Node3D"]
+
+[node name="SquareTarget" parent="." instance=ExtResource("1")]
+position = Vector3(-4, 0.01, 8)
+
+[node name="LongTarget" parent="." instance=ExtResource("1")]
+position = Vector3(31.5, 0.01, 6)
+strafes = true
+
+[node name="CellarTarget" parent="." instance=ExtResource("1")]
+position = Vector3(-28.5, -1.49, 8)
+
+[node name="SiteATarget" parent="." instance=ExtResource("1")]
+position = Vector3(29, 1.51, -20)
+
+[node name="SiteBTarget" parent="." instance=ExtResource("1")]
+position = Vector3(-25, 0.01, -24)
+
+[node name="Shooting" parent="." instance=ExtResource("2")]
+position = Vector3(17, 1.51, -23)

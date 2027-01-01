@@ -4,11 +4,14 @@ extends SceneTree
 ## Each view is title:from:to, and :degrees for the field of view. "sheet" as a
 ## view puts all of them on one picture, two beside each other.
 
-const SIZE: Vector2i = Vector2i(1600, 900)
+## The size of a picture, or of a sheet with two beside each other. "small" as a view halves it.
+var SIZE: Vector2i = Vector2i(1600, 900)
 
 
 func _initialize() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
+	if OS.get_cmdline_user_args().has("small"):
+		SIZE /= 2
 	root.size = SIZE
 	_go.call_deferred()
 
@@ -20,8 +23,11 @@ func _go() -> void:
 	net.announce = false
 	net.started = true
 	change_scene_to_file("res://world/%s.tscn" % words[0])
+	# Nothing is drawn while it loads, which takes long without a graphics card.
+	RenderingServer.render_loop_enabled = false
 	for i: int in 20:
 		await process_frame
+	RenderingServer.render_loop_enabled = true
 	for layer: Node in root.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
 	for hidden: String in ["Player", "DebugOverlay"]:
@@ -35,14 +41,14 @@ func _go() -> void:
 	camera.make_current()
 	var pictures: Array[Image] = []
 	for word: String in words.slice(2):
-		if word == "sheet":
+		if word in ["sheet", "small"]:
 			continue
 		var parts := word.split(":")
 		var from := _vector(parts[1])
 		var to := _vector(parts[2])
 		camera.fov = float(parts[3]) if parts.size() > 3 else 75.0
 		camera.look_at_from_position(from, to, Vector3.FORWARD if absf((to - from).normalized().y) > 0.99 else Vector3.UP)
-		for i: int in 4:
+		for i: int in 2:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()
