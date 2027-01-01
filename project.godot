@@ -546,6 +546,14 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 
 [shader_globals]
 
+glow_count={
+"type": "float",
+"value": 0.0
+}
+glow_list={
+"type": "sampler2D",
+"value": ""
+}
 wetness={
 "type": "float",
 "value": 0.0

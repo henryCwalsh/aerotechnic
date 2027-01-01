@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/corrugated.png" id="albedo"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/corrugated_normal.png" id="normal"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/corrugated_orm.png" id="orm"]
+
+[resource]
+resource_name = "corrugated"
+shader = ExtResource("shader")
+shader_parameter/metallic = 1.0
+shader_parameter/albedo_texture = ExtResource("albedo")
+shader_parameter/normal_texture = ExtResource("normal")
+shader_parameter/orm_texture = ExtResource("orm")
