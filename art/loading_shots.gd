@@ -4,7 +4,8 @@ extends SceneTree
 ## look like a film and puts them in ui/loading. Both for some maps:
 ##   godot --path . --fixed-fps 60 -s art/loading_shots.gd -- C:/raw arena spire
 ##   python art/loading_grade.py C:/raw
-## "small" as a name makes quick ones to look at.
+## "small" as a name makes quick ones to look at. "soft" makes the textures smaller, which
+## saves minutes without a graphics card.
 
 const SIZE: Vector2i = Vector2i(1600, 900)
 const People: GDScript = preload("res://tests/body_pictures.gd")
@@ -74,7 +75,7 @@ func _go() -> void:
 	var net := root.get_node(^"Net")
 	net.announce = false
 	net.started = true
-	var wanted := Array(words.slice(1)).filter(func(word: String) -> bool: return word != "small")
+	var wanted := Array(words.slice(1)).filter(func(word: String) -> bool: return not word in ["small", "soft"])
 	for map: String in SHOTS:
 		if not wanted.is_empty() and not wanted.has(map):
 			continue
@@ -103,6 +104,8 @@ func _go() -> void:
 		await _pose(shot, camera, net)
 		if not shot.night:
 			_light(shot, camera)
+		if OS.get_cmdline_user_args().has("soft"):
+			preload("res://tests/map_pictures.gd").shrink_textures(root, 2)
 		await process_frame
 		RenderingServer.render_loop_enabled = true
 		for i: int in 2:

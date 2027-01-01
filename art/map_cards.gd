@@ -1,7 +1,8 @@
 extends SceneTree
 ## Makes the pictures of the maps in the menu: ui/maps/<name of the scene>.webp.
 ##   godot --path . -s art/map_cards.gd -- arena spire
-## Without names it makes all that have a view here.
+## Without names it makes all that have a view here. "soft" as a name makes the textures
+## smaller: with it a computer without a graphics card takes seconds instead of minutes.
 
 const SIZE: Vector2i = Vector2i(896, 392)
 const CARD: Vector2i = Vector2i(512, 224)
@@ -40,7 +41,7 @@ func _go() -> void:
 	var net := root.get_node(^"Net")
 	net.announce = false
 	net.started = true
-	var wanted := OS.get_cmdline_user_args()
+	var wanted := Array(OS.get_cmdline_user_args()).filter(func(word: String) -> bool: return word != "soft")
 	for map: String in VIEWS:
 		if not wanted.is_empty() and not wanted.has(map):
 			continue
@@ -61,6 +62,8 @@ func _go() -> void:
 		camera.make_current()
 		camera.fov = VIEWS[map][2]
 		camera.look_at_from_position(VIEWS[map][0], VIEWS[map][1])
+		if OS.get_cmdline_user_args().has("soft"):
+			preload("res://tests/map_pictures.gd").shrink_textures(root, 4)
 		await process_frame
 		RenderingServer.render_loop_enabled = true
 		for i: int in 2:
