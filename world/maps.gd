@@ -10,6 +10,7 @@ const ALL: Array[Dictionary] = [
 	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky. Made for the core", "hoops": true},
 	{"name": "Thornwick", "path": "res://world/thornwick.tscn", "about": "A castle school with a pitch in its yard. Made for the core", "hoops": true},
 	{"name": "Brutal", "path": "res://world/brutal.tscn", "about": "Concrete towers, slopes and a bridge. Made for the core", "hoops": true},
+	{"name": "Neon Ward", "path": "res://world/neon.tscn", "about": "A city block at night, in the dry or in the rain. Made for the core", "hoops": true, "weathers": ["Clear", "Rain"]},
 ]
 
 
