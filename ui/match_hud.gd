@@ -542,7 +542,9 @@ func _draw_kickoff(core: CoreRun, middle: float) -> void:
 func _draw_core(core: CoreRun, middle: float) -> void:
 	_draw_kickoff(core, middle)
 	if core.stage == CoreRun.Stage.SCORED:
-		var how := "%s ran it in" if core.goal_points > core.tuning.throw_points else "%s threw it in"
+		var how := "%s ran it in" if core.goal_points == core.tuning.carry_points else "%s threw it in"
+		if core.tuning.carry_points == core.tuning.throw_points:
+			how = "%s scored"
 		if Net.team_of(core.scorer) == 3 - core.scoring_team:
 			how = "Own goal by %s"
 		_draw_banner(middle, "%s  +%d" % [MatchRules.TEAM_NAMES[core.scoring_team], core.goal_points], how % Net.name_of(core.scorer),

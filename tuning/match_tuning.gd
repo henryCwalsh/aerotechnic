@@ -1,6 +1,7 @@
 class_name MatchTuning
 extends Resource
-## Score limits and the rules of the game modes. Only the host's copy counts.
+## Score limits and the rules of the game modes. The host can change many of them
+## for a match, see MatchOptions.
 
 ## In seconds. The clock only runs with at least two players.
 @export var match_time: float = 600.0
@@ -8,6 +9,13 @@ extends Resource
 @export var result_time: float = 10.0
 ## Whoever is killed watches it again for this long, and then comes back.
 @export var replay_time: float = 5.0
+
+@export_group("Players")
+## For everyone in the match, on top of what each player's own build says. 1 is as made.
+@export var run_share: float = 1.0
+@export var jump_share: float = 1.0
+@export var gravity_share: float = 1.0
+@export var recharge_share: float = 1.0
 
 @export_group("Score to win")
 @export var free_for_all_kills: int = 25
