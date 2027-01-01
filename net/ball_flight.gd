@@ -94,6 +94,11 @@ func tick(space: PhysicsDirectSpaceState3D) -> void:
 	_move(space)
 
 
+## After slowest or fastest changed, or they would count only after a while.
+func change_pace() -> void:
+	_pace_ticks = 0
+
+
 func _forget_route() -> void:
 	route.clear()
 	next_route.clear()
