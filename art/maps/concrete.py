@@ -114,7 +114,7 @@ def _bites(m, a, b, whole):
     """Chips out of the edge from a to b: (metres from a, how deep), for both walls that
     meet there the same. whole: whether the edge ends in a corner at a and at b."""
     long = math.dist(a, b)
-    if not m.rich or long < 0.5:
+    if long < 0.5:
         return []
     p, q = (m.origin + m.matrix @ np.asarray(v, float) for v in (a, b))
     way = (q - p) / long
@@ -166,7 +166,8 @@ def _lines(length, step, start):
 def panels(m, w, h, mat, holes=(), grid=(2.5, 2.5), start=(0.0, 0.0), ends="....", tint=1.0, dirt=(0.16, 0.10), drips=0, varied=0.10):
     """A wall in the XY plane that faces +Z, cast in panels with joints between them.
     ends: left, right, bottom, top. "." runs on, "c" draws a cut-off corner, "i" leaves room for one."""
-    holes = [dict(o) for o in holes]
+    drawn = [dict(o) for o in holes]
+    holes = [o for o in drawn if not o.get("carved")]
     if m.solid is not None:
         with m.unseen():
             xs = sorted({0.0, w, *(v for o in holes for v in (o["x0"], o["x1"]))})
@@ -178,7 +179,7 @@ def panels(m, w, h, mat, holes=(), grid=(2.5, 2.5), start=(0.0, 0.0), ends="....
     shade = lambda y: tint * (1 - dirt[0] * math.exp(-(h - y) / 1.1)) * (1 - dirt[1] * math.exp(-y / 0.7))
     with m.thin():
         px, py = _lines(w, grid[0], start[0]), _lines(h, grid[1], start[1])
-        true, holes = holes, [_widened(o, w, h) if m.rich and o["d"] > .05 else o for o in holes]
+        true, holes = drawn, [_widened(o, w, h) if m.rich and o["d"] > .05 else o for o in drawn]
         for i, (x0, x1) in enumerate(zip(px, px[1:])):
             for j, (y0, y1) in enumerate(zip(py, py[1:])):
                 tone = 1 - varied / 2 + varied * m.r.random()
@@ -216,7 +217,7 @@ def _piece(m, x0, x1, y0, y1, k, mat, shade):
     l, r, b, t = (room[q] for q in k)
     low, high = np.full(3, shade(y0)), np.full(3, shade(y1))
     corners = [(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)]
-    solid = [q in "ci" for q in k]
+    solid = [q in "ci" and m.rich and mat.endswith("concrete") for q in k]
     chips = [_bites(m, corners[i], corners[(i + 1) % 4], ends) if solid[side] else [] for i, (side, ends) in enumerate(((2, (solid[0], solid[1])), (1, (solid[2], solid[3])), (3, (solid[1], solid[0])), (0, (solid[3], solid[2]))))]
     if any(chips):
         # The flat part has dents where the edge is chipped.
@@ -329,15 +330,18 @@ def _drip(m, x, y, w, holes, mat, shade):
             m.face([(x, yb, 0.004), (x + s * wide, yb, 0.004), (x + s * wide, ya, 0.004), (x, ya, 0.004)], mat, [cb * eb, eb, ea, ca * ea], flip=s < 0)
 
 
-def mass(m, x0, x1, y0, y1, z0, z1, mat, holes=None, skip="", grid=(2.5, 2.5), tint=1.0, top=None, bottom=None, top_grid=None, dirt=(0.16, 0.10), drips=1, over=0.0):
+def mass(m, x0, x1, y0, y1, z0, z1, mat, holes=None, skip="", grid=(2.5, 2.5), tint=1.0, top=None, bottom=None, top_grid=None, dirt=(0.16, 0.10), drips=1, over=0.0, carved=None):
     """A cast block from corner to corner. holes: {"+x": [hole(from, to, ...)]} with the
-    places given in the map's own coordinates. Joints lie on whole steps of the grid."""
-    holes = holes or {}
+    places given in the map's own coordinates. Joints lie on whole steps of the grid.
+    carved: the same, but so shallow that the solid does not know of them."""
+    holes = {k: [*v] for k, v in (holes or {}).items()}
     has = lambda s: s not in skip
     deep = {s: 0.03 + max([o["sd"] for o in holes.get(s, ()) if o["back"]], default=0.0) for s in ("+x", "-x", "+y", "-y", "+z", "-z")}
     inside = ((x0 + deep["-x"], x1 - deep["+x"]), (y0 + deep["-y"], y1 - deep["+y"]), (z0 + deep["-z"], z1 - deep["+z"]))
     if min(b - a for a, b in inside) > 0.2:
         m.core([(x, y, z) for x in inside[0] for y in inside[1] for z in inside[2]])
+    for side, more in (carved or {}).items():
+        holes[side] = holes.get(side, []) + [{**o, "carved": True} for o in more]
     local = lambda list_, a, way: [{**o, "x0": min((o["x0"] - a) * way, (o["x1"] - a) * way), "x1": max((o["x0"] - a) * way, (o["x1"] - a) * way),
                                     "y0": max(0.0, o["y0"] - y0), "y1": o["y1"] - y0} for o in list_]
     b = "c" if has("-y") and y0 > 0.02 else "."
@@ -374,6 +378,28 @@ def slab(m, points, y0, y1, top, side=None, bottom=None, open_edges=(), tint=1.0
     for i, (a, b) in enumerate(zip(outline, outline[1:] + outline[:1])):
         if i not in open_edges:
             m.face([(a[0], y0, -a[1]), (b[0], y0, -b[1]), (b[0], y1, -b[1]), (a[0], y1, -a[1])], side or top, tint * 0.94)
+
+
+def ribs(pitch=.085):
+    """Upright ribs whose edges were broken off by hammer: for carved, about 3 cm deep."""
+    def draw(m, w, h, d):
+        r = dice(m, "ribs")
+        n, rows = max(1, round(w / pitch)), max(1, round(h / .38))
+        ys = [h * i / rows for i in range(rows + 1)]
+        for i in range(n):
+            a, b = w * i / n, w * (i + 1) / n
+            left, right = ([r.uniform(.008, .02) if r.random() < .8 else r.uniform(.02, .034) for _ in ys] for _ in range(2))
+            tone = r.uniform(.9, 1.06)
+            for j in range(rows):
+                y0, y1 = ys[j], ys[j + 1]
+                pts = [[(a + .006, y, -d), (a + .006 + p, y, 0), (b - .006 - q, y, 0), (b - .006, y, -d)] for y, p, q in ((y0, left[j], right[j]), (y1, left[j + 1], right[j + 1]))]
+                for q, (c0, c1) in enumerate(((.45, 1), (1, 1), (1, .45))):
+                    m.face([pts[0][q], pts[0][q + 1], pts[1][q + 1], pts[1][q]], "raw_concrete", [np.full(3, min(1, tone * c)) for c in (c0, c1, c1, c0)])
+    return draw
+
+
+def ribbed(a0, a1, y0, y1, depth=.032):
+    return hole(a0, a1, y0, y1, depth, ribs(), "raw_concrete")
 
 
 # --- What is in the windows ---

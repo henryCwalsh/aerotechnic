@@ -29,11 +29,11 @@ def spall(m, x, y, w, h, bars=1, lying=False, z=.004):
     r = dice(m, f"spall{x:.2f}{y:.2f}")
     with m.small():
         rim = blob(r, 13, .22)
-        rings = [(1.0, 1.05, .35), (.86, .74, 1.3), (.66, .62, .5), (.0, .7, 0)]
+        rings = [(1.0, 1.0, .2), (.9, .8, 1.0), (.72, .82, .45), (.0, .92, 0)]
         for (s0, c0, t0), (s1, c1, t1) in zip(rings, rings[1:]):
             for (ax, ay), (bx, by) in zip(rim, rim[1:] + rim[:1]):
                 pts = [(ax * s0, ay * s0), (bx * s0, by * s0), (bx * s1, by * s1), (ax * s1, ay * s1)]
-                tone = lambda c, v: np.clip(np.full(3, c * (1 - .28 * v)), 0, 1)
+                tone = lambda c, v: np.clip(np.full(3, c * (1 - .22 * v)), 0, 1)
                 colors = [tone(c0, ay), tone(c0, by), tone(c1, by), tone(c1, ay)]
                 normals = [(-ax * t0, -ay * t0, 1), (-bx * t0, -by * t0, 1), (-bx * t1, -by * t1, 1), (-ax * t1, -ay * t1, 1)]
                 keep = [0, 1, 2, 3] if s1 else [0, 1, 2]
@@ -208,6 +208,19 @@ def drip_groove(m, x0, x1, y, z0, z1, gap=.09, sides="-x+x-z+z"):
                 m.face(pts, "raw_concrete", tone, normals=[(-ox * s * .8, -1, -oz * s * .8)] * 4 if n[1] < 0 else [(-ox * s * .8, -1, -oz * s * .8)] * 4, flip=n[1] > 0)
 
 
+def slats(m, x0, x1, y, z0, z1):
+    """Boards to sit on, screwed to a block of concrete."""
+    along_x = x1 - x0 > z1 - z0
+    lo, hi, a, b = (z0, z1, x0, x1) if along_x else (x0, x1, z0, z1)
+    n = round((hi - lo) / .1)
+    r = dice(m, f"slats{x0}{z0}")
+    with m.small():
+        for i in range(n):
+            q, tone = lo + (hi - lo) * (i + .5) / n, r.uniform(.7, 1)
+            p = [(a, y + .012, q), (b, y + .012, q)] if along_x else [(q, y + .012, a), (q, y + .012, b)]
+            m.beam(*p, (hi - lo) / n - .014, .026, "timber", tone, bevel=.005)
+
+
 # --- On the floor. These are drawn at the height 0 of where m is ---
 
 def gully(m, x, z, size=.42, ry=0):
@@ -279,7 +292,7 @@ def fern(m, x, y, z, size, leaves=13):
     with m.thin(), m.at(x, y, z):
         for i in range(leaves):
             with m.at(ry=360 * i / leaves + r.uniform(-14, 14)):
-                blade(m, size * r.uniform(.045, .07), size * r.uniform(.6, 1.0), size * r.uniform(.45, 1.0), r.uniform(.65, 1))
+                blade(m, size * r.uniform(.045, .07), size * r.uniform(.6, 1.0), size * r.uniform(.35, .9), r.uniform(.8, 1))
 
 
 def shrub(m, x, y, z, rx, h, rz, count=120):
@@ -293,8 +306,8 @@ def shrub(m, x, y, z, rx, h, rz, count=120):
             p = n * vec(rx, h / 2, rz) * deep + UP * h * .45
             t = unit(np.cross(n, vec(r.uniform(-1, 1), r.uniform(-.3, 1), r.uniform(-1, 1))))
             b = unit(np.cross(n, t) + n * r.uniform(-.5, .5))
-            long, wide = r.uniform(.045, .075), r.uniform(.018, .03)
-            tone = max(.25, (.55 + .45 * up) * r.uniform(.75, 1.1) * (.45 + .55 * (deep - .68) / .37))
+            long, wide = r.uniform(.05, .085), r.uniform(.022, .036)
+            tone = max(.35, (.8 + .3 * up) * r.uniform(.8, 1.2) * (.5 + .5 * (deep - .68) / .37))
             pts = [p - b * long, p + t * wide, p + b * long, p - t * wide]
             for flip in (False, True):
                 m.face(pts, "leaves", min(1, tone), normals=[n] * 4, flip=flip)
@@ -309,16 +322,16 @@ def ivy(m, x, y, long, seed=0):
             q = p + vec(math.sin(t) * .07, -.07)
             m.beam((*p, .012), (*q, .012), .006, .006, "grass", .4)
             for s in (-1, 1):
-                if r.random() < .8:
-                    size, turn_ = r.uniform(.022, .04), r.uniform(-.5, .5)
+                if r.random() < .95:
+                    size, turn_ = r.uniform(.03, .055), r.uniform(-.5, .5)
                     c, d = vec(s * math.cos(turn_), math.sin(turn_) - .5), vec(.5, s * .9) * .5
                     a = q + c * .008
                     z = r.uniform(.016, .035)
-                    m.face([(*a, z), (*(a + c * size - d * size), z + .006), (*(a + c * size * 2.1), z), (*(a + c * size + d * size), z + .006)], "leaves", r.uniform(.5, 1), normals=[(c[0] * .4, .5, 1)] * 4, flip=np.cross(c, d) < 0)
+                    m.face([(*a, z), (*(a + c * size - d * size), z + .006), (*(a + c * size * 2.1), z), (*(a + c * size + d * size), z + .006)], "leaves", r.uniform(.7, 1), normals=[(c[0] * .4, .5, 1)] * 4, flip=np.cross(c, d) < 0)
             p, t = q, t * .8 + r.uniform(-.5, .5)
 
 
-def bed(m, x0, x1, z0, z1, y, tall=.5):
+def bed(m, x0, x1, z0, z1, y, tall=.8):
     """A trough full of plants: shrubs, ferns and long grass, with earth between them."""
     r = dice(m, f"bed{x0:.2f}{z0:.2f}")
     long_x = x1 - x0 > z1 - z0

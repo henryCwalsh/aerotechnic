@@ -115,12 +115,12 @@ def _shaft(m, x0, x1, z0, z1):
         m.beam((a[0], 0, a[1]), (b[0], 0, b[1]), 0.1, 0.016, "paint_yellow", 0.9)
 
 
-def outer_wall(name, x, windows):
+def outer_wall(name, x, windows, carved=()):
     """A long outer wall on one side of the red end. x is -30 or 30."""
     s = 1 if x > 0 else -1
     side = "-x" if s > 0 else "+x"
     a, b = sorted((x, x + s))
-    more = dict(grid=(2.5, 2.5), drips=26, dirt=(0.24, 0.18))
+    more = dict(grid=(2.5, 2.5), drips=26, dirt=(0.24, 0.18), carved={side: carved})
     thing("Shell", name, lambda m: mass(m, a, b, 0, TOP, 0, Z, PANEL, holes={side: windows}, skip="-y-z+y+z" + ("+x" if s > 0 else "-x"), **more))
     span("Shell", name + "Back", *sorted((x + s * 0.62, x + s)), 0, TOP, 0, Z)
     look(lambda m: mass(m, a, b, 0, TOP, 0, Z, PANEL, skip="-y-z+z" + side, grid=(5, 0), drips=0), name)
@@ -156,7 +156,7 @@ def shell():
     chase = lambda a, b, y0, y1, n: hole(a, b, y0, y1, 0.36, pipes(n), DARK, hard=True)
     entry = lambda a, b, n: hole(a, b, 0, 2.5, 0.3, door(n), "void", 0.12)
     outer_wall("East", X, [entry(32.6, 34.8, 14), vent(36.2, 39.4, 0.8, 2.3), chase(41.4, 43.2, 0.0, 9.2, 5), *slits(46, 53, 5.0, 8.4), entry(50.2, 51.3, 15), vent(45.6, 48.4, 0.9, 2.2),
-                           *slits(1.0, 8.0, 5.4, 9.2), vent(10.5, 13.5, 5.2, 7.0), chase(29.4, 30.8, 4.0, 8.6, 4), hole(32.5, 39.5, 5.4, 7.0, 0.36, glass(1.2))])
+                           *slits(1.0, 8.0, 5.4, 9.2), vent(10.5, 13.5, 5.2, 7.0), chase(29.4, 30.8, 4.0, 8.6, 4), hole(32.5, 39.5, 5.4, 7.0, 0.36, glass(1.2))], [ribbed(15.1, 17.4, .35, 3.1), ribbed(17.6, 19.3, .35, 3.1), ribbed(25.15, 29.9, .35, 3.1)])
     outer_wall("West", -X, [*slits(8.5, 12.5, 9.8 - 0.9, 12.2), chase(28.4, 30.6, 9.0, 12.6, 5), entry(35.0, 37.2, 16), vent(38.6, 42.2, 0.8, 2.4), *slits(33.2, 46.5, 5.0, 8.0), chase(48.0, 50.0, 0.0, 12.4, 6),
                             entry(51.2, 52.3, 17), hole(0.8, 3.9, 6.0, 7.2, 0.36, glass(1.0))])
     end_wall()
@@ -171,7 +171,7 @@ def end_wall():
     holes = row + [vent(-28.5, -25, 0.8, 2.4), hole(-23, -20.8, 0, 2.5, 0.3, door(11), "void", 0.12), chase(-19.4, -17.2, 0, 12.6, 6), vent(19.2, 22.8, 0.8, 2.4), hole(25, 27.2, 0, 2.5, 0.3, door(12), "void", 0.12),
                    chase(9.6, 11.8, 5.4, 12.6, 6), hole(-5, 5, 5.0, 12.4, 0.3, _eye, "paint_red"),
                    *[hole(a, a + 0.45, 8.6, 11.9, 0.35, glass(2)) for a in np.arange(13.2, 29, 1.25)], *[hole(a, a + 0.45, 8.6, 11.9, 0.35, glass(2)) for a in np.arange(-16.2, -7, 1.25)]]
-    thing("Shell", "End", lambda m: mass(m, -X, X, 0, TOP, Z, Z + 1, PANEL, holes={"-z": holes}, skip="-y-x+x+y+z", drips=34, dirt=(0.24, 0.18)))
+    thing("Shell", "End", lambda m: mass(m, -X, X, 0, TOP, Z, Z + 1, PANEL, holes={"-z": holes}, skip="-y-x+x+y+z", carved={"-z": [ribbed(13.0, 16.9, .35, 4.0), ribbed(-12.4, -9.0, .35, 3.2)]}, drips=34, dirt=(0.24, 0.18)))
     span("Shell", "EndBack", -X - 1, X + 1, 0, TOP, Z + 0.62, Z + 1)
     look(lambda m: mass(m, -X - 1, X + 1, 0, TOP, Z, Z + 1, PANEL, skip="-y-z", grid=(5, 0), drips=0))
 
@@ -241,7 +241,6 @@ def wear():
                 conduit(m, [(-x, 3.1), (-x, 4.36)], boxes=())
             conduit(m, [(-18.2, 2.9), (-18.2, 1.5)], boxes=(-1,))
             conduit(m, [(-23.55, 2.9), (-23.55, 2.7), (-22.9, 2.7)], boxes=(0,))
-            cabinet(m, -13.9, .7, .6, .9)
             cabinet(m, 15.2, .7, .6, .9)
             sign(m, 20.4, 1.6, "side")
             sign(m, -24.72, 1.6, "stairs", .36)
@@ -396,10 +395,12 @@ def goal():
     wall("CoverWing", -9.8, -7.4, 52.3, 53.0, 1.15)
     for s, n in ((-1, "West"), (1, "East")):
         x0, x1 = sorted((s * 7.5, s * 11.5))
-        block(g, "Bastion" + n, x0, x1, 0, 5.2, 35, 39, BOARD, grid=(2, 2.6), holes={"+z": [hole(x0 + 1.1, x0 + 2.9, 1.0, 3.6, 0.35, louvre(), "void", 0.06)], "-z": [hole(x0 + 0.9, x0 + 1.5, 1.2, 3.8, 0.4, glass(0.8)), hole(x0 + 2.5, x0 + 3.1, 1.2, 3.8, 0.4, glass(0.8))]})
+        block(g, "Bastion" + n, x0, x1, 0, 5.2, 35, 39, BOARD, grid=(2, 2.6), holes={"+z": [hole(x0 + 1.1, x0 + 2.9, 1.0, 3.6, 0.35, louvre(), "void", 0.06)], "-z": [hole(x0 + 0.9, x0 + 1.5, 1.2, 3.8, 0.4, glass(0.8)), hole(x0 + 2.5, x0 + 3.1, 1.2, 3.8, 0.4, glass(0.8))]},
+              carved={"-x" if s > 0 else "+x": [ribbed(35.25, 36.9, .35, 4.85), ribbed(37.1, 38.75, .35, 4.85)]})
         k.launch("Launch", "Bastion" + n, (s * 11.5, 0, HOOP[2]), 90 * s, 4, 3.4, 0.05, draw=draw_launch())
         block(g, "Pier" + n, *sorted((s * 5.6, s * 8.0)), 0, 16.02, 42.6, 46.6, BOARD, grid=(0, 3.0), drips=6, skip="-y",
-              holes={"-z": [hole(*sorted((s * 6.5, s * 7.1)), 6.2, 14.6, 0.36, pipes(3), DARK, hard=True)], "+x" if s > 0 else "-x": [hole(43.8, 45.4, 5.4 + 2.2 * i, 6.8 + 2.2 * i, 0.35, glass(0.8)) for i in range(4)]})
+              holes={"-z": [hole(*sorted((s * 6.5, s * 7.1)), 6.2, 14.6, 0.36, pipes(3), DARK, hard=True)], "+x" if s > 0 else "-x": [hole(43.8, 45.4, 5.4 + 2.2 * i, 6.8 + 2.2 * i, 0.35, glass(0.8)) for i in range(4)]},
+              carved={"-x" if s > 0 else "+x": [ribbed(42.9, 46.3, 4.3 + 3.9 * i, 7.9 + 3.9 * i) for i in range(3)]})
     crown()
     look(goal_lights)
 
@@ -827,10 +828,10 @@ def stacks():
     look(lambda m: grated_deck(m, 15.6, 18, HIGH, 17.4, 21))
 
     # Below: rooms between walls, open at both ends.
-    low = lambda name, x0, x1, z0, z1, holes=None, mat=BOARD: block(g, name, x0, x1, 0, DECK - .4, z0, z1, mat, skip="-y+y", grid=(2.5, 0), holes=holes, drips=2)
-    low("LowWestA", 15, 15.5, 9.4, 14.6, {"-x": [vent(11, 13.4, 1.0, 2.4)], "+x": [hole(10.2, 12.8, 0.9, 2.3, 0.15, pipes(4, 0.06, across=True), DARK, hard=True)]})
-    low("LowWestB", 15, 15.5, 18.6, 24.4, {"-x": [hole(19.4 + 1.2 * i, 19.9 + 1.2 * i, 0.9, 2.8, 0.2, glass(2)) for i in range(4)]})
-    low("LowMid", 20.6, 23.6, 17.4, 18.0, {"-z": [vent(21.2, 23.0, 0.8, 2.6)]})
+    low = lambda name, x0, x1, z0, z1, holes=None, mat=BOARD, carved=None: block(g, name, x0, x1, 0, DECK - .4, z0, z1, mat, skip="-y+y", grid=(2.5, 0), holes=holes, carved=carved, drips=2)
+    low("LowWestA", 15, 15.5, 9.4, 14.6, {"-x": [vent(11, 13.4, 1.0, 2.4)], "+x": [hole(10.2, 12.8, 0.9, 2.3, 0.15, pipes(4, 0.06, across=True), DARK, hard=True)]}, carved={"-x": [ribbed(9.7, 10.8, .35, 3.2), ribbed(13.6, 14.35, .35, 3.2)], "+x": [ribbed(13.1, 14.35, .35, 3.2)]})
+    low("LowWestB", 15, 15.5, 18.6, 24.4, {"-x": [hole(19.4 + 1.2 * i, 19.9 + 1.2 * i, 0.9, 2.8, 0.2, glass(2)) for i in range(4)]}, carved={"+x": [ribbed(18.9, 21.4, .35, 3.2), ribbed(21.6, 24.1, .35, 3.2)]})
+    low("LowMid", 20.6, 23.6, 17.4, 18.0, {"-z": [vent(21.2, 23.0, 0.8, 2.6)]}, carved={"+z": [ribbed(20.85, 23.35, .35, 3.2)]})
     low("LowBack", 24.2, 29.99, 24.6, 25.0, {"-z": [hole(25.0, 26.2, 0, 2.4, 0.2, door(21), "void", 0.12), vent(27, 29.2, 1.1, 2.5)], "+z": [hole(25.6, 28.8, 1.0, 2.2, 0.15, glass(0.8))]})
     for i, (x, z) in enumerate(((15.6, 30.4), (22.8, 30.4), (29.4, 30.4), (22.5, 10.0), (15.6, 7.4), (26.0, 14.0), (18.6, 21.6))):
         post(g, f"Post{i}", x, z, 0, DECK - .4, 0.8, BOARD)
@@ -879,6 +880,8 @@ def stacks():
         for i in range(4):
             m.beam((x0 + .42, y - .16, 17.6 + 2.4 * i), (x1 - .02, y - .16, 17.6 + 2.4 * i), .35, .34, RAW, .95)
     thing(g, "Desk", desk)
+
+    look(lambda m: slats(m, 25.28, 27.32, DECK + .9, 22.85, 23.55))
 
     def ducts(m):
         mass(m, 16.2, 17.0, 2.95, DECK - .39, 10.2, 29.6, "steel", skip="+y", grid=(0, 1.6), drips=0, tint=1.15, dirt=(0, 0))
@@ -1057,7 +1060,7 @@ def lane():
     for i, (x, z) in enumerate(((-15.5, 9.4), (-18.6, 14.6), (-24.6, 18.6), (-22.8, 24.2), (-21.4, 30.4))):
         pad(g, f"Hop{i}", x, z)
     k.launch("Launch", "Lane", (-22.5, 0, 41), 180, 8, 4, 0.05, draw_launch())
-    block(g, "Block", -27, -18, 0, 4, 41, 47, BOARD, skip="-y", top="paving", top_grid=(4, 4), grid=(3, 0), drips=5,
+    block(g, "Block", -27, -18, 0, 4, 41, 47, BOARD, skip="-y", top="paving", top_grid=(4, 4), grid=(3, 0), drips=5, carved={"+x": [ribbed(46.3, 46.8, .35, 3.6)], "-x": [ribbed(41.3, 46.7, 2.7, 3.7)]},
           holes={"+z": [hole(-25.8, -23.6, 0, 2.5, 0.3, door(18), "void", 0.12), hole(-22.4, -19.2, 1.0, 2.6, 0.3, louvre(), "void", 0.06)], "+x": [hole(42 + 1.2 * i, 42.5 + 1.2 * i, 1.0, 3.0, 0.3, glass(2)) for i in range(4)], "-x": [hole(42, 46, 1.4, 2.4, 0.35, glass(1))]})
     block(g, "BlockCover", -24.4, -20.6, 4, 5.1, 45.4, 46.2, RAW, skip="-y", grid=None, drips=0)
 
@@ -1144,6 +1147,7 @@ def middle():
                 lamp_post(m, 3.6)
     thing(g, "Lamps", posts)
     block(g, "Bench", -8.6, -8.0, 0, 1.1, 1.2, 4.4, RAW, skip="-y", grid=None, drips=0)
+    look(lambda m: slats(m, -8.57, -8.03, 1.1, 1.3, 4.3))
 
 
 # --- The corners behind the ring, and blocks in the air to swing from ---
@@ -1170,7 +1174,7 @@ def corners():
     thing(g, "Troughs", lambda m: [trough(m, *q) for q in ((18.4, 22.4, 39.6, 40.8, 1.0), (26.4, 28.6, 45.0, 47.4, 1.1), (-17.6, -16.4, 49.2, 52.4, 1.1), (-28.4, -26.0, 48.6, 49.8, 1.1))])
 
     def bunker(m):
-        mass(m, 19.4, 22.6, 0, 2.3, 47.0, 49.6, BOARD, skip="-y", grid=None, drips=3, top=RAW, holes={"-z": [hole(20.2, 21.8, 1.0, 1.7, .3, louvre(), "void", .06)], "+x": [hole(47.7, 48.8, 0, 2.0, .25, door(13), "void", .12)], "-x": [hole(47.6, 49.0, .8, 1.7, .3, louvre(), "void", .06)]})
+        mass(m, 19.4, 22.6, 0, 2.3, 47.0, 49.6, BOARD, carved={"+z": [ribbed(19.7, 22.3, .35, 2.0)]}, skip="-y", grid=None, drips=3, top=RAW, holes={"-z": [hole(20.2, 21.8, 1.0, 1.7, .3, louvre(), "void", .06)], "+x": [hole(47.7, 48.8, 0, 2.0, .25, door(13), "void", .12)], "-x": [hole(47.6, 49.0, .8, 1.7, .3, louvre(), "void", .06)]})
         with m.at(20.4, 2.3, 48.3):
             m.lathe([(.3, 0), (.3, .5), (.45, .55), (.45, .75), (0, .95)], "steel", .9, 12, smooth=False)
     thing(g, "Bunker", bunker)
