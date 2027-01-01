@@ -113,7 +113,7 @@ func _set_sun() -> void:
 	sun.directional_shadow_split_2 = 0.2
 	sun.directional_shadow_split_3 = 0.48
 	sun.directional_shadow_fade_start = 0.9
-	sun.light_volumetric_fog_energy = 4.0
+	sun.light_volumetric_fog_energy = mood.sun_haze
 
 
 func _set_picture() -> void:
@@ -134,6 +134,7 @@ func _set_picture() -> void:
 	look.adjustment_saturation = mood.saturation
 	look.adjustment_color_correction = _grade()
 	RenderingServer.global_shader_parameter_set(&"wetness", mood.wetness)
+	RenderingServer.global_shader_parameter_set(&"player_light_scale", Vector2(mood.player_light, mood.player_rim))
 
 
 ## A curve for each colour, that tints the dark and the bright parts.
@@ -185,7 +186,7 @@ func _add_lamps() -> void:
 		lamp.spot_angle = 68.0
 		lamp.spot_angle_attenuation = 0.8
 		lamp.light_cull_mask = 0xFFFFF & ~GrayboxBlock.LAYER
-		lamp.light_volumetric_fog_energy = 2.0
+		lamp.light_volumetric_fog_energy = 2.0 * mood.lamp_haze
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 30.0
 		lamp.distance_fade_length = 10.0
@@ -218,7 +219,7 @@ func _add_glows(glows: MapGlows) -> void:
 		lamp.omni_range = minf(MapGlows.reach(color.a), 9.0)
 		lamp.omni_attenuation = 1.0
 		lamp.light_cull_mask = 0xFFFFF & ~GrayboxBlock.LAYER
-		lamp.light_volumetric_fog_energy = 1.0
+		lamp.light_volumetric_fog_energy = mood.lamp_haze
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 26.0
 		lamp.distance_fade_length = 8.0
@@ -262,6 +263,10 @@ func _add_haze() -> void:
 	if mood.room_haze > 0.0:
 		for room: AABB in light.rooms:
 			_add_fog(room.grow(0.4), mood.room_haze, 0.0)
+	if mood.street_haze > 0.0:
+		var streets := AABB(light.origin, light.size)
+		streets.size.y = mood.street_haze_height
+		_add_fog(streets, mood.street_haze, 0.0)
 	if mood.mist > 0.0:
 		var ground := AABB(light.origin, light.size)
 		ground.position.y = -0.5
@@ -328,17 +333,19 @@ func _follow_quality() -> void:
 	look.ssil_radius = 4.0
 	look.ssil_intensity = 0.7
 	look.glow_enabled = not low
-	look.glow_intensity = 0.35
-	look.glow_strength = 0.9
+	look.glow_intensity = mood.bloom
+	look.glow_strength = mood.bloom_spread
 	look.glow_bloom = 0.0
-	look.glow_hdr_threshold = 1.6
-	look.glow_hdr_scale = 2.0
+	look.glow_hdr_threshold = mood.bloom_from
+	look.glow_hdr_scale = mood.bloom_ease
+	for i: int in mood.bloom_sizes.size():
+		look.set_glow_level(i, mood.bloom_sizes[i])
 	look.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	look.volumetric_fog_enabled = not low and not _fogs.is_empty()
 	look.volumetric_fog_density = 0.0
 	look.volumetric_fog_length = 48.0
 	look.volumetric_fog_anisotropy = 0.35
-	look.volumetric_fog_ambient_inject = 0.25
+	look.volumetric_fog_ambient_inject = mood.sky_haze
 	look.volumetric_fog_gi_inject = 0.0
 	for fog: FogVolume in _fogs:
 		fog.visible = not low

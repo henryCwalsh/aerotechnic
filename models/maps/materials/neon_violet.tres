@@ -1,12 +1,9 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]
+[ext_resource type="Shader" path="res://world/neon_tube.gdshader" id="shader"]
 
 [resource]
 resource_name = "neon_violet"
 shader = ExtResource("shader")
 shader_parameter/tint = Color(0.6, 0.26, 1, 1)
-shader_parameter/roughness = 0.4
-shader_parameter/metallic = 0.0
-shader_parameter/shine = Color(0.6, 0.26, 1, 1)
-shader_parameter/shine_strength = 2.2
+shader_parameter/strength = 5.5

@@ -558,6 +558,10 @@ wetness={
 "type": "float",
 "value": 0.0
 }
+player_light_scale={
+"type": "vec2",
+"value": Vector2(1, 1)
+}
 cloud_drift={
 "type": "float",
 "value": 0.0

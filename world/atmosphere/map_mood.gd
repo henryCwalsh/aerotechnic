@@ -49,6 +49,15 @@ extends Resource
 @export_range(0.0, 1.0) var sun_scatter: float = 0.05
 ## Of the air in rooms, where it shows shafts of light.
 @export_range(0.0, 0.05) var room_haze: float = 0.007
+## The same outside, up to a height: it shows the light of lamps and signs in the
+## streets. Low quality has none of it, so it has to stay too thin to dim anyone:
+## for stronger shafts raise lamp_haze, not this.
+@export_range(0.0, 0.01) var street_haze: float = 0.0
+@export var street_haze_height: float = 12.0
+## How strongly lamps and signs, the sky and the sun light up that air.
+@export_range(0.0, 40.0) var lamp_haze: float = 1.0
+@export_range(0.0, 1.0) var sky_haze: float = 0.25
+@export_range(0.0, 10.0) var sun_haze: float = 4.0
 ## Motes around the camera.
 @export_range(0, 200) var motes: int = 90
 @export var mote_color: Color = Color(1.0, 0.97, 0.9)
@@ -79,6 +88,22 @@ extends Resource
 ## Dark corners get at least this much light, in the colour of the horizon, so
 ## that nobody can hide in them. 0 leaves them as they are.
 @export_range(0.0, 0.3) var least_light: float = 0.0
+
+@export_group("Players")
+## Times the least brightness and the outline of players, where a map is so dark or
+## colourful that they need more. See player_rim.gdshaderinc.
+@export_range(0.5, 4.0) var player_light: float = 1.0
+@export_range(0.5, 4.0) var player_rim: float = 1.0
+
+@export_group("Bloom")
+## The soft glow around bright things: how much of it, how far it spreads, and how
+## bright something has to be to get one. 1 is white paper in full light.
+@export_range(0.0, 2.0) var bloom: float = 0.35
+@export_range(0.5, 1.5) var bloom_spread: float = 0.9
+@export_range(0.0, 8.0) var bloom_from: float = 1.6
+@export_range(0.1, 8.0) var bloom_ease: float = 2.0
+## Shares of the seven sizes of glow, small to large. Empty is what Godot does.
+@export var bloom_sizes: PackedFloat32Array
 
 @export_group("Picture")
 @export_range(0.2, 3.0) var exposure: float = 1.0

@@ -388,11 +388,11 @@ FACADES = {
     "facade_a": (10, lambda: facade(521, 10, (0.235, 0.225, 0.245), "flats")), "facade_b": (8, lambda: facade(541, 8, (0.155, 0.175, 0.205), "office")),
     "facade_c": (12, lambda: facade(561, 12, (0.255, 0.225, 0.215), "slots")),
 }
-# Without a texture: (colour, roughness, metallic, how bright it shines by itself)
-PLAIN = {
-    "neon_pink": ((1.0, 0.16, 0.56), 0.4, 0.0, 2.0), "neon_cyan": ((0.10, 0.86, 1.0), 0.4, 0.0, 1.6), "neon_amber": ((1.0, 0.56, 0.10), 0.4, 0.0, 1.8),
-    "neon_violet": ((0.60, 0.26, 1.0), 0.4, 0.0, 2.2), "neon_green": ((0.22, 1.0, 0.42), 0.4, 0.0, 1.4), "neon_white": ((0.90, 0.95, 1.0), 0.4, 0.0, 1.6),
-    "lamp_cold": ((0.80, 0.91, 1.0), 0.5, 0.0, 1.5), "lamp_warm": ((1.0, 0.80, 0.55), 0.5, 0.0, 1.5),
+# What shines by itself: (colour, strength)
+TUBES = {
+    "neon_pink": ((1.0, 0.16, 0.56), 5.0), "neon_cyan": ((0.10, 0.86, 1.0), 3.6), "neon_amber": ((1.0, 0.56, 0.10), 4.2),
+    "neon_violet": ((0.60, 0.26, 1.0), 5.5), "neon_green": ((0.22, 1.0, 0.42), 3.2), "neon_white": ((0.90, 0.95, 1.0), 3.2),
+    "lamp_cold": ((0.80, 0.91, 1.0), 3.4), "lamp_warm": ((1.0, 0.80, 0.55), 3.6),
 }
 mapkit.TILE.update({name: one[0] for name, one in SURFACES.items()})
 mapkit.TILE.update(dict.fromkeys(FACADES, 24.0))
@@ -456,9 +456,9 @@ def main(only):
     special("screen", "neon_screen", (), [("picture", "screen")])
     special("hologram", "hologram", (), [("picture", "hologram")])
     t._resource("posters", [("metallic", 0.0), ("roughness", 0.9)], (("albedo", "posters"),))
-    for name, (color, rough, metallic, shine) in PLAIN.items():
+    for name, (color, strength) in TUBES.items():
         c = "Color(" + ", ".join(f"{v:g}" for v in color) + ", 1)"
-        t._resource(name, [("tint", c), ("roughness", rough), ("metallic", metallic), ("shine", c), ("shine_strength", shine)])
+        special(name, "neon_tube", [("tint", c), ("strength", strength)])
 
 
 if __name__ == "__main__":
