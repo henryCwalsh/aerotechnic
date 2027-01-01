@@ -141,12 +141,13 @@ def glyph(seed):
         [[(-0.36, 0.42), (-0.36, -0.24), (-0.18, -0.42), (0.36, -0.42)], [(0.36, -0.14), (0.36, 0.24), (0.18, 0.42), (-0.10, 0.42)]],
         [[(-0.10, -0.42), (-0.36, -0.42), (-0.36, 0.24), (-0.18, 0.42), (0.36, 0.42), (0.36, 0.14)]],
         [[(-0.36, -0.10), (-0.36, -0.42), (0.18, -0.42), (0.36, -0.24), (0.36, 0.42)]],
-        [[(-0.40, -0.42), (0.02, -0.06), (-0.40, 0.42)], [(0.38, -0.42), (0.38, 0.42)]],
-        [[(-0.40, 0.42), (0.0, -0.42), (0.40, 0.42)]],
+        [[(-0.38, 0.16), (-0.38, -0.42), (0.10, -0.42)], [(0.38, -0.16), (0.38, 0.42), (-0.10, 0.42)]],
+        [[(-0.40, 0.42), (-0.24, -0.42), (0.24, -0.42), (0.40, 0.42)]],
         [[(-0.38, -0.42), (-0.38, 0.06), (0.0, 0.42), (0.38, 0.06), (0.38, -0.42)]]][r.integers(6)]
     inside = [
         [ring(0.0, 0.02, 0.13, 7)], [[(-0.14, 0.16), (0.14, 0.16)], [(-0.14, 0.02), (0.14, 0.02)]], [[(0.0, -0.16), (0.15, 0.02), (0.0, 0.20), (-0.15, 0.02), (0.0, -0.16)]],
         [[(-0.15, 0.14), (0.0, -0.04), (0.15, 0.14)]], [[(-0.12, 0.18), (0.12, 0.18), (0.0, -0.04), (-0.12, 0.18)]]][r.integers(5)]
+    inside = moved(inside, 0, -0.02, 1.2)
     return moved(frame + inside, 0, 0, 1, 180 if r.random() > 0.5 else 0, r.random() > 0.5)
 
 
@@ -285,7 +286,7 @@ def sign_wide(i):
     if i == 0:
         frame(C); frame(P, 0.155, 0.009); c.draw(word("MUNAKO", 2, 0.5, 0.50, 1.02), P, 0.027)
     elif i == 1:
-        c.light_box(c.box(0.07, 0.04), A, (1.02,)); c.ink(at(BOWL, 0.54, 0.74), DARK, 0.022); c.ink(glyphs(3, 4, 2.45, 0.5, 0.52), DARK, 0.032)
+        c.light_box(c.box(0.07, 0.04), A, (1.02,)); c.ink(at(BOWL, 0.54, 0.74), DARK, 0.022); c.ink(glyphs(3, 4, 2.45, 0.5, 0.56), DARK, 0.026)
     elif i == 2:
         c.draw(at(ARROW, 3.15, 0.95), W, 0.034); frame(C)
         for k, x in enumerate(np.linspace(0.45, 2.35, 7)):
@@ -302,7 +303,7 @@ def sign_wide(i):
     elif i == 7:
         c.draw(word("ORBASK", 2, 0.5, 0.50, 1.02), G, 0.027); c.draw([[(x, 0.10), (x, 0.17)] for x in np.linspace(0.3, 3.7, 18)] + [[(x, 0.83), (x, 0.90)] for x in np.linspace(0.3, 3.7, 18)], G, 0.010)
     elif i == 8:
-        c.light_box(c.box(0.07, 0.04), G, (), 0.26); c.ink(at(KEY, 0.66, 0.85), DARK, 0.030); c.ink(glyphs(12, 4, 2.55, 0.5, 0.50), DARK, 0.030)
+        c.light_box(c.box(0.07, 0.04), G, (), 0.26); c.ink(at(KEY, 0.66, 0.85), DARK, 0.030); c.ink(glyphs(12, 4, 2.55, 0.5, 0.54), DARK, 0.025)
     elif i == 9:
         c.draw(at(ARROW, 0.66, 0.92, flip=True), P, 0.032); c.draw(glyphs(14, 4, 2.5, 0.5, 0.48), P, 0.023); frame(W, 0.09, 0.008)
     elif i == 10:
@@ -336,7 +337,7 @@ def sign_tall(i):
     if i == 0:
         frame(P); c.draw(glyphs(41, 5, 0.5, 2, 0.56, 1.28, True), P, 0.027)
     elif i == 1:
-        c.light_box(c.box(0.07, 0.04), W, (1.03, 2.0, 2.97), 0.34); c.ink(glyphs(43, 4, 0.5, 2, 0.64, 1.51, True), DARK, 0.044)
+        c.light_box(c.box(0.07, 0.04), W, (1.03, 2.0, 2.97), 0.34); c.ink(glyphs(43, 4, 0.5, 2, 0.68, 1.42, True), DARK, 0.032)
     elif i == 2:
         c.draw(at(BOWL, 0.60, 0.78), A, 0.021); c.draw([[(0.2, 1.10), (0.8, 1.10)]], P, 0.014); c.draw(glyphs(45, 4, 0.5, 2.48, 0.54, 1.25, True), A, 0.026)
     elif i == 3:
@@ -353,13 +354,13 @@ def sign_tall(i):
     elif i == 6:
         c.draw(at(CRANE, 0.62, 0.84), W, 0.021); c.draw(glyphs(49, 4, 0.5, 2.46, 0.56, 1.27, True), VI, 0.028)
     elif i == 7:
-        c.light_box(c.box(0.07, 0.04), G, (1.1,), 0.24); c.ink(at(PILL, 0.58, 0.84), DARK, 0.030); c.ink(glyphs(51, 4, 0.5, 2.5, 0.56, 1.22, True), DARK, 0.036)
+        c.light_box(c.box(0.07, 0.04), G, (1.1,), 0.24); c.ink(at(PILL, 0.58, 0.84), DARK, 0.030); c.ink(glyphs(51, 4, 0.5, 2.5, 0.58, 1.20, True), DARK, 0.028)
     elif i == 8:
         c.draw(at(EYE, 0.60, 0.80), P, 0.022); c.draw(glyphs(53, 4, 0.5, 2.42, 0.54, 1.28, True), VI, 0.026); frame(P, 0.07, 0.008)
     elif i == 9:
         for k, color in enumerate((A, C, P)):
             d = c.box(0.09, 0.08, 0, 0.08 + k * 1.28, 1, 1.36 + k * 1.28)
-            c.light_box(d, color, (), 0.34); c.ink(glyphs(55 + k, 1, 0.5, 0.72 + k * 1.28, 0.62), DARK, 0.042)
+            c.light_box(d, color, (), 0.34); c.ink(glyphs(55 + k, 1, 0.5, 0.72 + k * 1.28, 0.70), DARK, 0.034)
     elif i == 10:
         c.draw(at(UMBRELLA, 0.66, 0.80), C, 0.020)
         c.draw([[(x, y), (x - 0.03, y + 0.13)] for x, y in ((0.25, 1.25), (0.50, 1.18), (0.76, 1.28), (0.37, 1.48), (0.65, 1.52))], VI, 0.014)
@@ -372,7 +373,7 @@ def sign_tall(i):
         c.light_box(c.box(0.07, 0.04), A, (2.0,), 0.36)
         slant = np.abs(((c.x + c.y) / 0.20) % 1 - 0.5) - 0.25
         c.fill(np.maximum(slant * 0.14, np.maximum(c.box(0.07, 0.04), 1.62 - np.abs(c.y - 2.0))), DARK)
-        c.ink(glyphs(63, 4, 0.5, 2.0, 0.60, 1.28, True), DARK, 0.040)
+        c.ink(glyphs(63, 4, 0.5, 2.0, 0.60, 1.28, True), DARK, 0.029)
     elif i == 14:
         c.draw(at(MOON, 0.58, 0.66), W, 0.024); c.draw(at(WAVE, 1.08, 0.70), VI, 0.014); c.draw(glyphs(65, 4, 0.5, 2.46, 0.54, 1.28, True), P, 0.027)
     else:
@@ -421,7 +422,7 @@ def screen(i):
         c.image = c.image + (0.07 * rays * smooth(0.9, 0.2, far))[..., None] * np.array(A)
         bowl = at(BOWL, 0.55, 0.45, 0.72)
         c.fill(c.area(bowl[0]), np.array(P) * 0.35); c.draw(bowl, A, 0.012)
-        c.draw(word("IMBARO", 1.28, 0.36, 0.17, 1.0), W, 0.014); c.draw(glyphs(81, 5, 1.28, 0.58, 0.11), P, 0.007)
+        c.draw(word("IMBARO", 1.335, 0.36, 0.135, 0.98), W, 0.014); c.draw(glyphs(81, 5, 1.335, 0.58, 0.11), P, 0.007)
     elif i == 1:
         sun = np.hypot(c.x - 1.15, c.y - 0.46) - 0.34
         bands = smooth(-0.1, 0.1, np.sin(c.y * 75) + 1.9 - 3.2 * np.clip(c.y - 0.30, 0, 1))
@@ -435,7 +436,7 @@ def screen(i):
         for k, (x, y) in enumerate(((1.2, 0.43), (0.98, 0.62), (1.44, 0.25))):
             lines = at(PILL, x, y, 0.34 if k == 0 else 0.20, turn=k * 40)
             c.fill(c.area(lines[0]), (0.34, 0.03, 0.16) if k == 0 else (0.03, 0.20, 0.26)); c.draw(lines, W, 0.008)
-        c.draw(word("DREMIA", 0.46, 0.34, 0.125, 1.0), W, 0.011); c.draw(glyphs(85, 4, 0.46, 0.53, 0.10), G, 0.007)
+        c.draw(word("DREMIA", 0.40, 0.34, 0.11, 0.98), W, 0.011); c.draw(glyphs(85, 4, 0.40, 0.53, 0.10), G, 0.007)
         for k in range(3):
             c.fill(c.box(0, 0.01, 0.16, 0.64 + k * 0.05, 0.74 - 0.14 * k, 0.66 + k * 0.05), np.array(C) * 0.3)
     else:
@@ -512,6 +513,9 @@ def poster(i):
         c.ink(moved(icons[i], 0.5, 0.57, 0.64), first, 0.020)
         words = ["MUNAKO", "NIRUNE", "SARVEK", "KELDRO", "TARUVE", "DREMIA", "PLINQA"]
         light = np.array(second) if layout != 1 else paper
+        below = np.array(second) if layout == 1 else paper
+        if abs(float((light - below).mean())) < 0.22:
+            light = np.array(first)
         if i % 2 == 0:
             c.ink(word(words[i // 2], 0.5, 1.10, 0.12, 1.02), light, 0.013)
         else:
@@ -527,7 +531,7 @@ def poster(i):
     else:
         c.ink(moved(STAR, 0.5, 0.6, 0.7), first, 0.03)
     # Folds, sun, rain and fingers.
-    c.image = c.image * (0.86 + 0.22 * c.cloud(10)[..., None]) * (0.92 + 0.12 * r.random(c.x.shape)[..., None])
+    c.image = c.image * (0.86 + 0.22 * c.cloud(10)[..., None]) * (0.97 + 0.05 * r.random(c.x.shape)[..., None])
     for d in (np.abs(c.x - 0.5 + 0.004 * np.sin(c.y * 20)), np.abs(c.y - 0.7)):
         c.image = c.image + (0.10 * smooth(0.006, 0.0, d) * c.cloud(12))[..., None] - (0.05 * smooth(0.03, 0.0, d))[..., None]
     wet = smooth(0.48, 0.72, c.cloud(3) * 0.7 + 0.3 * c.y / 1.4)

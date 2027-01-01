@@ -4,6 +4,10 @@ shader_type spatial;
 // texture from piece to piece.
 
 #include "res://world/atmosphere/light_volume.gdshaderinc"
+#include "res://world/wet.gdshaderinc"
+
+// From the mood of the map. 0 is dry, and then nothing here differs.
+global uniform float wetness;
 
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float roughness = 1.0;
@@ -39,5 +43,38 @@ void fragment() {
 		IRRADIANCE = vec4(light.rgb, within);
 		// Under a roof there is no sky to mirror.
 		RADIANCE = vec4(light.rgb, (1.0 - smoothstep(0.1, 0.6, light.w)) * within);
+		if (wetness > 0.0) {
+			// Under a roof it stays dry, but for a little that blows in.
+			float rained_on = wetness * mix(1.0, smoothstep(0.04, 0.22, light.w), within);
+			vec3 up_normal = normalize(world_normal);
+			vec3 look = normalize(world_position - CAMERA_POSITION_WORLD);
+			float floor_ = smoothstep(0.55, 0.85, up_normal.y) * rained_on;
+			if (floor_ > 0.01) {
+				float puddle = puddle_at(world_position.xz, 1.0 - orm.r) * smoothstep(0.97, 0.995, up_normal.y) * smoothstep(0.1, 0.6, floor_);
+				float away = distance(world_position, CAMERA_POSITION_WORLD);
+				vec2 slope = (NORMAL_MAP.xy - 0.5) * 0.22 * (1.0 - puddle);
+				if (puddle > 0.01 && away < RINGS_TO) {
+					slope += rain_rings(world_position.xz) * 0.22 * puddle * (1.0 - smoothstep(RINGS_TO * 0.4, RINGS_TO, away));
+				}
+				vec3 water = normalize(up_normal + vec3(slope.x, 0.0, slope.y));
+				ALBEDO *= mix(1.0, mix(0.62, 0.34, puddle), floor_);
+				ROUGHNESS = mix(ROUGHNESS, mix(max(0.24, ROUGHNESS * 0.45), 0.04, puddle), floor_);
+				METALLIC *= 1.0 - puddle;
+				SPECULAR = mix(0.5, 0.75, puddle);
+				AO = mix(AO, 1.0, puddle);
+				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(water, 0.0)).xyz, puddle));
+				NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), puddle);
+				vec4 mirrored = wet_mirror(world_position, reflect(look, water), 1.0 - puddle);
+				RADIANCE = mix(RADIANCE, vec4(mirrored.rgb, mirrored.w * within), floor_);
+			} else if (abs(up_normal.y) < 0.5) {
+				// Water runs down the walls in streaks.
+				vec2 along = normalize(vec2(-up_normal.z, up_normal.x) + 0.0001);
+				float across = dot(world_position.xz, along);
+				float streak = smoothstep(0.35, 0.75, wet_noise(vec2(across * 7.0, world_position.y * 0.35 + TIME * 0.12)) * 0.6
+						+ wet_noise(vec2(across * 23.0, world_position.y * 0.9 + TIME * 0.35)) * 0.4);
+				ALBEDO *= 1.0 - rained_on * (0.14 + 0.16 * streak);
+				ROUGHNESS = mix(ROUGHNESS, max(0.28, ROUGHNESS * 0.5), rained_on * (0.25 + 0.6 * streak));
+			}
+		}
 	}
 }
