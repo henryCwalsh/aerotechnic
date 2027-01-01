@@ -257,7 +257,7 @@ func _shotgun() -> void:
 		_check("%d m: damage" % case[0], volleys.size() == 1 and (volleys[0] as Array).size() == 14 and dealt >= case[1] and dealt <= case[2]
 				and is_zero_approx(fposmod(dealt, 0.5)), dealt)
 	# [distance, height aimed at, kills every time]. It takes all 14 pellets to the body, or a few less with some to the head.
-	for case: Array in [[1.0, 1.62, true], [1.4, 1.62, true], [1.4, 1.2, true], [3.5, 1.2, true], [4.0, 1.75, false], [8.0, 1.2, false]]:
+	for case: Array in [[1.0, 1.62, true], [1.4, 1.62, true], [1.4, 1.2, true], [3.5, 1.2, true], [4.0, 1.2, true], [4.0, 1.75, false], [8.0, 1.2, false]]:
 		var kills := 0
 		var full := 0
 		for i: int in 12:

@@ -800,6 +800,7 @@ func _shotgun() -> void:
 	await _set_up({1: close, id: near}, {1: SWORD, id: JUNKRAT})
 	_bench.order({"aim": id, "hold": BLOCK})
 	await _wait(0.4)
+	var deaths: int = _net.roster[id].deaths
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE})
 	await _wait(0.2)
 	_bench.order.rpc_id(id, {"aim": 1})
@@ -807,7 +808,9 @@ func _shotgun() -> void:
 	var paid := _who(1).stamina.maximum() - _who(1).stamina.current
 	_check("a block stops a blast and lasts", _who(1).health.current == 5.0 and _who(1).weapons.data.blocking and paid > 5.0 and paid < 40.0,
 			"%.0f stamina, health %.1f" % [paid, _who(1).health.current])
-	_check("pellets come back", _who(id).health.current < 5.0, _who(id).health.current)
+	# All of them together can kill whoever fired.
+	_check("pellets come back", _who(id).health.current < 5.0 or _net.roster[id].deaths > deaths,
+			"health %.1f, %d deaths" % [_who(id).health.current, _net.roster[id].deaths - deaths])
 
 	# Changing class while a satchel is out.
 	await _set_up({1: close, id: near}, {1: GUN, id: JUNKRAT})

@@ -9,7 +9,7 @@ extends RifleTuning
 ## One in the middle, a third in an inner ring and the rest around the edge.
 @export var pellets: int = 14
 ## Half-angle of the whole pattern in degrees.
-@export var pellet_spread: float = 6.5
+@export var pellet_spread: float = 5.5
 ## How far pellets stray from their place in the pattern. 0 is the same every time.
 @export_range(0.0, 1.0) var pellet_scatter: float = 0.35
 
