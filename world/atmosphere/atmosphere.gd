@@ -281,8 +281,8 @@ func _add_sign_haze(spot: Vector3, color: Color, size: Vector3, shape: Rendering
 	var air := fog.material as FogMaterial
 	# Lit by itself: the lights here fade out with distance and would reach other air too.
 	air.albedo = Color.BLACK
-	# Stronger high up, where nobody stands in front of it or behind.
-	var strong := mood.sign_haze_light * lerpf(1.0, 5.0, smoothstep(6.5, 9.0, spot.y))
+	# Stronger over the roofs, where hardly anyone is ever in front of it or behind.
+	var strong := mood.sign_haze_light * lerpf(1.0, 4.0, smoothstep(9.5, 11.0, spot.y))
 	air.emission = Color(color, 1.0) * (strong / (1.0 + color.srgb_to_linear().get_luminance()))
 	air.edge_fade = 1.0
 

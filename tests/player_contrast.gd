@@ -26,7 +26,7 @@ const BRIGHT: Array[Array] = [
 	[Vector3(28, 5.7, 40.85), Vector3(20, 1.65, 30)], [Vector3(10.5, 7.2, 27.05), Vector3(0, 5.7, 24)]]
 const NAMES: Array[String] = ["red", "blue", "green", "yellow", "purple", "teal", "pink", "grey", "team red", "team blue"]
 ## The least that a player may differ from what is behind them, in any dark spot.
-const LEAST: float = 6.0
+const LEAST: float = 12.0
 
 var _net: Node
 var _camera: Camera3D = Camera3D.new()

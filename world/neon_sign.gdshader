@@ -9,7 +9,7 @@ shader_type spatial;
 uniform vec2 cells = vec2(4.0);
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // Of the tubes. Large lit faces stay well below it, so that nobody is blinded.
-uniform float strength = 2.1;
+uniform float strength = 3.0;
 // One sign in this many has a tube that is not quite well.
 uniform float faulty_one_in = 9.0;
 
@@ -56,7 +56,9 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = 0.18;
 	SPECULAR = 0.5;
-	EMISSION = color * mix(0.55, strength, smoothstep(0.35, 0.95, bright)) * on;
+	// The hottest middle of a tube is almost white, its rim keeps the colour.
+	float hot = smoothstep(0.35, 0.95, bright);
+	EMISSION = mix(color, vec3(bright), 0.3 * hot * hot) * mix(0.55, strength, hot * hot) * on;
 	if (light_volume_on > 0.5) {
 		vec2 beyond = max(light_volume_origin.xz - world_position.xz, world_position.xz - light_volume_origin.xz - light_volume_size.xz);
 		float within = 1.0 - smoothstep(0.0, 3.0, max(beyond.x, beyond.y));
