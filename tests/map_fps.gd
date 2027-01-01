@@ -8,11 +8,12 @@ extends SceneTree
 
 func _initialize() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
-	root.size = Vector2i(1920, 1080)
 	_go.call_deferred()
 
 
 func _go() -> void:
+	# Any earlier and the project's own window size replaces it.
+	root.size = Vector2i(1920, 1080)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var words := OS.get_cmdline_user_args()
 	var cap := 0
