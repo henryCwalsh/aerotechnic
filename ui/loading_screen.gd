@@ -1,8 +1,8 @@
 class_name LoadingScreen
 extends CanvasLayer
-## Covers the change from one map to another, and the start of the game. A dark
-## slanted plate slides over the last picture, and off the new map once that
-## runs smoothly. The map loads on another thread meanwhile, so this keeps
+## Covers the change from one map to another, and the start of the game. A still of
+## the next map with a slanted edge slides over the screen, and off the new map
+## once that runs smoothly. The map loads on another thread meanwhile, so this keeps
 ## moving and the connection to the others stays alive.
 
 ## The map is there, but its first pictures are still to come.
@@ -11,6 +11,9 @@ signal finished
 
 ## Above everything else.
 const LAYER: int = 120
+## The stills, named after the scenes. Made by art/loading_shots.gd and
+## art/loading_grade.py. A map without one gets a dark plate.
+const STILL: String = "res://ui/loading/%s.webp"
 const BACK: Color = Color(0.012, 0.012, 0.015)
 ## Laid out for a window this big, as the menu.
 const LAYOUT: Vector2 = Vector2(1600, 900)
@@ -18,10 +21,10 @@ const LEFT: float = 110.0
 const BAR_TOP: float = 800.0
 const BAR_HIGH: float = 8.0
 ## Seconds for the plate to slide in and out.
-const IN_TIME: float = 0.22
-const OUT_TIME: float = 0.38
-## Seconds before it may slide out, or a small map would only flash by.
-const LEAST_TIME: float = 0.8
+const IN_TIME: float = 0.3
+const OUT_TIME: float = 0.42
+## Seconds before it may slide out, or nobody would see the still.
+const LEAST_TIME: float = 1.8
 ## How full the bar is when only the first pictures of the map are missing.
 const LOADED: float = 0.85
 ## New maps stutter at first. This many quick pictures in a row end that, or
@@ -57,7 +60,7 @@ func open(path: String, title: String, above: String = "") -> void:
 		get_tree().change_scene_to_file(path)
 		return
 	var mine := _asked
-	_cover(title, above)
+	_cover(path, title, above)
 	_close_old_map()
 	var opened := await _load(path, mine)
 	while mine == _asked and _board.cover < 1.0:
@@ -88,10 +91,11 @@ func open(path: String, title: String, above: String = "") -> void:
 	if mine == _asked:
 		hide()
 		_board.last_picture = null
+		_board.still = null
 		finished.emit()
 
 
-func _cover(title: String, above: String) -> void:
+func _cover(path: String, title: String, above: String) -> void:
 	var old: Texture2D = null
 	if visible and _board.cover >= 1.0 and not _board.leaving:
 		pass  # It is up already, only the words change.
@@ -99,6 +103,8 @@ func _cover(title: String, above: String) -> void:
 		if get_tree().current_scene and Engine.get_frames_drawn() > 1:
 			old = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 		_board.enter(old)
+	var still := STILL % path.get_file().get_basename()
+	_board.still = load(still) if ResourceLoader.exists(still) else null
 	_board.title = title.to_upper()
 	_board.above = above
 	show()
@@ -150,8 +156,16 @@ class Board:
 	## The stripe along the edge of the plate.
 	const EDGE_WIDE: float = 14.0
 
+	## The still is a little larger than the screen, and comes closer slowly.
+	const CLOSER: float = 0.018
+	## How bright the plate is from top to bottom, as [share of the height, light].
+	## Dark where the words are.
+	const SHADE: Array[Vector2] = [Vector2(0.0, 0.9), Vector2(0.12, 1.0), Vector2(0.5, 1.0), Vector2(0.74, 0.45), Vector2(1.0, 0.12)]
+
 	var title: String = ""
 	var above: String = ""
+	## Of the next map, or null.
+	var still: Texture2D
 	## What was on the screen before, or null.
 	var last_picture: Texture2D
 	## How much of the screen the plate covers.
@@ -197,27 +211,51 @@ class Board:
 		_draw_words(size.x / share)
 
 	func _draw_plate() -> void:
-		if cover >= 1.0:
-			draw_rect(Rect2(Vector2.ZERO, size), BACK)
-			return
 		var lean := MenuStyle.SLANT * size.y
+		if cover >= 1.0:
+			_fill(-lean, size.x + lean)
+			return
 		var way := size.x + lean + EDGE_WIDE
 		# Quick at first when it comes, and slow at first when it goes.
 		var gone := 1.0 - cover
 		if leaving:
 			var left := way * gone * gone * (3.0 - 2.0 * gone) - EDGE_WIDE
-			_slanted(left + EDGE_WIDE, size.x + lean * 2.0, BACK)
+			_fill(left + EDGE_WIDE, size.x + lean * 2.0)
 			_slanted(left, left + EDGE_WIDE, MenuStyle.Entry.STRIPE)
 		else:
 			var right := way * (1.0 - gone * gone * gone)
-			_slanted(-lean * 2.0, right - EDGE_WIDE, BACK)
+			_fill(-lean * 2.0, right - EDGE_WIDE)
 			_slanted(right - EDGE_WIDE, right, MenuStyle.Entry.STRIPE)
 
-	## From here to there along the bottom of the screen.
+	## The plate itself, from here to there along the top of the screen: the
+	## still where there is one. It stands while the edges slide over it.
+	func _fill(from: float, to: float) -> void:
+		if to - from < 0.01:
+			return
+		if still == null:
+			_slanted(from, to, BACK)
+			return
+		var lean := MenuStyle.SLANT * size.y
+		var shape := still.get_size()
+		var drawn := shape * maxf(size.x / shape.x, size.y / shape.y) * (1.03 + CLOSER * age)
+		for i: int in SHADE.size() - 1:
+			var top := SHADE[i]
+			var low := SHADE[i + 1]
+			var points := PackedVector2Array([
+				Vector2(from - lean * top.x, size.y * top.x), Vector2(to - lean * top.x, size.y * top.x),
+				Vector2(to - lean * low.x, size.y * low.x), Vector2(from - lean * low.x, size.y * low.x)])
+			var places := PackedVector2Array()
+			for point: Vector2 in points:
+				places.append((point - size * 0.5) / drawn + Vector2(0.5, 0.5))
+			var bright := Color(top.y, top.y, top.y)
+			var dim := Color(low.y, low.y, low.y)
+			draw_polygon(points, PackedColorArray([bright, bright, dim, dim]), places, still)
+
+	## From here to there along the top of the screen.
 	func _slanted(from: float, to: float, color: Color) -> void:
 		_piece(from, to, 0.0, size.y, color)
 
-	## A slanted piece. from and to count along its lower edge, less the lean.
+	## A slanted piece. from and to count along its upper edge.
 	func _piece(from: float, to: float, top: float, high: float, color: Color) -> void:
 		var lean := MenuStyle.SLANT * high
 		if to - from < 0.01:
