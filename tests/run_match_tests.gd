@@ -140,18 +140,20 @@ func _shop() -> void:
 	await _stop()
 
 
-## Killed by player 2, with a bullet and without.
+## Killed by player 2, with a bullet and without. A shotgun has no quick final kill.
 func _replay() -> void:
-	for bullet: bool in [true, false]:
+	for weapon: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SWORD]:
+		var bullet := weapon == WeaponHolder.Kit.GUN
 		await _host(Mode.FREE_FOR_ALL, 0, 2)
 		_rules.tuning.replay_time = 5.0
 		var replay: Node = _net.match_.local.get_node(^"../DeathReplay")
-		var name := "a bullet" if bullet else "a blade"
+		var name := "a " + (WeaponHolder.Kit.find_key(weapon) as String).to_lower()
 		_put(1, _who(2).global_position + Vector3(0, 0, -6.0 * signf(_who(2).global_position.z)))
 		await _wait(300)
 		var own := root.get_camera_3d()
 		var died: Vector3 = _who(1).global_position
-		if bullet:
+		_who(2).weapons.data.kit = weapon
+		if weapon != WeaponHolder.Kit.SWORD:
 			_shoot(2, 1)
 		else:
 			_hit(2, 1)
@@ -218,6 +220,16 @@ func _final_kill() -> void:
 		await _wait(235)
 		_check("then everything is back", not _camera().is_playing() and hud.visible and root.get_camera_3d() != _camera()._camera
 				and not _who(1).input.is_still and body.process_mode == Node.PROCESS_MODE_INHERIT and not body._held, "")
+		await _stop()
+	for kit: int in [WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SNIPER]:
+		await _host(Mode.FREE_FOR_ALL, 0, 2)
+		_net.roster[1].kills = 24
+		_net.roster[1].score = 24
+		_who(1).weapons.data.kit = kit
+		_shoot(1, 3)
+		await _wait(3)
+		_check("a win with weapon %d has %s" % [kit, "the camera" if kit == WeaponHolder.Kit.SNIPER else "no camera"],
+				_rules.over and _camera().is_playing() == (kit == WeaponHolder.Kit.SNIPER), _rules.over)
 		await _stop()
 
 
