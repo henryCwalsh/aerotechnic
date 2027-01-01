@@ -105,6 +105,12 @@ func in_scope() -> bool:
 	return not is_remote and aim > SCOPE_FROM and _weapon.has_scope()
 
 
+## True once the picture through a scope has taken over, for WeaponData.aim. The
+## same limit as in_scope(), for the kill feed's no-scope icon.
+static func scope_is_up(raw_aim: float) -> bool:
+	return smoothstep(0.0, 1.0, raw_aim) > SCOPE_FROM
+
+
 ## Moves the eyes up or down with a gentle start and stop, without overshooting.
 func _follow_height(goal: float, delta: float) -> void:
 	if delta <= 0.0:

@@ -42,11 +42,14 @@ static var returning: HealthComponent
 static var cause: StringName = &""
 ## True while a katana itself cuts, and not something it sent back.
 static var blade: bool = false
+## True while the bullet of a sniper rifle flies that was fired before its scope was up.
+static var no_scope: bool = false
 ## What this one died of last: one of those, or a weapon by its name in
 ## WeaponHolder.Kit in small letters. Empty for a fall.
 var killed_with: StringName = &""
 var killed_by_head: bool = false
 var killed_by_blade: bool = false
+var killed_by_no_scope: bool = false
 ## Where the bullet that killed came from and where it hit, for the KillCamera.
 ## Empty for anything else, and for weapons whose kills it does not show.
 var killed_by_bullet: PackedVector3Array = []
@@ -248,6 +251,7 @@ func _note_death(headshot: bool) -> void:
 	var killer := returning if returning else acting
 	killed_by_head = headshot
 	killed_by_blade = blade and returning == null
+	killed_by_no_scope = no_scope and returning == null
 	killed_with = cause
 	var shooter := _attacker()
 	killed_by_bullet = bullet.duplicate() if shooter and shooter.guard and shooter.guard.data.kit in WeaponHolder.WITH_KILL_CAMERA else PackedVector3Array()

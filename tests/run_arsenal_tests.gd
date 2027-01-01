@@ -555,6 +555,16 @@ func _katana() -> void:
 		_check("it hurts whoever fired", hurt > 0.0 and is_equal_approx(hurt, _returned[0].damage), hurt)
 		_check("and costs %.0f stamina" % case[1], absf(cost - case[1]) < 0.4, cost)
 	_check("the golden gun's own bullet kills", not _player.health.is_alive() and _player.health.killed_with == &"sword", _player.health.killed_with)
+	# A sniper bullet from the hip that comes back is the sword's, without the no-scope icon.
+	for blocks: bool in [true, false]:
+		await _duel(3.0, Kit.SNIPER, Kit.SWORD)
+		_player.health.current = 0.5
+		_other.health.current = 0.5
+		for i: int in 6:
+			_both(FIRE if i == 4 else 0, BLOCK if blocks else 0)
+		var dead := _player.health if blocks else _other.health
+		_check("a sniper bullet %s" % ("sent back is no no-scope" if blocks else "that is not blocked is one"), not dead.is_alive()
+				and dead.killed_with == (&"sword" if blocks else &"sniper") and dead.killed_by_no_scope != blocks, [dead.killed_with, dead.killed_by_no_scope])
 	await _at_sword(Kit.RAILGUN, true)
 	_check("the railgun goes through", _shots.size() == 1 and not _shots[0].blocked and _shots[0].killed and not _other.health.is_alive() and _returned.is_empty(), _other.health.current)
 	await _at_sword(Kit.GRIMOIRE, true)

@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netbreach": _breach, "netreplay": _replay, "netunlock": _unlock, "netoptions": _options, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes, "netgungame": _gun_game, "netweather": _weather}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netbreach": _breach, "netreplay": _replay, "netunlock": _unlock, "netoptions": _options, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes, "netgungame": _gun_game, "netnoscope": _no_scope, "netweather": _weather}
 
 
 func _run() -> void:
@@ -1865,6 +1865,39 @@ func _gun_game() -> void:
 	_check("her slash wins, and she sees it", _net.match_.rules.over and there.rules[0] and there.rules[2] == "Ann" and there.roster[ann].score == 10, there.rules)
 	_net.next_mode = 0
 	_net.next_map = 0
+	await _finish()
+
+
+## The no-scope icon reaches the shooter, the victim and a third player, whoever fires.
+func _no_scope() -> void:
+	await _start(47975, ["Ann", "Bob"])
+	_find_lane()
+	var ids := {}
+	for id: int in _net.roster:
+		ids[_net.roster[id].name] = id
+	# Shooter, victim, the third one, whether through the scope, and to the head.
+	for case: Array in [["Ann", "Bob", "Host", false, false], ["Ann", "Bob", "Host", true, false], ["Ann", "Host", "Bob", false, true],
+			["Host", "Ann", "Bob", false, false], ["Host", "Ann", "Bob", true, true]]:
+		var shooter: int = ids[case[0]]
+		var victim: int = ids[case[1]]
+		await _set_up({shooter: _lane, victim: _lane + Vector3(2.5, 0, 0), ids[case[2]]: _lane + Vector3(18, 0, 0)},
+				{shooter: FALCON, victim: GUN, ids[case[2]]: GUN})
+		var orders := {"aim": victim, "hold": BLOCK if case[3] else 0, "steady": true, "height": 1.62 if case[4] else 1.0}
+		_bench.order.rpc_id(shooter, orders)
+		await _wait(0.5)
+		_who(victim).health.current = 0.5
+		orders.hold |= FIRE
+		_bench.order.rpc_id(shooter, orders)
+		await _wait(0.1)
+		# The other way round right after the shot, which must not matter.
+		_bench.order.rpc_id(shooter, {"aim": victim, "hold": 0 if case[3] else BLOCK})
+		await _wait(0.4)
+		var wanted := [case[0], case[1], "sniper", case[4], not case[3]]
+		for id: int in _net.roster:
+			var feed: Array = _bench.describe().feed if id == 1 else (await _ask(id)).feed
+			_check("%s: %s, %s" % [_net.roster[id].name, "scoped" if case[3] else "no scope", "head" if case[4] else "body"],
+					not feed.is_empty() and feed[-1] == wanted, feed)
+		await _wait(1.0)
 	await _finish()
 
 

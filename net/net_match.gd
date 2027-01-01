@@ -762,7 +762,7 @@ func _on_died(id: int) -> void:
 		players[id].collision_layer = 0
 	var helpers: Array[int] = [] if rules.over else _helpers(id, killer)
 	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head, helpers,
-			players[id].health.killed_by_blade)
+			players[id].health.killed_by_blade, players[id].health.killed_by_no_scope)
 
 
 @rpc("authority", "call_remote", "reliable")

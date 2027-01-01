@@ -63,7 +63,7 @@ var _zoom: float = 1.0
 
 func _ready() -> void:
 	add_to_group(&"match_hud")
-	Net.kill.connect(func(killer: int, victim: int, _killed_with: String, _headshot: bool) -> void:
+	Net.kill.connect(func(killer: int, victim: int, _killed_with: String, _headshot: bool, _no_scope: bool) -> void:
 		if victim == Net.match_.local_id:
 			_beaten_by = "%s got you" % Net.name_of(killer) if killer else "You died"
 			_beaten_left = BEATEN_TIME)
