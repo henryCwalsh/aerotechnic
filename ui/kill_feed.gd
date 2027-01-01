@@ -25,6 +25,7 @@ const ICONS: Dictionary[String, Texture2D] = {
 	"shuriken": preload("res://ui/weapon_icons/shuriken.png"),
 	"golden": preload("res://ui/weapon_icons/golden.png"),
 	"bola": preload("res://ui/weapon_icons/bola.png"),
+	"dagger": preload("res://ui/weapon_icons/dagger.png"),
 }
 ## In a square from -1 to 1. Down is positive.
 const LINES: Dictionary[String, Array] = {

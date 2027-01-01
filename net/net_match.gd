@@ -63,7 +63,8 @@ const EVENTS: Array[Array] = [
 	[&"abilities", &"pound_bounced"], [&"health", &"died"], [&"weapons", &"damage_dealt"],
 	[&"weapons", &"core_taken"], [&"weapons", &"core_lost"], [&"weapons", &"core_thrown"],
 	[&"weapons", &"bolt_cast"], [&"weapons", &"charge_started"], [&"weapons", &"charge_cancelled"],
-	[&"weapons", &"bola_caught"], [&"abilities", &"legs_wrapped"], [&"abilities", &"legs_freed"]]
+	[&"weapons", &"bola_caught"], [&"abilities", &"legs_wrapped"], [&"abilities", &"legs_freed"],
+	[&"weapons", &"dagger_drawn"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 const DAMAGE_DEALT: int = 40
@@ -74,7 +75,7 @@ const SHOWN: Array[Array] = [
 	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"look_yaw",
 		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
 	[&"weapons", [&"loadout", &"issued_kit", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
-		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"pen_tick", &"flip_tick", &"carry_ticks", &"charge_ticks"]],
+		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"pen_tick", &"flip_tick", &"carry_ticks", &"charge_ticks", &"dagger_tick"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
 		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal",

@@ -106,7 +106,7 @@ var _was_cutting: bool = false
 @onready var _sniper_model: Node3D = $"../WeaponView/Sniper/Model"
 @onready var _new_guns: NewGunsView = $"../WeaponView/NewGuns"
 @onready var _pen: PenView = $"../WeaponView/Pen"
-@onready var _own_hands: Array[HandsView] = [$"../WeaponView/Grimoire", $"../WeaponView/Thrown"]
+@onready var _own_hands: Array[HandsView] = [$"../WeaponView/Grimoire", $"../WeaponView/Thrown", $"../WeaponView/Dagger"]
 @onready var _pump: Node3D = $"../WeaponView/Shotgun/Model/Pump"
 @onready var _triggers: Array[Node3D] = [$"../WeaponView/Gun/Model/Trigger", $"../WeaponView/Shotgun/Model/Trigger",
 		$"../WeaponView/Sniper/Model/Trigger"]

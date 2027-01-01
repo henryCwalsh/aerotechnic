@@ -53,7 +53,7 @@ func try_stab(holder: WeaponHolder, command: InputCommand) -> bool:
 
 ## Who a stab now would be aimed at, or null.
 func stab_target(holder: WeaponHolder, yaw: float, pitch: float) -> Node3D:
-	return _nearest(holder, _targets(holder, yaw, pitch, Vector3(tuning.stab_width, tuning.stab_height, tuning.stab_start_reach)))
+	return _nearest(holder, targets_ahead(holder, yaw, pitch, Vector3(tuning.stab_width, tuning.stab_height, tuning.stab_start_reach)))
 
 
 ## True if the target has its back to this player.
@@ -83,7 +83,7 @@ func _start_waiting_stab(holder: WeaponHolder) -> void:
 ## Closes the last bit of distance, so the blade really goes through.
 func _step_in(holder: WeaponHolder, command: InputCommand) -> void:
 	var move := holder.motor.data
-	var target := _nearest(holder, _targets(holder, command.yaw, command.pitch,
+	var target := _nearest(holder, targets_ahead(holder, command.yaw, command.pitch,
 			Vector3(tuning.stab_width, tuning.stab_height, tuning.stab_reach)))
 	if target == null or move.state in [MovementMotor.StateId.DASH, MovementMotor.StateId.MANTLE]:
 		return
@@ -156,14 +156,14 @@ func _last_active_tick(data: WeaponData) -> int:
 
 ## True if a slash now would reach an enemy.
 func enemy_in_reach(holder: WeaponHolder, yaw: float, pitch: float) -> bool:
-	return not _targets(holder, yaw, pitch, _slash_size()).is_empty()
+	return not targets_ahead(holder, yaw, pitch, _slash_size()).is_empty()
 
 
 ## Hurts everything in reach once per swing.
 func _strike(holder: WeaponHolder, command: InputCommand) -> void:
 	var stab := holder.data.stabbing
 	var area := Vector3(tuning.stab_width, tuning.stab_height, tuning.stab_reach) if stab else _slash_size()
-	for target: Node3D in _targets(holder, command.yaw, command.pitch, area):
+	for target: Node3D in targets_ahead(holder, command.yaw, command.pitch, area):
 		var id := target.get_instance_id()
 		if holder.data.swing_hits.has(id):
 			continue
@@ -211,7 +211,7 @@ func _slash_size() -> Vector3:
 
 
 ## Everyone alive inside a box in front of the eyes.
-func _targets(holder: WeaponHolder, yaw: float, pitch: float, size: Vector3) -> Array[Node3D]:
+func targets_ahead(holder: WeaponHolder, yaw: float, pitch: float, size: Vector3) -> Array[Node3D]:
 	var eye := holder.motor.eye_position()
 	var aim := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	return _inside(holder, Transform3D(aim, eye + aim * Vector3.FORWARD * size.z * 0.5), size, eye)

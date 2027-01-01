@@ -77,6 +77,11 @@ var next_projectile_id: int = 1
 var pen_tick: int = 0
 ## The same for twirling the pen or the butterfly knife, only for show.
 var flip_tick: int = 0
+## 0 when idle, otherwise counts up from 1 while the dagger is out. See Dagger.
+var dagger_tick: int = 0
+var dagger_buffer_ticks: int = 0
+## Instance ids already hit by this stab of it.
+var dagger_hits: Array[int] = []
 ## Counts up from 1 while carrying the core of Core Run, with no weapon in hand.
 ## Below 0 the core is gone and the weapon is on its way back up.
 var carry_ticks: int = 0
@@ -133,5 +138,8 @@ func copy() -> WeaponData:
 	other.next_projectile_id = next_projectile_id
 	other.pen_tick = pen_tick
 	other.flip_tick = flip_tick
+	other.dagger_tick = dagger_tick
+	other.dagger_buffer_ticks = dagger_buffer_ticks
+	other.dagger_hits = dagger_hits.duplicate()
 	other.carry_ticks = carry_ticks
 	return other

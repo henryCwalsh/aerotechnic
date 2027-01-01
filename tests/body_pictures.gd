@@ -43,6 +43,7 @@ const POSES: Dictionary[String, Dictionary] = {
 	"uzis": {kit = UZIS}, "uzis_run": {kit = UZIS, pace = RUN}, "uzis_up": {kit = UZIS, pitch = 0.9}, "uzis_down": {kit = UZIS, pitch = -0.9},
 	"uzis_crouch": {kit = UZIS, low = true}, "uzis_reload": {kit = UZIS, reload = 0.34}, "grapple_uzis": {kit = UZIS, state = MovementMotor.StateId.GRAPPLE, pace = Vector3(0, 4, -12), rope = true},
 	"katana": {kit = SWORD}, "katana_run": {kit = SWORD, pace = RUN}, "katana_block": {kit = SWORD, blocking = true},
+	"dagger_back": {kit = GUN, dagger = 11}, "dagger": {kit = GUN, dagger = 17}, "dagger_uzis": {kit = UZIS, dagger = 17, pace = RUN}, "dagger_up": {kit = GUN, dagger = 17, pitch = 0.7},
 	"katana_cut": {kit = SWORD, swing = 0.5}, "katana_cut_end": {kit = SWORD, swing = 1.0},
 	"katana_dash": {kit = SWORD, state = MovementMotor.StateId.DASH, pace = RUN * 3.0},
 	"katana_wall": {kit = SWORD, state = MovementMotor.StateId.WALL_RUN, pace = RUN},
@@ -246,6 +247,8 @@ static func hold(player: Player, pose: Dictionary, tick: int) -> void:
 		var tuning := player.weapons.sword.tuning
 		var full := Ticks.from_seconds(tuning.windup_time + tuning.active_time * 1.35)
 		weapon.swing_tick = clampi(tick - 29, 0, roundi(full * float(pose.swing)))
+	if pose.has("dagger"):
+		weapon.dagger_tick = clampi(tick - 29, 0, int(pose.dagger))
 	if pose.has("hit"):
 		var tuning := player.weapons.pen.tuning
 		weapon.pen_tick = clampi(tick, 0, Ticks.from_seconds(tuning.raise_time + tuning.inhale_time * 0.5))

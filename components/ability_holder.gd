@@ -155,7 +155,7 @@ func _simulate_heal(pressed: int) -> void:
 	var weapon := _weapons.data
 	# Both hands must be free.
 	if (data.heal_buffer_ticks > 0 and data.heal_cooldown_ticks == 0 and weapon.swap_ticks == 0
-			and weapon.swing_tick == 0 and weapon.reload_ticks == 0 and weapon.pen_tick == 0
+			and weapon.swing_tick == 0 and weapon.reload_ticks == 0 and weapon.pen_tick == 0 and weapon.dagger_tick == 0
 			and data.harpoon == AbilityData.Harpoon.STOWED and _motor.data.state != MovementMotor.StateId.MANTLE):
 		data.heal_buffer_ticks = 0
 		data.smoke_ticks = 1

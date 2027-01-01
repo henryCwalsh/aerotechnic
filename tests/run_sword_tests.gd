@@ -1,17 +1,18 @@
 extends GameTest
 ## Checks sword, block, stamina and the shooting dummy.
-## Groups: sword block shooter balance slash arms reach stab dashcut
+## Groups: sword block shooter balance slash arms reach stab dashcut dagger daggerkits
 
 const ATTACK: int = InputCommand.Action.FIRE
 const BLOCK: int = InputCommand.Action.BLOCK
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
 const SWAP: int = InputCommand.Action.SWAP_KIT
+const STAB: int = InputCommand.Action.STAB
 
 var _hits: Array[MeleeHit] = []
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms, "reach": _reach, "stab": _stab, "dashcut": _dash_cut}
+	return {"sword": _sword, "block": _block, "shooter": _shooter, "balance": _balance, "slash": _slash, "arms": _arms, "reach": _reach, "stab": _stab, "dashcut": _dash_cut, "dagger": _dagger, "daggerkits": _dagger_kits}
 
 
 func _sword() -> void:
@@ -442,6 +443,98 @@ func _balance() -> void:
 
 
 # --- Helpers ---
+
+## The melee key with the rifle in hand.
+func _dagger() -> void:
+	# [distance, how far the dummy is turned, damage]. At 0 it looks away.
+	for case: Array in [[1.0, 180.0, 0.75], [2.0, 180.0, 0.75], [2.0, 0.0, 0.75], [2.9, 180.0, 0.0]]:
+		await _dagger_range(case[0])
+		_dummy().rotation_degrees.y = case[1]
+		_step(NONE, STAB)
+		_steps(11, NONE)
+		var early := _hits.size()
+		_steps(30, NONE)
+		var dealt := 5.0 - _dummy().health.current
+		_check("dagger at %.1f m, turned %d -> %.2f ticks" % case, dealt == case[2] and early == 0
+				and _hits.size() == int(dealt > 0.0), "%.2f ticks, %d hits, %d early" % [dealt, _hits.size(), early])
+	await _dagger_range(2.0)
+	var ticks := 0
+	while _dummy().health.is_alive() and ticks < 400:
+		_step(NONE, STAB if ticks % 2 else 0)
+		ticks += 1
+	_check("seven kill, and it says what did it", _hits.size() == 7 and _hits[6].killed and _dummy().health.killed_with == &"dagger"
+			and not _dummy().health.killed_by_blade and ticks > 240, "%d hits in %d ticks, %s" % [_hits.size(), ticks, _dummy().health.killed_with])
+
+	await _dagger_range(2.0, [_box(Vector3(0, 0, -1.2), Vector3(4, 3, 0.2))])
+	_step(NONE, STAB)
+	_steps(40, NONE)
+	_check("no dagger through walls", _hits.is_empty(), _hits.size())
+
+	# The gun waits, its reload is off, and then it works again.
+	await _dagger_range(20.0)
+	var data := _player.weapons.data
+	data.ammo = 3
+	_step(NONE, InputCommand.Action.RELOAD)
+	_steps(5, NONE)
+	_step(NONE, STAB)
+	_check("the dagger stops a reload", data.reload_ticks == 0 and data.dagger_tick == 1, data.reload_ticks)
+	_steps(38, NONE, ATTACK | BLOCK)
+	_check("no shooting or aiming meanwhile", _shots.is_empty() and data.aim == 0.0 and data.ammo == 3, "%d shots, aim %.2f" % [_shots.size(), data.aim])
+	_steps(3, NONE, ATTACK)
+	_check("then the gun fires again", _shots.size() == 1 and data.dagger_tick == 0, "%d shots" % _shots.size())
+
+	await _dagger_range(2.0)
+	_step(NONE, STAB)
+	_steps(3, NONE)
+	_step(NONE, InputCommand.Action.TAKE_SWORD)
+	_steps(60, NONE)
+	_check("changing weapons puts the dagger away", _hits.is_empty() and _player.weapons.data.dagger_tick == 0, _hits.size())
+	_dummy().rotation_degrees.y = 180.0
+	_step(NONE, STAB)
+	_steps(40, NONE)
+	_check("with the katana the key is its own stab", _hits.size() == 1 and not _hits[0].dagger and _dummy().health.current == 2.5, _dummy().health.current)
+
+
+## Everything but the katana, and how it looks: one dagger, and no weapon with it.
+func _dagger_kits() -> void:
+	for kit: int in WeaponHolder.Kit.values():
+		if kit == WeaponHolder.Kit.SWORD:
+			continue
+		await _dagger_range(1.8)
+		var holder := _player.weapons
+		holder._allowed_kits.assign([kit, WeaponHolder.Kit.SWORD])
+		holder.start_with_first()
+		_steps(60, NONE)
+		var view := _player.get_node(^"PlayerView/Camera3D/WeaponView") as WeaponView
+		var arms := _player.get_node(^"PlayerView/Camera3D/Arms") as ArmView
+		_step(NONE, STAB)
+		var shown := 0
+		var wrong: Array[String] = []
+		var bend := 0.0
+		for i: int in 45:
+			_step(NONE)
+			view._process(Ticks.DELTA)
+			arms._process(Ticks.DELTA)
+			if view.dagger.out:
+				shown += 1
+				for other: Node3D in view.find_children("*", "Node3D", false, false):
+					if other != view.dagger and other.visible and other.get_child_count() and other.name in [&"Gun", &"Shotgun", &"Sniper", &"NewGuns", &"Sword", &"Grimoire", &"Thrown", &"Pen", &"Bow", &"Launcher"] \
+							and not (other is NewGunsView and not view.new_guns.shown):
+						wrong.append("%s at %d" % [other.name, i])
+				var right := arms._right
+				var wrist := right.global_transform * right.get_bone_global_pose(right.find_bone("wrist"))
+				bend = maxf(bend, rad_to_deg(wrist.basis.y.normalized().angle_to(right.global_basis.z)))
+		_check("%s: dagger out alone, hits once, wrist %.0f" % [holder.kit_name(), bend], shown > 15 and wrong.is_empty() and _hits.size() == 1
+				and _dummy().health.current == 4.25 and not view.dagger.out and bend < rad_to_deg(ArmView.MOST_BEND) + 0.5,
+				"%d frames, %d hits, health %.2f %s" % [shown, _hits.size(), _dummy().health.current, wrong.slice(0, 3)])
+
+
+func _dagger_range(distance: float, extra: Array[GrayboxBlock] = []) -> void:
+	await _range(distance, extra)
+	_hits = []
+	_player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _hits.append(hit))
+	_steps(20, NONE)
+
 
 func _sword_range(distance: float, extra: Array[GrayboxBlock] = []) -> void:
 	await _range(distance, extra)

@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
 
 ## In the hands right now, and nothing else is.
 func _has_gun() -> bool:
-	return _player.weapons.data.kit in BodyModel.STOCKS and not _weapon.core.weapon_hidden
+	return _player.weapons.data.kit in BodyModel.STOCKS and not _weapon.weapon_hidden
 
 
 ## The arms were posed for the eyes of whoever plays. Brings the weapon and the
@@ -178,7 +178,7 @@ func _hold_weapon(delta: float) -> void:
 	var own_left := maxf(_weapon.climb.hand, _weapon.smoke.hand)
 	if _weapon.core.active:
 		own_left = maxf(own_left, _weapon.core.hand)
-	var one_handed := _player.weapons.data.kit in ONE_HANDED
+	var one_handed := _player.weapons.data.kit in ONE_HANDED or _weapon.dagger.out
 	var aims_launcher := _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 	_left_on = lerpf(_left_on, 0.0 if aims_launcher or one_handed else 1.0, 1.0 - exp(-20.0 * delta))
 	var left_on := _left_on * (1.0 - own_left)

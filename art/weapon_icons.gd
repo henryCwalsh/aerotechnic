@@ -20,6 +20,7 @@ const SHOTS: Array[Array] = [
 	["res://models/shuriken.tscn", Vector3(90, 0, 0), 11, "shuriken"],
 	["res://models/golden_gun.tscn", 0.0, 12, "golden"],
 	["res://models/bola.tscn", Vector3.ZERO, 13, "bola"],
+	["res://models/dagger.tscn", -90.0, -1, "dagger"],
 ]
 
 

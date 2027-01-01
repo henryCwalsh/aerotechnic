@@ -134,7 +134,7 @@ func _follow_free_moves(player: Player, speed: float, delta: float) -> void:
 ## Aiming, or a moment ago fired, swung, blocked or drawn.
 static func _in_use(player: Player) -> bool:
 	var weapon := player.weapons.data
-	return (weapon.aim > 0.0 or weapon.blocking or weapon.swing_tick > 0 or weapon.draw_ticks > 0 or weapon.reload_ticks > 0
+	return (weapon.aim > 0.0 or weapon.blocking or weapon.swing_tick > 0 or weapon.draw_ticks > 0 or weapon.reload_ticks > 0 or weapon.dagger_tick > 0
 			or player.abilities.data.smoke_ticks > 0 or player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 			or player.weapons.holds_gun() and weapon.total_shots > 0 and weapon.ticks_since_shot < Ticks.from_seconds(0.4))
 

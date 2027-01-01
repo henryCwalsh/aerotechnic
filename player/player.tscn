@@ -123,6 +123,9 @@
 [ext_resource type="AudioStream" path="res://audio/star_throw.wav" id="star_throw"]
 [ext_resource type="AudioStream" path="res://audio/bola_whirl.wav" id="bola_whirl"]
 [ext_resource type="AudioStream" path="res://audio/bola_throw.wav" id="bola_throw"]
+[ext_resource type="Script" path="res://player/view/dagger_view.gd" id="dagger_view"]
+[ext_resource type="PackedScene" path="res://models/dagger.tscn" id="dagger"]
+[ext_resource type="AudioStream" path="res://audio/dagger.wav" id="dagger_sound"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -381,6 +384,17 @@ max_polyphony = 1
 [node name="BolaThrow" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Thrown"]
 stream = ExtResource("bola_throw")
 volume_db = -7.0
+max_polyphony = 1
+
+[node name="Dagger" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+script = ExtResource("dagger_view")
+
+[node name="Model" parent="PlayerView/Camera3D/WeaponView/Dagger" instance=ExtResource("dagger")]
+
+[node name="Draw" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Dagger"]
+stream = ExtResource("dagger_sound")
+volume_db = -8.0
 max_polyphony = 1
 
 [node name="Pen" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]

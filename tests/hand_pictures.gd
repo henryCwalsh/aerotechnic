@@ -28,16 +28,16 @@ const TAKE: Dictionary[int, int] = {
 	WeaponHolder.Kit.SHURIKEN: InputCommand.Action.TAKE_SHURIKEN, WeaponHolder.Kit.BOLA: InputCommand.Action.TAKE_BOLA}
 ## Weapon to moments. A moment is a row of [ticks, buttons, forward, turning].
 const MOMENTS: Dictionary[String, Dictionary] = {
-	"rifle": {"idle": [[40, 0]], "fire": [[30, 0], [5, FIRE]], "aim": [[40, AIM]], "run": [[50, 0, 1]],
+	"rifle": {"pull": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "fire": [[30, 0], [5, FIRE]], "aim": [[40, AIM]], "run": [[50, 0, 1]],
 		"magazine": [[1, RELOAD], [0.12, 0]], "out": [[1, RELOAD], [0.26, 0]], "in": [[1, RELOAD], [0.545, 0]], "bolt": [[1, RELOAD], [0.78, 0]],
 		"harpoon": [[1, GRAPPLE], [16, 0]], "climb": [], "wall": [], "core": [], "smoke": [], "swap": [[4, 0]]},
-	"sniper": {"idle": [[40, 0]], "fire": [[30, 0], [2, FIRE]], "knob": [[30, 0], [2, FIRE], [24, 0]], "pull": [[30, 0], [2, FIRE], [32, 0]],
+	"sniper": {"draw": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "fire": [[30, 0], [2, FIRE]], "knob": [[30, 0], [2, FIRE], [24, 0]], "pull": [[30, 0], [2, FIRE], [32, 0]],
 		"magazine": [[1, RELOAD], [0.12, 0]], "harpoon": [[1, GRAPPLE], [16, 0]]},
 	"shotgun": {"idle": [[40, 0]], "fire": [[30, 0], [2, FIRE]], "pump": [[30, 0], [2, FIRE], [26, 0]], "aim": [[40, AIM]],
 		"shell": [[1, RELOAD], [0.17, 0]]},
 	"katana": {"idle": [[40, 0]], "swing": [[30, 0], [1, FIRE], [6, 0]], "back": [[30, 0], [1, FIRE], [28, 0], [1, FIRE], [7, 0]],
 		"block": [[40, AIM]], "stab": [[30, 0], [1, STAB], [9, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "smoke": [], "climb": [], "core": []},
-	"pen": {"idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "toss": [[30, 0], [1, AIM], [12, 0]]},
+	"pen": {"pull": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "toss": [[30, 0], [1, AIM], [12, 0]]},
 	"knife": {"idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "flip": [[30, 0], [1, AIM], [12, 0]]},
 	"deagle": {"idle": [[40, 0]], "fire": [[30, 0], [1, FIRE], [1, 0]], "kick": [[30, 0], [1, FIRE], [4, 0]], "aim": [[40, AIM]], "aimfire": [[40, AIM], [1, AIM | FIRE], [2, AIM]],
 		"run": [[50, 0, 1]], "jump": [[30, 0], [12, JUMP, 1]], "swap": [[4, 0]], "drop": [[1, RELOAD], [0.16, 0]], "bring": [[1, RELOAD], [0.38, 0]], "in": [[1, RELOAD], [0.48, 0]],
@@ -46,12 +46,12 @@ const MOMENTS: Dictionary[String, Dictionary] = {
 		"bring": [[1, RELOAD], [0.42, 0]], "load": [[1, RELOAD], [0.54, 0]], "loaded": [[1, RELOAD], [0.60, 0]], "close": [[1, RELOAD], [0.76, 0]]},
 	"railgun": {"idle": [[40, 0]], "charge": [[30, 0], [30, FIRE]], "full": [[30, 0], [57, FIRE]], "fire": [[30, 0], [63, FIRE]], "aim": [[40, AIM]], "aimfire": [[40, AIM], [63, AIM | FIRE]],
 		"run": [[50, 0, 1]], "grab": [[1, RELOAD], [0.14, 0]], "out": [[1, RELOAD], [0.24, 0]], "in": [[1, RELOAD], [0.52, 0]], "lever": [[1, RELOAD], [0.72, 0]], "locked": [[1, RELOAD], [0.79, 0]]},
-	"uzis": {"idle": [[40, 0]], "fire": [[30, 0], [5, FIRE]], "burst": [[30, 0], [32, FIRE]], "run": [[50, 0, 1]], "swap": [[4, 0]], "tip": [[1, RELOAD], [0.09, 0]], "drop": [[1, RELOAD], [0.16, 0]],
+	"uzis": {"pull": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "fire": [[30, 0], [5, FIRE]], "burst": [[30, 0], [32, FIRE]], "run": [[50, 0, 1]], "swap": [[4, 0]], "tip": [[1, RELOAD], [0.09, 0]], "drop": [[1, RELOAD], [0.16, 0]],
 		"down": [[1, RELOAD], [0.28, 0]], "up": [[1, RELOAD], [0.66, 0]], "shut": [[1, RELOAD], [0.80, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "climb": [], "smoke": [], "core": []},
-	"grimoire": {"idle": [[40, 0]], "cast": [[30, 0], [1, FIRE], [3, 0]], "after": [[30, 0], [1, FIRE], [16, 0]], "gather": [[30, 0], [1, FIRE], [34, 0]],
+	"grimoire": {"pull": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "cast": [[30, 0], [1, FIRE], [3, 0]], "after": [[30, 0], [1, FIRE], [16, 0]], "gather": [[30, 0], [1, FIRE], [34, 0]],
 		"run": [[50, 0, 1]], "harpoon": [[1, GRAPPLE], [16, 0]], "climb": [], "core": [], "smoke": [], "open": [[-38, 0]]},
 	"shuriken": {"idle": [[40, 0]], "throw": [[30, 0], [1, FIRE], [3, 0]], "draw": [[30, 0], [1, FIRE], [21, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "smoke": []},
-	"bola": {"idle": [[60, 0]], "whirl": [[-32, 0]], "throw": [[30, 0], [1, FIRE], [3, 0]], "empty": [[30, 0], [1, FIRE], [60, 0]], "run": [[70, 0, 1]], "turn": [[60, 0], [7, 0, 0, 0.07]], "smoke": []},
+	"bola": {"pull": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[60, 0]], "whirl": [[-32, 0]], "throw": [[30, 0], [1, FIRE], [3, 0]], "empty": [[30, 0], [1, FIRE], [60, 0]], "run": [[70, 0, 1]], "turn": [[60, 0], [7, 0, 0, 0.07]], "smoke": []},
 }
 
 var _out: String = ""

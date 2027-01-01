@@ -99,8 +99,8 @@ func _ready() -> void:
 	_player.weapons.block_broken.connect(func() -> void: _broken = BROKEN_TIME)
 	_player.weapons.melee_hit.connect(
 			func(hit: MeleeHit) -> void:
-				if hit.dash:
-					return  # Straight on.
+				if hit.dash or hit.dagger:
+					return  # Straight on, or not the sword at all.
 				_pause_left = _view.tuning.stab_hit_pause if hit.stab else _view.tuning.slash_hit_pause)
 
 

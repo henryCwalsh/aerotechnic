@@ -19,7 +19,7 @@ const ALL: Array[Array] = [
 	[&"fire", "Fire, slash", [-MOUSE_BUTTON_LEFT], "Fighting"],
 	[&"block", "Aim, block, push shot", [-MOUSE_BUTTON_RIGHT], "Fighting"],
 	[&"reload", "Reload", [KEY_R], "Fighting"],
-	[&"avatar_stab", "Stab", [KEY_V], "Fighting"],
+	[&"avatar_stab", "Melee", [KEY_V], "Fighting"],
 	[&"avatar_weapon_1", "First weapon", [KEY_1], "Weapons"],
 	[&"avatar_weapon_2", "Second weapon", [KEY_2], "Weapons"],
 	[&"avatar_weapon_3", "Pen", [KEY_3], "Weapons"],

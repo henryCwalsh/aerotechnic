@@ -3,7 +3,7 @@ extends Node
 ## Health for anything that can be shot. Must be a direct child named "Health"
 ## of the physics body, so attacks can find it.
 ## Counted in ticks, the pieces of the health bar. Every hit takes whole or half
-## ticks, however the damage was worked out.
+## ticks, however the damage was worked out. Only the dagger has finer steps.
 
 signal damaged(amount: float)
 signal died
@@ -37,7 +37,7 @@ static var acting: HealthComponent
 ## Who sent back the bullet that is flying now, if a sword blocked it.
 static var returning: HealthComponent
 ## What hurts right now if it is not the weapon in the attacker's hands: "bow",
-## "launcher", "satchel", "pound", "shuriken" or "grimoire" for burning.
+## "launcher", "satchel", "pound", "shuriken", "dagger" or "grimoire" for burning.
 static var cause: StringName = &""
 ## True while a katana itself cuts, and not something it sent back.
 static var blade: bool = false
@@ -179,8 +179,8 @@ func follow_burn(ticks: int) -> void:
 
 
 ## The nearest whole or half tick, but at least half a tick for any harm.
-static func in_steps(amount: float) -> float:
-	return maxf(STEP, snappedf(amount, STEP)) if amount > 0.0 else 0.0
+static func in_steps(amount: float, step: float = STEP) -> float:
+	return maxf(step, snappedf(amount, step)) if amount > 0.0 else 0.0
 
 
 ## Until end_volley, pellets are only added up. Each one is worth less than half
@@ -211,7 +211,7 @@ static func end_volley(shots: Array[ShotResult]) -> void:
 
 
 ## Returns the damage actually dealt, in ticks.
-func apply_damage(amount: float, headshot: bool = false) -> float:
+func apply_damage(amount: float, headshot: bool = false, step: float = STEP) -> float:
 	if not authority or not is_alive() or amount <= 0.0 or is_spared():
 		return 0.0
 	if _in_volley:
@@ -221,7 +221,7 @@ func apply_damage(amount: float, headshot: bool = false) -> float:
 		sum[2] = returning
 		sum[3] = bullet
 		return amount
-	return _take(in_steps(amount), headshot)
+	return _take(in_steps(amount, step), headshot)
 
 
 func _take(amount: float, headshot: bool) -> float:

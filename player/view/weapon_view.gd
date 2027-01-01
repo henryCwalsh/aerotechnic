@@ -31,6 +31,9 @@ var climb: ClimbMotion = ClimbMotion.new()
 var smoke: SmokeMotion = SmokeMotion.new()
 var core: CoreMotion = CoreMotion.new()
 var effects: GunEffects = GunEffects.new()
+## Nothing of the weapon is to be seen: the core or the dagger is in hand.
+var weapon_hidden: bool:
+	get: return core.weapon_hidden or dagger.out
 var _clicks: int = 0
 var _kick: float = 0.0
 var _lowered: float = 0.0
@@ -47,6 +50,7 @@ var _draw_shown: float = 0.0
 @onready var new_guns: NewGunsView = $NewGuns
 @onready var grimoire: MagicView = $Grimoire
 @onready var thrown: ThrownView = $Thrown
+@onready var dagger: DaggerView = $Dagger
 @onready var _magazine: Node3D = $Gun/Model/Magazine
 @onready var _bolt: Node3D = $Gun/Model/Bolt
 @onready var _trigger: Node3D = $Gun/Model/Trigger
@@ -83,8 +87,9 @@ func _process(delta: float) -> void:
 		return
 	var data := _player.weapons.data
 	core.update(_player, delta)
-	var book_shuts := grimoire.is_leaving(data) and not _sword.visible and not core.weapon_hidden
-	var in_hand := not _sword.visible and not core.weapon_hidden and not book_shuts
+	dagger.follow(delta)
+	var book_shuts := grimoire.is_leaving(data) and not _sword.visible and not weapon_hidden
+	var in_hand := not _sword.visible and not weapon_hidden and not book_shuts
 	_gun.visible = in_hand and _player.weapons.holds_rifle()
 	_bow.visible = in_hand and data.kit == WeaponHolder.Kit.BOW
 	_launcher.visible = in_hand and data.kit == WeaponHolder.Kit.LAUNCHER
@@ -113,8 +118,11 @@ func _process(delta: float) -> void:
 	rotation += motion.turn * share
 	position += CoreMotion.DOWN * core.away
 	rotation.x += CoreMotion.DOWN_TURN * core.away
-	if _view.aim > 0.0:
+	if _view.aim > 0.0 and not dagger.out:
 		_look_through_sight(_view.aim)
+	if not dagger.out:  # It has its own way down and up.
+		position += CoreMotion.DOWN * dagger.away
+		rotation.x += CoreMotion.DOWN_TURN * dagger.away
 	new_guns.pose(delta)
 	if _bow.visible:
 		_pose_bow(data, delta)
@@ -122,7 +130,7 @@ func _process(delta: float) -> void:
 
 ## In the hands right now, even if the scope hides it.
 func holds_shotgun() -> bool:
-	return _player.weapons.holds_shotgun() and not _sword.visible and not core.weapon_hidden
+	return _player.weapons.holds_shotgun() and not _sword.visible and not weapon_hidden
 
 
 func has_scope() -> bool:
@@ -154,7 +162,7 @@ func _move_parts(data: WeaponData) -> void:
 		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.gun().tuning.reload_time))
 		share = clampf(1.0 - (data.reload_ticks - Engine.get_physics_interpolation_fraction()) / total, 0.0, 1.0)
 	var is_new := NewGunsView.has(data.kit)
-	new_guns.follow(data, not _sword.visible and not core.weapon_hidden, share if is_new else -1.0)
+	new_guns.follow(data, not _sword.visible and not weapon_hidden, share if is_new else -1.0)
 	if is_new:
 		_clicks = 0
 		return

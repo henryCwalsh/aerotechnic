@@ -414,6 +414,18 @@ func _sword() -> void:
 				"%d kills, health %.1f, %d corrections" % [_net.roster[id].kills - before, _who(1).health.current, there.corrections])
 		_bench.order.rpc_id(id, {})
 
+	# A client with a rifle pulls the dagger on the host: 15 of 100.
+	await _set_up({1: _lane + Vector3(1.6, 0, 0), id: _lane}, {1: GUN, id: GUN})
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.4)
+	_bench.order.rpc_id(id, {"aim": 1, "tap": InputCommand.Action.STAB})
+	await _wait(0.9)
+	there = await _ask(id)
+	_check("a client's dagger does 15 to the host", is_equal_approx(_who(1).health.current, 4.25) and there.hits == 1
+			and there.seen.get("%d:dagger_drawn" % id, 0) == 1 and there.corrections <= 1,
+			"health %.2f, %d hits, %d corrections" % [_who(1).health.current, there.hits, there.corrections])
+	_bench.order.rpc_id(id, {})
+
 	# A client dashes through the host.
 	await _set_up({1: _lane + Vector3(2.2, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
 	_bench.order.rpc_id(id, {"aim": 1})

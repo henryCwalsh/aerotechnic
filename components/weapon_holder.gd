@@ -12,6 +12,8 @@ signal reload_finished
 signal kit_swapped(kit: Kit)
 signal swung
 signal stabbed
+## The melee key: the dagger comes out, see Dagger.
+signal dagger_drawn
 ## The sword cuts someone the player dashes through.
 signal dash_cut
 signal melee_hit(hit: MeleeHit)
@@ -86,6 +88,7 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var grimoire_tuning: GrimoireTuning = preload("res://tuning/grimoire.tres")
 @export var shuriken_tuning: ShurikenTuning = preload("res://tuning/shuriken.tres")
 @export var bola_tuning: BolaTuning = preload("res://tuning/bola.tres")
+@export var dagger_tuning: DaggerTuning = preload("res://tuning/dagger.tres")
 
 var data: WeaponData
 var rifle: Rifle
@@ -102,6 +105,7 @@ var golden: Rifle
 var grimoire: Grimoire
 var shuriken: Thrown
 var bola: Thrown
+var dagger: Dagger
 var stamina: StaminaComponent
 var body: CharacterBody3D
 var motor: MovementMotor
@@ -140,6 +144,7 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
 	grimoire = Grimoire.new(grimoire_tuning)
 	shuriken = Thrown.new(ProjectileData.Kind.SHURIKEN, Kit.SHURIKEN, shuriken_tuning)
 	bola = Thrown.new(ProjectileData.Kind.BOLA, Kit.BOLA, bola_tuning)
+	dagger = Dagger.new(dagger_tuning)
 	_player_tuning = player_tuning
 	reset()
 
@@ -158,6 +163,7 @@ func simulate(command: InputCommand) -> void:
 	RifleStance.update(self, command)
 	Projectiles.simulate(self)
 	_carry_core(command)
+	dagger.listen(self)
 	var wanted := _wanted_kit()
 	if data.swap_ticks > 0:
 		data.swap_ticks -= 1
@@ -172,6 +178,8 @@ func simulate(command: InputCommand) -> void:
 		bow.put_away(data)
 		pen.put_away(data)
 		railgun.put_away(self)
+	elif data.kit != Kit.SWORD and dagger.tick(self, command):
+		pass  # Both the weapon and its trigger are out of the way.
 	elif holds_gun():
 		gun().tick(self, command)
 	elif data.kit == Kit.SWORD:
@@ -220,11 +228,8 @@ func has_core() -> bool:
 ## The host says so when the player reaches the core.
 func take_core() -> void:
 	data.carry_ticks = 1
-	sword.put_away(data)
-	bow.put_away(data)
-	pen.put_away(data)
-	railgun.put_away(self)
-	data.reload_ticks = 0
+	lower_weapon()
+	dagger.put_away(data)
 	core_taken.emit()
 
 
@@ -486,12 +491,19 @@ func _change_kit(kit: int) -> void:
 	data.previous_kit = data.kit
 	data.kit = kit
 	data.swap_ticks = Ticks.from_seconds(_player_tuning.kit_swap_time)
+	lower_weapon()
+	dagger.put_away(data)
+	kit_swapped.emit(data.kit)
+
+
+## Whatever the weapon was doing stops, a reload too.
+func lower_weapon() -> void:
 	sword.put_away(data)
 	bow.put_away(data)
 	pen.put_away(data)
 	railgun.put_away(self)
-	data.reload_ticks = 0  # Swapping away cancels a reload.
-	kit_swapped.emit(data.kit)
+	data.reload_ticks = 0
+	data.fire_buffer_ticks = 0
 
 
 ## Where a gun's ammo is kept. Weapons without any leave the rifle's in place.
