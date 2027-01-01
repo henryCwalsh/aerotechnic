@@ -6,7 +6,7 @@ render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://world/atmosphere/rain.gdshaderinc"
 
 const float TIME_SHOWN = 0.32;
-const float SIZE = 0.1;
+const float SIZE = 0.12;
 
 varying flat vec3 color;
 varying flat float age;
@@ -41,8 +41,9 @@ void fragment() {
 	float speck = 0.0;
 	for (int i = 0; i < 5; i++) {
 		float one = fract(dice_shape * 7.13 + float(i) * 0.618);
-		vec2 at = vec2((float(i) - 2.0) * 0.2 * age, (1.5 + one) * age - (1.6 + one) * age * age + 0.04);
-		speck += smoothstep(0.042, 0.012, distance(spot, at));
+		float two = fract(dice_shape * 23.7 + float(i) * 0.755);
+		vec2 at = vec2((two - 0.5) * 0.95 * age, (1.0 + 1.6 * one) * age - (1.5 + one) * age * age + 0.04);
+		speck += smoothstep(0.05, 0.015, distance(spot, at));
 	}
 	ALBEDO = color;
 	ALPHA = min(speck, 1.0) * (1.0 - age * age);

@@ -76,6 +76,10 @@ extends Resource
 ## How bright the signs of MapGlows shine on what is around them. 0 is off.
 @export_range(0.0, 20.0) var glow_energy: float = 3.0
 
+## Dark corners get at least this much light, in the colour of the horizon, so
+## that nobody can hide in them. 0 leaves them as they are.
+@export_range(0.0, 0.3) var least_light: float = 0.0
+
 @export_group("Picture")
 @export_range(0.2, 3.0) var exposure: float = 1.0
 @export_range(0.5, 1.5) var contrast: float = 1.0

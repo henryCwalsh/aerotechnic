@@ -106,6 +106,7 @@ func _bake(map_title: String, title: String, fast: bool) -> void:
 	_measure(bounds, 1.6 if fast else CELL, 40 if fast else RAYS)
 	made.origin = _origin
 	made.size = Vector3(_count) * _cell
+	_lift_corners()
 	_write(made)
 	if _mood.rain > 0.0:
 		_find_heights(made)
@@ -281,6 +282,19 @@ func _spread() -> void:
 					_side[index] = lean / found * 0.5
 					_open[index] = open / found
 					_buried[index] = 0
+
+
+func _lift_corners() -> void:
+	if _mood.least_light <= 0.0:
+		return
+	var tint := _vector(_mood.horizon)
+	tint /= _bright(tint)
+	for i: int in _light.size():
+		var bright := _bright(_light[i])
+		if bright < _mood.least_light:
+			_light[i] += tint * (_mood.least_light - bright)
+			# What is added comes from everywhere.
+			_side[i] *= bright / _mood.least_light
 
 
 func _write(made: MapLight) -> void:

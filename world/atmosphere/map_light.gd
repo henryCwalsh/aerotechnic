@@ -87,6 +87,8 @@ static func fingerprint(map: Node, mood: MapMood) -> int:
 		parts.append(str(mood.glow_energy))
 	if mood.city_glow_strength > 0.0:
 		parts.append("%s %s %s" % [mood.city_glow, mood.city_glow_strength, mood.city_glow_height])
+	if mood.least_light > 0.0:
+		parts.append("%s" % mood.least_light)
 	return "\n".join(parts).hash()
 
 
