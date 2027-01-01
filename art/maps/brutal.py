@@ -8,8 +8,10 @@ high one to the stacked blocks. Everything is described for the red end (+Z).
 """
 import map_textures
 from concrete import *
+from brutal_parts import *
 
 m = Concrete((33.0, 29.0))
+m.rich = True
 k = Works("Brutal", m, {"paint_red": "paint_blue", "glow_red": "glow_blue"})
 span, block, thing, look = k.span, k.block, k.thing, k.look
 
@@ -37,6 +39,16 @@ def post(group, name, x, z, y0, y1, size=0.8, mat=RAW, **more):
                     m.quad((-s + EDGE, 1.5, s + .004), (s - EDGE, 1.5, s + .004), (s - EDGE, 1.62, s + .004), (-s + EDGE, 1.62, s + .004), "paint_red", 0.95)
                     with m.at(0, 1.74, s):
                         digits(m, 40 + int(abs(x) * 3 + z) % 50, 0.28, "paint_red")
+        if size < .7:
+            return
+        r = dice(m, f"post{x}{z}")
+        with m.at(x, y0, z, ry=r.choice((0, 90, 180, 270))), m.at(0, 0, s):
+            conduit(m, [(s * .62, 1.25), (s * .62, y1 - y0)], boxes=(0,))
+        with m.at(x, y0, z, ry=r.choice((0, 90, 180, 270))), m.at(0, 0, s):
+            spall(m, r.uniform(-.3, .3) * s, r.uniform(.45, 1.1), r.uniform(.16, .3), r.uniform(.25, .5), r.choice((1, 2)))
+        for ry in (0, 90, 180, 270):
+            with m.at(x, y0, z, ry=ry):
+                tuft(m, r.uniform(-.8, .8) * s, s + .03, r.uniform(.06, .13))
     look(marks)
 
 
@@ -60,6 +72,9 @@ def floor():
                 panels(m, x1 - x0, z1 - z0, mat, holes, (grid, grid), (-x0 % grid, z1 % grid), "....", tint, (0, 0))
         for x0, x1, z0, z1 in shafts:
             _shaft(m, x0, x1, z0, z1)
+        # Under the joints of the walls, or the sky shines through where they end.
+        for x0, x1, z0, z1 in ((-30.1, -29.95, 0, 54.1), (29.95, 30.1, 0, 54.1), (-30, 30, 53.95, 54.1)):
+            m.quad((x0, -.002, z1), (x1, -.002, z1), (x1, -.002, z0), (x0, -.002, z0), DARK, .5)
         # Drains along the lanes.
         for x in (-12.0, 12.0):
             for a, b in ((0.3, 11.6),) if x > 0 else ((6.2, 25.8), (32, 35)):
@@ -103,12 +118,12 @@ def _shaft(m, x0, x1, z0, z1):
         m.beam((a[0], 0, a[1]), (b[0], 0, b[1]), 0.1, 0.016, "paint_yellow", 0.9)
 
 
-def outer_wall(name, x, windows):
+def outer_wall(name, x, windows, carved=()):
     """A long outer wall on one side of the red end. x is -30 or 30."""
     s = 1 if x > 0 else -1
     side = "-x" if s > 0 else "+x"
     a, b = sorted((x, x + s))
-    more = dict(grid=(2.5, 2.5), drips=26, dirt=(0.24, 0.18))
+    more = dict(grid=(2.5, 2.5), drips=26, dirt=(0.24, 0.18), carved={side: carved})
     thing("Shell", name, lambda m: mass(m, a, b, 0, TOP, 0, Z, PANEL, holes={side: windows}, skip="-y-z+y+z" + ("+x" if s > 0 else "-x"), **more))
     span("Shell", name + "Back", *sorted((x + s * 0.62, x + s)), 0, TOP, 0, Z)
     look(lambda m: mass(m, a, b, 0, TOP, 0, Z, PANEL, skip="-y-z+z" + side, grid=(5, 0), drips=0), name)
@@ -144,7 +159,7 @@ def shell():
     chase = lambda a, b, y0, y1, n: hole(a, b, y0, y1, 0.36, pipes(n), DARK, hard=True)
     entry = lambda a, b, n: hole(a, b, 0, 2.5, 0.3, door(n), "void", 0.12)
     outer_wall("East", X, [entry(32.6, 34.8, 14), vent(36.2, 39.4, 0.8, 2.3), chase(41.4, 43.2, 0.0, 9.2, 5), *slits(46, 53, 5.0, 8.4), entry(50.2, 51.3, 15), vent(45.6, 48.4, 0.9, 2.2),
-                           *slits(1.0, 8.0, 5.4, 9.2), vent(10.5, 13.5, 5.2, 7.0), chase(29.4, 30.8, 4.0, 8.6, 4), hole(32.5, 39.5, 5.4, 7.0, 0.36, glass(1.2))])
+                           *slits(1.0, 8.0, 5.4, 9.2), vent(10.5, 13.5, 5.2, 7.0), chase(29.4, 30.8, 4.0, 8.6, 4), hole(32.5, 39.5, 5.4, 7.0, 0.36, glass(1.2))], [ribbed(15.1, 17.4, .35, 3.1), ribbed(17.6, 19.3, .35, 3.1), ribbed(25.15, 29.9, .35, 3.1)])
     outer_wall("West", -X, [*slits(8.5, 12.5, 9.8 - 0.9, 12.2), chase(28.4, 30.6, 9.0, 12.6, 5), entry(35.0, 37.2, 16), vent(38.6, 42.2, 0.8, 2.4), *slits(33.2, 46.5, 5.0, 8.0), chase(48.0, 50.0, 0.0, 12.4, 6),
                             entry(51.2, 52.3, 17), hole(0.8, 3.9, 6.0, 7.2, 0.36, glass(1.0))])
     end_wall()
@@ -159,7 +174,7 @@ def end_wall():
     holes = row + [vent(-28.5, -25, 0.8, 2.4), hole(-23, -20.8, 0, 2.5, 0.3, door(11), "void", 0.12), chase(-19.4, -17.2, 0, 12.6, 6), vent(19.2, 22.8, 0.8, 2.4), hole(25, 27.2, 0, 2.5, 0.3, door(12), "void", 0.12),
                    chase(9.6, 11.8, 5.4, 12.6, 6), hole(-5, 5, 5.0, 12.4, 0.3, _eye, "paint_red"),
                    *[hole(a, a + 0.45, 8.6, 11.9, 0.35, glass(2)) for a in np.arange(13.2, 29, 1.25)], *[hole(a, a + 0.45, 8.6, 11.9, 0.35, glass(2)) for a in np.arange(-16.2, -7, 1.25)]]
-    thing("Shell", "End", lambda m: mass(m, -X, X, 0, TOP, Z, Z + 1, PANEL, holes={"-z": holes}, skip="-y-x+x+y+z", drips=34, dirt=(0.24, 0.18)))
+    thing("Shell", "End", lambda m: mass(m, -X, X, 0, TOP, Z, Z + 1, PANEL, holes={"-z": holes}, skip="-y-x+x+y+z", carved={"-z": [ribbed(13.0, 16.9, .35, 4.0), ribbed(-12.4, -9.0, .35, 3.2)]}, drips=34, dirt=(0.24, 0.18)))
     span("Shell", "EndBack", -X - 1, X + 1, 0, TOP, Z + 0.62, Z + 1)
     look(lambda m: mass(m, -X - 1, X + 1, 0, TOP, Z, Z + 1, PANEL, skip="-y-z", grid=(5, 0), drips=0))
 
@@ -182,6 +197,108 @@ def _eye(m, w, h, d):
     with m.at(w / 2, HOOP[1] - 5.0 - 2.9, -d, basis=turn((1, 0, 0), 90)):
         m.lathe([(2.0, 0), (2.0, .06), (1.85, .06), (1.85, 0)], "steel", 0.8, 40, smooth=False, caps=False)
         m.lathe([(1.84, 0), (1.84, .05), (1.72, .05), (1.72, 0)], "glow_red", 1, 40, smooth=False, caps=False)
+
+
+def wear():
+    """What lies on the floor and hangs on the walls and under the decks."""
+    def walls(m):
+        r = dice(m, "walls")
+        # East, west and behind the ring: joints, pipes, wires, boxes and plates.
+        with onto(m, "-x", X) as way:
+            for z, y1 in ((9.3, 10.2), (20.0, 10.2), (31.2, 9.4), (44.4, TOP)):
+                joint_cover(m, way * z, 0, y1)
+            for z, y1, mat in ((9.0, 10.2, "steel"), (23.2, 10.1, "rust"), (40.4, 9.4, "steel"), (53.55, 10.3, "rust")):
+                downpipe(m, way * z, 0, y1, mat)
+            conduit(m, [(35.6, 2.9), (35.6, 2.62), (39.7, 2.62), (39.7, 1.5)], boxes=(-1,))
+            conduit(m, [(44.2, 3.1), (44.2, 4.36)], boxes=())
+            conduit(m, [(49.4, 2.9), (49.4, 1.5)], boxes=(-1,))
+            cabinet(m, 45.05, .7, .5, .85)
+            cabinet(m, 31.95, 1.0, .42, .6, False)
+            sign(m, 35.25, 1.55, "side")
+            sign(m, 49.1, 1.62, "stairs", .34)
+            for z, y, w, h, b in ((33.9, 3.2, .5, .3, 2), (40.0, 1.0, .25, .5, 1), (48.9, .55, .5, .35, 2), (52.4, 2.2, .35, .6, 2), (12.0, 1.2, .5, .7, 3), (27.5, 2.0, .6, .5, 2)):
+                spall(m, z, y, w, h, b)
+            for z, y, long, t in ((34.95, 2.5, 1.6, 60), (39.5, 2.3, 1.2, 35), (48.5, 2.3, 1.7, 70), (46.5, 0, 1.0, 95), (22.0, 0, 2.2, 80)):
+                crack(m, z, y, long, t)
+        with onto(m, "+x", -X) as way:
+            for z, y1 in ((33.0, 9.6), (47.4, TOP)):
+                joint_cover(m, way * z, 0, y1)
+            for z, y1, mat in ((32.5, 9.6, "rust"), (47.8, 12.9, "steel"), (53.6, 12.9, "rust")):
+                downpipe(m, way * z, 0, y1, mat)
+            conduit(m, [(-38.0, 2.9), (-38.0, 1.5)], boxes=(-1,))
+            conduit(m, [(-50.6, 2.9), (-50.6, 1.45)], boxes=(-1,))
+            conduit(m, [(-34.2, 3.1), (-34.2, 4.36)], boxes=())
+            cabinet(m, -37.7 + .05, .6, .5, .85)
+            cabinet(m, -43.1, .8, .7, 1.0)
+            sign(m, -34.6, 1.6, "side")
+            for z, y, w, h, b in ((45.2, 1.3, .6, .45, 2), (52.9, 1.0, .3, .6, 1), (44.3, 3.4, .4, .3, 1), (40.5, 3.3, .5, .3, 2)):
+                spall(m, -z, y, w, h, b)
+            for z, y, long, t in ((37.2, 2.5, 1.5, 120), (51.1, 2.5, 1.3, 50), (46.0, 0, 1.8, 80)):
+                crack(m, -z, y, long, t)
+        with onto(m, "-z", Z) as way:
+            for x, y1 in ((-23.7, 9.8), (-13.0, TOP), (8.9, TOP), (18.5, 7.9), (28.9, TOP)):
+                joint_cover(m, way * x, 0, y1)
+            for x, y1, mat in ((-29.5, 9.7, "steel"), (-16.35, 12.9, "rust"), (12.6, 7.8, "steel"), (23.75, 7.8, "rust")):
+                downpipe(m, way * x, 0, y1, mat)
+            for x in (-24.0, -16.0, 18.2, 24.0):
+                conduit(m, [(-x, 3.1), (-x, 4.36)], boxes=())
+            conduit(m, [(-18.2, 2.9), (-18.2, 1.5)], boxes=(-1,))
+            cabinet(m, 15.2, .7, .6, .9)
+            sign(m, 20.4, 1.6, "side")
+            sign(m, -24.72, 1.6, "stairs", .36)
+            for x, y, w, h, b in ((23.5, 1.0, .5, .4, 2), (-15.9, 2.4, .6, .4, 2), (-28.1, 1.5, .3, .6, 1), (12.0, 1.8, .5, .6, 3)):
+                spall(m, x, y, w, h, b)
+            for x, y, long, t in ((20.7, 2.5, 1.4, 120), (-25.1, 2.5, 1.5, 70), (-27.3, 2.5, 1.2, 50), (24.95, 2.4, 1.0, 140), (16.6, 0, 1.6, 85)):
+                crack(m, x, y, long, t)
+    look(walls, "wear")
+
+    def ground(m):
+        r = dice(m, "ground")
+        with m.at(0, 0, 0, basis=FLOOR):
+            for _ in range(70):
+                crack(m, r.uniform(-29, 29), -r.uniform(1, 53), r.uniform(.6, 2.6), r.uniform(0, 360), wide=.009)
+        for x, z in ((-27.5, 36.4), (-15.3, 38.5), (-24.0, 31.7), (16.4, 37.6), (27.0, 37.0), (13.6, 50.0), (-3.0, 12.4), (12.9, 31.0), (-14.2, 21.0), (23.8, 6.6)):
+            manhole(m, x, z)
+        for x, z in ((29.3, 33.5), (29.4, 49.2), (24.6, 53.4), (12.9, 53.4), (-29.4, 32.6), (-29.4, 47.3), (-16.0, 53.4), (-24.8, 53.3), (0.6, 21.5), (8.0, 9.2), (-4.0, 6.0), (17.2, 32.0), (26.4, 11.2), (19.9, 28.9)):
+            gully(m, x, z)
+        # Grass along the feet of the walls.
+        feet = [((29.95, 31.2), (29.95, 53.9)), ((-29.95, 32), (-29.95, 53.9)), ((-28, 53.95), (-15, 53.95)), ((8, 53.95), (29, 53.95)), ((-7.45, 35), (-7.45, 39)), ((7.45, 35), (7.45, 39)), ((-27, 47.05), (-18, 47.05)), ((-17.95, 41.2), (-17.95, 46.8)),
+                ((14.95, 18.8), (14.95, 24.2)), ((14.95, 9.6), (14.95, 14.4)), ((19.35, 47.1), (19.35, 49.5)), ((19.5, 46.95), (22.5, 46.95)), ((18.5, 39.55), (22.3, 39.55)), ((18.5, 40.85), (22.3, 40.85)), ((-1.45, 13), (-1.45, 21)) , ((-7.95, 1.3), (-7.95, 4.3)), ((-27.3, 7.5), (-25.9, 30))]
+        for a, b in feet:
+            long = math.dist(a, b)
+            for _ in range(round(long * 1.5)):
+                t = r.random()
+                x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                lot = r.random()
+                if lot < .45:
+                    tuft(m, x, z, r.uniform(.05, .17), r.randrange(4, 9))
+                elif lot > .8:
+                    litter(m, x, z, .12, 5)
+        for _ in range(60):
+            tuft(m, r.uniform(-29, 29), r.uniform(1, 53), r.uniform(.03, .08), 4)
+    look(ground, "ground")
+
+    def ceilings(m):
+        low = DECK - .4
+        # Under the deck in front of the ring, the one behind it and the stacks.
+        cable_tray(m, (-4.6, 22.3), (-4.6, 32.6), low)
+        cable_tray(m, (5.2, 22.3), (5.2, 32.6), low, .2, 3)
+        ceiling_pipe(m, (-3.4, 22.3), (-3.4, 32.6), low, heads=3)
+        ceiling_pipe(m, (3.6, 22.3), (3.6, 32.6), low, .025, "steel")
+        cable_tray(m, (3.0, 41.5), (3.0, 53.9), low)
+        ceiling_pipe(m, (-3.2, 41.5), (-3.2, 53.9), low, heads=3)
+        ceiling_pipe(m, (-14.8, 49.2), (-7.2, 49.2), low, .03, "steel")
+        cable_tray(m, (19.6, 9.3), (19.6, 30.7), low)
+        ceiling_pipe(m, (20.3, 9.3), (20.3, 30.7), low, heads=3)
+        ceiling_pipe(m, (15.2, 12.9), (29.9, 12.9), low, .03, "steel")
+        cable_tray(m, (21.2, 29.4), (29.9, 29.4), low, .2, 3)
+        ceiling_pipe(m, (24.0, 13.4), (24.0, 14.4), 7.5, .03)
+        for x0, x1, z0, z1, y, sides in ((-9, 9, 22, FRONT, low, "-x+x-z"), (-7, 7, BACK, Z, low, "+x-z"), (-15, -7, 48.4, Z, low, "-x-z"), (15, 30, 9, 31, low, "-x-z+z"), (18, 30, 13, 29, 7.5, "-x-z+z"), (-7.6, 7.6, 34.4, 47.2, 16.0, "-x+x-z+z")):
+            drip_groove(m, x0, x1, y, z0, z1, sides=sides)
+        for x, z, w, h in ((-6.3, 25.0, .6, .4), (1.8, 30.9, .5, .7), (4.6, 44.5, .5, .5), (-1.5, 52.0, .7, .4), (17.5, 20.0, .5, .6), (23.0, 27.5, .8, .5), (28.0, 11.4, .5, .5)):
+            with m.at(x, low, z, basis=CEILING):
+                spall(m, 0, 0, w, h, 3)
+    look(ceilings, "ceilings")
 
 
 def lamps():
@@ -231,6 +348,13 @@ def stair_look(m, size):
     m.stairs(size[0], size[1], size[2], RAW, 1.0, 0.12, BOARD)
     x, y, z = size
     m.quad((x / 2, 0, -z / 2), (-x / 2, 0, -z / 2), (-x / 2, y, -z / 2), (x / 2, y, -z / 2), BOARD, 0.9)
+    # Dark strips with two grooves along the front of every step.
+    n, w = max(1, round(y / 0.12)), x / 2 - .12
+    for i in range(1, n):
+        h, front = y * i / n + .003, z / 2 - z * i / n
+        for a, b, tone in ((.006, .024, .62), (.028, .046, .62), (.05, .068, .62)):
+            m.quad((-w, h, front - a), (w, h, front - a), (w, h, front - b), (-w, h, front - b), DARK, tone)
+        m.quad((-w, h - .035, front + .003), (w, h - .035, front + .003), (w, h - .006, front + .003), (-w, h - .006, front + .003), DARK, .75)
 
 
 def ramp_look(m, size):
@@ -270,10 +394,12 @@ def goal():
     wall("CoverWing", -9.8, -7.4, 52.3, 53.0, 1.15)
     for s, n in ((-1, "West"), (1, "East")):
         x0, x1 = sorted((s * 7.5, s * 11.5))
-        block(g, "Bastion" + n, x0, x1, 0, 5.2, 35, 39, BOARD, grid=(2, 2.6), holes={"+z": [hole(x0 + 1.1, x0 + 2.9, 1.0, 3.6, 0.35, louvre(), "void", 0.06)], "-z": [hole(x0 + 0.9, x0 + 1.5, 1.2, 3.8, 0.4, glass(0.8)), hole(x0 + 2.5, x0 + 3.1, 1.2, 3.8, 0.4, glass(0.8))]})
+        block(g, "Bastion" + n, x0, x1, 0, 5.2, 35, 39, BOARD, grid=(2, 2.6), holes={"+z": [hole(x0 + 1.1, x0 + 2.9, 1.0, 3.6, 0.35, louvre(), "void", 0.06)], "-z": [hole(x0 + 0.9, x0 + 1.5, 1.2, 3.8, 0.4, glass(0.8)), hole(x0 + 2.5, x0 + 3.1, 1.2, 3.8, 0.4, glass(0.8))]},
+              carved={"-x" if s > 0 else "+x": [ribbed(35.25, 36.9, .35, 4.85), ribbed(37.1, 38.75, .35, 4.85)]})
         k.launch("Launch", "Bastion" + n, (s * 11.5, 0, HOOP[2]), 90 * s, 4, 3.4, 0.05, draw=draw_launch())
         block(g, "Pier" + n, *sorted((s * 5.6, s * 8.0)), 0, 16.02, 42.6, 46.6, BOARD, grid=(0, 3.0), drips=6, skip="-y",
-              holes={"-z": [hole(*sorted((s * 6.5, s * 7.1)), 6.2, 14.6, 0.36, pipes(3), DARK, hard=True)], "+x" if s > 0 else "-x": [hole(43.8, 45.4, 5.4 + 2.2 * i, 6.8 + 2.2 * i, 0.35, glass(0.8)) for i in range(4)]})
+              holes={"-z": [hole(*sorted((s * 6.5, s * 7.1)), 6.2, 14.6, 0.36, pipes(3), DARK, hard=True)], "+x" if s > 0 else "-x": [hole(43.8, 45.4, 5.4 + 2.2 * i, 6.8 + 2.2 * i, 0.35, glass(0.8)) for i in range(4)]},
+              carved={"-x" if s > 0 else "+x": [ribbed(42.9, 46.3, 4.3 + 3.9 * i, 7.9 + 3.9 * i) for i in range(3)]})
     crown()
     look(goal_lights)
 
@@ -502,6 +628,21 @@ def tower():
                     m.box((1.0, 1.3, .03), "paint_red", .95, .01, skip="-z")
                     with m.at(0, .2, .03):
                         digits(m, number, .9, "lamp", .8)
+        # A handrail inside the parapet, on brackets.
+        for first, last in ((-18, -10), (-26, -18), (-46, -29)):
+            way = [toward(i) * 5.33 + UP * (climb(i) + .78) for i in range(first, last + 1)]
+            m.tube(way, .02, "steel", 1.0, 8)
+            with m.small():
+                for i in range(first, last + 1):
+                    m.tube([toward(i) * 5.4 + UP * (climb(i) + .7), toward(i) * 5.33 + UP * (climb(i) + .71), toward(i) * 5.33 + UP * (climb(i) + .77)], .008, "steel", .9, 6)
+        # Bolts around the round windows.
+        with m.small():
+            for j in range(TURN):
+                if WALLS.get(j, "port") == "port":
+                    with m.at(ry=SECTOR * (j + .5)):
+                        for q in range(10):
+                            t = 2 * math.pi * (q + .5) / 10
+                            bolt(m, math.cos(t) * .8, 9.9 + math.sin(t) * .8, 8.6 * math.cos(math.radians(SECTOR / 2)) + .135, .016)
         # The way in, painted on the floor.
         d, e = toward(-8) * 2.6 + UP * .006, toward(-8) * 5.5 + UP * .006
         out = toward(-2) * .12
@@ -686,10 +827,10 @@ def stacks():
     look(lambda m: grated_deck(m, 15.6, 18, HIGH, 17.4, 21))
 
     # Below: rooms between walls, open at both ends.
-    low = lambda name, x0, x1, z0, z1, holes=None, mat=BOARD: block(g, name, x0, x1, 0, DECK - .4, z0, z1, mat, skip="-y+y", grid=(2.5, 0), holes=holes, drips=2)
-    low("LowWestA", 15, 15.5, 9.4, 14.6, {"-x": [vent(11, 13.4, 1.0, 2.4)], "+x": [hole(10.2, 12.8, 0.9, 2.3, 0.15, pipes(4, 0.06, across=True), DARK, hard=True)]})
-    low("LowWestB", 15, 15.5, 18.6, 24.4, {"-x": [hole(19.4 + 1.2 * i, 19.9 + 1.2 * i, 0.9, 2.8, 0.2, glass(2)) for i in range(4)]})
-    low("LowMid", 20.6, 23.6, 17.4, 18.0, {"-z": [vent(21.2, 23.0, 0.8, 2.6)]})
+    low = lambda name, x0, x1, z0, z1, holes=None, mat=BOARD, carved=None: block(g, name, x0, x1, 0, DECK - .4, z0, z1, mat, skip="-y+y", grid=(2.5, 0), holes=holes, carved=carved, drips=2)
+    low("LowWestA", 15, 15.5, 9.4, 14.6, {"-x": [vent(11, 13.4, 1.0, 2.4)], "+x": [hole(10.2, 12.8, 0.9, 2.3, 0.15, pipes(4, 0.06, across=True), DARK, hard=True)]}, carved={"-x": [ribbed(9.7, 10.8, .35, 3.2), ribbed(13.6, 14.35, .35, 3.2)], "+x": [ribbed(13.1, 14.35, .35, 3.2)]})
+    low("LowWestB", 15, 15.5, 18.6, 24.4, {"-x": [hole(19.4 + 1.2 * i, 19.9 + 1.2 * i, 0.9, 2.8, 0.2, glass(2)) for i in range(4)]}, carved={"+x": [ribbed(18.9, 21.4, .35, 3.2), ribbed(21.6, 24.1, .35, 3.2)]})
+    low("LowMid", 20.6, 23.6, 17.4, 18.0, {"-z": [vent(21.2, 23.0, 0.8, 2.6)]}, carved={"+z": [ribbed(20.85, 23.35, .35, 3.2)]})
     low("LowBack", 24.2, 29.99, 24.6, 25.0, {"-z": [hole(25.0, 26.2, 0, 2.4, 0.2, door(21), "void", 0.12), vent(27, 29.2, 1.1, 2.5)], "+z": [hole(25.6, 28.8, 1.0, 2.2, 0.15, glass(0.8))]})
     for i, (x, z) in enumerate(((15.6, 30.4), (22.8, 30.4), (29.4, 30.4), (22.5, 10.0), (15.6, 7.4), (26.0, 14.0), (18.6, 21.6))):
         post(g, f"Post{i}", x, z, 0, DECK - .4, 0.8, BOARD)
@@ -738,6 +879,8 @@ def stacks():
         for i in range(4):
             m.beam((x0 + .42, y - .16, 17.6 + 2.4 * i), (x1 - .02, y - .16, 17.6 + 2.4 * i), .35, .34, RAW, .95)
     thing(g, "Desk", desk)
+
+    look(lambda m: slats(m, 25.28, 27.32, DECK + .9, 22.85, 23.55))
 
     def ducts(m):
         mass(m, 16.2, 17.0, 2.95, DECK - .39, 10.2, 29.6, "steel", skip="+y", grid=(0, 1.6), drips=0, tint=1.15, dirt=(0, 0))
@@ -916,7 +1059,7 @@ def lane():
     for i, (x, z) in enumerate(((-15.5, 9.4), (-18.6, 14.6), (-24.6, 18.6), (-22.8, 24.2), (-21.4, 30.4))):
         pad(g, f"Hop{i}", x, z)
     k.launch("Launch", "Lane", (-22.5, 0, 41), 180, 8, 4, 0.05, draw_launch())
-    block(g, "Block", -27, -18, 0, 4, 41, 47, BOARD, skip="-y", top="paving", top_grid=(4, 4), grid=(3, 0), drips=5,
+    block(g, "Block", -27, -18, 0, 4, 41, 47, BOARD, skip="-y", top="paving", top_grid=(4, 4), grid=(3, 0), drips=5, carved={"+x": [ribbed(46.3, 46.8, .35, 3.6)], "-x": [ribbed(41.3, 46.7, 2.7, 3.7)]},
           holes={"+z": [hole(-25.8, -23.6, 0, 2.5, 0.3, door(18), "void", 0.12), hole(-22.4, -19.2, 1.0, 2.6, 0.3, louvre(), "void", 0.06)], "+x": [hole(42 + 1.2 * i, 42.5 + 1.2 * i, 1.0, 3.0, 0.3, glass(2)) for i in range(4)], "-x": [hole(42, 46, 1.4, 2.4, 0.35, glass(1))]})
     block(g, "BlockCover", -24.4, -20.6, 4, 5.1, 45.4, 46.2, RAW, skip="-y", grid=None, drips=0)
 
@@ -991,7 +1134,10 @@ def middle():
                 with m.at(ry=SECTOR * i):
                     with m.at(0, .12 + (.06 if i % 2 else 0), 1.2):
                         m.box((.17, .98, .2), RAW, .92 + .12 * m.r.random())
-            grasses(m, -.62, .62, -.62, .62, .74, 90)
+            shrub(m, 0, .74, 0, .5, .62, .5, 260)
+            for i in range(9):
+                d = toward(i * 24 / 9 + .4)
+                fern(m, d[0] * .68, .74, d[2] * .68, .42, 11)
     thing(g, "Planter", planter)
 
     def posts(m):
@@ -1000,6 +1146,7 @@ def middle():
                 lamp_post(m, 3.6)
     thing(g, "Lamps", posts)
     block(g, "Bench", -8.6, -8.0, 0, 1.1, 1.2, 4.4, RAW, skip="-y", grid=None, drips=0)
+    look(lambda m: slats(m, -8.57, -8.03, 1.1, 1.3, 4.3))
 
 
 # --- The corners behind the ring, and blocks in the air to swing from ---
@@ -1015,11 +1162,18 @@ def corners():
         m.quad((a, h - .1, d), (b, h - .1, d), (b, h - .1, c), (a, h - .1, c), "leaves", 0.5)
         for p, q in (((a, d), (a, c)), ((a, c), (b, c)), ((b, c), (b, d)), ((b, d), (a, d))):
             m.quad((q[0], h - .1, q[1]), (p[0], h - .1, p[1]), (p[0], h, p[1]), (q[0], h, q[1]), RAW, 0.8, flip=True)
-        grasses(m, a + .05, b - .05, c + .05, d - .05, h - .11)
+        bed(m, a + .03, b - .03, c + .03, d - .03, h - .1)
+        for side, at, lo, hi in (("+z", z1, x0, x1), ("-z", z0, x0, x1), ("+x", x1, z0, z1), ("-x", x0, z0, z1)):
+            with onto(m, side, at) as way:
+                r = dice(m, side + str(x0))
+                for i in range(round((hi - lo) * 1.1)):
+                    ivy(m, way * r.uniform(lo + .2, hi - .2), h + .01, r.uniform(.2, .75), i)
+        litter(m, x0 - .2, z1 + .2, .35, 14)
+        litter(m, x1 + .2, z0 - .2, .35, 10)
     thing(g, "Troughs", lambda m: [trough(m, *q) for q in ((18.4, 22.4, 39.6, 40.8, 1.0), (26.4, 28.6, 45.0, 47.4, 1.1), (-17.6, -16.4, 49.2, 52.4, 1.1), (-28.4, -26.0, 48.6, 49.8, 1.1))])
 
     def bunker(m):
-        mass(m, 19.4, 22.6, 0, 2.3, 47.0, 49.6, BOARD, skip="-y", grid=None, drips=3, top=RAW, holes={"-z": [hole(20.2, 21.8, 1.0, 1.7, .3, louvre(), "void", .06)], "+x": [hole(47.7, 48.8, 0, 2.0, .25, door(13), "void", .12)], "-x": [hole(47.6, 49.0, .8, 1.7, .3, louvre(), "void", .06)]})
+        mass(m, 19.4, 22.6, 0, 2.3, 47.0, 49.6, BOARD, carved={"+z": [ribbed(19.7, 22.3, .35, 2.0)]}, skip="-y", grid=None, drips=3, top=RAW, holes={"-z": [hole(20.2, 21.8, 1.0, 1.7, .3, louvre(), "void", .06)], "+x": [hole(47.7, 48.8, 0, 2.0, .25, door(13), "void", .12)], "-x": [hole(47.6, 49.0, .8, 1.7, .3, louvre(), "void", .06)]})
         with m.at(20.4, 2.3, 48.3):
             m.lathe([(.3, 0), (.3, .5), (.45, .55), (.45, .75), (0, .95)], "steel", .9, 12, smooth=False)
     thing(g, "Bunker", bunker)
@@ -1059,6 +1213,7 @@ def cables():
 
 
 shell()
+wear()
 goal()
 tower()
 bridge()
