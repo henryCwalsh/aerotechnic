@@ -76,10 +76,8 @@ def floor():
                 t = [(a + (b - a) * i / n + .012, a + (b - a) * (i + 1) / n - .012) if b - a == long else (a, b) for a, b in ((x0, x1), (z0, z1))]
                 stripe(m, *t[0], *t[1], RAW, .8 + .2 * m.r.random(), .004)
         # Crossings, lanes and the rest of the paint.
-        for z in np.arange(13.4, 16.4, 1.0):
-            pass
         for x in np.arange(-9.2, 9.3, 1.15):
-            stripe(m, x - .28, x + .28, 8.2, 11.2, "lamp", .34)
+            stripe(m, x - .28, x + .28, 8.2, 11.2, "plaster", .8)
         for a in np.arange(20, 33, 2.6):
             for x in (-9.5, 9.5):
                 stripe(m, x - .06, x + .06, a, a + 1.4, "paint_yellow", .8)
@@ -351,9 +349,8 @@ def train(m):
             a, b = sorted((x, x - s * .12))
             for c, d, y0, y1 in ((z0 + .12, 4.1, f, top), (5.4, z1 - .12, f, top), (4.1, 5.4, f + 2.2, top)):
                 plain(m, a, b, y0, y1, c, d, PAINT, 1, "+y-y-z+z" if y0 == f else "+y-z+z", bevel=0)
-            if True:
-                for c, way in ((4.1, "-z+z"), (5.4, "-z+z")):
-                    m.quad((a, f, c), (b, f, c), (b, f + 2.2, c), (a, f + 2.2, c), PAINT, .8, flip=c > 5)
+            for c in (4.1, 5.4):
+                m.quad((a, f, c), (b, f, c), (b, f + 2.2, c), (a, f + 2.2, c), PAINT, .8, flip=c > 5)
     # A roof with round shoulders.
     mid, w = (z0 + z1) / 2, (z1 - z0) / 2
     arc = [(-w, 0), (w, 0), (w, .08), (w - .07, .24), (w - .25, .33), (-w + .25, .33), (-w + .07, .24), (-w, .08)]
@@ -391,7 +388,6 @@ def train(m):
                     m.tube([(x, f + 2.05, mid + s * .8), (x, f + 1.85, mid + s * .8)], .01, "tarp", (.7, .7, .7), 4)
                     with m.at(x, f + 1.78, mid + s * .8, ry=90):
                         hoop(m, .045, .065, PAINT, (.8, .8, .8), 8)
-                        m.at(0, 0, 0)
             for i, x in enumerate((6.4, 12.65)):
                 with m.at(x, f + 2.3, mid + s * (w - .125), ry=180 if s > 0 else 0):
                     picture(m, "sign_wide", 3 + i * 2 + (s > 0), 1.5, .375, .01)
@@ -450,18 +446,18 @@ def noodle_house():
         with wall(m, "+z", 33.8, -4.9, 3.32):
             sign(m, "sign_wide", 1, .7, .5)
         with wall(m, "+z", 33.8, .5, 3.32):
-            sign(m, "sign_wide", 2, .7, .5)
+            sign(m, "sign_wide", 4, .7, .5)
         with wall(m, "-x", -7, 21.4, 3.12):
             awning(m, 3.9, 1.0, .35, TARPS[0])
         with wall(m, "+x", 7, 21.4, 3.45):
             sign(m, "sign_wide", 10, .7, .45)
         with wall(m, "-x", -7, 29.2, 3.45):
-            sign(m, "sign_wide", 11, .7, .45)
+            sign(m, "sign_wide", 15, .7, .45)
         with wall(m, "+x", 7, 31.2, 3.1):
             awning(m, 3.2, .9, .3, TARPS[1])
         for s, x in (("-x", -7), ("+x", 7)):
             with wall(m, s, x, 25.5, 3.3):
-                sign(m, "sign_wide", 4, .5, .4, tube="neon_amber")
+                sign(m, "sign_wide", 2, .5, .4, tube="neon_amber")
             with m.thin():
                 for z in (24.0, 27.0):
                     m.beam((x + (.03 if x > 0 else -.03), 0, z), (x + (.03 if x > 0 else -.03), 3.0, z), .06, .06, "neon_amber", .8, up=(0, 0, 1))
@@ -639,9 +635,9 @@ def home():
     k.launch("Launch", "Back", (0, FIRST, 42.2), 0, 6, 3, draw=launch_look)
 
     def row(m):
-        for x, cell in ((-5.8, 12), (0, 13), (4.9, 14)):
+        for x, cell in ((-5.8, 12), (0, 7), (4.9, 5)):
             with wall(m, "-z", 42.2, x, 3.35):
-                sign(m, "sign_wide", cell, .68, .5, tube="neon_cyan" if cell == 13 else None)
+                sign(m, "sign_wide", cell, .68, .5, tube="neon_cyan" if cell == 7 else None)
         # On the roof: cover, and things that hum.
         with m.at(-5.2, FIRST, 47.2, ry=90):
             planter(m, 2.4, .8, 1.1)
@@ -653,7 +649,6 @@ def home():
             tank(m, .7, 1.3, .6)
         rail(m, [(-8, FIRST, 42.2), (-8, FIRST, 49.8)], 1, PAINT, .45)
         rail(m, [(-3.1, FIRST, 42.2), (-8, FIRST, 42.2)][::-1], -1, PAINT, .45)
-        rail(m, [(8, FIRST, 42.2), (3.1, FIRST, 42.2)], 1, PAINT, .45) if False else None
         rail(m, [(8, FIRST, 53.9), (8, FIRST, 46.9)], 1, PAINT, .45)
         with m.at(0, FIRST, 53.4, ry=180):
             hologram(m, 1, 3.0)
@@ -665,11 +660,11 @@ def home():
         with wall(m, "-z", 39.2, 16.4, 2.72):
             awning(m, 4.0, .9, .25, TARPS[4])
         with wall(m, "-x", 14.4, 40.9, 2.74):
-            sign(m, "sign_wide", 7, .42, .35)
+            sign(m, "sign_wide", 14, .42, .35)
         with m.at(16.9, 3.0, 41.2):
             roof_unit(m, 1.6, .85, 1.1, 1)
         with m.at(15.3, 3.0, 41.9):
-            sign_post(m, 9, 1.4)
+            sign_post(m, 5, 1.4)
         with wall(m, "+z", 42.6, 17.9, .9):
             meter(m)
     thing(g, "Kiosk", kiosk)
@@ -683,7 +678,7 @@ def home():
         with wall(m, "-z", 41.0, -23.9, 2.5):
             sign(m, "sign_wide", 15, .6, .5, tube="neon_green")
         with wall(m, "+x", -21.6, 42.1, 1.7):
-            sign(m, "sign_square", 5, 1.3, .5)
+            sign(m, "sign_square", 8, 1.3, .5)
     thing(g, "Machines", machines)
     prop(g, "VanEast", 23.4, 0, 47.8, 24, lambda m: box_van(m, (.5, .56, .62), 3))
     prop(g, "VanWest", -17.6, 0, 47.4, -62, lambda m: box_van(m, (.62, .5, .42), 11))
@@ -762,9 +757,9 @@ def market():
             with m.thin():
                 for s, way in (("+z", 1), ("-z", -1)):
                     with wall(m, s, z + way * .09, -27.4, 2.5):
-                        picture(m, "sign_wide", 4, 2.6, .65, .012)
+                        picture(m, "sign_wide", 9, 2.6, .65, .012)
             for way in (-1, 1):
-                m.glow((-27.4, 2.3, z + way * .5), cell_color("sign_wide", 4), .35)
+                m.glow((-27.4, 2.3, z + way * .5), cell_color("sign_wide", 9), .35)
     thing(g, "Partition", partition)
 
     def things(m):
@@ -948,9 +943,6 @@ def tenement():
             for ry, x in ((90, 16.02), (-90, 15.98)):
                 with m.at(x, FIRST, 24.7 + i * .8, ry=ry):
                     cabinet(m, 410 + i * 2 + (ry > 0))
-        for i in range(2):
-            with m.at(18.9 - .9 * i, FIRST, 33.7, ry=180) if False else m.at(12.28, FIRST, 30.0 + .0 * i, ry=90):
-                pass
         with m.at(19.72, FIRST, 29.5, ry=-90):
             vending(m, "room", 13)
         with m.thin():
@@ -980,22 +972,22 @@ def tenement():
         for z, cell, y, h in ((11.0, 0, 6.4, 4.4), (18.6, 1, 6.2, 3.6), (26.6, 8, 8.4, 2.6)):
             with wall(m, "-x", x0, z, y):
                 blade(m, cell, h, .8, tube=("neon_pink", "neon_cyan", "neon_amber")[cell % 3])
-        for z, cell, side in ((11.7, 9, "-x"), (22.7, 12, "-x"), (31.5, 0, "-x")):
+        for z, cell, side in ((11.7, 5, "-x"), (22.7, 12, "-x"), (31.5, 7, "-x")):
             with wall(m, side, x0, z, 3.4):
                 sign(m, "sign_wide", cell, .7, .45)
         with wall(m, "-z", 9.5, 15.3, 3.4):
-            sign(m, "sign_wide", 14, .8, .6, tube="neon_green")
+            sign(m, "sign_wide", 3, .8, .6, tube="neon_green")
         with wall(m, "-z", 9.5, 18.6, 5.0):
             sign(m, "sign_tall", 9, 3.8, .7, .2, tube="neon_pink")
         with wall(m, "+z", 34, 14.2, 3.4):
-            sign(m, "sign_wide", 2, .7, .45)
+            sign(m, "sign_wide", 13, .7, .45)
         with wall(m, "+z", 34, 17.8, 3.3):
             awning(m, 3.2, 1.0, .35, TARPS[3])
         with wall(m, "+z", 34, 19.4, 8.3):
             sign(m, "sign_square", 7, 0.9, .3)
         for s, x in (("-x", x0), ("+x", x1)):
             with wall(m, s, x, 18.75, 2.8):
-                sign(m, "sign_wide", 15, .42, .35, tube="neon_cyan")
+                sign(m, "sign_wide", 9, .42, .35, tube="neon_cyan")
         # In the passage below.
         with m.thin():
             light_bar(m, (14, 3.0, 18.75), (15.6, 3.0, 18.75), "neon_cyan")
@@ -1093,9 +1085,6 @@ def alley():
         rail(m, [(22.2, FIRST, 13.9), (22.2, FIRST, 12.0)], 1, PAINT, .5)
         rail(m, [(22.2, FIRST, 30.0), (22.2, FIRST, 19.3)], 1, PAINT, .5)
         rail(m, [(22.2, FIRST, 34.0), (22.2, FIRST, 32.2)], 1, PAINT, .5)
-        for z, seed in ((24.9, 1),):
-            with wall(m, "+x", 20, 29.3, FIRST + .0):
-                crate(m, (.9, .6, .5)) if False else None
         with wall(m, "+x", 20, 16.9, FIRST + .15):
             aircon(m)
         with wall(m, "+x", 20, 23.7, FIRST + .02):
@@ -1227,12 +1216,12 @@ def street():
 
     def house_signs(m):
         """Blades and boxes on the houses around."""
-        for side, plane, at, y, cell, h in (("+x", -29.5, 36.4, 6.6, 12, 4.0), ("+x", -29.9, 47.8, 6.4, 13, 3.6), ("+x", -29.65, 16.2, 7.6, 14, 3.4), ("-x", 29.7, 40.4, 6.6, 15, 4.0), ("-x", 30, 51.0, 6.4, 4, 3.4),
+        for side, plane, at, y, cell, h in (("+x", -29.5, 39.2, 6.6, 12, 4.0), ("+x", -29.9, 47.8, 6.4, 13, 3.6), ("+x", -29.65, 16.2, 7.6, 14, 3.4), ("-x", 29.7, 40.4, 6.6, 15, 4.0), ("-x", 30, 51.0, 6.4, 4, 3.4),
                                             ("-z", 54, -25.6, 6.6, 5, 4.0), ("-z", 53.6, -12.4, 6.6, 6, 3.8), ("-z", 53.7, 12.9, 6.6, 7, 3.8), ("-z", 53.9, 23.0, 6.6, 3, 4.0)):
             with wall(m, side, plane, at, y):
                 blade(m, cell, h, .7, tube=("neon_pink", "neon_cyan", "neon_amber", "neon_violet")[cell % 4])
-        for side, plane, at, y, cell, h in (("+x", -29.5, 38.9, 3.2, 1, .75), ("+x", -29.9, 49.8, 3.2, 2, .75), ("-x", 29.7, 38.4, 3.2, 3, .75), ("-x", 30, 49.2, 3.2, 4, .75), ("-z", 54, -23.4, 3.2, 5, .75),
-                                            ("-z", 53.6, -16.9, 3.2, 6, .6), ("-z", 53.7, 10.7, 3.2, 7, .7), ("-z", 53.9, 21.0, 3.2, 9, .75), ("+x", -30, 4.7, 3.2, 11, .8), ("-x", 29.9, 2.3, 3.2, 13, .7)):
+        for side, plane, at, y, cell, h in (("+x", -29.5, 36.4, 3.2, 8, .7), ("+x", -29.5, 41.6, 3.2, 1, .6), ("+x", -29.9, 49.8, 3.2, 13, .75), ("-x", 29.7, 38.4, 3.2, 3, .75), ("-x", 30, 49.2, 3.2, 5, .75), ("-z", 54, -23.4, 3.2, 10, .75),
+                                            ("-z", 53.6, -16.9, 3.2, 6, .6), ("-z", 53.7, 10.7, 3.2, 8, .7), ("-z", 53.9, 21.0, 3.2, 11, .75), ("+x", -30, 4.7, 3.2, 0, .8), ("-x", 29.9, 2.3, 3.2, 15, .7)):
             with wall(m, side, plane, at, y):
                 sign(m, "sign_wide", cell, h, .5)
         for side, plane, at, y, cell, w in (("-z", 54, -24.5, 10.9, 1, 2.4), ("-z", 53.9, 24.2, 11.0, 3, 2.4)):

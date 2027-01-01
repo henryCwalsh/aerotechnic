@@ -9,11 +9,7 @@ import mapkit
 import map_textures
 from concrete import *
 
-try:
-    import neon_textures
-except ImportError:  # The same numbers, until that file is there.
-    mapkit.TILE.update(asphalt=4.0, street_tiles=3.0, wall_tiles=2.0, metal_panels=3.0, corrugated=2.0, shutter=2.0, dark_plaster=3.0,
-                       painted_steel=2.0, mesh_steel=1.6, roof_felt=4.0, tarp=1.5)
+import neon_textures
 mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel"), "Color(0.45, 0.6, 0.7, 1)"))
 
 PAINT, TILES, PLATES, PLASTER, DARK, PANEL, RAW = "painted_steel", "wall_tiles", "metal_panels", "dark_plaster", "dark_concrete", "panel_concrete", "raw_concrete"
@@ -23,71 +19,13 @@ NEON = {"neon_pink": (1.0, 0.16, 0.55), "neon_cyan": (0.10, 0.85, 1.0), "neon_am
 GOODS = [(0.75, 0.35, 0.3), (0.3, 0.5, 0.65), (0.8, 0.65, 0.3), (0.35, 0.55, 0.4), (0.6, 0.45, 0.65), (0.75, 0.72, 0.66), (0.4, 0.42, 0.46)]
 TARPS = [(0.75, 0.32, 0.45), (0.28, 0.52, 0.62), (0.78, 0.55, 0.25), (0.45, 0.36, 0.65), (0.3, 0.5, 0.42)]
 CELLS = {"sign_wide": (2, 8), "sign_tall": (8, 2), "sign_square": (4, 4), "screen": (2, 2), "hologram": (2, 2), "posters": (4, 4)}
-# What each cell of a picture shines like. Filled in from the pictures themselves.
-CELL_COLORS = {}
+# What each cell of neon_signs.py shines like, in its order.
+LETTERS = dict(zip("PCAVGW", list(NEON.values())))
+CELL_COLORS = {"sign_wide": "PACVWCVGGPAWAVPC", "sign_tall": "PWACACVGPACVGAWA", "sign_square": "ACVWGWAVAWAPCGPC", "screen": "AACV", "hologram": "CPVA"}
 
 
 def cell_color(kind, cell):
-    """The mean colour of the bright parts of one sign, from its picture if it is there."""
-    if kind not in CELL_COLORS:
-        CELL_COLORS[kind] = None
-        path = os.path.join(ROOT, "models", "maps", "textures", kind + ".png")
-        if os.path.exists(path):
-            CELL_COLORS[kind] = _read_png(path)
-    picture = CELL_COLORS[kind]
-    if picture is None:
-        return list(NEON.values())[(cell * 7 + len(kind)) % 5]
-    columns, rows = CELLS[kind]
-    h, w = picture.shape[:2]
-    c, r = cell % columns, cell // columns
-    part = picture[r * h // rows:(r + 1) * h // rows, c * w // columns:(c + 1) * w // columns, :3].reshape(-1, 3) / 255.0
-    light = part.max(1)
-    best = part[light > 0.45]
-    if len(best) < 20:
-        best = part[np.argsort(light)[-200:]]
-    mean = best.mean(0)
-    return tuple(mean / max(1e-3, mean.max()))
-
-
-def _read_png(path):
-    """Plain 8 bit pictures, as our own scripts write them."""
-    import zlib
-    raw = open(path, "rb").read()
-    at, data, head = 8, b"", None
-    while at < len(raw):
-        size, kind = struct.unpack(">I4s", raw[at:at + 8])
-        if kind == b"IHDR":
-            head = struct.unpack(">IIBBBBB", raw[at + 8:at + 21])
-        elif kind == b"IDAT":
-            data += raw[at + 8:at + 8 + size]
-        at += size + 12
-    w, h, bits, color = head[:4]
-    channels = {0: 1, 2: 3, 4: 2, 6: 4}[color]
-    if bits != 8:
-        return None
-    rows = np.frombuffer(zlib.decompress(data), np.uint8).reshape(h, w * channels + 1)
-    out, last = np.zeros((h, w * channels), np.uint8), np.zeros(w * channels, np.int32)
-    for y in range(h):
-        kind, line = rows[y, 0], rows[y, 1:].astype(np.int32)
-        if kind == 2:
-            line = (line + last) & 255
-        elif kind in (1, 3, 4):
-            line = line.copy()
-            for x in range(w * channels):
-                a = line[x - channels] if x >= channels else 0
-                b = last[x]
-                c = last[x - channels] if x >= channels else 0
-                if kind == 1:
-                    add = a
-                elif kind == 3:
-                    add = (a + b) // 2
-                else:
-                    p = a + b - c
-                    add = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]
-                line[x] = (line[x] + add) & 255
-        out[y], last = line, line
-    out = out.reshape(h, w, channels)
-    return out if channels > 2 else np.repeat(out[..., :1], 3, 2)
+    return LETTERS[CELL_COLORS[kind][cell]]
 
 
 class Street(Concrete):
