@@ -140,6 +140,7 @@ func follow_loadout() -> void:
 func show_build(new_build: AvatarBuild) -> void:
 	build = new_build
 	weapons.set_recoil(build.recoil)
+	weapons.pen.butterfly = build.butterfly
 	if _loadout != 0:
 		_follow_class()
 
@@ -206,6 +207,7 @@ func use_build(new_build: AvatarBuild) -> void:
 	var other_weapons := new_build.kits != build.kits
 	build = new_build
 	weapons.set_recoil(build.recoil)
+	weapons.pen.butterfly = build.butterfly
 	if _loadout != 0 and (other_weapons or _loadout == Classes.AVATAR):
 		set_class(_class_of(_loadout))
 	if _loadout != 0 and other_weapons and _issued < 0:

@@ -4,6 +4,8 @@ extends RefCounted
 ## it, both only for show. It does no harm. Keeps no state of its own; see WeaponData.
 
 var tuning: PenTuning
+## It looks like the butterfly knife, whose trick takes longer.
+var butterfly: bool = false
 
 
 func _init(pen_tuning: PenTuning) -> void:
@@ -24,7 +26,7 @@ func tick(holder: WeaponHolder) -> void:
 		return
 	if data.flip_tick > 0:
 		data.flip_tick += 1
-		if data.flip_tick > Ticks.from_seconds(tuning.flip_time):
+		if data.flip_tick > tuning.flip_ticks(butterfly):
 			data.flip_tick = 0
 	elif holder.was_pressed(InputCommand.Action.BLOCK):
 		data.flip_tick = 1

@@ -55,17 +55,25 @@ t = time(1.15)
 breath = band(random.normal(size=len(t)), 260, 1500) + 0.35 * band(random.normal(size=len(t)), 1500, 5000)
 write("pen_exhale", breath * np.minimum(t / 0.09, 1) * np.exp(-np.maximum(t - 0.25, 0) * 3.4), 0.5)
 
-# Steel handles meeting, closed and open again. The last one is the loudest.
-t = time(1.0)
-clacks = [(0.06, 0.35), (0.25, 0.4), (0.42, 0.8), (0.55, 0.4), (0.74, 0.45), (0.90, 1.0)]
-whirl = band(random.normal(size=len(t)), 700, 2600) * (np.sin(np.pi * np.clip(t / 0.44, 0, 1)) ** 2 + np.sin(np.pi * np.clip((t - 0.5) / 0.44, 0, 1)) ** 2)
-write("knife_flip", sum(ring(t, at, [2350, 3710, 5230, 7400], 75, loud) for at, loud in clacks) + 0.10 * whirl / np.abs(whirl).max(), 0.55)
-
-t = time(0.46)
-write("knife_open", sum(ring(t, at, [2350, 3710, 5230, 7400], 75, loud) for at, loud in [(0.05, 0.4), (0.20, 0.45), (0.36, 1.0)]), 0.5)
-
 # The pen lands in the hand.
 t = time(0.9)
 whirl = band(random.normal(size=len(t)), 400, 1500) * np.sin(np.pi * np.clip((t - 0.15) / 0.62, 0, 1)) ** 2
 pat = band(random.normal(size=len(t)), 150, 900) * np.where(t > 0.77, np.exp(-np.maximum(t - 0.77, 0) * 60), 0)
 write("pen_toss", 0.25 * whirl / np.abs(whirl).max() + pat / np.abs(pat).max(), 0.4)
+
+# Steel handles meeting, at the moments of player/view/knife_motion.gd: [seconds,
+# how loud]. Between them the air rushes past the handles.
+STEEL = [2350, 3710, 5230, 7400]
+
+
+def knife(name, seconds, clacks, swings, peak):
+    t = time(seconds)
+    air = band(random.normal(size=len(t)), 700, 2600)
+    air /= np.abs(air).max()
+    rush = sum(np.sin(np.pi * np.clip((t - a) / (b - a), 0, 1)) ** 2 for a, b in swings)
+    write(name, sum(ring(t, at, STEEL, 75, loud) for at, loud in clacks) + 0.16 * air * rush, peak)
+
+
+knife("knife_flip", 2.2, [(0.03, 0.25), (0.27, 0.45), (0.45, 0.9), (0.66, 0.4), (0.83, 0.5), (0.90, 1.0), (1.30, 0.45), (1.43, 0.25), (2.03, 1.0)],
+      [(0.08, 0.44), (0.52, 0.90), (0.94, 1.32), (1.80, 2.04)], 0.55)
+knife("knife_open", 0.62, [(0.07, 0.35), (0.21, 0.45), (0.38, 0.5), (0.45, 1.0)], [(0.06, 0.46)], 0.5)

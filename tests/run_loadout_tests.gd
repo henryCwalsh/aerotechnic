@@ -646,6 +646,7 @@ func _pen() -> void:
 			bend = maxf(bend, rig.global_basis.z.angle_to(arms.right_elbow - rig.global_position))
 		_check("the hand stays on it while running, turning and jumping", off < 0.001, off)
 		_check("and the wrist is nearly straight", bend < deg_to_rad(30.0), rad_to_deg(bend))
+	await _knife_trick(view, tuning)
 	_step(NONE, FIRE)
 	for i: int in tuning.breathes_out_at() + 40:
 		_step(NONE)
@@ -656,6 +657,46 @@ func _pen() -> void:
 		await process_frame
 	_check("then it is out of sight", not view.visible, "")
 	GameSettings.choose(GameSettings.PEN_STYLE, GameSettings.PenStyle.PEN)
+
+
+## The butterfly knife: its parts never jump or turn through each other, and the
+## trick can be cut short.
+func _knife_trick(view: PenView, tuning: PenTuning) -> void:
+	for row: Array[Array] in [KnifeMotion.OPENING, KnifeMotion.TRICK]:
+		var motion := KnifeMotion.new()
+		var before := KnifeMotion.new()
+		var steps := roundi(KnifeMotion.length(row) * 240.0)
+		var turned := 0.0
+		var moved := 0.0
+		var apart := true
+		for i: int in steps + 1:
+			motion.follow(row, float(i) / steps)
+			if i > 0:
+				turned = maxf(turned, maxf(absf(motion.blade - before.blade), maxf(absf(motion.handle - before.handle), absf(motion.spin - before.spin))))
+				moved = maxf(moved, motion.fist.distance_to(before.fist))
+			var folded := motion.blade - motion.handle
+			apart = apart and folded > -0.001 and folded < PI + 0.001 and motion.blade <= 0.0 and motion.blade > -PI - 0.001
+			before = motion.copy()
+		_check("the knife never jumps", turned < deg_to_rad(12.0) and moved < 0.01, [rad_to_deg(turned), moved])
+		_check("its handles stop at the blade", apart, "")
+		_check("it ends open in the fist", is_zero_approx(motion.blade) and is_zero_approx(motion.handle) and motion.fist.is_equal_approx(KnifeMotion.REST[0]), motion.fist)
+	_check("the trick lasts as long as its moments", absf(KnifeMotion.length(KnifeMotion.TRICK) - tuning.knife_flip_time) < 0.001, tuning.knife_flip_time)
+	for i: int in 60:
+		_step(NONE)
+		await process_frame
+	_step(NONE, AIM)
+	for i: int in Ticks.from_seconds(tuning.flip_time) + 20:
+		_step(NONE)
+		await process_frame
+	_check("its trick is longer than the pen's", _data().flip_tick > 0, _data().flip_tick)
+	_check("the knife turns over the open hand", view.lifted[HandFingers.Finger.MIDDLE] > 0.5, view.lifted)
+	_step(NONE, FIRE)
+	await process_frame
+	_check("a hit cuts it short", _data().flip_tick == 0 and _data().pen_tick > 0, _data().flip_tick)
+	for i: int in tuning.hit_ticks() + 20:
+		_step(NONE)
+		await process_frame
+	_check("and it is open in the fist again", view._motion.blade == 0.0 and view.lifted[HandFingers.Finger.MIDDLE] == 0.0, view.lifted)
 
 
 ## The sliders reach the guns, alone and as the host hears about them.

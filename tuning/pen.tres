@@ -9,3 +9,4 @@ raise_time = 0.36
 inhale_time = 0.85
 lower_time = 0.45
 flip_time = 1.0
+knife_flip_time = 2.2
