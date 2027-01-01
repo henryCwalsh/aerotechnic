@@ -61,6 +61,9 @@ class Model:
         self.tint = np.ones(3)
         self.tier = ""
         self.other_end = False
+        # Materials whose shadow nobody would miss: flat on a wall or floor, or a light
+        # themselves. They go into parts named Flat, which are not drawn for the shadows.
+        self.flat = set()
 
     # --- Where things go ---
 
@@ -122,6 +125,8 @@ class Model:
         middle = p.mean(0)
         # Small things go by smaller parts, so that they can vanish from near to far.
         size = 0.5 if self.tier in ("Clutter", "Far") else 1.0
+        if self.tier == "Beyond":  # Seen from everywhere: one part for all.
+            middle = (0, 0, 0)
         key = (int(math.floor(middle[0] / self.cell[0] / size)), int(math.floor(middle[2] / self.cell[1] / size)), mat, self.tier)
         self.faces.setdefault(key, []).append((p, normals, uvs, np.clip(c, 0, 1)))
 
@@ -337,6 +342,7 @@ class Model:
 
         cells = {}
         for (x, z, mat, tier), faces in sorted(self.faces.items()):
+            tier = tier or ("Flat" if mat in self.flat else "Part")
             cells.setdefault((x, z, tier), []).append((mat, faces))
         for (x, z, tier), surfaces in cells.items():
             parts = []
@@ -361,10 +367,10 @@ class Model:
                 parts.append({"attributes": {"POSITION": put(data[:, :3].astype(np.float32), "VEC3", 34962, True), "NORMAL": put(np.round(np.pad(normals, ((0, 0), (0, 1))) * 127).astype(np.int8), "VEC3", 34962),
                                              "TEXCOORD_0": put(data[:, 6:8].astype(np.float32), "VEC2", 34962), "COLOR_0": put(np.round(rgba).astype(np.uint8), "VEC4", 34962)},
                               "indices": put(index.astype(np.uint16 if len(data) < 65535 else np.uint32), "SCALAR", 34963), "material": mats.index(mat)})
-            title = f"{tier or 'Part'}_{x}_{z}".replace("-", "m")
+            title = f"{tier}_{x}_{z}".replace("-", "m")
             meshes.append({"name": title, "primitives": parts})
             nodes.append({"name": title, "mesh": len(meshes) - 1})
-            if tier:
+            if tier not in ("Part", "Flat"):
                 assert not {"paint_red", "glow_red"} & {mat for mat, _ in surfaces}, title
                 nodes.append({"name": title + "_N", "mesh": len(meshes) - 1, "rotation": [0, 1, 0, 0]})
         while len(blob) % 4:

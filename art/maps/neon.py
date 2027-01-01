@@ -1445,6 +1445,8 @@ tenement()
 alley()
 street()
 
+m.flat = {"asphalt", "road_paint", "street_tiles", "posters", "screen", "sign_square", "sign_tall", "sign_wide", "hologram", "glass", "window_warm", "glow_red", "glow_blue",
+          "lamp", "lamp_cold", "lamp_warm", "neon_amber", "neon_cyan", "neon_green", "neon_pink", "neon_violet"}
 m.save("neon")
 home_spawns = [(-5.4, FIRST, 50), (4.6, FIRST, 50.6), (16.4, 0, 45.4), (-24.0, 0, 45.4), (20.6, 0, 50.6), (-20.6, 0, 50.6)]
 spawns = [(-2.2, FIRST, 21.6), (-4.4, FIRST, 50), (16.4, 0, 44.8), (-24.4, 0, 46.4), (24.4, 0, 23.4), (16.0, FIRST, 30.8), (-18.6, 0, 21), (-25.6, FIRST, 25.8)]

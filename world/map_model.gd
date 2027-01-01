@@ -10,9 +10,10 @@ const MOST_MIRRORED: int = 40
 ## Parts named Clutter: goods, clips, hinges. They show up to this far from the middle of
 ## a part, throw no shadow, and are on visual layer 11, so that a mirror can leave them
 ## out. From there on the part named Far takes over, with a few plain boxes. What is
-## named Beyond is out of reach, on the roofs around, and throws no shadow either.
+## named Beyond is out of reach, on the roofs around, and throws no shadow either. Nor
+## does Flat: signs, lamps, and what is painted on the street.
 const CLUTTER_LAYER: int = 1 << 10
-const CLUTTER_RANGE: float = 34.0
+const CLUTTER_RANGE: float = 28.0
 
 ## Off for what is far away.
 @export var shadows: bool = true
@@ -25,7 +26,7 @@ func _ready() -> void:
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		# The lamps skip this layer: their light on the map is worked out ahead of time.
 		part.layers = GrayboxBlock.LAYER
-		if not shadows or part.name.begins_with("Beyond"):
+		if not shadows or part.name.begins_with("Beyond") or part.name.begins_with("Flat"):
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i: int in part.mesh.get_surface_count():
 			var name_of := part.mesh.surface_get_material(i).resource_name
