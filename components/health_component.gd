@@ -136,7 +136,6 @@ func burn_tick() -> void:
 	if not is_alive() or peace:
 		put_out()
 		return
-	burn_ticks -= 1
 	_burn_wait -= 1
 	if _burn_wait <= 0:
 		_burn_wait = _burn_every
@@ -152,8 +151,10 @@ func burn_tick() -> void:
 			if by and by.guard:
 				by.guard.hit_confirmed.emit(true, false)
 			return
-	if burn_ticks == 0:
+	if burn_ticks == 1:
 		put_out()
+	else:
+		burn_ticks -= 1
 
 
 ## Who this one burns because of, or null if they are gone or it does not burn.
