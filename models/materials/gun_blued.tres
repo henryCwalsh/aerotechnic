@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://models/worn_metal.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://models/textures/metal_fine_orm.png" id="2"]
+[ext_resource type="Texture2D" path="res://models/textures/metal_fine_normal.png" id="3"]
+
+[resource]
+resource_name = "gun_blued"
+shader = ExtResource("1")
+shader_parameter/finish_color = Color(0.085, 0.12, 0.23, 1)
+shader_parameter/finish_metallic = 0.9
+shader_parameter/finish_roughness = 0.24
+shader_parameter/worn_color = Color(0.4, 0.42, 0.48, 1)
+shader_parameter/worn_metallic = 1.0
+shader_parameter/worn_roughness = 0.22
+shader_parameter/wear = 0.36
+shader_parameter/bump = 0.05
+shader_parameter/detail_scale = 20.0
+shader_parameter/z_clip = 0.3
+shader_parameter/surface = ExtResource("2")
+shader_parameter/surface_normal = ExtResource("3")

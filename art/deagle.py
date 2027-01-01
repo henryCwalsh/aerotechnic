@@ -19,8 +19,9 @@ SIGHT_Z = 0.0735
 REAR_SIGHT_Y = -0.0460
 # The slide goes straight back this far and stays there when empty.
 SLIDE_TRAVEL = 0.042
-# Modelled cocked. It falls by turning this many degrees forward around the pivot.
-HAMMER_PIVOT = (0.0, -0.0555, 0.0165)
+# Modelled cocked. It falls by turning this many degrees forward around the pivot,
+# rotation.x = -42 in Godot. The slide pushes it 8 degrees further back.
+HAMMER_PIVOT = (0.0, -0.0572, 0.0165)
 HAMMER_FALL = 42.0
 # Where empty cases leave: the middle of the port.
 PORT = (0.012, 0.031, 0.0560)
@@ -278,4 +279,5 @@ def empty_case():
 
 if __name__ == "__main__":
     reset()
+    write_fine_surface()
     save_pistol("deagle", [body(), slide(), hammer(), trigger()], [magazine(), empty_case()], {"Hammer": HAMMER_PIVOT})
