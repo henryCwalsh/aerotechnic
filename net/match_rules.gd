@@ -103,7 +103,7 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 
 
 func pack() -> Array:
-	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, core.pack_help()]
+	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, core.pack_help(), core.pack_route()]
 
 
 func follow(sent: Array) -> void:
@@ -117,6 +117,7 @@ func follow(sent: Array) -> void:
 	hill_owner = sent[7]
 	flags.assign(sent[8])
 	core.follow_help(sent[9])
+	core.follow_route(sent[10])
 
 
 # --- Host ---

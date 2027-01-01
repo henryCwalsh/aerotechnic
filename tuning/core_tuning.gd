@@ -42,6 +42,19 @@ extends Resource
 ## Degrees per second a pass turns towards its target at 100% curve.
 @export var most_curve: float = 45.0
 
+@export_group("Flying by itself")
+## A core nobody holds flies off after lying still, or rolling slower than
+## idle_speed, for this many seconds.
+@export var idle_time: float = 2.5
+@export var idle_speed: float = 3.0
+## Also one that never comes to rest, this much later.
+@export var restless_time: float = 4.0
+## It changes its speed all the time between these. Running is 8.
+@export var fly_slowest: float = 11.0
+@export var fly_fastest: float = 19.0
+## How fast it can change its velocity, in m/s².
+@export var fly_turn: float = 42.0
+
 @export_group("Knocked loose")
 ## This much damage, in ticks of health, within this many seconds makes the
 ## carrier drop the core. The health bar has 5.
@@ -58,5 +71,6 @@ extends Resource
 ## Seconds everybody waits at a kickoff while the core comes down.
 @export var kickoff_time: float = 3.0
 @export var kickoff_height: float = 14.0
-## A core nobody touches for this long goes back to the middle.
+## A core nobody touches for this long goes back to the middle, if it does not
+## fly by itself.
 @export var lost_time: float = 30.0
