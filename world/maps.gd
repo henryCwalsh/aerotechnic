@@ -3,7 +3,8 @@ class_name Maps
 ## To add a map, put a line at the end: the number in this list is sent to the
 ## others. "plays" has the keys of MatchRules.MODES that it can be picked for. The
 ## menu, the host and the change to the next map all go by it. The picture in the
-## menu is ui/maps/<name of the scene>.webp, made by art/map_cards.gd.
+## menu is ui/maps/<name of the scene>.webp, made by art/map_cards.gd, and those for the
+## minimap come from art/minimap_pictures.gd.
 
 const ALL: Array[Dictionary] = [
 	{"name": "Arena", "path": "res://world/arena.tscn", "about": "The house, the alley and the long lane",

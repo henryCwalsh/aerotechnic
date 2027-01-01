@@ -4,6 +4,8 @@ extends TargetDummy
 ## damage, magazine and reload. Aims like a person: it reacts late, turns at a
 ## limited speed and never holds perfectly still.
 
+signal fired
+
 ## It holds fire until its aim is at least this close, in degrees.
 const FIRE_ANGLE: float = 8.0
 const RIGHT_HAND: ArmPose = preload("res://models/arm_poses/rifle_right.tres")
@@ -147,6 +149,7 @@ func _fire() -> void:
 	_shot_sound.play()
 	BulletEffects.show(self, _muzzle.global_position, shot)
 	_effects.flash(_muzzle, 1.0)
+	fired.emit()
 
 
 func _find_target() -> Player:

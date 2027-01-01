@@ -29,14 +29,16 @@ const ALL: Array[Array] = [
 	[&"open_menu", "Menu", [KEY_M], "Screens"],
 	[&"open_scores", "Scoreboard", [KEY_TAB], "Screens"],
 	[&"open_weapons", "Weapons", [KEY_L], "Screens"],
+	[&"open_map", "Map", [KEY_N], "Screens"],
 	[&"avatar_builder", "Buy abilities", [KEY_B], "Screens"],
 	[&"toggle_fullscreen", "Full screen", [KEY_F11], "Screens"],
 	[&"respawn", "Respawn, alone only", [KEY_BACKSPACE], "Screens"],
 ]
 const SECTION: String = "keys"
 ## Whoever changed keys before the scoreboard had one may use these for something
-## else. Then it and the weapons start with the first of the others that is free.
-const NEW: Array[StringName] = [&"open_scores", &"open_weapons"]
+## else. Then it, the weapons and the map start with the first of the others that is
+## free.
+const NEW: Array[StringName] = [&"open_scores", &"open_weapons", &"open_map"]
 const SPARE: Array[int] = [KEY_TAB, KEY_L, KEY_O, KEY_K, KEY_I, KEY_U, KEY_J, KEY_H, KEY_P, KEY_Y, KEY_T, KEY_N]
 ## Esc always leaves a screen, and the others are for testing the game.
 const TAKEN: Array[int] = [KEY_ESCAPE, KEY_F1, KEY_F2, KEY_F3, KEY_F4]

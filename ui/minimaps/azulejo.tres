@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="MapPicture" format=3]
+
+[ext_resource type="Script" path="res://ui/map_picture.gd" id="1_jsf64"]
+
+[resource]
+script = ExtResource("1_jsf64")
+area = Rect2(-44.5, -53.5, 89, 107)
+floors = PackedFloat32Array(0)

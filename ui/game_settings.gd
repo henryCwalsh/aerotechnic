@@ -2,7 +2,7 @@ class_name GameSettings
 extends RefCounted
 ## What the settings tab of the menu changes. Kept for next time on this
 ## computer. To add one, add it to SWITCHES, CHOICES or SLIDERS, show it in
-## MultiplayerMenu or VisualsPage, and ask is_on(), choice() or value() where
+## GeneralPage, VisualsPage or MinimapPage, and ask is_on(), choice() or value() where
 ## it matters.
 
 const FILE: String = "user://settings.cfg"
@@ -48,6 +48,16 @@ const PASS_LOCK: StringName = &"pass_lock"
 const LOCK_ANGLE: StringName = &"lock_angle"
 const PASS_CURVE: StringName = &"pass_curve"
 const GRAPPLE_SNITCH: StringName = &"grapple_snitch"
+const MINIMAP: StringName = &"minimap"
+const MINIMAP_SIZE: StringName = &"minimap_size"
+const MINIMAP_ZOOM: StringName = &"minimap_zoom"
+const MINIMAP_ICONS: StringName = &"minimap_icons"
+const MINIMAP_OPACITY: StringName = &"minimap_opacity"
+const MINIMAP_CORNER: StringName = &"minimap_corner"
+const MINIMAP_SHAPE: StringName = &"minimap_shape"
+const MINIMAP_TURNING: StringName = &"minimap_turning"
+const MINIMAP_FAST: StringName = &"minimap_fast"
+const MINIMAP_NAMES: StringName = &"minimap_names"
 ## In the order of WeaponHolder.GUNS.
 const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil",
 	&"deagle_recoil", &"railgun_recoil", &"uzis_recoil", &"golden_recoil"]
@@ -76,6 +86,9 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	SNITCH_PATH: ["Snitch path", "Where a loose snitch is flying in gold, and where it goes next in white.", false],
 	HURT_FLASH: ["Red edge when hurt", "The edge of the screen flashes.", true],
 	LOW_HEALTH: ["Red edge at low health", "Glows until you heal.", true],
+	MINIMAP: ["Show the minimap", "The key for the large map works either way.", true],
+	MINIMAP_FAST: ["Zoom out when fast", "Shows more of the map while you move fast.", true],
+	MINIMAP_NAMES: ["Names of teammates", "Below their arrows. The large map always has them.", false],
 }
 ## Title and what can be picked. The first is what it starts with.
 const CHOICES: Dictionary[StringName, Array] = {
@@ -85,6 +98,9 @@ const CHOICES: Dictionary[StringName, Array] = {
 	BULLET_CAMERA: ["Bullet camera", ["Final kill", "Every kill", "Every shot", "Off"]],
 	PEN_STYLE: ["Third weapon", ["Pen", "Butterfly knife"]],
 	QUALITY: ["Quality", ["High", "Medium", "Low"]],
+	MINIMAP_CORNER: ["Corner", ["Top left", "Top right", "Bottom left", "Bottom right"]],
+	MINIMAP_SHAPE: ["Shape", ["Round", "Square"]],
+	MINIMAP_TURNING: ["Direction", ["Turns with you", "North is up"]],
 }
 ## Title, least, most, step, what it starts with and how it is written.
 const SLIDERS: Dictionary[StringName, Array] = {
@@ -98,6 +114,11 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	EFFECTS_VOLUME: ["Effects", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
 	AMBIENCE_VOLUME: ["Ambience", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
 	MUSIC_VOLUME: ["Menu music", 0.0, 100.0, 5.0, 70.0, "%.0f%%"],
+	# Pixels on a screen 900 high, and the meters from one side to the other.
+	MINIMAP_SIZE: ["Size", 120.0, 320.0, 10.0, 200.0, "%.0f"],
+	MINIMAP_ZOOM: ["Zoom", 20.0, 120.0, 5.0, 50.0, "%.0f m"],
+	MINIMAP_ICONS: ["Icon size", 0.6, 2.0, 0.1, 1.0, "%.1fx"],
+	MINIMAP_OPACITY: ["Background", 0.0, 100.0, 5.0, 75.0, "%.0f%%"],
 	CATCH_REACH: ["Catch distance", 1.5, 10.0, 0.5, 3.0, "%.1f m"],
 	LOCK_ANGLE: ["Lock-on angle", 2.0, 30.0, 1.0, 12.0, "%.0f°"],
 	PASS_CURVE: ["Curve strength", 0.0, 100.0, 5.0, 40.0, "%.0f%%"],
@@ -113,6 +134,10 @@ const SLIDERS: Dictionary[StringName, Array] = {
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
 	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BLOOD, BULLET_TRAILS, SNITCH_PATH, SPEED_LINES,
 	SPEED_VIEW, HURT_FLASH, LOW_HEALTH, QUALITY, CAMERA_SHAKE, HEAD_BOB]
+
+## Everything "Reset minimap" puts back.
+const MINIMAPS: Array[StringName] = [MINIMAP, MINIMAP_SIZE, MINIMAP_ZOOM, MINIMAP_ICONS, MINIMAP_OPACITY, MINIMAP_CORNER, MINIMAP_SHAPE,
+	MINIMAP_TURNING, MINIMAP_FAST, MINIMAP_NAMES]
 
 ## The places in BULLET_CAMERA's list.
 enum BulletCamera { FINAL_KILL, EVERY_KILL, EVERY_SHOT, OFF }
@@ -177,6 +202,14 @@ static func reset_visuals() -> void:
 	var settings := VISUALS.duplicate()
 	for kit: int in WeaponHolder.Kit.values():
 		settings.append(_crosshair_key(kit))
+	_put_back(settings)
+
+
+static func reset_minimap() -> void:
+	_put_back(MINIMAPS)
+
+
+static func _put_back(settings: Array[StringName]) -> void:
 	for setting: StringName in settings:
 		if has(setting):
 			_loaded().erase_section_key(SECTION, setting)
