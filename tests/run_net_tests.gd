@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netreplay": _replay, "netunlock": _unlock, "netload": _loading, "netbedlam": _bedlam}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netreplay": _replay, "netunlock": _unlock, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes}
 
 
 func _run() -> void:
@@ -1170,6 +1170,62 @@ func _surf() -> void:
 	var after := await _ask(id)
 	_check("a curved ramp is predicted", top > 7.0 and after.corrections <= 1 and after.places[id].distance_to(_who(id).motor.data.position) < 0.01,
 			"%.1f m up, %d corrections" % [top, after.corrections])
+	_net.next_map = 0
+	await _finish()
+
+
+func _play(mode: int, map: int) -> void:
+	_net.start_match(mode, map)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3 and _net.match_.rules.mode == mode:
+			break
+	await _wait(0.5)
+
+
+## The modes in net/modes: what the host decides is on every screen.
+func _modes() -> void:
+	await _start(48071, ["Ann", "Bob"])
+	await _play(Mode.ARSENAL, 0)
+	var ann := _client(0)
+	var bob := _client(1)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	_net.roster[ann].score = 2
+	_net.share_roster_soon()
+	await _wait(1.0)
+	var there := await _ask(ann)
+	var other := await _ask(bob)
+	_check("the next weapon is in hand, for everyone to see", there.shown[ann].kit == WeaponHolder.Kit.SHOTGUN and other.shown[ann].kit == WeaponHolder.Kit.SHOTGUN and there.shown[bob].kit == WeaponHolder.Kit.GUN, [there.shown[ann].kit, other.shown[ann].kit])
+	_bench.clear_counts.rpc()
+	_bench.order.rpc_id(ann, {"tap": InputCommand.Action.TAKE_GUN})
+	await _wait(0.5)
+	_bench.order.rpc_id(ann, {})
+	there = await _ask(ann)
+	_check("nobody changes it, and the client knows that by itself", there.shown[ann].kit == WeaponHolder.Kit.SHOTGUN and there.corrections == 0, [there.shown[ann].kit, there.corrections])
+	await _play(Mode.CROWN, 0)
+	ann = _client(0)
+	_put(ann, _net.match_.rules.extra.home())
+	await _wait(1.0)
+	there = await _ask(bob)
+	_check("everyone sees who wears the crown", there.rules[-1][0] == 1 and there.rules[-1][1] == ann, there.rules[-1])
+	await _play(Mode.ZONES, 3)
+	_put(ann, _net.match_.rules.extra.places()[0])
+	await _wait(4.8)
+	there = await _ask(bob)
+	_check("and who has a zone", there.rules[-1] == _net.match_.rules.extra.pack() and there.rules[-1][0][0] == _net.team_of(ann), there.rules[-1])
+	await _play(Mode.OUTBREAK, 0)
+	there = await _ask(ann)
+	_check("nobody is infected at first", there.team == 1 and there.rules[-1][0] > 5, there.rules[-1])
+	_net.match_.rules.extra._ticks = 2
+	await _wait(0.8)
+	var teams := [_net.team_of(1)]
+	for id: int in [ann, bob]:
+		there = await _ask(id)
+		teams.append(there.team)
+		_check("infected means katana", (there.shown[id].kit == WeaponHolder.Kit.SWORD) == (there.team == 2), [there.team, there.shown[id].kit])
+	_check("then one is", teams.count(2) == 1 and there.rules[-1][0] == 0, teams)
+	_check("packets stay in one piece", _net.match_.largest_packet < 1390, "%d bytes" % _net.match_.largest_packet)
+	_net.next_mode = 0
 	_net.next_map = 0
 	await _finish()
 
