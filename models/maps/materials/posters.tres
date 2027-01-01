@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]
+
+[resource]
+resource_name = "posters"
+shader = ExtResource("shader")
+shader_parameter/tint = Color(0.6, 0.56, 0.48, 1)
+shader_parameter/metallic = 0.0

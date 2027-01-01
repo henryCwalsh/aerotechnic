@@ -529,9 +529,10 @@ class Map:
             with self._one(side), self.model.at(*p, ry=ry):
                 draw(self.model)
 
-    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=()):
+    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=(), glows=None):
         """Everything is given for red. looks are the names of .glb files in models/maps;
-        those that end in _skyline throw no shadows. targets are for playing alone."""
+        those that end in _skyline throw no shadows. targets are for playing alone. glows:
+        (place, colour, strength) of each sign of the whole map, for MapGlows."""
         neg = lambda p: (-p[0], p[1], -p[2])
         lift = lambda pts: "Array[Vector3]([" + ", ".join(f"Vector3({_f((p[0], p[1] + 0.05, p[2]))})" for p in pts) + "])"
         ext = [("PackedScene", "world/test_rig.tscn", "rig"), ("Script", "world/graybox_block.gd", "block"), ("Script", "world/sky_walls.gd", "sky"), ("Script", "world/match_points.gd", "points"),
@@ -550,6 +551,10 @@ class Map:
         for title, p, team in (("Red", hoop, 1), ("Blue", neg(hoop), 2)):
             s += f'\n[node name="Hoop{title}" type="StaticBody3D" parent="."]\nposition = Vector3({_f(p)})\nscript = ExtResource("hoop")\nteam = {team}\nradius = {hoop_radius:g}\n'
         s += f'\n[node name="SkyWalls" type="StaticBody3D" parent="."]\nscript = ExtResource("sky")\nhalf_size = Vector2({half_size[0]:g}, {half_size[1]:g})\n'
+        if glows:
+            s = s.replace("\n\n", '\n\n[ext_resource type="Script" path="res://world/atmosphere/map_glows.gd" id="glows"]\n', 1)
+            s += f'\n[node name="Glows" type="Node3D" parent="."]\nscript = ExtResource("glows")\nspots = PackedVector3Array({_f(v for p, _, _ in glows for v in p)})\n'
+            s += f"colors = PackedColorArray({_f(v for _, c, strong in glows for v in (*c, strong))})\n"
         path = os.path.join(ROOT, "world", self.name.lower())
         open(path + ".tscn", "w", newline="\n").write(s)
         t = '[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="res://world/target_dummy.tscn" id="1"]\n[ext_resource type="PackedScene" path="res://world/shooting_dummy.tscn" id="2"]\n\n[node name="Targets" type="Node3D"]\n'

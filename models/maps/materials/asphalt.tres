@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/dark_concrete.png" id="albedo"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/dark_concrete_normal.png" id="normal"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/dark_concrete_orm.png" id="orm"]
+
+[resource]
+resource_name = "asphalt"
+shader = ExtResource("shader")
+shader_parameter/tint = Color(0.6, 0.62, 0.7, 1)
+shader_parameter/metallic = 0.0
+shader_parameter/albedo_texture = ExtResource("albedo")
+shader_parameter/normal_texture = ExtResource("normal")
+shader_parameter/orm_texture = ExtResource("orm")
