@@ -220,9 +220,9 @@ def barrel():
     thread = [(0.1800 + i * 0.0006, 0.0082 if i % 2 else 0.0077) for i in range(25)]
     parts.append(lathe("Barrel", "steel", [
         (BREECH + 0.0005, 0.0050), (BREECH + 0.0005, 0.0092), (0.0700, 0.0092), (0.0720, 0.0082), (0.1790, 0.0082)] + thread + [
-        (0.1955, 0.0080), (0.1960, 0.0089), (0.1965, 0.0094), (0.2105, 0.0094), (0.2112, 0.0090), (MUZZLE, 0.0078), (MUZZLE, 0.0056)], (0, BORE_Z), sides=32, ends=(False, False)))
+        (0.1955, 0.0080), (0.1960, 0.0089), (0.1965, 0.0094), (0.2105, 0.0094), (0.2112, 0.0090), (MUZZLE, 0.0078), (MUZZLE, 0.0056)], (0, BORE_Z), sides=48, ends=(False, False)))
     parts.append(lathe("Chamber", "steel", [(BREECH + 0.0005, 0.0050), (BREECH + 0.02, 0.0050)], (0, BORE_Z), sides=20, ends=(False, True), inside=True))
-    parts.append(rifled("Bore", "steel", MUZZLE, 0.028, 0.0045, BORE_Z, crown=0.0011, sides=30))
+    parts.append(rifled("Bore", "steel", MUZZLE, 0.028, 0.0045, BORE_Z, crown=0.0011))
     nut = turned("Nut", "receiver", [
         (FRONT + 0.0020, 0.0165), (FRONT + 0.0150, 0.0165), (FRONT + 0.0165, 0.0150), (FRONT + 0.0200, 0.0118), (FRONT + 0.0215, 0.0112)], (0, BORE_Z), sides=48)
     tools = []

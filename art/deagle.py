@@ -135,7 +135,7 @@ def frame():
     parts.append(lathe("Rod", "steel", [(0.1820, 0.0038), (0.1832, 0.0038), (0.1837, 0.0033), (0.1837, 0.0019), (0.1826, 0.0017)], (0, 0.0192), sides=24,
                        shape=lambda n, a: hexagon(a) if n > 2 else 1.0, ends=(False, True)))
     # Inside the slot of the hammer: the strut and the ejector.
-    parts.append(finish(prism("Strut", "steel", rect(-0.0640, -0.0480, 0.0060, 0.0084), -0.0016, 0.0016), 0.0003, 1))
+    parts.append(finish(prism("Strut", "steel", rect(-0.0600, -0.0480, 0.0055, 0.0074), -0.0016, 0.0016), 0.0003, 1))
     parts.append(finish(prism("Ejector", "steel", [(-0.0300, 0.0240), (-0.0100, 0.0240), (-0.0100, 0.0330), (-0.0160, 0.0330)], -0.0090, -0.0072), 0.0003, 1))
     return parts
 
@@ -210,7 +210,7 @@ def controls():
         parts.append(lathe("Hub", "steel", outward(x, side, [(-0.003, 0.0054), (0.0017, 0.0054), (0.0022, 0.0049), (0.0022, 0.0030), (0.0017, 0.0027)]), (-0.0380, 0.0160), "X", 28, ends=(False, True)))
         lever = prism("Safety", "steel", [(-0.0380, 0.0128, 0.002), (-0.0200, 0.0142, 0.002), (-0.0165, 0.0165, 0.0015), (-0.0165, 0.0205, 0.0015), (-0.0380, 0.0196, 0.002)],
                       *between(side, 0.0149, 0.0189))
-        parts.append(dress(lever, 0.0008, teeth("steel", side, 0.0189, -0.0285, 0.0150, 0.0212, 6, 0.0017, depth=0.0007, steep=0.5), 0, segments=2))
+        parts.append(dress(lever, 0.0008, small=0, segments=2, grooves=teeth("steel", side, 0.0189, -0.0285, 0.0150, 0.0212, 6, 0.0017, depth=0.0007, steep=0.5)))
         parts.append(pin(x, 0.0420, 0.0165, 0.0026, side, high=0.0007))
         parts.append(pin(x, 0.0960, 0.0165, 0.0020, side))
         parts.append(pin(side * 0.0137, HAMMER_PIVOT[1], HAMMER_PIVOT[2], 0.0022, side, high=0.0003))
@@ -221,7 +221,7 @@ def controls():
     stop = prism("SlideStop", "steel", [
         (-0.0060, 0.0166, 0.0015), (0.0100, 0.0166, 0.002), (0.0160, 0.0136, 0.003), (0.0300, 0.0136, 0.003), (0.0300, 0.0192, 0.003), (0.0180, 0.0192, 0.003), (0.0120, 0.0222, 0.002), (-0.0060, 0.0222, 0.0015)],
         -0.0174, -0.0142)
-    parts.append(dress(stop, 0.0007, teeth("steel", -1, 0.0174, -0.0052, 0.0160, 0.0230, 7, 0.0017, depth=0.0007, steep=0.5), 0, segments=2))
+    parts.append(dress(stop, 0.0007, small=0, segments=2, grooves=teeth("steel", -1, 0.0174, -0.0052, 0.0160, 0.0230, 7, 0.0017, depth=0.0007, steep=0.5)))
     parts.append(pin(-0.0174, 0.0260, 0.0164, 0.0022, -1, high=0.0008))
     at = (0.0045, -0.0050)
     parts.append(lathe("Collar", "receiver", outward(0, -1, [(0.0110, 0.0062), (0.0144, 0.0062), (0.0148, 0.0058), (0.0148, 0.0048), (0.0140, 0.0046)]), at, "X", 28, ends=(False, True)))
@@ -254,13 +254,19 @@ def slide():
              prism("t", "satin", [(0.0540, 0.0400, 0.004), (0.0640, 0.0440, 0.003), (0.0640, 0.0560, 0.004), (0.0540, 0.0600, 0.004)], 0.0146, 0.03),
              # A channel for the claw that pulls cases out.
              prism("t", "satin", rect(-0.0230, 0.0080, 0.0385, 0.0438, 0.0006), 0.0142, 0.03)]
+    grooves = []
     for side in (1, -1):
-        tools += teeth("satin", side, 0.0155, -0.0500, 0.0285, 0.0464, 8, 0.0034, 0.0044, 0.0014, 0.36, 0.68)
-        tools += on_slide(side, teeth("satin", side, 0.0, -0.0440, -0.0074, 0.0060, 5, 0.0034, 0.0030, 0.0011, 0.36, 0.68))
+        grooves += teeth("satin", side, 0.0155, -0.0500, 0.0285, 0.0464, 8, 0.0034, 0.0044, 0.0016, 0.5, 0.62)
+        grooves += on_slide(side, teeth("satin", side, 0.0, -0.0440, -0.0074, 0.0060, 5, 0.0034, 0.0030, 0.0014, 0.5, 0.62))
         # The lower edge steps in along the whole slide.
         tools.append(prism("t", "satin", rect(-0.0205, 0.09, 0.02, 0.0280, 0.0003), *between(side, 0.0149, 0.03)))
     # A slanted field on the side without the port.
     tools.append(prism("t", "satin", [(-0.0110, 0.0300, 0.002), (0.0660, 0.0300, 0.002), (0.0705, 0.0440, 0.002), (-0.0075, 0.0440, 0.002)], -0.03, -0.0147))
+    # A long relief with raked ends on the slope above it, one under the port, and the
+    # notch the slide stop falls into.
+    tools += on_slide(-1, [prism("t", "satin", [(-0.0200, -0.0042, 0.001), (0.0690, -0.0042, 0.001), (0.0735, 0.0046, 0.001), (-0.0155, 0.0046, 0.001)], -0.02, 0.0007)])
+    tools.append(prism("t", "satin", [(0.0100, 0.0300, 0.001), (0.0690, 0.0300, 0.001), (0.0720, 0.0366, 0.001), (0.0130, 0.0366, 0.001)], 0.0148, 0.03))
+    tools.append(prism("t", "satin", rect(0.0420, 0.0480, 0.02, 0.0304, 0.0008), -0.03, -0.0132))
     # Fine grooves along the top, against glare.
     for i in range(7):
         x = (i - 3) * 0.0019
@@ -269,13 +275,14 @@ def slide():
                 tools.append(section("t", "satin", [(x - 0.0006, 0.0660), (x + 0.0006, 0.0660), (x, 0.0650)], y0, y1))
     marks = [lettering("AEROTECHNIC", (-0.0147, 0.0330, 0.0392), 0.0068, "left", 0.0003), lettering("H-50  HEAVY PISTOL", (-0.0147, 0.0330, 0.0336), 0.0031, "left"),
              lettering("12.7 HV", (0.0155, -0.0080, 0.0335), 0.0036, "right")]
-    parts.append(dress(sliced(main, [-0.0215, 0.0020, 0.0300, 0.0580]), 0.0010, tools, 0.00025, marks))
+    parts.append(dress(sliced(main, [-0.0215, 0.0020, 0.0300, 0.0580]), 0.0010, tools, 0.00013, marks, grooves=grooves))
     for side in (1, -1):
         arm = prism("Arm", "satin", [(0.0700, 0.0262), (0.1760, 0.0262, 0.003), (0.1800, 0.0320, 0.002), (0.1760, 0.0400, 0.003), (0.0700, 0.0400)], *between(side, 0.0111, 0.0155))
-        tools = teeth("satin", side, 0.0155, 0.1420, 0.0290, 0.0382, 8, 0.0034, 0.0026, 0.0010, 0.36, 0.68)
+        grooves = teeth("satin", side, 0.0155, 0.1420, 0.0290, 0.0382, 8, 0.0034, 0.0026, 0.0013, 0.5, 0.62)
+        tools = []
         tools.append(prism("t", "satin", rect(0.06, 0.1370, 0.02, 0.0280, 0.0003), *between(side, 0.0149, 0.03)))
         tools.append(prism("t", "satin", slot(0.0870, 0.1330, 0.0340, 0.0020), *between(side, 0.0149, 0.03)))
-        parts.append(dress(sliced(arm, [0.1100, 0.1390]), 0.0007, tools, 0.0002, segments=2))
+        parts.append(dress(sliced(arm, [0.1100, 0.1390]), 0.0007, tools, 0.00013, segments=2, grooves=grooves))
     # The bolt behind the port, with its teeth.
     head = lathe("Bolt", "bright", [(-0.0300, 0.0098), (0.0137, 0.0098), (0.0140, 0.0095), (0.0142, 0.0088), (0.0179, 0.0088), (0.0182, 0.0084), (0.0182, 0.0068), (0.0174, 0.0066)], (0, BORE_Z), sides=36, ends=(False, True),
                  shape=lambda n, a: 0.84 if 3 <= n <= 5 and (a / math.tau * 7) % 1.0 < 0.34 else 1.0)

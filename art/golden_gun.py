@@ -495,4 +495,4 @@ if __name__ == "__main__":
     write_fine_surface()
     draw_ornaments()
     save_pistol("golden_gun", [body(), barrel(), golden_trigger(), hammer()], [bullet()],
-                {"Barrel": HINGE, "Hammer": HAMMER_PIVOT, "Bullet": BULLET}, pale="ivory", spots=RUBBED)
+                {"Barrel": HINGE, "Hammer": HAMMER_PIVOT, "Bullet": BULLET}, pale="ivory", spots=RUBBED, polished=("gold", "engraved"))
