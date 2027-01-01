@@ -8,7 +8,7 @@
 [resource]
 resource_name = "gun_blued"
 shader = ExtResource("1")
-shader_parameter/finish_color = Color(0.17, 0.205, 0.3, 1)
+shader_parameter/finish_color = Color(0.17, 0.195, 0.265, 1)
 shader_parameter/finish_metallic = 1.0
 shader_parameter/finish_roughness = 0.24
 shader_parameter/worn_color = Color(0.6, 0.6, 0.62, 1)

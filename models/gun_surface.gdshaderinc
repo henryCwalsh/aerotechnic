@@ -116,8 +116,8 @@ Skin gun_skin(vec3 paint, float away) {
 	skin.roughness = mix(skin.roughness, 0.42, broad.b * smudged * (0.5 + 0.5 * busy));
 
 	// Old oil deep in the gaps, and dust on top of it and a little everywhere.
-	float oil = smoothstep(0.75, 0.30, open + (fine.g - 0.5) * 0.25);
-	float dust = smoothstep(0.35, 0.6, open) * smoothstep(0.95, 0.65, open) * (0.25 + 0.75 * broad.g) * 0.28;
+	float oil = smoothstep(0.68, 0.25, open + (fine.g - 0.5) * 0.12);
+	float dust = smoothstep(0.3, 0.5, open) * smoothstep(0.85, 0.55, open) * (0.5 + 0.5 * broad.r) * 0.22;
 	dust = clamp(dust + fine.a * 0.75 * (1.0 - 0.5 * rubbed), 0.0, 1.0) * dusty;
 	skin.color = mix(mix(skin.color, OIL, oil * 0.8), DUST, dust);
 	skin.metallic *= (1.0 - 0.6 * oil) * (1.0 - dust);
