@@ -639,6 +639,9 @@ static func _core_to_grapple(player: Player, places: PackedVector3Array, yaw: fl
 		if not place.is_finite():
 			continue
 		var off := place.distance_to(from + way * maxf(0.0, (place - from).dot(way)))
+		if AbilityHolder.ball_range > 0.0:
+			# Here only a close one counts, and the one you look at most directly.
+			off = way.angle_to(place - from) + (0.0 if place.distance_to(from) <= AbilityHolder.ball_range else 100.0)
 		if off < closest:
 			closest = off
 			best = place
@@ -663,6 +666,18 @@ func _undo_rewind(shooter: int) -> void:
 		if id != shooter:
 			var data := players[id].motor.data
 			players[id].motor.place_now(data.position, data.body_height, data.look_yaw)
+
+
+## Something thrown by this player hit someone, long after they threw it.
+func hit_by(thrower: int, victim: HealthComponent, damage: float) -> void:
+	_acting = thrower if players.has(thrower) else 0
+	_acting_view = tick
+	var dealt := victim.apply_damage(damage)
+	if _acting and dealt > 0.0:
+		_outbox.append([_acting, HIT_CONFIRMED, [not victim.is_alive(), false], false])
+		if _acting == local_id:
+			local.weapons.hit_confirmed.emit(not victim.is_alive(), false)
+	_acting = 0
 
 
 func _on_died(id: int) -> void:

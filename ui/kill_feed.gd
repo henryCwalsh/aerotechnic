@@ -23,6 +23,9 @@ const ICONS: Dictionary[String, Texture2D] = {
 const LINES: Dictionary[String, Array] = {
 	"satchel": AbilityBar.ICONS["Satchel"],
 	"pound": AbilityBar.ICONS["Pound"],
+	"bludger": [[Vector2(0.95, 0), Vector2(0.8, 0.45), Vector2(0.45, 0.7), Vector2(0.1, 0.45), Vector2(-0.05, 0), Vector2(0.1, -0.45),
+		Vector2(0.45, -0.7), Vector2(0.8, -0.45), Vector2(0.95, 0)], [Vector2(-0.95, -0.4), Vector2(-0.3, -0.4)],
+		[Vector2(-0.75, 0), Vector2(-0.35, 0)], [Vector2(-0.95, 0.4), Vector2(-0.3, 0.4)]],
 	"bomb": [[Vector2(-0.75, -0.25), Vector2(0.75, -0.25), Vector2(0.75, 0.75), Vector2(-0.75, 0.75), Vector2(-0.75, -0.25)],
 		[Vector2(-0.3, 0.25), Vector2(0.3, 0.25)], [Vector2(0.35, -0.25), Vector2(0.35, -0.9), Vector2(0.8, -0.9)]],
 	"bow": [[Vector2(-0.3, -0.9), Vector2(0.3, -0.5), Vector2(0.45, 0), Vector2(0.3, 0.5), Vector2(-0.3, 0.9), Vector2(-0.3, -0.9)],

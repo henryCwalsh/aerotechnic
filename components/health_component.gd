@@ -27,7 +27,7 @@ static var acting: HealthComponent
 ## Who sent back the bullet that is flying now, if a sword blocked it.
 static var returning: HealthComponent
 ## What hurts right now if it is not the weapon in the attacker's hands: "bow",
-## "launcher", "satchel" or "pound".
+## "launcher", "satchel", "pound" or "bludger".
 static var cause: StringName = &""
 ## What this one died of last: one of those, or a weapon by its name in
 ## WeaponHolder.Kit in small letters. Empty for a fall.
@@ -54,6 +54,8 @@ const NUMBER_HEIGHT: float = 1.5
 
 ## After a match nobody gets hurt any more.
 static var peace: bool = false
+## Where this is set, nothing else that others do hurts. Bedlam has only bludgers.
+static var only_cause: StringName = &""
 
 
 ## The health of a body that was hit, or null for walls.
@@ -65,10 +67,14 @@ func is_alive() -> bool:
 	return current > 0.0
 
 
-## True if whoever attacks now is on this side or carries the core, or the match
-## is over.
+## True if whoever attacks now is on this side or carries the core, or if this is
+## not what hurts in this mode, or the match is over.
 func is_spared() -> bool:
-	return acting != null and (peace or (acting != self and (is_friend_of(acting) or acting._has_core())))
+	if acting == null or peace or acting == self:
+		return acting != null and peace
+	if only_cause:
+		return is_friend_of(acting) or cause != only_cause
+	return is_friend_of(acting) or acting._has_core()
 
 
 func _has_core() -> bool:

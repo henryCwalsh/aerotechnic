@@ -200,7 +200,7 @@ func _build() -> void:
 
 	var list := _column(4)
 	list.position = Vector2(LEFT, LIST_TOP)
-	_add_entry(list, &"play", "Play")
+	_add_entry(list, &"play", "Offline")
 	_add_entry(list, &"resume", "Resume", close)
 	_add_entry(list, &"match", "Match")
 	_add_entry(list, &"invite", "Invite")

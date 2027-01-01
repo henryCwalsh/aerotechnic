@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 42
+const PROTOCOL: int = 43
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -31,7 +31,10 @@ var roster: Dictionary[int, Dictionary] = {}
 var player_name: String = ""
 var port: int = PORT
 ## What is being played, as numbers in MatchRules.MODES and Maps.ALL.
-var game_mode: int = 0
+var game_mode: int = 0:
+	set(new_mode):
+		game_mode = new_mode
+		_set_up_mode()
 var map: int = 0
 ## Counts the matches, so late packets from the last one can be told apart.
 var round_number: int = 0
@@ -117,6 +120,20 @@ func _set_up_link(id: int) -> void:
 		link.set_timeout(32, SILENCE_ALLOWED, SILENCE_AT_MOST)
 		# By default ENet throws packets away on purpose when Wi-Fi gets uneven.
 		link.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
+
+
+## Bedlam has no weapons, a grapple for everyone, and only bludgers hurt. The
+## builds are made while the next map loads, so this must be known before.
+func _set_up_mode() -> void:
+	var bedlam := game_mode == MatchRules.Mode.BEDLAM
+	var tuning: BedlamTuning = match_.rules.bedlam.tuning
+	WeaponHolder.nobody_armed = bedlam
+	HealthComponent.only_cause = Bludger.CAUSE if bedlam else &""
+	AbilityHolder.ball_range = tuning.ball_range if bedlam else 0.0
+	AbilityHolder.ball_aim = tuning.ball_aim if bedlam else 0.0
+	AbilityShop.given.clear()
+	if bedlam:
+		AbilityShop.given.append(&"grapple")
 
 
 func is_online() -> bool:

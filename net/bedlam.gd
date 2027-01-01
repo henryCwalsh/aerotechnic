@@ -21,6 +21,8 @@ func _init() -> void:
 	for i: int in tuning.bludgers:
 		var bludger := Bludger.new()
 		bludger.bedlam = tuning
+		bludger.tuning = bludger.tuning.duplicate()
+		bludger.tuning.reach = tuning.bludger_reach
 		bludger.offset = Vector3.UP * tuning.start_height
 		if tuning.bludgers > 1:
 			bludger.offset += Vector3.RIGHT.rotated(Vector3.UP, TAU * i / tuning.bludgers) * tuning.start_ring

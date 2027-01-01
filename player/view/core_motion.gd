@@ -70,6 +70,8 @@ var open: float = 0.0
 var raised: float = 0.0
 ## Knocked out of the hand and not thrown.
 var knocked: bool = false
+## 0 to 1: nobody has weapons here, and the right hand has nothing to do.
+var empty: float = 0.0
 
 var _gone: float = 0.0
 var _caught: Vector3 = Vector3.ZERO
@@ -82,7 +84,7 @@ var _float: float = 0.0
 func update(player: Player, delta: float) -> void:
 	var ticks := player.weapons.data.carry_ticks
 	var fraction := Engine.get_physics_interpolation_fraction()
-	active = ticks != 0
+	active = player.weapons.is_unarmed()
 	has_core = ticks > 0
 	hand = 0.0
 	open = 0.0
@@ -95,13 +97,23 @@ func update(player: Player, delta: float) -> void:
 		# Comes in from ahead, and the hand gives way.
 		var give := time / CATCH_TIME * exp(1.0 - time / CATCH_TIME)
 		_caught = Vector3(-0.05, 0.05, -0.30) * (1.0 - smoothstep(0.0, 0.06, time)) + Vector3(0.015, -0.050, 0.085) * give
-	elif active:
+		empty = 0.0
+	elif ticks != 0:
 		var rearm := player.weapons.core_tuning.rearm_time
 		_gone = maxf(0.0, rearm + (ticks + fraction) * Ticks.DELTA) * USUAL_REARM / maxf(rearm, 0.01)
 		down = 1.0 - smoothstep(WEAPON_UP.x, WEAPON_UP.y, _gone)
 		hand = 1.0 - smoothstep(HAND_BACK.x, HAND_BACK.y, _gone)
 		open = smoothstep(0.0, 0.04, _gone)
 		raised = smoothstep(0.0, 0.05, _gone) * (1.0 - smoothstep(0.14, 0.26, _gone))
+	if WeaponHolder.nobody_armed:
+		if ticks >= 0:
+			_gone = 10.0
+		empty = 0.0 if has_core else smoothstep(0.18, 0.30, _gone)
+		away = 1.0
+		hand = 1.0
+		weapon_hidden = true
+		return
+	empty = 0.0
 	# After a respawn the weapon still comes up from below.
 	away = maxf(down, move_toward(away, 0.0, delta / WEAPON_DOWN))
 	weapon_hidden = active and away > 0.995

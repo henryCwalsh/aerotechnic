@@ -103,4 +103,4 @@ func _bounce(normal: Vector3, tuning: CoreTuning) -> void:
 		if velocity.length() < STOP_SPEED:
 			velocity = Vector3.ZERO
 		return
-	velocity = along * (tuning.grip if normal.y > FLOOR else 1.0) - normal * into * tuning.bounciness
+	velocity = along * (tuning.grip if normal.y > FLOOR else 1.0) - normal * into * (tuning.bounciness if normal.y > FLOOR else tuning.wall_bounciness)

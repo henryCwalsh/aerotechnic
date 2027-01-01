@@ -125,7 +125,7 @@ func show_build(build: AvatarBuild, earned: int, swaps: bool = false) -> void:
 		_points.text = "" if unlocked else "%d points" % AbilityShop.left(build, earned)
 	for what: StringName in cards:
 		var card := cards[what]
-		card.visible = unlocked or what not in AbilityShop.EXTRAS
+		card.visible = AbilityShop.is_for_sale(what, earned)
 		if not narrow:
 			card.custom_minimum_size.x = 220.0 if unlocked and list.size() > 4 else 300.0
 		var has := AbilityShop.has(build, what)

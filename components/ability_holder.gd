@@ -61,6 +61,11 @@ var data: AbilityData = AbilityData.new()
 ## Where this player sees a core that the grapple can take, or INF. NetMatch
 ## sets it before every tick.
 var core_at: Vector3 = Vector3.INF
+## In Bedlam the grapple takes a ball at once if it is this close and this many
+## degrees from the crosshair at most, and none otherwise. 0 is the usual way:
+## the harpoon has to hit it. Net sets both.
+static var ball_range: float = 0.0
+static var ball_aim: float = 0.0
 
 var _body: CharacterBody3D
 var _motor: MovementMotor
@@ -226,7 +231,7 @@ func _updraft() -> void:
 
 
 func sword_ready() -> bool:
-	return _weapons.data.kit == WeaponHolder.Kit.SWORD and _weapons.data.swap_ticks == 0
+	return _weapons.data.kit == WeaponHolder.Kit.SWORD and _weapons.data.swap_ticks == 0 and not WeaponHolder.nobody_armed
 
 
 ## Dash, grapple and wall run.
@@ -294,14 +299,27 @@ func can_dash() -> bool:
 ## where enemy is an instance id or 0 for a surface. "core" is there if that is it.
 func find_grapple_target(yaw: float, pitch: float) -> Dictionary:
 	var direction := Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
-	if is_core_on_way(_motor.eye_position(), direction, grapple_range()):
+	if is_ball_in_aim(direction) or is_core_on_way(_motor.eye_position(), direction, grapple_range()):
 		return {"point": core_at, "enemy": 0, "core": true}
 	return _find_hook(_motor.eye_position(), direction, grapple_range())
 
 
+## Whether the grapple would take the ball at core_at now, looking this way.
+func is_ball_in_aim(direction: Vector3) -> bool:
+	if ball_range <= 0.0 or not core_at.is_finite() or _weapons.has_core():
+		return false
+	var from := _motor.eye_position()
+	var way := core_at - from
+	# Right in front of you even a small step is a wide angle.
+	if way.length() > ball_range or way.normalized().angle_to(direction) > maxf(deg_to_rad(ball_aim), atan2(0.5, way.length())):
+		return false
+	return _body.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, core_at, MovementMotor.WORLD_MASK)).is_empty()
+
+
 ## Whether a harpoon on this path catches the core before an enemy or a wall.
 func is_core_on_way(from: Vector3, direction: Vector3, distance: float) -> bool:
-	if not core_at.is_finite():
+	if not core_at.is_finite() or ball_range > 0.0:
 		return false
 	var along := clampf((core_at - from).dot(direction), 0.0, distance)
 	if core_at.distance_to(from + direction * along) > sword_tuning.grapple_core_assist:
@@ -589,9 +607,16 @@ func _press_grapple(command: InputCommand) -> void:
 		return
 	if data.grapple_cooldown_ticks > 0 or data.harpoon != AbilityData.Harpoon.STOWED or data.smoke_ticks > 0:
 		return
+	var look := Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0))
+	if is_ball_in_aim(look * Vector3.FORWARD):
+		data.harpoon_direction = (core_at - _motor.eye_position()).normalized()
+		data.harpoon_ticks = 0
+		grapple_fired.emit()
+		_hook_core()
+		return
 	data.harpoon = AbilityData.Harpoon.FLYING
 	data.harpoon_position = _motor.eye_position()
-	data.harpoon_direction = _help_aim(Basis.from_euler(Vector3(command.pitch, command.yaw, 0.0)))
+	data.harpoon_direction = _help_aim(look)
 	data.harpoon_distance = 0.0
 	data.harpoon_ticks = 0
 	grapple_fired.emit()
@@ -656,11 +681,7 @@ func _fly_harpoon() -> void:
 	data.harpoon_ticks += 1
 	var step := minf(sword_tuning.harpoon_speed * Ticks.DELTA, grapple_range() - data.harpoon_distance)
 	if is_core_on_way(data.harpoon_position, data.harpoon_direction, step):
-		data.harpoon_position = core_at
-		data.harpoon = AbilityData.Harpoon.HAULING
-		_start_grapple_cooldown()
-		grapple_hit.emit()
-		core_hooked.emit()
+		_hook_core()
 		return
 	var hook := _find_hook(data.harpoon_position, data.harpoon_direction, step)
 	if not hook.is_empty():
@@ -676,6 +697,14 @@ func _fly_harpoon() -> void:
 	if data.harpoon_distance >= grapple_range() - 0.001:
 		data.harpoon = AbilityData.Harpoon.REELING
 		grapple_missed.emit()
+
+
+func _hook_core() -> void:
+	data.harpoon_position = core_at
+	data.harpoon = AbilityData.Harpoon.HAULING
+	_start_grapple_cooldown()
+	grapple_hit.emit()
+	core_hooked.emit()
 
 
 ## Only a hit costs the cooldown, and it counts from the shot.

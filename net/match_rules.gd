@@ -20,7 +20,7 @@ const MODES: Array[Dictionary] = [
 	{"key": &"hill", "name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves"},
 	{"key": &"flags", "name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
 	{"key": &"core", "name": "Core Run", "teams": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
-	{"key": &"bedlam", "name": "Bedlam", "teams": true, "about": "Score with flying bludgers, or catch the snitch to win it all"},
+	{"key": &"bedlam", "name": "Bedlam", "teams": true, "about": "No weapons, only bludgers. Score, hit people, or catch the snitch to win"},
 	{"key": &"bomb", "name": "Bomb defusal", "teams": true, "about": "Slow and careful, one life a round. Blow up A or B, or stop them"},
 	{"key": &"zones", "name": "Zones", "teams": true, "about": "Take three zones and hold them. Each is a point a second"},
 	{"key": &"tags", "name": "Dog tags", "teams": true, "about": "A kill only counts once you pick up the tag"},

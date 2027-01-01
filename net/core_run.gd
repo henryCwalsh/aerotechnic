@@ -477,9 +477,7 @@ func _nearest(players: Dictionary[int, Player], from: Vector3, to: Vector3) -> i
 		var player := players[id]
 		if _waits.has(id) or not player.health.is_alive() or not player.collision_layer:
 			continue
-		var feet := player.motor.data.position
-		var pair := Geometry3D.get_closest_points_between_segments(from, to + Vector3.UP * 0.001,
-				feet + Vector3.UP * 0.3, feet + Vector3.UP * maxf(0.5, player.motor.data.body_height - 0.2))
+		var pair := _between(player, from, to)
 		var distance := pair[0].distance_to(pair[1])
 		if distance >= tuning.reach and not _is_passed_to(id, player, distance, pair[1] - pair[0]):
 			continue
@@ -487,6 +485,13 @@ func _nearest(players: Dictionary[int, Player], from: Vector3, to: Vector3) -> i
 			closest = distance
 			best = id
 	return best
+
+
+## Where the way of the core and a body are closest to each other.
+func _between(player: Player, from: Vector3, to: Vector3) -> PackedVector3Array:
+	var feet := player.motor.data.position
+	return Geometry3D.get_closest_points_between_segments(from, to + Vector3.UP * 0.001,
+			feet + Vector3.UP * 0.3, feet + Vector3.UP * maxf(0.5, player.motor.data.body_height - 0.2))
 
 
 ## True for a teammate the pass comes near. Only once it gets no closer, so it

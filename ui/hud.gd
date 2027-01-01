@@ -167,6 +167,8 @@ func _draw_grapple_ring(center: Vector2) -> void:
 ## The grapple would bring the core, whatever weapon is in hand.
 func _draw_core_in_reach(center: Vector2) -> void:
 	var abilities := player.abilities
+	if AbilityHolder.ball_range > 0.0:
+		return  # The ball has brackets instead, see MatchHud.
 	if (abilities.core_at.is_finite() and abilities.can_grapple() and abilities.data.grapple_cooldown_ticks == 0
 			and abilities.data.harpoon == AbilityData.Harpoon.STOWED
 			and abilities.find_grapple_target(player.input.yaw, player.input.pitch).has("core")):

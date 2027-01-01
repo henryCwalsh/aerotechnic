@@ -164,6 +164,7 @@ func load_slot(number: int) -> void:
 	saved.kits = build.kits.duplicate()
 	saved.butterfly = build.butterfly
 	saved.recoil = build.recoil.duplicate()
+	AbilityShop.give(saved)
 	build = saved
 	_apply()
 	_say("Using build %d." % number)

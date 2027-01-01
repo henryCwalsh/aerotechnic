@@ -1043,12 +1043,13 @@ func _bedlam() -> void:
 	_check("a throw is a throw at first", not balls[1]._flight.flying, "")
 	await _wait(20)
 	_check("then it takes off", balls[1]._flight.flying and balls[1]._touched_by == 0, "")
-	# The grapple takes the one you look at.
-	GameSettings.turn(GameSettings.GRAPPLE_SNITCH, true)
+	# The grapple takes the one you look at, whatever the setting for Core Run says.
+	GameSettings.turn(GameSettings.GRAPPLE_SNITCH, false)
 	var me := _who(2)
 	var field := Vector3(0, 60, 0)
 	current_scene.add_child(_box(Vector3(0, 59, 0), Vector3(120, 1, 120)))
 	me.collision_layer = 2
+	_check("everyone has the grapple", range(1, 5).all(func(id: int) -> bool: return _who(id).abilities.mobility.grapple), "")
 	me.set_class(AvatarBuild.new().mobility())
 	_put(2, field)
 	await _wait(2)
@@ -1067,14 +1068,121 @@ func _bedlam() -> void:
 		if me.weapons.has_core():
 			break
 	_check("the grapple brings the one you look at", balls[2].holder == 2 and balls[3].holder == 0, balls.map(func(ball: Object) -> int: return ball.holder))
-	GameSettings._config = null
+	await _ball_grapple(balls, field)
+	await _bludger_hits(balls, field)
 	_rules.team_scores[mine] = _rules.goal() - 1
 	balls[4]._catch(1, _who(1))
 	_rules.on_thrown(ring.global_position + inwards * 6.0, -inwards * 36.0, 1)
 	_who(1).weapons.lose_core()
 	await _wait(20)
 	_check("enough points win", _rules.over and _rules.winner_team == mine, _rules.team_scores)
+	GameSettings._config = null
+	_net.game_mode = 0
+	_check("other modes have weapons and a shop with the grapple", not WeaponHolder.nobody_armed and HealthComponent.only_cause == &"" and AbilityHolder.ball_range == 0.0 and AbilityShop.is_for_sale(&"grapple", 0), "")
+	_net.game_mode = Mode.BEDLAM
 	await _stop()
+
+
+func _drop_ball(id: int, balls: Array) -> void:
+	_who(id).weapons.lose_core()
+	for ball: Object in balls:
+		if ball.holder == id:
+			ball._let_loose(Vector3(0, 40, 0), Vector3.ZERO, 0.0, 0.0)
+
+
+## What the brackets show is what a press does.
+func _ball_grapple(balls: Array, field: Vector3) -> void:
+	var me := _who(2)
+	_drop_ball(2, balls)
+	# Metres ahead, degrees to the side, and whether it should work.
+	for one: Array in [[8.0, 0.0, true], [12.0, 7.0, true], [12.0, 14.0, false], [17.0, 0.0, false]]:
+		_put(2, field)
+		me.abilities.data = AbilityData.new()
+		await _wait(2)
+		var place: Vector3 = me.motor.eye_position() + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(one[1])) * one[0]
+		balls[2]._let_loose(place, Vector3.ZERO, 0.0, 0.0)
+		await _wait(2)
+		_look(2, 0.0, 0.0)
+		_net.match_._set_acting(2)  # Finds the ball this way.
+		_net.match_._set_acting(0)
+		_check("brackets at %d m and %d degrees: %s" % one, me.abilities.find_grapple_target(0.0, 0.0).has("core") == one[2], me.abilities.find_grapple_target(0.0, 0.0))
+		_press(2, InputCommand.Action.GRAPPLE, 0.0, 0.0)
+		for i: int in 50:
+			await physics_frame
+			_press(2, 0, 0.0, 0.0)
+		_check("and the ball comes: %s" % one[2], (balls[2].holder == 2) == one[2], balls[2].holder)
+		_drop_ball(2, balls)
+	var wall := _box(field + Vector3(0, 1.5, -4), Vector3(6, 4, 0.5))
+	current_scene.add_child(wall)
+	_put(2, field)
+	await _wait(3)
+	me.abilities.core_at = me.motor.eye_position() + Vector3.FORWARD * 8.0
+	_check("not through a wall", not me.abilities.is_ball_in_aim(Vector3.FORWARD), "")
+	wall.free()
+	await _wait(2)
+
+
+## Only a bludger hurts, and only the other side.
+func _bludger_hits(balls: Array, field: Vector3) -> void:
+	var friend: int = [1, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) == _net.team_of(2))[0]
+	var foes: Array = [1, 3, 4].filter(func(id: int) -> bool: return _net.team_of(id) != _net.team_of(2))
+	var me := _who(2)
+	var foe := _who(foes[0])
+	_drop_ball(2, balls)
+	_put(2, field)
+	_check("nobody has a weapon", range(1, 5).all(func(id: int) -> bool: return _who(id).weapons.is_unarmed() and not _who(id).weapons.holds_gun()), "")
+	var ammo: int = me.weapons.data.ammo
+	_hold([2], InputCommand.Action.FIRE, 30)
+	await _wait(32)
+	_check("so nothing is fired", me.weapons.data.ammo == ammo and me.weapons.data.fire_cooldown_ticks == 0, me.weapons.data.ammo)
+	foe.collision_layer = 2
+	_put(foes[0], field + Vector3(0, 0, -8))
+	foe.health.reset(5.0)
+	_net.match_._set_acting(2)
+	HealthComponent.cause = &"satchel"
+	foe.health.apply_damage(3.0)
+	HealthComponent.cause = &""
+	_net.match_._set_acting(0)
+	_check("a satchel only pushes", foe.health.current == foe.health.maximum, foe.health.current)
+	var ball: Object = balls[2]
+	# A slow one is caught, a fast one from your own side too.
+	await _throw_at(ball, field, foes[0], 9.0)
+	_check("a slow one doesn't hurt, it can be caught", foe.health.is_alive() and ball.holder == foes[0], [foe.health.current, ball.holder])
+	_drop_ball(foes[0], balls)
+	foe.collision_layer = 0
+	_who(friend).collision_layer = 2
+	_put(friend, field + Vector3(0, 0, -8))
+	_who(friend).health.reset(5.0)
+	await _throw_at(ball, field, friend, 40.0)
+	_check("your own side catches it", _who(friend).health.current == _who(friend).health.maximum and ball.holder == friend, [_who(friend).health.current, ball.holder])
+	_drop_ball(friend, balls)
+	_who(friend).collision_layer = 0
+	foe.collision_layer = 2
+	foe.health.reset(5.0)
+	var kills: int = _net.roster[2].kills
+	var died := [0]
+	var count := func() -> void: died[0] += 1
+	foe.health.died.connect(count)
+	await _throw_at(ball, field, foes[0], 40.0)
+	foe.health.died.disconnect(count)
+	_check("a fast one knocks the other side out", died[0] == 1 and ball.holder != foes[0] and foe.health.killed_with == &"bludger", [died[0], ball.holder, foe.health.killed_with])
+	_check("and it is a kill for the thrower", _net.roster[2].kills == kills + 1, _net.roster[2])
+	foe.collision_layer = 0
+	_drop_ball(2, balls)
+
+
+func _throw_at(ball: Object, field: Vector3, id: int, speed: float) -> void:
+	_drop_ball(2, [ball])
+	_who(2).collision_layer = 0
+	_put(2, field)
+	_put(id, field + Vector3(0, 0, -8))
+	ball._catch(2, _who(2))
+	_rules.on_thrown(field + Vector3(0, 1.2, -5.0 if speed < 20.0 else -1.0), Vector3(0, 1, -speed), 2)
+	_who(2).weapons.lose_core()
+	for i: int in 30:
+		await physics_frame
+		if ball.holder:
+			break
 
 
 func _look(id: int, yaw: float, pitch: float) -> void:
@@ -1191,7 +1299,7 @@ func _core_ball() -> void:
 				break
 		longest = maxf(longest, -ball.position.z)
 	_check("no throw goes far", longest > 18.0 and longest < 30.0, "%.1f m" % longest)
-	_check("a ring 11 m up is only in reach from close by", ring > 12.0 and ring < 22.0, "%.1f m" % ring)
+	_check("a ring 11 m up is only in reach from close by", ring > 12.0 and ring < 25.0, "%.1f m" % ring)
 	for i: int in 400:
 		ball.tick(space, tuning)
 	_check("it comes to rest on the floor", ball.velocity.length() < 0.01 and absf(ball.position.y - tuning.radius) < 0.05, ball.position)

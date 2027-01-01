@@ -5,7 +5,7 @@ extends Resource
 @export_group("Throw")
 ## Fast and straight at first, then it drops. So passes go where you look, but
 ## nobody scores from the other side of the map.
-@export var throw_speed: float = 36.0
+@export var throw_speed: float = 40.0
 ## Seconds it flies straight where you aimed.
 @export var straight_time: float = 0.28
 @export var gravity: float = 34.0
@@ -21,6 +21,8 @@ extends Resource
 @export var radius: float = 0.28
 ## Share of speed kept when it bounces.
 @export_range(0.0, 1.0) var bounciness: float = 0.45
+## The same off walls and ceilings.
+@export_range(0.0, 1.0) var wall_bounciness: float = 0.6
 ## Share of speed along the floor kept by each bounce.
 @export_range(0.0, 1.0) var grip: float = 0.75
 ## Share of its speed a rolling core loses per second.

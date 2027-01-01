@@ -258,7 +258,9 @@ func _hand_with_core() -> Transform3D:
 		if _core.has_core:
 			_held_core.follow(own, _core_size)
 			return CoreMotion.hand_on(own, radius, CoreMotion.PALM, CoreMotion.FINGERS)
-		return _core.empty_hand(CoreMotion.hand_on(own, radius, CoreMotion.PALM, CoreMotion.FINGERS), global_transform)
+		var mirrored := Transform3D(Basis.IDENTITY, LEFT_IDLE.origin * Vector3(-1.0, 1.0, 1.0))
+		return _core.empty_hand(CoreMotion.hand_on(own, radius, CoreMotion.PALM, CoreMotion.FINGERS), global_transform)\
+				.interpolate_with(global_transform * mirrored, _core.empty)
 	var shoulder := global_position + shoulders[0]
 	var core := Transform3D(Basis(Vector3.UP, _player.input.yaw), shoulder) * _core.held_beside()
 	var hand := CoreMotion.hand_on(core, radius, CoreMotion.BESIDE_PALM, CoreMotion.BESIDE_FINGERS)

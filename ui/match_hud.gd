@@ -150,6 +150,8 @@ func _draw() -> void:
 			hint = "Bring it home"
 		elif rules.extra:
 			hint = "You wear the crown. Stay alive"
+		elif rules.mode == MatchRules.Mode.BEDLAM:
+			hint += "     Hit someone to kill"
 		_chip(Vector2(middle, 650.0), hint, _fade(HINT_TIME - _carrying), _carrying)
 	if _beaten_left > 0.0:
 		_chip(Vector2(middle, 330.0 if _banner == 0.0 else 430.0), _beaten_by, _fade(_beaten_left), BEATEN_TIME - _beaten_left)
@@ -396,6 +398,9 @@ func _mark_bludgers(bedlam: Bedlam) -> void:
 	if _carries(Net.match_.rules):
 		_draw_receiver(bedlam.bludgers[0])
 	_mark_rings(bedlam.bludgers[0])
+	var near := ball_to_grapple(bedlam)
+	if near:
+		_brackets(near.shown_place(), Vector2.ONE * 0.5, Vector2(15.0, 15.0), WHITE)
 	var loose: Array[CoreRun] = []
 	for ball: CoreRun in bedlam.bludgers:
 		_mark_carrier(ball)
@@ -436,22 +441,38 @@ func _mark_carrier(core: CoreRun) -> void:
 ## Brackets around the teammate that a throw would bend to now.
 func _draw_receiver(core: CoreRun) -> void:
 	var own := Net.match_.local
-	var camera := get_viewport().get_camera_3d()
 	var way := Basis.from_euler(Vector3(own.input.pitch, own.input.yaw, 0.0)) * Vector3.FORWARD
 	var player: Player = Net.match_.players.get(core.find_receiver(Net.match_.local_id, own.motor.eye_position(), way))
-	if camera == null or player == null:
+	if player == null:
 		return
 	var feet := player.previous_position.lerp(player.global_position, Engine.get_physics_interpolation_fraction())
-	var middle := feet + Vector3.UP * player.motor.data.body_height * 0.5
-	if camera.is_position_behind(middle):
+	_brackets(feet + Vector3.UP * player.motor.data.body_height * 0.5, Vector2(0.55, player.motor.data.body_height * 0.5 + 0.2), Vector2(12.0, 18.0), CORE_COLOR)
+
+
+## The loose bludger that the grapple would take now, or null.
+func ball_to_grapple(bedlam: Bedlam) -> CoreRun:
+	var abilities := Net.match_.local.abilities
+	if (not abilities.can_grapple() or abilities.data.grapple_cooldown_ticks > 0 or abilities.data.harpoon != AbilityData.Harpoon.STOWED
+			or not abilities.find_grapple_target(Net.match_.local.input.yaw, Net.match_.local.input.pitch).has("core")):
+		return null
+	var best: CoreRun = null
+	for ball: CoreRun in bedlam.bludgers:
+		if ball.stage == CoreRun.Stage.LOOSE and (best == null or ball.position.distance_to(abilities.core_at) < best.position.distance_to(abilities.core_at)):
+			best = ball
+	return best
+
+
+## Four corners around something, this far from its middle in metres, and at least
+## this many pixels.
+func _brackets(middle: Vector3, room: Vector2, least: Vector2, color: Color) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or camera.is_position_behind(middle):
 		return
 	var high := camera.unproject_position(middle + camera.global_basis.y).distance_to(camera.unproject_position(middle))
-	var half := Vector2(0.55, player.motor.data.body_height * 0.5 + 0.2) * high
-	half = half.max(Vector2(12.0, 18.0))
-	half /= _zoom
+	var half := (room * high).max(least) / _zoom
 	var at := camera.unproject_position(middle) / _zoom
 	var arm := clampf(half.x * 0.4, 6.0, 20.0)
-	for line: Array in [[Color(HealthBar.BACK, 0.5), 4.0], [CORE_COLOR, 2.0]]:
+	for line: Array in [[Color(HealthBar.BACK, 0.5), 4.0], [color, 2.0]]:
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			var tip := at + half * corner
 			draw_polyline(PackedVector2Array([tip - Vector2(arm * corner.x, 0.0), tip, tip - Vector2(0.0, arm * corner.y)]), line[0], line[1], true)

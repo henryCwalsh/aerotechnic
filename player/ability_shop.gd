@@ -32,8 +32,32 @@ const ABOUT: Dictionary[StringName, Array] = {
 }
 
 
+## What everyone has in this mode without buying it. Not for sale then, but it
+## counts as one of the three. Net sets it.
+static var given: Array[StringName] = []
+
+
+## What they bought.
 static func owned(build: AvatarBuild) -> Array[StringName]:
-	return ABILITIES.filter(func(one: StringName) -> bool: return build.switches[one])
+	return ABILITIES.filter(func(one: StringName) -> bool: return build.switches[one] and one not in given)
+
+
+## What the cards may offer.
+static func is_for_sale(what: StringName, earned: int) -> bool:
+	return what not in given and (earned == UNLOCKED or what not in EXTRAS)
+
+
+## Puts what everyone has on its own key. Whatever was there moves to a free one.
+static func give(build: AvatarBuild) -> void:
+	for one: StringName in given:
+		var slot := ABILITIES.find(one)
+		var before := build.slots[slot]
+		if before == one and build.switches[one]:
+			continue
+		if before and not build.slots.has(one) and build.slots.has(&""):
+			build.slots[build.slots.find(&"")] = before
+			build.slots[slot] = &""
+		build.pick(slot, one)
 
 
 static func has(build: AvatarBuild, what: StringName) -> bool:
@@ -57,7 +81,7 @@ static func price(build: AvatarBuild, what: StringName, earned: int) -> int:
 static func refusal(build: AvatarBuild, what: StringName, earned: int) -> String:
 	if earned == UNLOCKED:
 		return "You have four keys for abilities. Give one back first." if what not in WALLS and build.picked().size() >= AvatarBuild.SLOTS else ""
-	if what in ABILITIES and owned(build).size() >= MOST:
+	if what in ABILITIES and owned(build).size() >= MOST - given.size():
 		return "Three is the most. Give one back first."
 	var missing := price(build, what, earned) - left(build, earned)
 	return "You need %d more points." % missing if missing > 0 else ""
@@ -67,11 +91,13 @@ static func refusal(build: AvatarBuild, what: StringName, earned: int) -> String
 static func can_buy(build: AvatarBuild, earned: int) -> bool:
 	if WALLS.all(func(one: StringName) -> bool: return not has(build, one)):
 		return true
-	return ABILITIES.any(func(one: StringName) -> bool: return not has(build, one) and refusal(build, one, earned).is_empty())
+	return ABILITIES.any(func(one: StringName) -> bool: return one not in given and not has(build, one) and refusal(build, one, earned).is_empty())
 
 
 ## Buys it, or gives it back if they have it. Returns why not, or "".
 static func trade(build: AvatarBuild, what: StringName, earned: int) -> String:
+	if what in given:
+		return ""
 	if earned == UNLOCKED:
 		return _trade_unlocked(build, what)
 	if has(build, what):
@@ -122,13 +148,15 @@ static func clear(build: AvatarBuild) -> void:
 		build.switches[one] = false
 	build.switches[&"wall_climb"] = false
 	build.set_slots([])
+	give(build)
 
 
-## Takes away what this player can't have.
+## Takes away what this player can't have, and adds what everyone has.
 static func fit(build: AvatarBuild, earned: int) -> AvatarBuild:
+	give(build)
 	if earned == UNLOCKED:
 		return build
-	var most := mini(MOST, 1 + maxi(0, earned) / PRICE)
+	var most := mini(MOST - given.size(), 1 + maxi(0, earned) / PRICE)
 	var have := owned(build)
 	for i: int in range(most, have.size()):
 		build.switches[have[i]] = false

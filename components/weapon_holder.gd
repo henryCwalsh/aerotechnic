@@ -72,6 +72,9 @@ var stamina: StaminaComponent
 var body: CharacterBody3D
 var motor: MovementMotor
 
+## Nobody has a weapon in this mode, only what they can carry. Net sets it.
+static var nobody_armed: bool = false
+
 ## True while a blocked bullet flies back, so its harm counts for this player.
 var returning_bullet: bool = false
 ## Weapons the class may take out.
@@ -119,7 +122,7 @@ func simulate(command: InputCommand) -> void:
 			_change_past(wanted)
 	elif wanted != data.kit:
 		_change_kit(wanted)
-	elif data.carry_ticks != 0:
+	elif is_unarmed():
 		pass  # No weapon, but the moves that come with it still work.
 	elif is_smoking() and data.kit != Kit.SWORD:  # The sword sees to it itself.
 		data.fire_buffer_ticks = 0
@@ -147,7 +150,7 @@ func simulate(command: InputCommand) -> void:
 
 ## True while the core or nothing at all is in hand.
 func is_unarmed() -> bool:
-	return data.carry_ticks != 0
+	return data.carry_ticks != 0 or nobody_armed
 
 
 ## Healing takes both hands, so there is no attacking until it is done.
@@ -157,7 +160,7 @@ func is_smoking() -> bool:
 
 ## Out and ready, which is when you run faster.
 func holds_pen() -> bool:
-	return data.kit == Kit.PEN and data.swap_ticks == 0 and data.carry_ticks == 0
+	return data.kit == Kit.PEN and data.swap_ticks == 0 and not is_unarmed()
 
 
 func has_core() -> bool:
@@ -234,15 +237,15 @@ func set_recoil(shares: PackedFloat32Array) -> void:
 
 
 func holds_gun() -> bool:
-	return data.kit in GUNS
+	return data.kit in GUNS and not nobody_armed
 
 
 func holds_shotgun() -> bool:
-	return data.kit == Kit.SHOTGUN
+	return data.kit == Kit.SHOTGUN and not nobody_armed
 
 
 func holds_rifle() -> bool:
-	return data.kit == Kit.GUN
+	return data.kit == Kit.GUN and not nobody_armed
 
 
 func was_pressed(action: InputCommand.Action) -> bool:
@@ -404,6 +407,8 @@ func force_kit(kit: int) -> void:
 
 ## The kit the pressed key asks for, or the current one.
 func _wanted_kit() -> int:
+	if nobody_armed:
+		return data.kit
 	if data.only_kit >= 0:
 		return data.only_kit
 	for action: int in TAKE_ACTIONS:

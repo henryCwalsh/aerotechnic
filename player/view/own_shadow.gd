@@ -63,6 +63,8 @@ func _process(delta: float) -> void:
 	right.origin += move
 	if carries:
 		left.origin += move
+	if _weapon.core.empty > 0.0:
+		right = right.interpolate_with(_body.idle_hand(1), _weapon.core.empty)
 	_body.hold(_right, 1, right, _body.elbow_way(1))
 	_body.hold(_left, -1, left, _body.elbow_way(-1, 0.1 if has_gun else 0.45 if carries else 0.12))
 	for i: int in HELD.size():
