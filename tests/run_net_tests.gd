@@ -418,7 +418,7 @@ func _sword() -> void:
 	await _set_up({1: _lane + Vector3(1.6, 0, 0), id: _lane}, {1: GUN, id: GUN})
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.4)
-	_bench.order.rpc_id(id, {"aim": 1, "tap": InputCommand.Action.STAB})
+	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.STAB})
 	await _wait(0.9)
 	there = await _ask(id)
 	_check("a client's dagger does 15 to the host", is_equal_approx(_who(1).health.current, 4.25) and there.hits == 1
