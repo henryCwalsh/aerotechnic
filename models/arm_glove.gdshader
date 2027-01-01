@@ -47,7 +47,7 @@ void fragment() {
 	ROUGHNESS = clamp(mark.g + 0.16 * (0.6 - grain.w) * leathery, 0.15, 1.0);
 	SPECULAR = mix(mix(0.22, 0.5, leathery), 0.45, skin) * mix(0.35, 1.0, open);
 	// A thin film of grease on the skin, and the polish of a nail.
-	CLEARCOAT = (0.16 * skin + 0.45 * nail) * open;
+	CLEARCOAT = (0.09 * skin + 0.45 * nail) * open;
 	CLEARCOAT_ROUGHNESS = mix(0.38, 0.20, nail);
 	AO = COLOR.a * open;
 	AO_LIGHT_AFFECT = 0.55;

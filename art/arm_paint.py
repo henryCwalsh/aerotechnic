@@ -388,7 +388,7 @@ def paint_glove(p, n, level, chain, across, finger, shells):
     # The hollow of the palm is high too, but it faces the palm.
     edge -= 12 * step(0.25, 0.65, -n[:, 2]) * np.where(on_finger, step(16, 6, chain), 1.0) * np.where(thumb, 0, 1)
     # It ends where the wrist begins, and the wrist is knit all around.
-    wrist = np.where(on_finger, -99.0, WRIST - y - 0.006 * x * x)
+    wrist = np.where(on_finger & ~thumb, -99.0, WRIST - y - 0.006 * x * x + 14 * step(-15, -25, x))
     across_it = wrist > edge
     edge = np.maximum(edge, wrist)
     leather = step(0.12, -0.12, edge)
