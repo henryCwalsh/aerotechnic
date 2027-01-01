@@ -103,6 +103,21 @@ def from_above(name, mat, outline, z0, z1):
     return part
 
 
+def finish_cut(obj, tools, bevel, small, segments=3):
+    """Rounds the edges of the whole shape first and those of the cuts after, much
+    finer or, with small = 0, not at all. Together the cuts would hold back the wide bevel."""
+    obj.data.materials.append(material("worn"))
+    mod = obj.modifiers.new("bevel", "BEVEL")
+    mod.width, mod.segments, mod.material = bevel, segments, 1
+    mod.limit_method, mod.angle_limit = "ANGLE", math.radians(28)
+    obj = finish(cut(apply(obj), *tools), small, 2)
+    while len(obj.data.materials) > 1:
+        obj.data.materials.pop(index=1)
+    if small == 0:
+        smooth(obj, 30)
+    return obj
+
+
 def pivot(obj, point):
     """Puts the origin of a part on its pivot. The part stays where it is."""
     point = Vector(point)
@@ -120,17 +135,44 @@ def even(obj, area=2.5e-5):
                 layer.data[i].color = (layer.data[i].color[0], shade, 0.0, 1.0)
 
 
-def save_pistol(name, together, alone, pivots):
+def save_pistol(name, together, alone, pivots, pale=""):
     """together shade each other. The ones that are also seen out of the gun are
-    shaded alone. pivots is part name to origin."""
+    shaded alone. pivots is part name to origin. Gaps do not darken the pale material
+    much, they would look like stains."""
     bake_openness(together)
     for obj in alone:
         bake_openness([obj])
     objects = together + alone
     for obj in objects:
         even(obj)
+        layer = obj.data.color_attributes["Wear"]
+        for poly in obj.data.polygons:
+            if obj.data.materials[poly.material_index].name == pale:
+                for i in poly.loop_indices:
+                    layer.data[i].color = (layer.data[i].color[0], max(0.9, layer.data[i].color[1]), 0.0, 1.0)
         obj.data.color_attributes.active_color = obj.data.color_attributes["Wear"]
         if obj.name in pivots:
             pivot(obj, pivots[obj.name])
     save(name, objects)
     write_scene(name, objects)
+
+
+def write_fine_surface(size=512):
+    """A calm, finely brushed finish for polished parts. Unlike metal_worn it tiles,
+    so no seam shows on a smooth slide."""
+    random = np.random.default_rng(5)
+    far = np.hypot(*np.meshgrid(np.fft.fftfreq(size) * size * 2.5, np.fft.fftfreq(size) * size))
+
+    def waves(low, high, slope):
+        strength = np.where((far >= low) & (far <= high), 1.0 / np.maximum(far, 1.0) ** slope, 0.0)
+        wave = np.fft.ifft2(np.fft.fft2(random.normal(size=(size, size))) * strength).real
+        return wave / wave.std()
+
+    clouds, fine = waves(2, 60, 1.5), waves(20, 250, 0.7)
+    height = 0.6 * clouds + 0.4 * fine
+    across = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.5
+    up = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 0.5
+    normal = np.stack([-across, -up, np.ones_like(height)], axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    write_png("metal_fine_normal", normal * 0.5 + 0.5)
+    write_png("metal_fine_orm", orm(1.0, np.clip(0.42 + 0.05 * clouds + 0.04 * fine, 0, 1), 1.0))

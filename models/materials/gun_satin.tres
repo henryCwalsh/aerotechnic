@@ -1,8 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://models/worn_metal.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://models/textures/metal_worn_orm.png" id="2"]
-[ext_resource type="Texture2D" path="res://models/textures/metal_worn_normal.png" id="3"]
+[ext_resource type="Texture2D" path="res://models/textures/metal_fine_orm.png" id="2"]
+[ext_resource type="Texture2D" path="res://models/textures/metal_fine_normal.png" id="3"]
 
 [resource]
 resource_name = "gun_satin"
