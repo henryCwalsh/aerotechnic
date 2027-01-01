@@ -19,10 +19,11 @@ enum SpeedFeel { SOFT, CHAIN, BURST }
 
 @export_group("Satchel blast")
 @export var blast_radius: float = 5.0
-## Damage, in ticks of health, is full this close, then falls off towards the edge.
+## Damage to others, in ticks of health, is full this close, then falls off towards
+## the edge. At 0 the blast only pushes, without hit marker or blood. Was 2.5 and 1.
 @export var blast_full_damage_radius: float = 1.5
-@export var blast_damage: float = 2.5
-@export var blast_damage_at_edge: float = 1.0
+@export var blast_damage: float = 0.0
+@export var blast_damage_at_edge: float = 0.0
 ## Everyone caught is thrown the same way: this fast up and this fast away,
 ## wherever in the blast they were. It never hurts the thrower.
 @export var launch_up: float = 11.6

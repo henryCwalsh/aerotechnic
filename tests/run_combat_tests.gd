@@ -18,13 +18,13 @@ func _heads() -> void:
 		await _range(10.0)
 		_step(NONE, FIRE, -atan(setup[2] / 10.0), atan((setup[1] - 1.65) / 10.0))
 		_check("a shot at %s" % setup[0], _shots[0].headshot == setup[3]
-				and absf(_shots[0].damage - (1.0 if setup[3] else 0.5)) < 0.1, "%.1f damage" % _shots[0].damage)
+				and absf(_shots[0].damage - (2.0 if setup[3] else 1.0)) < 0.1, "%.1f damage" % _shots[0].damage)
 	await _range(10.0)
 	var ticks := 0
 	while _dummy().health.is_alive() and ticks < 200:
 		_step(NONE, FIRE, -_player.weapons.data.recoil.x, -0.003 - _player.weapons.data.recoil.y)
 		ticks += 1
-	_check("5 hits to the head kill, 6 to the body", _shots.size() == 5, "%d shots, %.2f s" % [_shots.size(), ticks / 60.0])
+	_check("3 hits to the head kill", _shots.size() == 3, "%d shots, %.2f s" % [_shots.size(), ticks / 60.0])
 
 
 func _rifle() -> void:
@@ -50,7 +50,7 @@ func _rifle() -> void:
 	_check("full magazine does not reload", _player.weapons.data.reload_ticks == 0, _player.weapons.data.reload_ticks)
 
 	# Damage, kills and distance. Aim pulls against recoil like a good player would.
-	for setup: Array in [[10.0, 0.5], [24.0, 0.5], [38.5, 0.5], [60.0, 0.5]]:
+	for setup: Array in [[10.0, 1.0], [24.0, 1.0], [38.5, 0.5], [60.0, 0.5]]:
 		await _range(setup[0])
 		_step(NONE, FIRE, 0.0, atan(-0.5 / float(setup[0])))
 		_check("damage at %.0f m" % setup[0], absf(_shots[0].damage - float(setup[1])) < 0.01, _shots[0].damage)
@@ -59,7 +59,7 @@ func _rifle() -> void:
 	while _dummy().health.is_alive() and ticks < 200:
 		_step(NONE, FIRE, -_player.weapons.data.recoil.x, _steady_pitch())
 		ticks += 1
-	_check("10 hits kill, in under a second", _shots.size() == 10 and _shots[9].killed and ticks == 55,
+	_check("5 hits kill, in under half a second", _shots.size() == 5 and _shots[4].killed and ticks == 25,
 			"%d shots, %.2f s" % [_shots.size(), ticks / 60.0])
 
 	await _range(10.0, [_box(Vector3(0, 0, -5), Vector3(4, 4, 0.5))])

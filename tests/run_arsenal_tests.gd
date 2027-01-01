@@ -165,6 +165,12 @@ func _falloff() -> void:
 	var shotgun := _player.weapons.shotgun
 	_check("a full blast does 5 up to 10 m, and 1 from 28 m", is_equal_approx(shotgun.damage_at(10.0) * 14.0, 5.0)
 			and is_equal_approx(shotgun.damage_at(28.0) * 14.0, 1.0), "%.2f, %.2f" % [shotgun.damage_at(10.0) * 14.0, shotgun.damage_at(28.0) * 14.0])
+	# The rifle's own numbers are in its file only, because these share its script.
+	for gun: Array in [["rifle", 1.0, 0.5, 2.0], ["deagle", 2.5, 1.5, 2.0], ["uzis", 0.5, 0.5, 1.0], ["golden", 5.0, 5.0, 1.0]]:
+		var tuning := load("res://tuning/%s.tres" % gun[0]) as RifleTuning
+		_check("%s: damage close, far and to the head" % gun[0], [tuning.damage, tuning.damage_at_falloff_end, tuning.headshot_multiplier] == gun.slice(1),
+				[tuning.damage, tuning.damage_at_falloff_end, tuning.headshot_multiplier])
+	_check("a gun without its own numbers stays as it was", RifleTuning.new().damage == 0.5, RifleTuning.new().damage)
 	# The Uzis spread instead, so that is what makes them weak far away.
 	var shares: Array[float] = []
 	for distance: float in [4.0, 10.0, 20.0, 45.0]:
@@ -548,7 +554,7 @@ func _at_sword(kit: int, returns: bool, ticks: int = 100) -> float:
 
 func _katana() -> void:
 	# Half a tick of holding it up comes on top: 10 / 60.
-	for case: Array in [[Kit.UZIS, 2.0], [Kit.DEAGLE, 10.0], [Kit.GOLDEN, 15.0]]:
+	for case: Array in [[Kit.UZIS, 4.0], [Kit.DEAGLE, 20.0], [Kit.GOLDEN, 30.0]]:
 		var cost := await _at_sword(case[0], true)
 		var hurt := 5.0 - _player.health.current
 		_check("%s is blocked and sent back" % Kit.find_key(case[0]), _shots.size() == 1 and _shots[0].blocked and _returned.size() == 1 and _other.health.current == 5.0, _shots.size())
