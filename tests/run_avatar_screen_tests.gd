@@ -274,6 +274,20 @@ func _keys() -> void:
 	page.reset_keys()
 	_check("reset", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_Q] and AvatarKeys.codes_of(&"crouch") == [KEY_CTRL, KEY_C] and AvatarKeys.ALL.all(func(line: Array) -> bool:
 		return AvatarKeys.shared_with(line[0]).is_empty()), AvatarKeys.codes_of(&"avatar_ability_1"))
+	# Keys that were changed before the scoreboard had one of its own.
+	for case: Array in [[{&"open_weapons": [KEY_TAB]}, KEY_TAB, KEY_L], [{&"open_weapons": [KEY_I]}, KEY_TAB, KEY_I],
+			[{&"avatar_ability_1": [KEY_L]}, KEY_TAB, KEY_O], [{&"avatar_ability_1": [KEY_TAB], &"open_weapons": [KEY_Q]}, KEY_L, KEY_Q],
+			[{&"avatar_ability_1": [KEY_L], &"open_weapons": [KEY_TAB]}, KEY_TAB, KEY_O], [{&"open_scores": [KEY_O]}, KEY_O, KEY_L]]:
+		AvatarKeys.reset_all()
+		var saved := AvatarBuild.settings()
+		for action: StringName in case[0]:
+			saved.set_value(AvatarKeys.SECTION, action, case[0][action])
+		AvatarBuild.write_settings(saved)
+		AvatarKeys.set_up()
+		_check("old keys %s" % case[0], AvatarKeys.codes_of(&"open_scores") == [case[1]] and AvatarKeys.codes_of(&"open_weapons") == [case[2]]
+				and AvatarKeys.ALL.all(func(line: Array) -> bool: return AvatarKeys.shared_with(line[0]).is_empty()),
+				[AvatarKeys.codes_of(&"open_scores"), AvatarKeys.codes_of(&"open_weapons")])
+	AvatarKeys.reset_all()
 	_check("the start keys are those of the project", AvatarKeys.codes_of(&"move_forward") == [KEY_W], "")
 	_check("no key belongs to the game too", AvatarKeys.ALL.all(func(line: Array) -> bool:
 		return not (line[2] as Array).any(AvatarKeys.is_taken)), "")
@@ -289,8 +303,8 @@ func _opening() -> void:
 	await _press(BUILDER)
 	_check("B closes", not _screen.visible, _screen.visible)
 	await _press(BUILDER)
-	await _press(KEY_TAB)
-	_check("Tab changes to the weapons", weapons.visible and not _screen.visible, _screen.visible)
+	await _press(KEY_L)
+	_check("L changes to the weapons", weapons.visible and not _screen.visible, _screen.visible)
 	await _press(BUILDER)
 	_check("B comes back", _screen.visible and not weapons.visible, _screen.visible)
 	await _press(KEY_M)

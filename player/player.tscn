@@ -88,6 +88,7 @@
 [ext_resource type="Resource" path="res://tuning/sniper.tres" id="80"]
 [ext_resource type="Resource" path="res://tuning/updraft.tres" id="85"]
 [ext_resource type="PackedScene" path="res://models/sniper.tscn" id="sniper"]
+[ext_resource type="PackedScene" path="res://player/view/new_guns.tscn" id="new_guns"]
 [ext_resource type="Script" path="res://player/view/sniper_view.gd" id="81"]
 [ext_resource type="AudioStream" path="res://audio/sniper_shot.wav" id="82"]
 [ext_resource type="AudioStream" path="res://audio/sniper_bolt_open.wav" id="83"]
@@ -109,6 +110,22 @@
 [ext_resource type="AudioStream" path="res://audio/knife_flip.wav" id="knife_flip"]
 [ext_resource type="AudioStream" path="res://audio/knife_open.wav" id="knife_open"]
 [ext_resource type="AudioStream" path="res://audio/pen_toss.wav" id="pen_toss"]
+
+[ext_resource type="Script" path="res://player/view/magic_view.gd" id="magic_view"]
+[ext_resource type="PackedScene" path="res://models/grimoire.tscn" id="grimoire"]
+[ext_resource type="PackedScene" path="res://weapons/effects/hand_flame.tscn" id="hand_flame"]
+[ext_resource type="AudioStream" path="res://audio/page_turn.wav" id="page_turn"]
+[ext_resource type="AudioStream" path="res://audio/book_shut.wav" id="book_shut"]
+[ext_resource type="AudioStream" path="res://audio/fire_cast.wav" id="fire_cast"]
+[ext_resource type="Script" path="res://player/view/thrown_view.gd" id="thrown_view"]
+[ext_resource type="PackedScene" path="res://models/shuriken.tscn" id="shuriken"]
+[ext_resource type="PackedScene" path="res://models/bola.tscn" id="bola"]
+[ext_resource type="AudioStream" path="res://audio/star_throw.wav" id="star_throw"]
+[ext_resource type="AudioStream" path="res://audio/bola_whirl.wav" id="bola_whirl"]
+[ext_resource type="AudioStream" path="res://audio/bola_throw.wav" id="bola_throw"]
+[ext_resource type="Script" path="res://player/view/dagger_view.gd" id="dagger_view"]
+[ext_resource type="PackedScene" path="res://models/dagger.tscn" id="dagger"]
+[ext_resource type="AudioStream" path="res://audio/dagger.wav" id="dagger_sound"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -312,6 +329,8 @@ volume_db = -9.0
 stream = ExtResource("84")
 volume_db = -9.0
 
+[node name="NewGuns" parent="PlayerView/Camera3D/WeaponView" instance=ExtResource("new_guns")]
+
 [node name="Sword" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false
 rotation_degrees = Vector3(-35, 0, 12)
@@ -320,6 +339,63 @@ script = ExtResource("46")
 [node name="Model" parent="PlayerView/Camera3D/WeaponView/Sword" instance=ExtResource("36")]
 position = Vector3(0, 0.08, 0)
 rotation_degrees = Vector3(0, -48, 0)
+
+[node name="Grimoire" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+script = ExtResource("magic_view")
+
+[node name="Model" parent="PlayerView/Camera3D/WeaponView/Grimoire" instance=ExtResource("grimoire")]
+
+[node name="Flame" parent="PlayerView/Camera3D/WeaponView/Grimoire" instance=ExtResource("hand_flame")]
+
+[node name="Page" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Grimoire"]
+stream = ExtResource("page_turn")
+volume_db = -15.0
+max_polyphony = 2
+
+[node name="Shut" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Grimoire"]
+stream = ExtResource("book_shut")
+volume_db = -12.0
+max_polyphony = 1
+
+[node name="Cast" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Grimoire"]
+stream = ExtResource("fire_cast")
+volume_db = -7.0
+max_polyphony = 2
+
+[node name="Thrown" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+script = ExtResource("thrown_view")
+
+[node name="Star" parent="PlayerView/Camera3D/WeaponView/Thrown" instance=ExtResource("shuriken")]
+
+[node name="Bola" parent="PlayerView/Camera3D/WeaponView/Thrown" instance=ExtResource("bola")]
+
+[node name="StarThrow" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Thrown"]
+stream = ExtResource("star_throw")
+volume_db = -8.0
+max_polyphony = 2
+
+[node name="Whirl" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Thrown"]
+stream = ExtResource("bola_whirl")
+volume_db = -13.0
+max_polyphony = 1
+
+[node name="BolaThrow" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Thrown"]
+stream = ExtResource("bola_throw")
+volume_db = -7.0
+max_polyphony = 1
+
+[node name="Dagger" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
+visible = false
+script = ExtResource("dagger_view")
+
+[node name="Model" parent="PlayerView/Camera3D/WeaponView/Dagger" instance=ExtResource("dagger")]
+
+[node name="Draw" type="AudioStreamPlayer" parent="PlayerView/Camera3D/WeaponView/Dagger"]
+stream = ExtResource("dagger_sound")
+volume_db = -8.0
+max_polyphony = 1
 
 [node name="Pen" type="Node3D" parent="PlayerView/Camera3D/WeaponView"]
 visible = false

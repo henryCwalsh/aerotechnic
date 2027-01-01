@@ -68,8 +68,10 @@ func _ready() -> void:
 	player.weapons.melee_hit.connect(func(hit: MeleeHit) -> void: _mark_hit(hit.killed))
 	player.weapons.projectile_hit.connect(func(hit: ProjectileHit) -> void:
 		if hit.damage > 0.0:
-			_mark_hit(hit.killed))
+			_mark_hit(hit.killed, hit.headshot))
 	player.weapons.bullet_returned.connect(_on_fired)
+	player.weapons.bolt_cast.connect(_on_fired)
+	player.weapons.bola_caught.connect(_mark_hit.bind(false))
 	player.weapons.hit_confirmed.connect(_mark_hit)
 	player.abilities.healed.connect(func() -> void: _heal_time_left = HEAL_TIME)
 	player.health.damaged.connect(func(_amount: float) -> void: _hurt_time_left = HURT_TIME)
@@ -109,7 +111,9 @@ func _draw() -> void:
 		if kit == WeaponHolder.Kit.SWORD:
 			_draw_grapple_ring(center)
 		elif kit == WeaponHolder.Kit.BOW:
-			_draw_bow_ring(center)
+			_draw_ring(center, player.weapons.bow.draw_share(player.weapons.data))
+	if kit == WeaponHolder.Kit.RAILGUN and not player.weapons.is_unarmed():  # Also while aiming.
+		_draw_ring(center, player.weapons.railgun.charge_share(player.weapons.data))
 	_draw_core_in_reach(center)
 	if crosshair < 1.0 and kit == WeaponHolder.Kit.SHOTGUN:
 		# Around the iron sight, so you see how wide the pellets go.
@@ -143,9 +147,9 @@ func _draw_core_aim(center: Vector2) -> void:
 		draw_arc(center, 13.0, 0.0, TAU, 48, RUSH, 2.0, true)
 
 
-## Fills while drawing and turns yellow at full power.
-func _draw_bow_ring(center: Vector2) -> void:
-	var share := player.weapons.bow.draw_share(player.weapons.data)
+## Fills while the bow is drawn or the railgun charges, and turns yellow at full
+## power.
+func _draw_ring(center: Vector2, share: float) -> void:
 	if share > 0.0:
 		var color := Color(1.0, 0.92, 0.2) if share >= 1.0 else Color.WHITE
 		draw_arc(center, 14.0, 0.0, TAU, 48, OUTLINE, 4.5, true)

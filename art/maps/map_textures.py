@@ -45,6 +45,46 @@ def noise(seed, cells, octaves=5, gain=0.5, stretch=(1, 1)):
     return (total - total.min()) / (total.max() - total.min())
 
 
+def grains(seed, count):
+    """Like cells(), but quick for thousands of them."""
+    r = rng(seed)
+    spots, tones = 0.1 + 0.8 * r.random((count, count, 2)), r.random((count, count))
+    y, x = V * count, U * count
+    yi, xi = y.astype(int), x.astype(int)
+    first, second, tone = np.full((SIZE, SIZE), 9.0), np.full((SIZE, SIZE), 9.0), np.zeros((SIZE, SIZE))
+    for j in (-1, 0, 1):
+        for i in (-1, 0, 1):
+            cv, cu = (yi + j) % count, (xi + i) % count
+            d = np.hypot(yi + j + spots[cv, cu, 0] - y, xi + i + spots[cv, cu, 1] - x)
+            second = np.minimum(second, np.maximum(first, d))
+            tone = np.where(d < first, tones[cv, cu], tone)
+            first = np.minimum(first, d)
+    return second - first, tone
+
+
+def even(x):
+    """The same picture with every value from 0 to 1 equally common, so that a limit on
+    it is a share of the surface."""
+    out = np.empty(x.size)
+    out[np.argsort(x, axis=None)] = np.linspace(0, 1, x.size)
+    return out.reshape(x.shape)
+
+
+def cloud(seed, low, high, slope=1.6, stretch=(1, 1)):
+    """Noise without the squares that noise() shows: only waves that fit from low to high
+    times into the picture. A large slope makes it soft. Evenly from 0 to 1."""
+    fv, fu = np.meshgrid(np.fft.fftfreq(SIZE, 1 / SIZE), np.fft.rfftfreq(SIZE, 1 / SIZE), indexing="ij")
+    f = np.hypot(fu / stretch[0], fv / stretch[1])
+    f[0, 0] = 1
+    pass_ = f ** -slope * step(low * 0.5, low, f) * step(high * 1.5, high, f)
+    return even(np.fft.irfft2(np.fft.rfft2(rng(seed).normal(size=(SIZE, SIZE))) * pass_, (SIZE, SIZE)))
+
+
+def blur(x, pixels):
+    f2 = np.fft.fftfreq(SIZE)[:, None] ** 2 + np.fft.rfftfreq(SIZE)[None, :] ** 2
+    return np.fft.irfft2(np.fft.rfft2(x) * np.exp(-2 * (np.pi * pixels) ** 2 * f2), (SIZE, SIZE))
+
+
 def step(low, high, x):
     t = np.clip((x - low) / (high - low), 0, 1)
     return t * t * (3 - 2 * t)
@@ -53,6 +93,50 @@ def step(low, high, x):
 def mix(a, b, t):
     t = np.asarray(t)[..., None]
     return np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
+
+
+def scratches(seed, count, longest, thin=0.0009, lean=None):
+    """Fine straight lines, 0 to 1. longest and thin are shares of the picture.
+    lean: the angle most of them have."""
+    r, out = rng(seed), np.zeros((SIZE, SIZE))
+    for _ in range(count):
+        angle = r.random() * np.pi if lean is None else lean + r.normal() * 0.25
+        long, x, y = longest * (0.25 + 0.75 * r.random()), r.random(), r.random()
+        du, dv = (U - x + 0.5) % 1 - 0.5, (V - y + 0.5) % 1 - 0.5
+        along, across = du * np.cos(angle) + dv * np.sin(angle), dv * np.cos(angle) - du * np.sin(angle)
+        across = across + 0.12 * along * along / longest * r.normal()
+        fade = step(0.5, 0.2, np.abs(along) / long)
+        out = np.maximum(out, fade * step(thin * 1.6, thin * 0.5, np.abs(across)) * (0.35 + 0.65 * r.random()))
+    return out
+
+
+def spots(seed, count, small, large):
+    """Round marks, 0 to 1, each with its own strength."""
+    r, out = rng(seed), np.zeros((SIZE, SIZE))
+    rough = 0.25 * (noise(seed + 1, 40, 3) - 0.5)
+    for _ in range(count):
+        x, y, size = r.random(), r.random(), small + (large - small) * r.random() ** 2
+        d = np.hypot((U - x + 0.5) % 1 - 0.5, (V - y + 0.5) % 1 - 0.5) / size + rough
+        out = np.maximum(out, step(1.0, 0.75, d) * (0.4 + 0.6 * r.random()))
+    return out
+
+
+def drips(seed, places, length, width=0.006):
+    """What ran down from (u, v) in places. V runs down."""
+    r, out = rng(seed), np.zeros((SIZE, SIZE))
+    wave = 0.006 * (noise(seed + 1, 5, 3) - 0.5)
+    for x, y in places:
+        long, wide = length * (0.3 + 0.7 * r.random()), width * (0.5 + r.random())
+        down = (V - y) % 1.0
+        across = np.abs((U - x + wave + 0.5) % 1 - 0.5) / (wide * (0.6 + 0.8 * down / long))
+        out = np.maximum(out, step(1.0, 0.2, across) * np.clip(1 - down / long, 0, 1) * (0.35 + 0.65 * r.random()))
+    return out
+
+
+def crack(seed, count, width=0.006, much=0.5):
+    """Thin wandering lines, only in some places."""
+    n = noise(seed, count, 6, 0.55)
+    return (1 - step(0.0, width, np.abs(n - 0.5))) * step(much, much + 0.12, noise(seed + 1, 3, 3))
 
 
 def courses(seed, rows, per_row, gap, ragged=0.35, wobble=0.0, offset=0.5):
@@ -104,7 +188,13 @@ def write_png(name, pixels):
     raw = b"".join(b"\0" + row.tobytes() for row in data)
     chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
     with open(os.path.join(FOLDER, "textures", name + ".png"), "wb") as file:
-        file.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", data.shape[1], data.shape[0], 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 7)) + chunk(b"IEND", b""))
+        file.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", data.shape[1], data.shape[0], 8, 6 if data.shape[2] == 4 else 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 7)) + chunk(b"IEND", b""))
+
+
+def hollows(height):
+    """Dark where the surface lies lower than what is around it."""
+    near = np.clip(1 + 1.6 * np.minimum(height - blur(height, 6), 0) + 0.8 * np.minimum(height - blur(height, 2), 0), 0.25, 1)
+    return np.minimum(0.55 + 0.45 * step(0.1, 0.7, height), near)
 
 
 def normals(height, metres, tile):
@@ -119,69 +209,151 @@ def normals(height, metres, tile):
 # --- Each returns (colour, height from 0 to 1, roughness) ---
 
 def ashlar(a, b, joint, seed=1, rows=6, per_row=4, ragged=0.5):
-    d, tone, _, _ = courses(seed, rows, per_row, 0.04, ragged, 0.10)
-    grain, stain = noise(seed + 1, 24, 5, 0.65), noise(seed + 2, 4, 5)
-    stone = step(0.015, 0.075, d + 0.03 * (grain - 0.5))
-    color = mix(a, b, np.clip(tone * 0.75 + 0.45 * (stain - 0.5) + 0.12, 0, 1)) * (0.80 + 0.36 * grain)[..., None]
-    color = mix(joint, color, stone)
-    chips = step(0.74, 0.80, noise(seed + 3, 14, 4)) * 0.35
-    return color, stone * (0.72 + 0.2 * tone) + 0.16 * grain - chips * 0.2, 0.86 + 0.1 * (1 - grain)
+    """Hewn blocks in lime mortar. Each has its own colour, tool marks and worn rim."""
+    d, tone, u, v = courses(seed, rows, per_row, 0.04, ragged, 0.05)
+    grain, soft, sand = cloud(seed + 1, 40, 350, 0.8), cloud(seed + 2, 5, 60, 1.6), grains(seed + 3, 300)[1]
+    hue = (tone * 7.31) % 1  # Warm and cool blocks beside each other.
+    edge = d + 0.045 * (cloud(seed + 4, 14, 160, 1.3) - 0.5)
+    stone = step(0.030, 0.058, edge)
+    rim = step(0.05, 0.17, edge)
+    # Strokes of the chisel, leaning another way on every block.
+    lean = np.where(hue > 0.5, 1, -1)
+    strokes = cloud(seed + 5, 40, 300, 0.7, (0.12, 1)) * (lean > 0) + cloud(seed + 6, 40, 300, 0.7, (1, 0.12)) * (lean < 0)
+    pits = step(0.955, 0.985, cloud(seed + 7, 30, 180, 1.0))
+    spall = step(0.935, 0.950, cloud(seed + 8, 6, 120, 1.5))  # A flake split off.
+    color = mix(a, b, np.clip(0.62 * tone + 0.22 * soft + 0.16 * grain, 0, 1)) * (0.92 + 0.10 * grain + 0.07 * strokes)[..., None]
+    color = color * (1 + (hue - 0.5)[..., None] * np.array([0.10, 0.02, -0.10]))
+    color = color * (0.84 + 0.16 * rim)[..., None] * (1 - 0.35 * pits)[..., None]
+    color = mix(color, np.asarray(b) * 1.04, 0.45 * spall)
+    lime = np.asarray(joint) * (0.86 + 0.18 * sand + 0.14 * grain)[..., None]
+    gap = step(0.90, 0.95, cloud(seed + 9, 8, 90, 1.3))  # Mortar that fell out.
+    lime = lime * (1 - 0.55 * gap)[..., None] * (0.80 + 0.20 * step(0.028, 0.0, edge))[..., None]
+    height = stone * (0.58 + 0.12 * tone + 0.20 * np.sqrt(rim)) + 0.05 * grain + 0.06 * strokes * stone - 0.10 * pits - 0.10 * spall * stone + (1 - stone) * (0.34 + 0.05 * sand - 0.25 * gap)
+    return mix(lime, color, stone), height, 0.88 + 0.08 * grain - 0.10 * rim * tone + 0.04 * (1 - stone)
 
 
 def cobble(a, b, joint, seed=11, count=11):
     d, tone = cells(seed, count)
-    grain = noise(seed + 1, 32, 5, 0.6)
-    stone = step(0.03, 0.30, d)
-    color = mix(joint, mix(a, b, tone) * (0.76 + 0.42 * grain)[..., None], step(0.03, 0.12, d))
-    return color, stone * 0.85 + 0.12 * grain, 0.92 - 0.12 * stone
+    grain, soft = cloud(seed + 1, 40, 350, 0.7), cloud(seed + 2, 10, 90, 1.4)
+    edge = d + 0.05 * (soft - 0.5)
+    stone, dome = step(0.06, 0.13, edge), np.sqrt(np.clip(step(0.04, 0.55, edge), 0, 1))
+    hue = (tone * 5.7) % 1
+    color = mix(a, b, np.clip(0.7 * tone + 0.3 * soft, 0, 1)) * (0.80 + 0.14 * grain + 0.14 * dome)[..., None]
+    color = color * (1 + (hue - 0.5)[..., None] * np.array([0.10, 0.0, -0.08]))
+    earth = np.asarray(joint) * (0.75 + 0.5 * grain)[..., None]
+    pits = step(0.95, 0.985, cloud(seed + 3, 30, 160, 1.0)) * stone
+    return mix(earth, color * (1 - 0.3 * pits)[..., None], stone), stone * (0.35 + 0.45 * dome + 0.08 * tone) + 0.08 * grain - 0.06 * pits, 0.96 - 0.30 * dome * (0.5 + 0.5 * tone) + 0.05 * grain
 
 
 def flags(a, b, joint, seed=21, rows=3, per_row=3, ragged=0.6, wobble=0.04):
+    """Large slabs, trodden smooth in the middle and broken a little at the rim."""
     d, tone, _, _ = courses(seed, rows, per_row, 0.02, ragged, wobble)
-    grain, wear = noise(seed + 1, 20, 6, 0.6), noise(seed + 2, 3, 4)
-    stone = step(0.008, 0.028, d)
-    color = mix(joint, mix(a, b, np.clip(tone * 0.7 + wear * 0.4, 0, 1)) * (0.82 + 0.32 * grain)[..., None], stone)
-    return color, stone * (0.8 + 0.1 * tone) + 0.1 * grain, 0.88 - 0.14 * wear
+    grain, soft, sand = cloud(seed + 1, 40, 350, 0.8), cloud(seed + 2, 3, 50, 1.7), grains(seed + 3, 300)[1]
+    edge = d + 0.007 * (cloud(seed + 4, 8, 90, 1.6) - 0.5)
+    stone, rim = step(0.010, 0.019, edge), step(0.012, 0.055, edge)
+    hue = (tone * 7.31) % 1
+    chip = step(0.93, 0.95, cloud(seed + 5, 10, 120, 1.3)) * step(0.06, 0.02, d)
+    pits = step(0.965, 0.99, cloud(seed + 6, 30, 200, 0.9))
+    lines = crack(seed + 7, 3, 0.0028, 0.66) * stone
+    color = mix(a, b, np.clip(0.60 * tone + 0.25 * soft + 0.15 * grain, 0, 1)) * (0.90 + 0.10 * grain + 0.08 * sand)[..., None]
+    color = color * (1 + (hue - 0.5)[..., None] * np.array([0.04, 0.01, -0.04]))
+    color = color * ((0.86 + 0.14 * rim) * (1 - 0.3 * pits) * (1 - 0.55 * lines))[..., None]
+    color = mix(color, np.asarray(b) * 1.03, 0.4 * chip)
+    color = mix(np.asarray(joint) * (0.8 + 0.4 * sand)[..., None], color, stone)
+    height = stone * (0.72 + 0.08 * tone + 0.10 * rim) + 0.05 * grain + 0.03 * sand - 0.08 * pits - 0.2 * lines - 0.16 * chip * stone
+    return color, height, 0.90 - 0.20 * rim * soft + 0.05 * grain
 
 
 def planks(a, b, seed=31, count=6, joints=2, dark=(0.07, 0.05, 0.035)):
-    """The boards run along U."""
-    d, tone, _, _ = courses(seed, count, joints, 0.03, 0.8, 0.0, 0.37)
-    fibre = noise(seed + 1, 3, 6, 0.62, (1, 22))
-    knots = noise(seed + 2, 5, 3, 0.5, (1, 3))
-    board = step(0.012, 0.05, d)
-    color = mix(a, b, np.clip(tone * 0.6 + fibre * 0.6 - 0.1, 0, 1)) * (0.75 + 0.38 * fibre - 0.25 * step(0.72, 0.85, knots))[..., None]
-    return mix(dark, color, board), board * (0.85 + 0.1 * tone) + 0.10 * fibre, 0.78 + 0.12 * fibre
+    """Oak. The boards run along U: each was cut from another place of the tree."""
+    d, tone, u, v = courses(seed, count, joints, 0.03, 0.8, 0.0, 0.37)
+    which = (tone * 977).astype(int)
+    shift = (which * 0.377) % 1
+    across = (v - 0.5) + 0.9 * (shift - 0.5) + 0.22 * (cloud(seed + 1, 2, 9, 2.0, (0.5, 2)) - 0.5)
+    # Year rings, cut lengthwise: lines that bend round into arches.
+    rings = across * (6 + 7 * shift) + 1.6 * np.sin(2 * np.pi * (U + shift)) * (across ** 2)
+    knot = np.zeros((SIZE, SIZE))
+    r = rng(seed + 2)
+    for _ in range(count + 1):
+        x, y = r.random(), (r.integers(count) + 0.3 + 0.4 * r.random()) / count
+        far = np.hypot(((U - x + 0.5) % 1 - 0.5) * count * 0.55, (V - y) * count)
+        rings = rings + 1.5 * np.exp(-(far / 0.16) ** 2)
+        knot = np.maximum(knot, step(0.10, 0.045, far))
+    late = (rings % 1.0) ** 3  # Every ring ends dark and hard.
+    fibre, soft = cloud(seed + 3, 40, 450, 0.8, (0.03, 1)), cloud(seed + 4, 2, 30, 1.7, (0.4, 1))
+    check = step(0.975, 0.995, cloud(seed + 5, 20, 260, 0.9, (0.02, 1)))  # Dry wood splits.
+    board, rim = step(0.014, 0.030, d), step(0.02, 0.10, d)
+    nails = np.zeros((SIZE, SIZE))
+    for side in (0.03, 0.97):
+        for place in (0.24, 0.76):
+            nails = np.maximum(nails, step(0.035, 0.022, np.hypot((u - side) * count / joints, v - place)))
+    color = mix(a, b, np.clip(0.50 * tone + 0.30 * soft + 0.28 * fibre - 0.05, 0, 1)) * (1.06 - 0.26 * late + 0.10 * fibre - 0.05)[..., None]
+    color = color * ((0.80 + 0.20 * rim) * (1 - 0.45 * knot) * (1 - 0.55 * check))[..., None]
+    color = mix(color, (0.11, 0.10, 0.10), nails * 0.85)
+    height = board * (0.72 + 0.10 * tone + 0.10 * rim) + 0.07 * late + 0.08 * fibre - 0.22 * check - 0.05 * knot - 0.10 * nails
+    return mix(dark, color, board), height, 0.70 + 0.14 * fibre + 0.10 * (1 - late) - 0.10 * soft - 0.15 * nails
 
 
 def shingles(a, b, seed=41, rows=10, per_row=9, round_=0.0):
     """Roof tiles. The lower edge of each lies on the row below: V runs down the roof."""
     d, tone, u, v = courses(seed, rows, per_row, 0.03, 0.25)
-    grain = noise(seed + 1, 30, 4, 0.6)
-    side = step(0.0, 0.05, np.minimum(u, 1 - u) - round_ * np.clip(v - 0.6, 0, 1) * 0.5)
-    shade = (0.45 + 0.55 * step(0.0, 0.24, v)) * (0.55 + 0.45 * side)
-    color = mix(a, b, tone) * (0.76 + 0.4 * grain)[..., None] * shade[..., None]
-    moss = step(0.64, 0.80, noise(seed + 2, 5, 5)) * 0.55
-    color = mix(color, np.array([0.21, 0.24, 0.12]) * (0.7 + 0.6 * grain)[..., None], moss)
-    return color, v * 0.8 * side + 0.12 * grain, 0.80 - 0.15 * tone + 0.15 * moss
+    grain, soft = cloud(seed + 1, 40, 350, 0.8), cloud(seed + 2, 4, 60, 1.5)
+    layers_ = cloud(seed + 3, 12, 200, 1.2, (0.35, 1))  # Slate splits in sheets, clay keeps the strokes of the hand.
+    nick = 0.05 * (cloud(seed + 4, 20, 160, 1.2) - 0.5)
+    side = step(0.005, 0.045, np.minimum(u, 1 - u) + nick * 0.4 - round_ * np.clip(v - 0.6, 0, 1) * 0.5)
+    lower = step(0.995, 0.955, v + nick)  # The broken edge at the foot of each.
+    hue = (tone * 6.13) % 1
+    shade = (0.42 + 0.58 * step(0.0, 0.16, v)) * (0.50 + 0.50 * side) * (0.72 + 0.28 * lower)
+    color = mix(a, b, np.clip(0.68 * tone + 0.32 * soft, 0, 1)) * (0.88 + 0.12 * grain + 0.10 * layers_)[..., None] * shade[..., None]
+    color = color * (1 + (hue - 0.5)[..., None] * np.array([0.14, 0.0, -0.12]))
+    spot = step(0.945, 0.965, cloud(seed + 5, 12, 160, 1.3)) * side  # Lichen.
+    color = mix(color, (0.46, 0.47, 0.40), 0.40 * spot)
+    return color, v * 0.72 * side * lower + 0.05 * grain + 0.10 * layers_ + 0.08 * tone, 0.72 - 0.16 * tone + 0.10 * grain + 0.18 * spot
 
 
 def plaster(a, b, seed=51):
-    grain, stain = noise(seed, 40, 5, 0.65), noise(seed + 1, 3, 5)
-    cracks = 1 - step(0.0, 0.012, np.abs(noise(seed + 2, 5, 5) - 0.5))
-    color = mix(a, b, stain) * (0.90 + 0.16 * grain - 0.18 * cracks * step(0.5, 0.7, stain))[..., None]
-    return color, 0.6 + 0.3 * grain + 0.3 * noise(seed + 3, 8, 3) - 0.2 * cracks, 0.93 + 0 * grain
+    """Lime, put on by hand over laths, and painted over many times."""
+    grain, soft, trowel = cloud(seed, 50, 350, 0.7), cloud(seed + 1, 2, 30, 1.8), cloud(seed + 2, 5, 50, 1.5, (0.5, 1))
+    lines = crack(seed + 3, 5, 0.0035, 0.55)
+    thin = step(0.90, 0.96, cloud(seed + 4, 4, 90, 1.5))  # The last coat came off.
+    color = mix(a, b, np.clip(0.55 * soft + 0.30 * trowel + 0.15 * grain, 0, 1)) * (0.97 + 0.05 * grain)[..., None]
+    color = mix(color, np.asarray(a) * 0.86, 0.55 * thin)
+    return color * (1 - 0.35 * lines)[..., None], 0.55 + 0.08 * grain + 0.35 * trowel - 0.25 * lines - 0.10 * thin, 0.90 + 0.06 * grain
 
 
-def plain(a, b, seed, cells_=16, rough=(0.5, 0.7), stretch=(1, 1)):
-    n, big = noise(seed, cells_, 5, 0.6, stretch), noise(seed + 1, 4, 4)
-    return mix(a, b, 0.6 * n + 0.4 * big), n, rough[0] + (rough[1] - rough[0]) * n
+def rolled(a, b, seed, rough=(0.38, 0.62)):
+    """Smooth metal from the mill: almost flat, with fine lines one way."""
+    soft, line, skin = cloud(seed, 2, 30, 1.8), cloud(seed + 1, 40, 400, 0.6, (0.05, 1)), cloud(seed + 2, 10, 200, 1.2)
+    color = mix(a, b, 0.50 * soft + 0.20 * line + 0.30 * skin)
+    return color, 0.5 + 0.04 * line + 0.05 * skin + 0.25 * soft, rough[0] + (rough[1] - rough[0]) * (0.55 * skin + 0.25 * soft + 0.20 * line)
+
+
+def dressed(a, b, seed):
+    """Fine stone that was rubbed smooth, with the small holes it had in it."""
+    grain, soft, bed = cloud(seed, 60, 400, 0.6), cloud(seed + 1, 2, 40, 1.8), cloud(seed + 2, 8, 120, 1.3, (0.3, 1))
+    pits = step(0.985, 0.997, cloud(seed + 3, 30, 200, 1.0))
+    color = mix(a, b, 0.40 * soft + 0.35 * bed + 0.25 * grain) * (1 - 0.20 * pits)[..., None]
+    return color, 0.6 + 0.16 * grain + 0.25 * bed - 0.3 * pits, 0.82 + 0.10 * grain - 0.06 * soft
+
+
+def forged(a, b, seed):
+    """Iron from the anvil: flat spots of the hammer and black scale."""
+    far, tone = grains(seed, 22)
+    dent, scale = blur(step(0.0, 0.6, far), 3), cloud(seed + 1, 20, 300, 1.0)
+    bare = step(0.72, 0.95, scale) * step(0.3, 0.8, dent)
+    return mix(a, b, np.clip(0.35 * tone + 0.35 * scale + 0.30 * bare, 0, 1)), 0.5 + 0.35 * dent + 0.10 * scale, 0.62 - 0.22 * bare + 0.10 * scale
 
 
 def cloth(a, seed=61):
-    weave = 0.5 + 0.25 * (np.sin(U * 2 * np.pi * 128) + np.sin(V * 2 * np.pi * 128))
-    folds = noise(seed, 4, 4)
-    return np.asarray(a) * (0.72 + 0.22 * weave + 0.22 * folds)[..., None], weave, 0.95 + 0 * weave
+    """Heavy wool. Threads of uneven thickness and colour, and soft folds."""
+    threads = 128
+    x, y = np.sin(U * np.pi * threads), np.sin(V * np.pi * threads)
+    over = ((U * threads).astype(int) + (V * threads).astype(int)) % 2
+    yarn = np.where(over, np.abs(x) * (0.5 + 0.5 * np.abs(y)), np.abs(y) * (0.5 + 0.5 * np.abs(x)))
+    uneven = cloud(seed + 1, 20, 200, 0.7, (1, 0.05)) * over + cloud(seed + 2, 20, 200, 0.7, (0.05, 1)) * (1 - over)
+    folds, fuzz = cloud(seed, 2, 12, 2.0), cloud(seed + 3, 80, 450, 0.3)
+    color = np.asarray(a) * (0.66 + 0.24 * yarn + 0.16 * uneven + 0.12 * folds + 0.08 * fuzz)[..., None]
+    return color, 0.55 * yarn + 0.15 * uneven + 0.5 * folds, 0.93 + 0.05 * fuzz
 
 
 def rock(a, b, seed=71):
@@ -191,17 +363,21 @@ def rock(a, b, seed=71):
 
 
 def grass(a, b, seed=81):
-    blades, patches = noise(seed, 90, 3, 0.7, (1, 1)), noise(seed + 1, 5, 5)
-    return mix(a, b, np.clip(patches * 0.8 + 0.5 * (blades - 0.4), 0, 1)) * (0.62 + 0.66 * blades)[..., None], blades, 0.97 + 0 * blades
+    blades = np.maximum(cloud(seed, 50, 420, 0.5, (0.35, 1.3)), cloud(seed + 2, 50, 420, 0.5, (1.3, 0.35)))
+    patches, clover = cloud(seed + 1, 2, 30, 1.7), step(0.93, 0.98, cloud(seed + 3, 14, 120, 1.1))
+    blades = even(blades)
+    color = mix(a, b, np.clip(patches * 0.45 + 0.55 * blades, 0, 1)) * (0.60 + 0.62 * blades)[..., None]
+    return mix(color, np.asarray(b) * (0.75, 1.0, 0.9), 0.4 * clover), blades, 0.90 + 0.08 * (1 - blades)
 
 
 def concrete(a, b, seed=101, boards=0, panel=0, pits=0.5, streaks=0.5, lines=1):
     """boards: how many upright planks the form had. panel: rows and columns of cast
     panels, each with its tie holes. streaks: dirt that ran down."""
-    grain, blotch = noise(seed, 44, 5, 0.65), noise(seed + 1, 4, 6, 0.55)
+    grain, blotch = cloud(seed, 40, 350, 0.7), cloud(seed + 1, 3, 40, 1.8)
     run = noise(seed + 2, 1, 6, 0.62, (26, 1)) * noise(seed + 3, 4, 4)
-    tone = np.clip(0.62 * blotch + 0.5 * grain - 0.1, 0, 1)
-    height, shade = 0.72 + 0.10 * grain, 0.86 + 0.22 * grain
+    tone = 0.32 * blotch + 0.26 * grain + 0.17
+    height, shade = 0.72 + 0.10 * grain, 0.90 + 0.14 * grain
+    rusty = np.zeros((SIZE, SIZE))
     if boards:
         d, t, _, _ = courses(seed + 4, boards, lines, 0.02, 0.4)
         d, t = d.T, t.T  # Upright.
@@ -218,27 +394,108 @@ def concrete(a, b, seed=101, boards=0, panel=0, pits=0.5, streaks=0.5, lines=1):
             for y in (0.25, 0.75):
                 ties = np.minimum(ties, step(0.006, 0.0095, np.hypot(pu - x, pv - y) / panel))
         tone_of = rng(seed + 6).random((panel, panel))[(V * panel).astype(int) % panel, (U * panel).astype(int) % panel]
+        for x, y in ((0.11, 0.125), (0.61, 0.375), (0.39, 0.875)):  # The ends of ties rust.
+            rusty = np.maximum(rusty, 0.8 * drips(seed + 9, [(x, y)], 0.12, 0.004) + step(0.012, 0.005, np.hypot(U - x, V - y)))
         height = height * (0.35 + 0.65 * joint) * (0.4 + 0.6 * ties)
         shade = shade * (0.55 + 0.45 * joint) * (0.5 + 0.5 * ties) * (0.92 + 0.14 * tone_of)
-    holes = step(0.79, 0.84, noise(seed + 7, 70, 2, 0.5)) * pits
+    # Air bubbles that stood against the form: many small ones, a few large.
+    holes = np.maximum(step(0.978, 0.992, cloud(seed + 7, 40, 120, 1.0)), step(0.985, 0.995, cloud(seed + 8, 110, 260, 0.8))) * 2 * pits
     color = mix(a, b, tone) * (shade * (1 - 0.35 * holes))[..., None]
-    dirt = np.clip(step(0.22, 0.55, run) * streaks, 0, 1)
+    dirt = np.clip(step(0.22, 0.60, run) * streaks * 0.6, 0, 1)
     color = color * (1 - np.asarray([0.42, 0.46, 0.52]) * dirt[..., None])
+    color = mix(color, (0.34, 0.20, 0.12), np.clip(rusty, 0, 1) * 0.55)
     return color, height - 0.35 * holes, 0.84 + 0.12 * grain - 0.1 * dirt
 
 
 def rust(a, b, seed=121):
-    spots, grain = noise(seed, 6, 6, 0.6), noise(seed + 1, 40, 4)
-    t = step(0.46, 0.95, spots * 0.75 + 0.35 * grain) * (0.55 + 0.45 * noise(seed + 2, 90, 3))
-    return mix(a, b, t) * (0.74 + 0.4 * grain)[..., None], 0.5 + 0.3 * t * grain, 0.5 + 0.4 * t
+    """Rust over plain steel or paint, in scales."""
+    spread, scale = cloud(seed, 4, 120, 1.5), cloud(seed + 1, 30, 400, 0.8)
+    t = step(0.60, 0.95, spread * 0.8 + 0.28 * scale)
+    lines = scratches(seed + 2, 30, 0.12)
+    color = mix(a, b, t) * (0.88 + 0.16 * scale)[..., None]
+    return mix(color, np.asarray(a) * 1.25, 0.35 * lines * (1 - t)), 0.5 + 0.30 * t * scale - 0.10 * lines, 0.48 + 0.40 * t + 0.06 * scale
+
+
+def painted(a, seed):
+    """Only the coat, rolled on. Chips and rust are laid over it by the shader."""
+    soft, peel, lines = cloud(seed, 2, 24, 1.8), cloud(seed + 1, 60, 260, 0.5), scratches(seed + 2, 40, 0.09, 0.0008)
+    color = np.asarray(a) * (0.94 + 0.08 * soft + 0.04 * peel)[..., None]
+    return mix(color, np.asarray(a) * 0.5 + 0.28, 0.25 * lines), 0.6 + 0.05 * peel + 0.10 * soft - 0.15 * lines, 0.38 + 0.12 * soft + 0.15 * lines
 
 
 def grating(a, seed=131, bars=16):
     """Steel you can see is open: dark holes between bars."""
     across, along = np.abs(((U * bars) % 1) - 0.5) * 2, np.abs(((V * bars / 4) % 1) - 0.5) * 2
-    bar = np.maximum(step(0.52, 0.64, across), step(0.86, 0.91, along))
-    n = noise(seed, 20, 4)
-    return mix((0.018, 0.02, 0.022), np.asarray(a) * (0.75 + 0.4 * n)[..., None], bar), bar, 0.9 - 0.35 * bar
+    bar, rod = step(0.52, 0.60, across), step(0.86, 0.90, along)
+    top = np.maximum(step(0.62, 0.72, across), rod * 0.6)
+    n, old = cloud(seed, 30, 350, 0.8), step(0.70, 0.95, cloud(seed + 1, 5, 120, 1.4))
+    solid = np.maximum(bar, rod)
+    color = np.asarray(a) * ((0.62 + 0.45 * top) * (0.88 + 0.22 * n))[..., None]
+    color = mix(color, (0.30, 0.19, 0.12), 0.55 * old * (1 - 0.5 * top))
+    return mix((0.018, 0.02, 0.022), color, solid), solid * (0.7 + 0.3 * top) + 0.02 * n, 0.92 - solid * (0.48 - 0.30 * old)
+
+
+# --- For the layers of map_surface.gdshader, shared by all materials ---
+
+def wear():
+    """Red: where paint comes off first. Green and blue: the slope of that. Alpha: soft
+    clouds, for stains."""
+    warp = [14 * (cloud(903 + i, 5, 30, 1.8) - 0.5) for i in range(2)]
+    y, x = ((np.mgrid[0:SIZE, 0:SIZE] + np.array(warp)).round().astype(int)) % SIZE
+    # Flakes: every small cell breaks off as one piece, with straight sides.
+    flakes = grains(905, 44)[1][y, x]
+    rag = even(cloud(901, 4, 220, 1.45)[y, x] + 0.16 * (flakes - 0.5) + 0.10 * (grains(906, 90)[1] - 0.5))
+    rag = even(blur(rag, 0.8))
+    slope = [(np.roll(rag, -1, a) - np.roll(rag, 1, a)) * 6 for a in (1, 0)]
+    return np.stack([rag, 0.5 + slope[0], 0.5 + slope[1], cloud(907, 2, 60, 1.9)], -1)
+
+
+def detail(height, color, rough, depth, tile):
+    """What a surface looks like from very near. Red and green: slope, blue: colour,
+    alpha: roughness, both around the middle."""
+    n = normals(height, depth, tile)
+    middle = lambda x: 0.5 + np.clip(x - x.mean(), -0.5, 0.5)
+    return np.stack([n[..., 0], n[..., 1], middle(color), middle(rough)], -1)
+
+
+def detail_mineral():
+    edge, tone = grains(911, 110)
+    small, sand, soft = grains(912, 190), cloud(913, 90, 400, 0.5), cloud(914, 8, 60, 1.2)
+    stones = step(0.05, 0.45, edge) * (0.4 + 0.6 * tone)
+    pores = step(0.955, 0.985, cloud(915, 30, 130, 0.9))
+    height = 0.45 * stones + 0.2 * step(0.0, 0.5, small[0]) * small[1] + 0.2 * sand + 0.15 * soft - 0.9 * pores
+    return detail(height, 0.22 * tone + 0.16 * small[1] + 0.20 * sand + 0.14 * soft - 0.35 * pores, 0.25 * sand - 0.2 * tone + 0.2 * pores, 0.0022, 1.0)
+
+
+def detail_metal():
+    """Sprayed paint is never flat. Hair lines, and where hands wiped over it."""
+    peel, r, lines = cloud(921, 70, 190, 0.6), rng(922), np.zeros((SIZE, SIZE))
+    for i in range(260):
+        angle, long = r.normal(0.3, 0.5) if i % 3 else r.random() * np.pi, 0.02 + 0.16 * r.random() ** 3
+        du, dv = (U - r.random() + 0.5) % 1 - 0.5, (V - r.random() + 0.5) % 1 - 0.5
+        along, across = du * np.cos(angle) + dv * np.sin(angle), dv * np.cos(angle) - du * np.sin(angle)
+        lines = np.maximum(lines, step(0.5, 0.2, np.abs(along) / long) * step(0.0013, 0.0004, np.abs(across + 0.3 * along * along)) * (0.2 + 0.8 * r.random() ** 2))
+    smear, dust = cloud(923, 5, 90, 1.1, (1, 2.2)), cloud(924, 120, 420, 0.3)
+    return detail(0.5 * peel - 0.45 * lines + 0.04 * dust, 0.30 * lines + 0.07 * dust + 0.05 * smear, 0.34 * smear + 0.10 * dust + 0.2 * lines, 0.0009, 1.0)
+
+
+def detail_weave():
+    threads = 160
+    a, b = np.sin(U * np.pi * threads), np.sin(V * np.pi * threads)
+    over = ((U * threads).astype(int) + (V * threads).astype(int)) % 2
+    uneven = cloud(931, 20, 200, 0.6, (1, 6)) * over + cloud(932, 20, 200, 0.6, (6, 1)) * (1 - over)
+    yarn = np.where(over, np.abs(a) * (0.55 + 0.45 * np.abs(b)), np.abs(b) * (0.55 + 0.45 * np.abs(a)))
+    return detail(0.8 * yarn + 0.2 * uneven, 0.28 * yarn + 0.24 * uneven, 0.2 * uneven, 0.0008, 1.0)
+
+
+def detail_wood():
+    """The fibre runs along U, like in planks()."""
+    fibre, fine = cloud(941, 30, 400, 0.7, (0.03, 1)), cloud(942, 80, 500, 0.3, (0.08, 1))
+    pores = step(0.93, 0.98, cloud(943, 60, 400, 0.4, (0.05, 1)))
+    return detail(0.5 * fibre + 0.25 * fine - 0.5 * pores, 0.28 * fibre + 0.14 * fine - 0.22 * pores, 0.2 * fine + 0.15 * pores, 0.0011, 1.0)
+
+
+LAYERS = {"wear": wear, "detail_mineral": detail_mineral, "detail_metal": detail_metal, "detail_weave": detail_weave, "detail_wood": detail_wood}
 
 
 def azulejo(ink, second, seed=301, tiles=8):
@@ -294,19 +551,19 @@ def sign(letter, ink, seed=321):
 RED, BLUE = (0.42, 0.045, 0.04), (0.045, 0.10, 0.36)
 SURFACES = {
     # Medieval
-    "stone": (2.4, 0.022, 0, lambda: ashlar((0.44, 0.385, 0.315), (0.66, 0.60, 0.50), (0.27, 0.235, 0.195))),
-    "stone_dark": (2.4, 0.024, 0, lambda: ashlar((0.26, 0.245, 0.235), (0.42, 0.395, 0.365), (0.15, 0.14, 0.13), 201, 5, 3)),
-    "stone_trim": (2.0, 0.006, 0, lambda: plain((0.58, 0.53, 0.44), (0.76, 0.71, 0.61), 211, 24, (0.8, 0.95))),
+    "stone": (2.4, 0.022, 0, lambda: ashlar((0.44, 0.385, 0.315), (0.66, 0.60, 0.50), (0.47, 0.425, 0.355))),
+    "stone_dark": (2.4, 0.024, 0, lambda: ashlar((0.26, 0.245, 0.235), (0.42, 0.395, 0.365), (0.27, 0.255, 0.235), 201, 5, 3)),
+    "stone_trim": (2.0, 0.006, 0, lambda: dressed((0.58, 0.53, 0.44), (0.76, 0.71, 0.61), 211)),
     "cobble": (2.2, 0.022, 0, lambda: cobble((0.30, 0.285, 0.265), (0.50, 0.465, 0.415), (0.135, 0.125, 0.10))),
-    "flagstone": (3.0, 0.014, 0, lambda: flags((0.38, 0.355, 0.32), (0.58, 0.54, 0.475), (0.18, 0.165, 0.14))),
+    "flagstone": (3.0, 0.014, 0, lambda: flags((0.38, 0.355, 0.32), (0.58, 0.54, 0.475), (0.25, 0.228, 0.19))),
     "planks": (1.8, 0.010, 0, lambda: planks((0.24, 0.155, 0.085), (0.44, 0.305, 0.18))),
     "timber": (1.6, 0.006, 0, lambda: planks((0.13, 0.085, 0.05), (0.235, 0.16, 0.10), 231, 2, 1)),
     "slate": (2.4, 0.022, 0, lambda: shingles((0.14, 0.165, 0.20), (0.27, 0.295, 0.335))),
     "clay": (2.4, 0.026, 0, lambda: shingles((0.36, 0.155, 0.075), (0.58, 0.31, 0.15), 241, 10, 9, 0.5)),
     "shingle": (2.4, 0.024, 0, lambda: shingles((0.25, 0.155, 0.09), (0.43, 0.29, 0.17), 251, 11, 12)),
     "plaster": (2.6, 0.006, 0, lambda: plaster((0.66, 0.58, 0.44), (0.83, 0.765, 0.63))),
-    "iron": (1.0, 0.002, 0.85, lambda: plain((0.10, 0.10, 0.105), (0.20, 0.195, 0.19), 261, 24, (0.42, 0.75))),
-    "gold": (1.0, 0.001, 1.0, lambda: plain((0.80, 0.53, 0.16), (1.0, 0.76, 0.33), 271, 12, (0.22, 0.42))),
+    "iron": (1.0, 0.002, 0.85, lambda: forged((0.10, 0.10, 0.105), (0.20, 0.195, 0.19), 261)),
+    "gold": (1.0, 0.001, 1.0, lambda: rolled((0.84, 0.57, 0.19), (0.96, 0.72, 0.30), 271, (0.22, 0.42))),
     "copper": (2.0, 0.003, 0.3, lambda: rust((0.17, 0.36, 0.30), (0.33, 0.215, 0.12), 281)),
     "cloth_red": (1.0, 0.0015, 0, lambda: cloth(RED)), "cloth_blue": (1.0, 0.0015, 0, lambda: cloth(BLUE)),
     "cloth_cream": (1.0, 0.0015, 0, lambda: cloth((0.74, 0.66, 0.48))),
@@ -318,13 +575,13 @@ SURFACES = {
     "panel_concrete": (5.0, 0.012, 0, lambda: concrete((0.43, 0.415, 0.385), (0.63, 0.61, 0.565), 111, 0, 2)),
     "raw_concrete": (4.0, 0.008, 0, lambda: concrete((0.40, 0.39, 0.36), (0.58, 0.565, 0.525), 121, streaks=0.35)),
     "dark_concrete": (4.0, 0.010, 0, lambda: concrete((0.19, 0.185, 0.175), (0.33, 0.32, 0.30), 131, 14, streaks=0.7)),
-    "paving": (4.0, 0.010, 0, lambda: flags((0.36, 0.35, 0.33), (0.53, 0.515, 0.48), (0.14, 0.135, 0.125), 141, 3, 2, 0.0, 0.0)),
-    "steel": (1.5, 0.002, 0.7, lambda: plain((0.17, 0.175, 0.18), (0.30, 0.305, 0.31), 151, 20, (0.38, 0.62))),
+    "paving": (4.0, 0.010, 0, lambda: flags((0.36, 0.35, 0.33), (0.53, 0.515, 0.48), (0.22, 0.212, 0.195), 141, 3, 2, 0.0, 0.0)),
+    "steel": (1.5, 0.002, 0.7, lambda: rolled((0.18, 0.185, 0.19), (0.29, 0.295, 0.30), 151)),
     "rust": (2.0, 0.004, 0.45, lambda: rust((0.27, 0.255, 0.235), (0.37, 0.175, 0.075))),
     "grating": (1.6, 0.012, 0.6, lambda: grating((0.31, 0.31, 0.30))),
-    "paint_red": (2.0, 0.003, 0.1, lambda: rust((0.50, 0.075, 0.05), (0.27, 0.13, 0.08), 161)),
-    "paint_blue": (2.0, 0.003, 0.1, lambda: rust((0.055, 0.15, 0.42), (0.25, 0.15, 0.10), 161)),
-    "paint_yellow": (2.0, 0.003, 0.1, lambda: rust((0.72, 0.47, 0.07), (0.33, 0.19, 0.09), 171)),
+    "paint_red": (2.0, 0.003, 0.1, lambda: painted((0.47, 0.075, 0.052), 161)),
+    "paint_blue": (2.0, 0.003, 0.1, lambda: painted((0.06, 0.15, 0.40), 164)),
+    "paint_yellow": (2.0, 0.003, 0.1, lambda: painted((0.69, 0.45, 0.075), 171)),
     # A town by the sea
     "azulejo": (1.28, 0.002, 0, lambda: azulejo((0.05, 0.13, 0.40), (0.30, 0.46, 0.70))),
     "azulejo_gold": (1.28, 0.002, 0, lambda: azulejo((0.07, 0.16, 0.38), (0.80, 0.53, 0.13), 331)),
@@ -349,7 +606,7 @@ mapkit.TILE.update({name: one[0] for name, one in SURFACES.items()})
 
 
 # Little to see in these, so half the size is enough.
-SMALL = {"stone_trim", "timber", "plaster", "iron", "gold", "copper", "cloth_red", "cloth_blue", "cloth_cream", "leaves", "grass", "rock", "steel", "rust", "grating",
+SMALL = {"iron", "gold", "copper", "leaves", "rock", "steel", "rust", "grating",
          "paint_red", "paint_blue", "paint_yellow", "sign_a", "sign_b"}
 
 
@@ -377,19 +634,57 @@ def _half(picture):
     return (picture[::2, ::2] + picture[1::2, ::2] + picture[::2, 1::2] + picture[1::2, 1::2]) / 4
 
 
+def _save(name, picture, normal=False):
+    write_png(name, picture)
+    path = os.path.join(FOLDER, "textures", name + ".png.import")
+    if not os.path.exists(path):  # Godot fills in the rest.
+        open(path, "w", newline="\n").write(IMPORT.format(file=name + ".png", normal=1 if normal else 2, rough=0))
+
+
 def _make(name):
+    if name in LAYERS:
+        picture = LAYERS[name]()
+        _save(name, picture)
+        return name, np.round(picture.mean((0, 1)), 2)
     tile, depth, metallic, make = SURFACES[name]
     color, height, rough = make()
     rough = np.broadcast_to(rough, (SIZE, SIZE))
-    pictures = [color, normals(height, depth, tile), _half(np.stack([0.55 + 0.45 * step(0.1, 0.7, height), rough, np.full_like(rough, metallic)], -1))]
+    pictures = [color, normals(height, depth, tile), _half(np.stack([hollows(height), rough, np.full_like(rough, metallic)], -1))]
     if name in SMALL:
         pictures = [_half(one) for one in pictures]
     for end, picture in zip(("", "_normal", "_orm"), pictures):
-        write_png(name + end, picture)
-        path = os.path.join(FOLDER, "textures", name + end + ".png.import")
-        if not os.path.exists(path):  # Godot fills in the rest.
-            open(path, "w", newline="\n").write(IMPORT.format(file=name + end + ".png", normal=1 if end == "_normal" else 2, rough=0))
+        _save(name + end, picture, end == "_normal")
     return name, np.round(color.mean((0, 1)), 2)
+
+
+def layers(name, kind=None, strength=1.0, repeat=1.0, **values):
+    """Turns layers of map_surface.gdshader on, for _resource(). kind is the detail from
+    very near and repeat how many metres one picture of that covers."""
+    textures = [("wear", "wear")]
+    if kind:
+        textures.append(("detail", "detail_" + kind))
+        values = {"detail": strength, "detail_repeats": round(mapkit.TILE[name] / repeat, 3), **values}
+    text = lambda key, v: f"{'Color' if key in ('below', 'tint') else f'Vector{len(v)}'}({', '.join(f'{x:g}' for x in (*v, 1)[:4 if key in ('below', 'tint') else len(v)])})"
+    return [(key, text(key, v) if isinstance(v, tuple) else v) for key, v in values.items()], textures
+
+
+# What the shader adds to some of them. The rest stays as the textures are.
+STONE = dict(kind="mineral", strength=0.65, stains=0.8, streaks=0.5, damp=0.5, moss=0.8, soot=0.35, soot_tops=(4.0, 8.0))
+FORMED = dict(kind="mineral", stains=0.8, streaks=0.6, damp=0.5, lime=0.5, chips=0.012, edges=0.45, rust=0.0, below=(0.46, 0.43, 0.39))
+LAYERED = {
+    "stone": dict(rows=(6, 4), **STONE), "stone_dark": dict(rows=(5, 3), **STONE), "stone_trim": dict(edges=0.3, rust=0.0, below=(0.62, 0.57, 0.48), shuffle=(SIZE, SIZE), **STONE),
+    "cobble": dict(kind="mineral", stains=0.9, moss=0.9), "flagstone": dict(kind="mineral", stains=0.9, moss=0.55, rows=(3, 3)),
+    "planks": dict(kind="wood", stains=0.6, rows=(6, 2), dust=0.4), "timber": dict(kind="wood", stains=0.5, rows=(2, 1), dust=0.5),
+    "slate": dict(kind="mineral", strength=0.6, stains=0.8, moss=0.5, rows=(10, 9)), "clay": dict(kind="mineral", strength=0.6, stains=0.8, moss=0.6, rows=(10, 9)),
+    "shingle": dict(kind="wood", stains=0.8, moss=0.6, rows=(11, 12)), "plaster": dict(kind="mineral", strength=0.6, stains=0.45, streaks=0.5, damp=0.6, soot=0.3, shuffle=(SIZE, SIZE)),
+    "leaves": dict(tint=(1.5, 1.46, 1.25)),  # Or hedges in the shade are black, and hide players
+    "iron": dict(kind="metal", stains=0.5, chips=0.06, dust=0.5), "copper": dict(kind="metal", stains=0.6, streaks=0.5), "grass": dict(stains=1.4, shuffle=(SIZE, SIZE)),
+    "cloth_red": dict(stains=0.3, dust=0.3), "cloth_blue": dict(stains=0.3, dust=0.3), "cloth_cream": dict(stains=0.3, dust=0.3),
+    "board_concrete": dict(shuffle=(20, SIZE), **FORMED), "panel_concrete": dict(shuffle=(2, 2), **FORMED), "raw_concrete": dict(shuffle=(SIZE, SIZE), **FORMED), "dark_concrete": dict(shuffle=(14, SIZE), **FORMED),
+    "paving": dict(kind="mineral", stains=0.9, moss=0.35, rows=(3, 2)), "grating": dict(stains=0.5),
+    "steel": dict(kind="metal", stains=0.5, chips=0.05, edges=0.07), "rust": dict(kind="mineral", strength=0.6, repeat=0.7, stains=0.7),
+    **dict.fromkeys(("paint_red", "paint_blue", "paint_yellow"), dict(kind="metal", stains=0.35, damp=0.4, chips=0.05, edges=0.35)),
+}
 
 
 def _resource(name, values, textures=()):
@@ -407,13 +702,16 @@ def main(only):
     # "materials" writes only those: the pictures take half a minute.
     paint = "materials" not in only
     only = [name for name in only if name != "materials"]
-    wanted = [name for name in SURFACES if not only or name in only]
+    wanted = [name for name in [*SURFACES, *LAYERS] if not only or name in only]
     if paint:
         with ProcessPoolExecutor(6) as pool:
             for name, mean in pool.map(_make, wanted):
                 print(name, "mean", mean)
     for name in wanted:
-        _resource(name, [("metallic", 1.0 if SURFACES[name][2] else 0.0)], (("albedo", name), ("normal", name + "_normal"), ("orm", name + "_orm")))
+        if name in LAYERS:
+            continue
+        values, textures = layers(name, **LAYERED[name]) if name in LAYERED else ([], [])
+        _resource(name, [("metallic", 1.0 if SURFACES[name][2] else 0.0), *values], [("albedo", name), ("normal", name + "_normal"), ("orm", name + "_orm"), *textures])
     for name, (color, rough, metallic, shine) in PLAIN.items():
         c = "Color(" + ", ".join(f"{v:g}" for v in color) + ", 1)"
         _resource(name, [("tint", c), ("roughness", rough), ("metallic", metallic)] + ([("shine", c), ("shine_strength", shine)] if shine else []))

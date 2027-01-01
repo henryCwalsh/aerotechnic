@@ -17,6 +17,6 @@ shader_parameter/marks = ExtResource("4")
 shader_parameter/knit = ExtResource("5")
 shader_parameter/leather = ExtResource("6")
 shader_parameter/tint = Color(1, 1, 1, 1)
-shader_parameter/picture_size = Vector2(580, 290)
+shader_parameter/picture_size = Vector2(405, 405)
 shader_parameter/fine_repeats = 2.0
 shader_parameter/fine_strength = 1.0

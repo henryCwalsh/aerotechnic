@@ -1,5 +1,5 @@
 class_name Projectiles
-## Flies arrows and grenades in the fixed tick. They keep going after a swap.
+## Flies arrows, grenades, shurikens and bolas in the fixed tick. They keep going after a swap.
 
 const WORLD_MASK: int = 1
 const BODY_MASK: int = 2
@@ -13,19 +13,23 @@ static func simulate(holder: WeaponHolder) -> void:
 	var flying: Array[ProjectileData] = []
 	for projectile: ProjectileData in data.projectiles:
 		projectile.previous_position = projectile.position
-		var going := (_fly_arrow(holder, projectile) if projectile.kind == ProjectileData.Kind.ARROW
-				else _fly_grenade(holder, projectile))
+		var going := false
+		match projectile.kind:
+			ProjectileData.Kind.GRENADE: going = _fly_grenade(holder, projectile)
+			ProjectileData.Kind.BOLA: going = _fly_bola(holder, projectile)
+			_: going = _fly_arrow(holder, projectile)
 		if going:
 			flying.append(projectile)
 	data.projectiles = flying
 
 
-## Both return false once the projectile is gone.
+## All three return false once the projectile is gone. Shurikens fly like arrows.
 static func _fly_arrow(holder: WeaponHolder, arrow: ProjectileData) -> bool:
 	arrow.ticks_left -= 1
 	if arrow.ticks_left <= 0:
 		return false
-	arrow.velocity.y -= holder.bow.tuning.gravity * Ticks.DELTA
+	var is_star := arrow.kind == ProjectileData.Kind.SHURIKEN
+	arrow.velocity.y -= (holder.shuriken.tuning.gravity if is_star else holder.bow.tuning.gravity) * Ticks.DELTA
 	var next := arrow.position + arrow.velocity * Ticks.DELTA
 	var query := PhysicsRayQueryParameters3D.create(
 			arrow.position, next, Hitscan.HIT_MASK, [holder.body.get_rid()])
@@ -38,10 +42,12 @@ static func _fly_arrow(holder: WeaponHolder, arrow: ProjectileData) -> bool:
 	if health == null:
 		hit.hit_world = true
 	elif health.is_alive():
-		if _deflected(health, arrow, contact.position):
+		if _blocked(health, arrow, contact.position):
 			return false
-		HealthComponent.cause = &"bow"
-		hit.damage = health.apply_damage(arrow.damage)
+		hit.headshot = is_star and Hitscan.hits_head(contact.collider as Node3D, arrow.position, hit.direction)
+		HealthComponent.cause = &"shuriken" if is_star else &"bow"
+		hit.damage = health.apply_damage(
+				arrow.damage * (holder.shuriken_tuning.headshot_multiplier if hit.headshot else 1.0), hit.headshot)
 		HealthComponent.cause = &""
 		hit.killed = hit.damage > 0.0 and not health.is_alive()
 	holder.projectile_hit.emit(hit)
@@ -55,33 +61,65 @@ static func _fly_grenade(holder: WeaponHolder, grenade: ProjectileData) -> bool:
 		_explode(holder, grenade, Vector3.UP, null)
 		return false
 	grenade.velocity.y -= tuning.gravity * Ticks.DELTA
-	var motion := grenade.velocity * Ticks.DELTA
+	var contact := _move_ball(holder, grenade, tuning.grenade_radius)
+	if contact.is_empty():
+		return true
+	var health: HealthComponent = contact.health
+	if health and health.is_alive():
+		if _blocked(health, grenade, grenade.position):
+			return false
+		_explode(holder, grenade, contact.normal, health)
+		return false
+	_bounce(holder, grenade, contact.normal)
+	return true
+
+
+## Ties up the legs of whoever it hits. It does no harm.
+static func _fly_bola(holder: WeaponHolder, bola: ProjectileData) -> bool:
+	bola.ticks_left -= 1
+	if bola.ticks_left <= 0:
+		return false
+	bola.velocity.y -= holder.bola.tuning.gravity * Ticks.DELTA
+	var contact := _move_ball(holder, bola, holder.bola_tuning.radius)
+	if contact.is_empty():
+		return true
+	var hit := _new_hit(bola, bola.position, contact.normal)
+	var health: HealthComponent = contact.health
+	if health == null:
+		hit.hit_world = true
+	elif health.is_alive():
+		if _blocked(health, bola, bola.position):
+			return false
+		# In a joined game the host decides, and the legs come with its next word.
+		if health.authority and health.guard and not health.is_spared() and health.guard.motor.abilities.wrap_legs():
+			holder.bola_caught.emit()
+	holder.projectile_hit.emit(hit)
+	return false
+
+
+## Moves something round for one tick, up to what it hits: {} for nothing,
+## otherwise "normal" and "health", which is null for walls.
+static func _move_ball(holder: WeaponHolder, projectile: ProjectileData, radius: float) -> Dictionary:
+	var motion := projectile.velocity * Ticks.DELTA
 	var ball := SphereShape3D.new()
-	ball.radius = tuning.grenade_radius
+	ball.radius = radius
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = ball
-	query.transform.origin = grenade.position
+	query.transform.origin = projectile.position
 	query.motion = motion
 	query.collision_mask = Hitscan.HIT_MASK
 	query.exclude = [holder.body.get_rid()]
 	var space := _space(holder)
 	var shares := space.cast_motion(query)
-	grenade.position += motion * shares[0]
+	projectile.position += motion * shares[0]
 	if shares[0] >= 1.0:
-		return true
-	query.transform.origin = grenade.position + motion * (shares[1] - shares[0])
+		return {}
+	query.transform.origin = projectile.position + motion * (shares[1] - shares[0])
 	query.motion = Vector3.ZERO
 	query.margin = 0.02
 	var contact := space.get_rest_info(query)
-	var normal: Vector3 = contact.get("normal", -motion.normalized())
-	var health := HealthComponent.of(instance_from_id(contact.collider_id)) if contact else null
-	if health and health.is_alive():
-		if _deflected(health, grenade, grenade.position):
-			return false
-		_explode(holder, grenade, normal, health)
-		return false
-	_bounce(holder, grenade, normal)
-	return true
+	return {"normal": contact.get("normal", -motion.normalized()),
+			"health": HealthComponent.of(instance_from_id(contact.collider_id)) if contact else null}
 
 
 static func _bounce(holder: WeaponHolder, grenade: ProjectileData, normal: Vector3) -> void:
@@ -148,12 +186,13 @@ static func _sees(holder: WeaponHolder, from: Vector3, to: Vector3) -> bool:
 			PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK)).is_empty()
 
 
-## A sword block sends it back, and from then on it belongs to the blocker. In a
-## joined game it only vanishes here, and returns with the host's next word.
-static func _deflected(health: HealthComponent, projectile: ProjectileData, at: Vector3) -> bool:
+## A sword block sends it back, and from then on it belongs to the blocker. A bola
+## only stops. In a joined game it vanishes here, and returns with the host's
+## next word.
+static func _blocked(health: HealthComponent, projectile: ProjectileData, at: Vector3) -> bool:
 	if not health.blocks(at - projectile.velocity.normalized() * 5.0):
 		return false
-	if health.authority:
+	if health.authority and health.guard.returns_blocked and projectile.kind != ProjectileData.Kind.BOLA:
 		projectile.position = at
 		health.guard.deflect(projectile)
 	return true

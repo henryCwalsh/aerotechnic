@@ -27,6 +27,7 @@ const CHANNELS: Dictionary[StringName, StringName] = {
 const MADE: Dictionary[StringName, StringName] = {
 	&"Shot": &"rifle", &"Shotgun": &"shotgun", &"LauncherShot": &"launcher", &"Hit": &"mark_hit", &"Kill": &"mark_kill",
 	&"Hurt": &"hurt_light", &"Step": &"step_concrete", &"Land": &"land_light", &"Wind": &"rush",
+	&"DeagleShot": &"deagle", &"GoldenShot": &"golden", &"RailgunShot": &"railgun", &"UziShot": &"uzi",
 }
 const SURFACES: Array[String] = ["concrete", "metal", "wood", "concrete"]
 

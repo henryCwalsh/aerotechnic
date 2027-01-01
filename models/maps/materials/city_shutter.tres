@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/neon_city.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/shutter.png" id="albedo"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/shutter_normal.png" id="normal"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/shutter_orm.png" id="orm"]
+
+[resource]
+resource_name = "city_shutter"
+shader = ExtResource("shader")
+shader_parameter/albedo_texture = ExtResource("albedo")
+shader_parameter/normal_texture = ExtResource("normal")
+shader_parameter/orm_texture = ExtResource("orm")

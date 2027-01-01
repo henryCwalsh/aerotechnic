@@ -15,6 +15,8 @@ const MOST_ROWS: int = 3
 var _modes: Dictionary[int, Button] = {}
 var _about_mode: Label
 var _about_map: Label
+## Only for maps with a choice.
+var _weathers: HBoxContainer
 var _cards: Array[Card] = []
 var _scroll: ScrollContainer
 
@@ -37,10 +39,14 @@ func _init(with_modes: bool = true) -> void:
 		var card := Card.new(i)
 		card.pressed.connect(func() -> void:
 			Net.next_map = i
+			Net.next_weather = Maps.fitting_weather(i, Net.next_weather)
 			changed.emit())
 		grid.add_child(card)
 		_cards.append(card)
 	_about_map = MenuStyle.text(self, "", 16, MenuStyle.QUIET)
+	_weathers = HBoxContainer.new()
+	_weathers.add_theme_constant_override(&"separation", 12)
+	add_child(_weathers)
 
 
 func _add_modes() -> void:
@@ -53,6 +59,7 @@ func _add_modes() -> void:
 		_modes[i] = MenuStyle.button(flow, MatchRules.MODES[i].name, func() -> void:
 			Net.next_mode = i
 			Net.next_map = Maps.fitting(Net.next_map, MatchRules.key_of(i))
+			Net.next_weather = Maps.fitting_weather(Net.next_map, Net.next_weather)
 			changed.emit())
 	_about_mode = MenuStyle.text(self, "", 16, MenuStyle.QUIET)
 
@@ -70,6 +77,23 @@ func show_choice() -> void:
 	var rows := clampi(ceili(float(fitting.size()) / COLUMNS), 1, MOST_ROWS)
 	_scroll.custom_minimum_size.y = rows * (Card.HIGH + GAP) - GAP
 	_about_map.text = Maps.ALL[Net.next_map].about
+	_show_weathers()
+
+
+func _show_weathers() -> void:
+	var names := Maps.weathers_of(Net.next_map)
+	_weathers.visible = not names.is_empty()
+	while _weathers.get_child_count() < names.size():
+		var i := _weathers.get_child_count()
+		MenuStyle.button(_weathers, "", func() -> void:
+			Net.next_weather = i
+			changed.emit())
+	for i: int in _weathers.get_child_count():
+		var button := _weathers.get_child(i) as Button
+		button.visible = i < names.size()
+		if button.visible:
+			button.text = names[i]
+			MenuStyle.fill(button, i == Net.next_weather)
 
 
 ## One map: its picture on a slanted piece, with its name below.
@@ -91,7 +115,7 @@ class Card:
 		mouse_filter = Control.MOUSE_FILTER_PASS  # The wheel scrolls here too.
 		custom_minimum_size = Vector2(WIDE / COLUMNS, HIGH)
 		tooltip_text = Maps.ALL[map].about
-		var path := Maps.CARD % Maps.title_of(map)
+		var path := Maps.CARD % Maps.scene_of(map)
 		if ResourceLoader.exists(path):
 			_picture = load(path)
 

@@ -68,7 +68,7 @@ func update(player: Player, delta: float) -> void:
 		time = done + (Ticks.from_seconds(AbilityHolder.AFTER_SMOKE_TIME) - data.smoked_ticks + fraction) * Ticks.DELTA
 	# The arms only show with these weapons.
 	var weapon := player.weapons.data
-	var arms := (weapon.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] or player.weapons.is_unarmed()
+	var arms := (weapon.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN, WeaponHolder.Kit.GRIMOIRE, WeaponHolder.Kit.SHURIKEN, WeaponHolder.Kit.BOLA] or player.weapons.is_unarmed()
 			or player.abilities.moves_with_any_weapon() and player.weapons.holds_gun())
 	active = time >= 0.0 and time < done + BACK_TIME and arms
 	if not active:

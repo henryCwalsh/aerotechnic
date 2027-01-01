@@ -16,15 +16,15 @@ const CARRY: float = 0.6
 const MOST_SPEED: float = 13.0
 
 enum { NECK, HEAD, SHOULDER_R, SHOULDER_L, HIP_R, HIP_L, ELBOW_R, ELBOW_L, HAND_R, HAND_L,
-	KNEE_R, KNEE_L, FOOT_R, FOOT_L, GRIP, TIP }
-const THICKNESS: PackedFloat32Array = [0.10, 0.13, 0.11, 0.11, 0.12, 0.12, 0.06, 0.06, 0.05, 0.05, 0.08, 0.08, 0.09, 0.09, 0.05, 0.03]
+	KNEE_R, KNEE_L, FOOT_R, FOOT_L, GRIP, TIP, GRIP_L, TIP_L }
+const THICKNESS: PackedFloat32Array = [0.10, 0.13, 0.11, 0.11, 0.12, 0.12, 0.06, 0.06, 0.05, 0.05, 0.08, 0.08, 0.09, 0.09, 0.05, 0.03, 0.05, 0.03]
 ## Pairs that keep their distance.
 const STICKS: Array[Vector2i] = [
 	Vector2i(SHOULDER_R, SHOULDER_L), Vector2i(HIP_R, HIP_L), Vector2i(SHOULDER_R, HIP_R), Vector2i(SHOULDER_L, HIP_L),
 	Vector2i(SHOULDER_R, HIP_L), Vector2i(SHOULDER_L, HIP_R), Vector2i(NECK, SHOULDER_R), Vector2i(NECK, SHOULDER_L),
 	Vector2i(NECK, HIP_R), Vector2i(NECK, HIP_L), Vector2i(HEAD, NECK),
 	Vector2i(SHOULDER_R, ELBOW_R), Vector2i(SHOULDER_L, ELBOW_L), Vector2i(ELBOW_R, HAND_R), Vector2i(ELBOW_L, HAND_L),
-	Vector2i(HIP_R, KNEE_R), Vector2i(HIP_L, KNEE_L), Vector2i(KNEE_R, FOOT_R), Vector2i(KNEE_L, FOOT_L), Vector2i(GRIP, TIP)]
+	Vector2i(HIP_R, KNEE_R), Vector2i(HIP_L, KNEE_L), Vector2i(KNEE_R, FOOT_R), Vector2i(KNEE_L, FOOT_L), Vector2i(GRIP, TIP), Vector2i(GRIP_L, TIP_L)]
 ## Pairs that never get closer than this, so nothing folds up or crosses.
 const APART: Array[Array] = [
 	[HEAD, SHOULDER_R, 0.24], [HEAD, SHOULDER_L, 0.24], [HEAD, HIP_R, 0.62], [HEAD, HIP_L, 0.62],
@@ -62,19 +62,25 @@ var _before: PackedVector3Array
 var _shown: PackedVector3Array
 var _lengths: PackedFloat32Array = []
 var _age: float = 0.0
+## This side of the weapon ends up on top, like the pages of a book. Zero: it
+## rolls onto its side.
+var _weapon_top: Vector3 = Vector3.ZERO
+## How high it lies.
+var _weapon_high: float = 0.0
 ## Which way the floor faces under each hand, or zero in the air.
 var _floor: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _body: BodyModel = BodyModel.new()
 var _arms: Node3D = ARMS.instantiate() as Node3D
-var _weapon: Node3D
-## How it was held, and which way it pointed.
-var _weapon_basis: Basis
-var _weapon_way: Vector3
+## The second is for who has one in each hand.
+var _weapons: Array[Node3D] = [null, null]
+## How each was held, and which way it pointed.
+var _weapon_basis: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
+var _weapon_way: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD]
 
 
 ## body is the one to take over from. weapon may be null; a copy of it falls too.
 ## along is the way it points, seen from itself.
-static func drop(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> FallenBody:
+static func drop(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD, second: Node3D = null) -> FallenBody:
 	var map := body.get_tree().get_first_node_in_group(&"match_points")
 	var home: Node = map if map else body.get_tree().root
 	var others := body.get_tree().get_nodes_in_group(&"fallen")
@@ -82,7 +88,7 @@ static func drop(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3
 		others[0].free()
 	var fallen := FallenBody.new()
 	home.add_child(fallen)
-	fallen._take_over(body, velocity, color, weapon, along)
+	fallen._take_over(body, velocity, color, [weapon, second], along)
 	return fallen
 
 
@@ -98,21 +104,23 @@ func _ready() -> void:
 		BodyModel.rest_fingers(_arms.get_node(rig) as Skeleton3D, 1.0)
 
 
-func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D, along: Vector3 = Vector3.FORWARD) -> void:
+func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapons: Array[Node3D], along: Vector3) -> void:
 	_at = body.joints()
 	var facing := -body.global_basis.z
 	_at.append_array(body.arms())
 	_at.append_array(body.legs())
 	var length := 0.6
-	if weapon:
-		_weapon = weapon.duplicate() as Node3D
-		add_child(_weapon)
-		_weapon.global_transform = weapon.global_transform
-		_weapon_basis = weapon.global_basis
-		_weapon_way = (weapon.global_basis * along).normalized()
-		_at.append_array([weapon.global_position, weapon.global_position + _weapon_way * length])
-	else:
-		_at.append_array([_at[HAND_R], _at[HAND_R] + facing * length])
+	for i: int in 2:
+		var weapon := weapons[i]
+		if weapon:
+			_weapons[i] = weapon.duplicate() as Node3D
+			add_child(_weapons[i])
+			_weapons[i].global_transform = weapon.global_transform
+			_weapon_basis[i] = weapon.global_basis
+			_weapon_way[i] = (weapon.global_basis * along).normalized()
+			_at.append_array([weapon.global_position, weapon.global_position + _weapon_way[i] * length])
+		else:
+			_at.append_array([_at[HAND_R + i], _at[HAND_R + i] + facing * length])
 	for stick: Vector2i in STICKS:
 		_lengths.append(_at[stick.x].distance_to(_at[stick.y]))
 	# The legs give way and the chest is knocked back.
@@ -128,14 +136,22 @@ func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapon: Node3D
 			own += push * 0.6
 		elif i in [KNEE_R, KNEE_L]:
 			own += facing * 0.7
-		elif i == GRIP:
+		elif i in [GRIP, GRIP_L]:
 			own += Vector3.UP * 1.0 + facing * 0.8
-		elif i == TIP:
+		elif i in [TIP, TIP_L]:
 			own += side * 3.0
 		_before[i] -= own * Ticks.DELTA
 	_shown = _at.duplicate()
 	_body.paint(color, 0.0)
 	_draw_now(0.0)
+
+
+## For a weapon that is flat: which side ends on top, and how high it lies.
+## Returns the one that falls.
+func lay_weapon(top: Vector3, high: float) -> Node3D:
+	_weapon_top = top
+	_weapon_high = high
+	return _weapons[0]
 
 
 ## A bullet throws it back, most of all where it hit. The rest is dragged along,
@@ -314,9 +330,19 @@ func _draw_now(share: float) -> void:
 			up = -_body.global_basis.z if way else Vector3.RIGHT
 			way = way if way else Vector3.FORWARD
 		_body.lay_arm(arm, 1 if side == 0 else -1, points[SHOULDER_R + side], elbow, Transform3D(Basis.looking_at(way, up), points[HAND_R + side]))
-	if _weapon:
-		var way := (points[TIP] - points[GRIP]).normalized()
+	for i: int in 2:
+		if not _weapons[i]:
+			continue
+		var way := (points[TIP + 2 * i] - points[GRIP + 2 * i]).normalized()
 		# Rolls onto its side while it falls.
 		var lying := smoothstep(0.1, 0.7, _age) * 1.45
-		var turned := Basis(way, lying) * Basis(Quaternion(_weapon_way, way)) * _weapon_basis
-		_weapon.global_transform = Transform3D(turned, points[GRIP])
+		var turned := Basis(way, lying) * Basis(Quaternion(_weapon_way[i], way)) * _weapon_basis[i]
+		var at := points[GRIP + 2 * i]
+		if _weapon_top and i == 0:
+			turned = Basis(Quaternion(_weapon_way[i], way)) * _weapon_basis[i]
+			var flat := smoothstep(0.1, 0.7, _age)
+			var up := (turned * _weapon_top).normalized()
+			if up.dot(Vector3.UP) > -0.99:
+				turned = Basis(Quaternion.IDENTITY.slerp(Quaternion(up, Vector3.UP), flat)) * turned
+			at += Vector3.DOWN * (THICKNESS[GRIP] - _weapon_high) * flat
+		_weapons[i].global_transform = Transform3D(turned, at)

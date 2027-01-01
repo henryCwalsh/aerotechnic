@@ -1,0 +1,28 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/painted_steel.png" id="albedo"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/painted_steel_normal.png" id="normal"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/painted_steel_orm.png" id="orm"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/wear.png" id="wear"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/detail_metal.png" id="detail"]
+
+[resource]
+resource_name = "painted_steel"
+shader = ExtResource("shader")
+shader_parameter/metallic = 1.0
+shader_parameter/detail = 1.0
+shader_parameter/detail_repeats = 2.0
+shader_parameter/stains = 0.3
+shader_parameter/streaks = 0.35
+shader_parameter/damp = 0.5
+shader_parameter/chips = 0.035
+shader_parameter/edges = 0.35
+shader_parameter/shuffle = Vector2(1024, 1024)
+shader_parameter/soot = 0.7
+shader_parameter/dust = 0.8
+shader_parameter/albedo_texture = ExtResource("albedo")
+shader_parameter/normal_texture = ExtResource("normal")
+shader_parameter/orm_texture = ExtResource("orm")
+shader_parameter/wear_texture = ExtResource("wear")
+shader_parameter/detail_texture = ExtResource("detail")

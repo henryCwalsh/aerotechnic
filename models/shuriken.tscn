@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/shuriken.glb" id="1"]
+[ext_resource type="Material" path="res://models/materials/shuriken_steel.tres" id="steel"]
+
+[node name="ShurikenModel" instance=ExtResource("1")]
+
+[node name="Star" parent="." index="0"]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("steel")

@@ -12,7 +12,7 @@ signal news(text: String)
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 43
+const PROTOCOL: int = 45
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -26,7 +26,7 @@ const REJOIN_EVERY: float = 4.0
 const SETTINGS: String = "user://multiplayer.cfg"
 
 var mode: Mode = Mode.OFFLINE
-## Peer id to {name, color, team, score, kills, deaths, earned}. The host is always 1.
+## Peer id to {name, color, team} and MatchRules.COUNTED. The host is always 1.
 var roster: Dictionary[int, Dictionary] = {}
 var player_name: String = ""
 var port: int = PORT
@@ -36,11 +36,14 @@ var game_mode: int = 0:
 		game_mode = new_mode
 		_set_up_mode()
 var map: int = 0
+## Number in the "weathers" of the map. 0 on maps without. Only for show.
+var weather: int = 0
 ## Counts the matches, so late packets from the last one can be told apart.
 var round_number: int = 0
 ## What the player chose for the next match they host.
 var next_mode: int = 0
 var next_map: int = 0
+var next_weather: int = 0
 var last_notice: String = ""
 ## Points for the ability shop while playing alone. In a match they are in the roster.
 var earned_alone: int = 0
@@ -84,7 +87,7 @@ func _ready() -> void:
 	finder.name = "Finder"
 	finder.describe = func() -> Dictionary:
 		return {"name": player_name, "players": roster.size(), "limit": MAX_PLAYERS, "port": port, "protocol": PROTOCOL,
-				"what": "%s on %s" % [MatchRules.MODES[game_mode].name, Maps.ALL[map].name]}
+				"what": "%s on %s" % [MatchRules.MODES[game_mode].name, Maps.title_of(map, weather)]}
 	add_child(finder)
 	door = NetDoor.new()
 	door.name = "Door"
@@ -176,6 +179,8 @@ func host(first_port: int = PORT) -> bool:
 	next_map = Maps.fitting(next_map, MatchRules.key_of(next_mode))
 	map = next_map
 	unlocked = next_unlocked
+	next_weather = Maps.fitting_weather(map, next_weather)
+	weather = next_weather
 	round_number = 0
 	_teams_chosen = false
 	roster = {1: _new_entry(player_name)}
@@ -219,6 +224,7 @@ func leave(reason: String = "") -> void:
 		started = false
 	_tell(reason)
 	map = 0
+	weather = 0
 	game_mode = 0
 	unlocked = false
 	if was_playing:
@@ -231,38 +237,40 @@ func play_alone() -> void:
 	last_notice = ""
 	earned_alone = 0
 	unlocked = next_unlocked
-	if map != next_map:
+	next_weather = Maps.fitting_weather(next_map, next_weather)
+	if map != next_map or weather != next_weather:
 		map = next_map
+		weather = next_weather
 		_open_map()
 
 
 ## Host only. Starts a new match with everyone who is here.
-func start_match(new_mode: int, new_map: int) -> void:
+func start_match(new_mode: int, new_map: int, new_weather: int = 0) -> void:
 	if not is_host():
 		return
 	new_map = Maps.fitting(new_map, MatchRules.key_of(new_mode))
 	game_mode = new_mode
 	map = new_map
 	unlocked = next_unlocked
+	weather = Maps.fitting_weather(new_map, new_weather)
 	next_mode = new_mode
 	next_map = new_map
+	next_weather = weather
 	round_number = (round_number + 1) % 256
 	for entry: Dictionary in roster.values():
-		entry.score = 0
-		entry.kills = 0
-		entry.deaths = 0
-		entry.earned = 0
+		for what: String in MatchRules.COUNTED:
+			entry[what] = 0
 	_gone.clear()
 	if not _teams_chosen:
 		_even_out_teams()
 	_share_roster()
-	_new_match.rpc(game_mode, map, round_number, unlocked)
+	_new_match.rpc(game_mode, map, round_number, unlocked, weather)
 
 
 ## The same mode on the next map, unless the host chose something else meanwhile.
 func _play_next() -> void:
-	var chosen := next_mode != game_mode or next_map != map
-	start_match.call_deferred(next_mode, next_map if chosen else Maps.after(map, MatchRules.key_of(next_mode)))
+	var chosen := next_mode != game_mode or next_map != map or next_weather != weather
+	start_match.call_deferred(next_mode, next_map if chosen else Maps.after(map, MatchRules.key_of(next_mode)), next_weather)
 
 
 ## People who left can leave one team short.
@@ -371,16 +379,21 @@ func name_of(id: int) -> String:
 	return roster[id].name if roster.has(id) else "Someone"
 
 
-## Host only. killer is 0 for a fall.
-func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false) -> void:
+## Host only. killer is 0 for a fall. helpers are the others who hurt the victim
+## enough for an assist. by_blade: a katana itself did it, not what it sent back.
+func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false, helpers: Array[int] = [], by_blade: bool = false) -> void:
 	if roster.has(victim):
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
 		roster[killer].kills += 1
 		if not match_.rules.over:
 			roster[killer].earned += AbilityShop.KILL
+		if team_of(killer) == 0 or team_of(killer) != team_of(victim):
+			roster[killer].points += match_.rules.tuning.kill_points
+	for helper: int in helpers:
+		match_.rules.reward(helper, match_.rules.tuning.assist_points, "assists")
 	var was_over := match_.rules.over
-	match_.rules.on_kill(killer, victim, killed_with)
+	match_.rules.on_kill(killer, victim, killed_with, by_blade)
 	match_.show_bullet_kill(killer, victim, match_.rules.over and not was_over)
 	_share_roster()
 	_show_kill.rpc(killer if killer != victim else 0, victim, killed_with, headshot)
@@ -409,7 +422,7 @@ func _close() -> void:
 
 func _open_map() -> void:
 	earned_alone = 0
-	loading.open.call_deferred(Maps.path_of(map), Maps.ALL[map].name, MatchRules.MODES[game_mode].name if is_online() else "")
+	loading.open.call_deferred(Maps.path_of(map), Maps.title_of(map, weather), MatchRules.MODES[game_mode].name if is_online() else "")
 
 
 ## Behind the start screen.
@@ -432,7 +445,10 @@ func _new_entry(wanted: String) -> Dictionary:
 	while roster.values().any(func(entry: Dictionary) -> bool: return entry.color == color):
 		color += 1
 	var team := 1 if _team_size(1) <= _team_size(2) else 2
-	return {"name": unique, "color": color, "team": team, "score": 0, "kills": 0, "deaths": 0, "earned": 0}
+	var entry := {"name": unique, "color": color, "team": team}
+	for what: String in MatchRules.COUNTED:
+		entry[what] = 0
+	return entry
 
 
 func _on_peer_left(id: int) -> void:
@@ -489,12 +505,12 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 	roster[id] = _new_entry(clean_name(wanted_name))
 	_keys[id] = key
 	if key and _gone.has(key):
-		for what: String in ["kills", "deaths", "score", "earned"]:
+		for what: String in MatchRules.COUNTED:
 			roster[id][what] = _gone[key][what]
 		if _teams_chosen:
 			roster[id].team = _gone[key].team
 		_gone.erase(key)
-	_welcome.rpc_id(id, game_mode, map, round_number, unlocked)
+	_welcome.rpc_id(id, game_mode, map, round_number, unlocked, weather)
 	_share_roster()
 
 
@@ -509,11 +525,12 @@ func _goodbye() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(playing: int, on_map: int, number: int, is_unlocked: bool) -> void:
+func _welcome(playing: int, on_map: int, number: int, is_unlocked: bool, in_weather: int) -> void:
 	mode = Mode.CLIENT
 	unlocked = is_unlocked
 	game_mode = playing
 	map = on_map
+	weather = Maps.fitting_weather(map, in_weather)
 	round_number = number
 	rejoining = false
 	started = true
@@ -522,11 +539,12 @@ func _welcome(playing: int, on_map: int, number: int, is_unlocked: bool) -> void
 
 
 @rpc("authority", "call_local", "reliable")
-func _new_match(playing: int, on_map: int, number: int, is_unlocked: bool) -> void:
+func _new_match(playing: int, on_map: int, number: int, is_unlocked: bool, in_weather: int) -> void:
 	match_.end()
 	unlocked = is_unlocked
 	game_mode = playing
 	map = on_map
+	weather = Maps.fitting_weather(map, in_weather)
 	round_number = number
 	_open_map()
 

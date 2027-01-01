@@ -67,21 +67,25 @@ const EVENTS: Array[Array] = [
 	[&"abilities", &"air_jumped"], [&"abilities", &"charge_jumped"], [&"abilities", &"slide_jumped"],
 	[&"abilities", &"power_slid"], [&"abilities", &"pound_started"], [&"abilities", &"pounded"],
 	[&"abilities", &"pound_bounced"], [&"health", &"died"], [&"weapons", &"damage_dealt"],
-	[&"weapons", &"core_taken"], [&"weapons", &"core_lost"], [&"weapons", &"core_thrown"]]
+	[&"weapons", &"core_taken"], [&"weapons", &"core_lost"], [&"weapons", &"core_thrown"],
+	[&"weapons", &"bolt_cast"], [&"weapons", &"charge_started"], [&"weapons", &"charge_cancelled"],
+	[&"weapons", &"bola_caught"], [&"abilities", &"legs_wrapped"], [&"abilities", &"legs_freed"],
+	[&"weapons", &"dagger_drawn"]]
 const HIT_CONFIRMED: int = 17
 const MELEE_HIT: int = 5
 const DAMAGE_DEALT: int = 40
+const BOLA_CAUGHT: int = 47
 
 ## What others need to draw a player, as [component data, variables].
 const SHOWN: Array[Array] = [
 	[&"motor", [&"position", &"velocity", &"state", &"body_height", &"grounded", &"look_yaw",
 		&"mantle_to", &"mantle_tick", &"mantle_total_ticks"]],
-	[&"weapons", [&"loadout", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
-		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"pen_tick", &"flip_tick", &"carry_ticks"]],
+	[&"weapons", [&"loadout", &"issued_kit", &"kit", &"previous_kit", &"swap_ticks", &"reload_ticks", &"recoil", &"aim", &"blocking", &"facing_yaw",
+		&"swing_tick", &"stabbing", &"draw_ticks", &"nock_ticks", &"projectiles", &"pen_tick", &"flip_tick", &"carry_ticks", &"charge_ticks", &"dagger_tick"]],
 	[&"abilities", [&"harpoon", &"harpoon_position", &"harpoon_direction", &"harpoon_ticks",
 		&"grapple_point", &"grapple_enemy", &"wall_normal",
 		&"satchel_stage", &"satchel_ticks", &"satchel_position", &"satchel_velocity", &"satchel_normal",
-		&"smoke_ticks", &"smoked_ticks"]]]
+		&"smoke_ticks", &"smoked_ticks", &"bola_ticks"]]]
 
 ## For testing bad connections: extra delay in seconds, and share of packets lost.
 var fake_delay: Vector2 = Vector2.ZERO
@@ -123,6 +127,8 @@ var _fallen: Array[int] = []  # Died this tick.
 var _down: Dictionary[int, int] = {}
 ## The tick that whoever acts now saw the others in.
 var _acting_view: float = 0.0
+## Peer id to the harm done to them since they came back, as [who, how much, tick].
+var _harm: Dictionary[int, Array] = {}
 var _acting: int = 0
 var _outbox: Array = []
 var _told: Array = []  # What the others know about the rules.
@@ -193,6 +199,7 @@ func begin(own_player: Player) -> void:
 	elif rules.extra:
 		points.add_child(load("res://world/mode_props.gd").new())
 	_register(local_id, local)
+	rules.arm(local_id, local)
 	_builds[local_id] = local.build.to_wire()
 	local.build_changed.connect(func() -> void: _build_due = true)
 	if Net.is_host():
@@ -205,12 +212,15 @@ func begin(own_player: Player) -> void:
 
 func end() -> void:
 	running = false
+	for player: Variant in players.values():
+		if is_instance_valid(player):
+			player.weapons.returns_blocked = true
 	local = null
 	players.clear()
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _down, _early]:
+			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _down, _early, _harm]:
 		store.clear()
 	record.clear()
 	HealthComponent.acting = null
@@ -236,7 +246,7 @@ func remove_player(id: int) -> void:
 	if player and Net.is_host():
 		rules.on_gone(id, player.motor.data.position)
 	players.erase(id)
-	for store: Dictionary in [_clients, _past, _looks, _builds, _down, _early]:
+	for store: Dictionary in [_clients, _past, _looks, _builds, _down, _early, _harm]:
 		store.erase(id)
 	_untold.erase(id)
 	if player and player != local:
@@ -284,8 +294,11 @@ func _register(id: int, player: Player) -> void:
 	if rules.mode == MatchRules.Mode.BOMB:
 		player.set_slow_pace(true)
 		player.can_use = func() -> bool: return rules.bomb.use_of(id, player) != BombRun.Use.NONE
+	# In Gun Game the katana has to be swung, so blocking only stops things.
+	player.weapons.returns_blocked = not rules.gives_weapons()
 	if Net.is_host():
 		_past[id] = {}
+		player.health.damaged.connect(_note_harm.bind(id))
 		player.health.died.connect(_on_died.bind(id))
 		player.weapons.core_thrown.connect(rules.on_thrown.bind(id))
 		player.abilities.core_hooked.connect(func() -> void: rules.on_hooked(id, player.abilities.data.harpoon_position))
@@ -367,11 +380,13 @@ func _bring_in(id: int) -> void:
 func _place_at_spawn(id: int) -> void:
 	var player := players[id]
 	_down.erase(id)
+	rules.arm(id, player)
 	player.respawn_at(_spawn_point(id))
 	player.collision_layer = 2
 	if rules.balls() or rules.mode == MatchRules.Mode.BOMB:
 		player.motor.data.held_ticks = rules.ticks_to_wait()
 	_past[id].clear()
+	_harm.erase(id)
 	# Face the middle of the map.
 	var to_middle := -player.global_position
 	var yaw := atan2(-to_middle.x, -to_middle.z)
@@ -499,6 +514,7 @@ func _host_tick() -> void:
 	_acting_view = tick
 	local.simulate_tick(local.input.sample(local.current_tick))
 	_set_acting(0)
+	_burn()
 	_tell_damage()
 	rules.host_tick(players)
 	_core_past[tick] = rules.places_to_grapple()
@@ -513,6 +529,16 @@ func _host_tick() -> void:
 	_bring_back()
 	_send_snapshots()
 	tick_usec = Time.get_ticks_usec() - started
+
+
+## Fires go on by the host's clock, whatever the one who burns or the one who lit
+## it does. A kill counts for the latter, if they are still in the game.
+func _burn() -> void:
+	for id: int in players:
+		var by := players[id].health.burner()
+		_set_acting(NetState.peer_of.get(by.get_parent().get_instance_id(), 0) if by else 0)
+		players[id].health.burn_tick()
+	_set_acting(0)
 
 
 ## Each attacker hears how much harm they did, and nobody else.
@@ -680,6 +706,34 @@ func hit_by(thrower: int, victim: HealthComponent, damage: float) -> void:
 	_acting = 0
 
 
+func _note_harm(amount: float, victim: int) -> void:
+	var attacker := HealthComponent.returning if HealthComponent.returning else HealthComponent.acting
+	for id: int in players:
+		if players[id].health == attacker and id != victim:
+			var harm: Array = _harm.get_or_add(victim, [])
+			while not harm.is_empty() and _is_old(harm[0]):
+				harm.pop_front()
+			harm.append([id, amount, tick])
+
+
+func _is_old(harm: Array) -> bool:
+	return tick - int(harm[2]) > Ticks.from_seconds(rules.tuning.assist_time)
+
+
+## Everyone but the killer who hurt this one enough lately.
+func _helpers(victim: int, killer: int) -> Array[int]:
+	var sums: Dictionary[int, float] = {}
+	for harm: Array in _harm.get(victim, []):
+		if not _is_old(harm):
+			sums[harm[0]] = sums.get(harm[0], 0.0) + harm[1]
+	var found: Array[int] = []
+	for id: int in sums:
+		var is_friend := Net.team_of(id) > 0 and Net.team_of(id) == Net.team_of(victim)
+		if id != killer and not is_friend and sums[id] >= rules.tuning.assist_harm:
+			found.append(id)
+	return found
+
+
 func _on_died(id: int) -> void:
 	if _fallen.has(id):
 		return
@@ -703,7 +757,9 @@ func _on_died(id: int) -> void:
 	if not rules.comes_back():
 		_down[id] = UNTIL_NEXT_ROUND
 		players[id].collision_layer = 0
-	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head)
+	var helpers: Array[int] = [] if rules.over else _helpers(id, killer)
+	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head, helpers,
+			players[id].health.killed_by_blade)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -782,7 +838,7 @@ func _on_event(owner_id: int, event: int, arguments: Array) -> void:
 	if not running:
 		return
 	# Your own actions were already shown on your screen. The harm they did was not.
-	var expected := _acting == owner_id and event != MELEE_HIT and event != HIT_CONFIRMED
+	var expected := _acting == owner_id and event not in [MELEE_HIT, HIT_CONFIRMED, BOLA_CAUGHT]
 	_outbox.append([owner_id, event, NetState.pack_event(arguments), expected])
 	record.keep_event(tick, _outbox[-1])
 	if _acting == owner_id:
@@ -807,7 +863,7 @@ static func _harm_of(arguments: Array) -> int:
 static func _hit_a_head(argument: Variant) -> bool:
 	if argument is Array:
 		return (argument as Array).any(_hit_a_head)
-	return argument is ShotResult and argument.headshot
+	return (argument is ShotResult or argument is ProjectileHit) and argument.headshot
 
 
 func _send_snapshots() -> void:
@@ -827,11 +883,11 @@ func _send_snapshots() -> void:
 		var player := players[id]
 		_send(id, &"_receive_snapshot", snapshot)
 		_send(id, &"_receive_own", _squeeze([_clients[id].last_tick, NetState.save(player),
-				player.health.current, Net.round_number]))
+				player.health.current, Net.round_number, player.health.burn_ticks]))
 		var news := _outbox.filter(func(one: Array) -> bool:
 			if one[0] == id:
 				return not one[3]
-			return one[1] != HIT_CONFIRMED and one[1] != DAMAGE_DEALT)
+			return one[1] not in [HIT_CONFIRMED, DAMAGE_DEALT, BOLA_CAUGHT])
 		if not news.is_empty():
 			_receive_events.rpc_id(id, var_to_bytes([tick, news, Net.round_number]))
 	_outbox.clear()
@@ -840,7 +896,7 @@ func _send_snapshots() -> void:
 func _describe(id: int) -> Array:
 	var player := players[id]
 	var look := Vector2(player.input.yaw, player.input.pitch) if id == local_id else (_looks[id][1] as Vector2)
-	var values: Array = [look, player.health.current]
+	var values: Array = [look, player.health.current, player.health.burn_ticks]
 	for part: Array in SHOWN:
 		var data: Object = player.get(part[0]).data
 		for name: StringName in part[1]:
@@ -998,6 +1054,7 @@ func _correct(own: Array) -> void:
 			_predicted.erase(number)
 	var was_alive := local.health.is_alive()
 	local.health.follow(own[2])
+	local.health.follow_burn(own[4])
 	local.collision_layer = 2 if local.health.is_alive() else 0
 	if was_alive == local.health.is_alive() and not guess.is_empty() and NetState.same(guess, own[1]):
 		return
@@ -1066,7 +1123,7 @@ static func pose(player: Player, look: Array, a: Array, b: Array, share: float) 
 	for one: ProjectileData in player.weapons.data.projectiles:
 		old_projectiles[one.id] = one.position
 	player.previous_aim = player.weapons.data.aim
-	var i := 2
+	var i := 3
 	for part: Array in SHOWN:
 		var data: Object = player.get(part[0]).data
 		for name: StringName in part[1]:
@@ -1076,13 +1133,14 @@ static func pose(player: Player, look: Array, a: Array, b: Array, share: float) 
 	for one: ProjectileData in player.weapons.data.projectiles:
 		one.previous_position = old_projectiles.get(one.id, one.previous_position)
 	player.previous_recoil = player.weapons.data.recoil
-	var from: Vector3 = a[2]
-	var to: Vector3 = b[2]
+	var from: Vector3 = a[3]
+	var to: Vector3 = b[3]
 	var at := from.lerp(to, share) if from.distance_to(to) < 8.0 else from
 	player.previous_position = player.global_position if player.global_position.distance_to(at) < 8.0 else at
 	player.motor.data.position = at
 	player.motor.place_now(at, player.motor.data.body_height, player.motor.data.look_yaw)
 	player.health.follow(a[1])
+	player.health.follow_burn(a[2])
 
 
 # --- Sending ---

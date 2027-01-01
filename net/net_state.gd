@@ -136,7 +136,7 @@ static func _to_wire(name: StringName, value: Variant) -> Variant:
 	match name:
 		&"grapple_enemy":
 			return peer_of.get(value, 0)
-		&"swing_hits", &"dash_hits":
+		&"swing_hits", &"dash_hits", &"dagger_hits":
 			return (value as Array).map(func(id: int) -> int: return peer_of.get(id, 0))
 		&"projectiles":
 			return (value as Array).map(func(one: ProjectileData) -> Array: return pack(one))
@@ -148,7 +148,7 @@ static func _from_wire(into: Object, name: StringName, value: Variant) -> void:
 	match name:
 		&"grapple_enemy":
 			into.set(name, instance_of.get(value, 0))
-		&"swing_hits", &"dash_hits":
+		&"swing_hits", &"dash_hits", &"dagger_hits":
 			(into.get(name) as Array).assign((value as Array).map(func(id: int) -> int: return instance_of.get(id, 0)))
 		&"projectiles":
 			(into.get(name) as Array).assign((value as Array).map(

@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://models/railgun_charge.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://models/textures/metal_worn_orm.png" id="2"]
+
+[resource]
+resource_name = "gun_charge"
+shader = ExtResource("1")
+shader_parameter/z_clip = 0.3
+shader_parameter/surface = ExtResource("2")

@@ -9,6 +9,9 @@ const NAMES: Dictionary[int, String] = {
 	WeaponHolder.Kit.GUN: "Rifle", WeaponHolder.Kit.SHOTGUN: "Shotgun",
 	WeaponHolder.Kit.SNIPER: "Sniper rifle", WeaponHolder.Kit.SWORD: "Katana", WeaponHolder.Kit.BOW: "Bow",
 	WeaponHolder.Kit.LAUNCHER: "Grenade launcher", WeaponHolder.Kit.PEN: "Pen",
+	WeaponHolder.Kit.DEAGLE: "Heavy pistol", WeaponHolder.Kit.UZIS: "Twin SMGs", WeaponHolder.Kit.RAILGUN: "Railgun",
+	WeaponHolder.Kit.GOLDEN: "Golden gun", WeaponHolder.Kit.GRIMOIRE: "Grimoire", WeaponHolder.Kit.SHURIKEN: "Shuriken",
+	WeaponHolder.Kit.BOLA: "Bola",
 }
 
 var preview: VisualPreview = VisualPreview.new()
@@ -42,7 +45,7 @@ func _fill() -> void:
 	_title(right, "Effects")
 	_choice(right, GameSettings.BULLET_CAMERA)
 	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BLOOD, GameSettings.BULLET_TRAILS, GameSettings.SNITCH_PATH,
-			GameSettings.SPEED_LINES, GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH]:
+			GameSettings.SPEED_LINES, GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH, GameSettings.LOW_HEALTH]:
 		_switch(right, setting)
 	_switch(right, GameSettings.HEAD_BOB)
 	_slider(right, GameSettings.CAMERA_SHAKE)

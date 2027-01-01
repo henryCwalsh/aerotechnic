@@ -28,6 +28,7 @@ const IMPACTS: StringName = &"impacts"
 const BLOOD: StringName = &"blood"
 const BULLET_TRAILS: StringName = &"bullet_trails"
 const HURT_FLASH: StringName = &"hurt_flash"
+const LOW_HEALTH: StringName = &"low_health"
 const KILL_FEED: StringName = &"kill_feed"
 const BULLET_CAMERA: StringName = &"bullet_camera"
 ## Where the snitch of Core Run flies. Only for whoever turns it on.
@@ -47,8 +48,10 @@ const LOCK_ANGLE: StringName = &"lock_angle"
 const PASS_CURVE: StringName = &"pass_curve"
 const GRAPPLE_SNITCH: StringName = &"grapple_snitch"
 ## In the order of WeaponHolder.GUNS.
-const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil"]
+const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil",
+	&"deagle_recoil", &"railgun_recoil", &"uzis_recoil", &"golden_recoil"]
 ## The sliders from when 100% was this many times weaker. See _loaded().
+## In the order of RECOIL, for the first ones.
 const OLD_RECOIL: Dictionary[StringName, float] = {&"recoil_rifle": 2.15, &"recoil_sniper": 2.5, &"recoil_shotgun": 2.0}
 const MOST_RECOIL: float = 300.0
 
@@ -71,6 +74,7 @@ const SWITCHES: Dictionary[StringName, Array] = {
 	GRAPPLE_SNITCH: ["Grapple the snitch", "Your grapple pulls a loose snitch to you.", true],
 	SNITCH_PATH: ["Snitch path", "Where a loose snitch is flying in gold, and where it goes next in white.", false],
 	HURT_FLASH: ["Red edge when hurt", "The edge of the screen flashes.", true],
+	LOW_HEALTH: ["Red edge at low health", "Glows until you heal.", true],
 }
 ## Title and what can be picked. The first is what it starts with.
 const CHOICES: Dictionary[StringName, Array] = {
@@ -98,11 +102,15 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	RECOIL[0]: ["Rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[1]: ["Sniper rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[2]: ["Shotgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[3]: ["Heavy pistol", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[4]: ["Railgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[5]: ["Twin SMGs", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[6]: ["Golden gun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
 	CROSSHAIR_COLOR, CROSSHAIR_SIZE, CROSSHAIR_SPREADS, FIELD_OF_VIEW, KILL_FEED, BULLET_CAMERA, IMPACTS, BLOOD, BULLET_TRAILS, SNITCH_PATH, SPEED_LINES,
-	SPEED_VIEW, HURT_FLASH, QUALITY, CAMERA_SHAKE, HEAD_BOB]
+	SPEED_VIEW, HURT_FLASH, LOW_HEALTH, QUALITY, CAMERA_SHAKE, HEAD_BOB]
 
 ## The places in BULLET_CAMERA's list.
 enum BulletCamera { FINAL_KILL, EVERY_KILL, EVERY_SHOT, OFF }
@@ -195,7 +203,7 @@ static func _save() -> void:
 
 ## What was picked on the old sliders still feels the same.
 static func _keep_recoil() -> void:
-	for i: int in RECOIL.size():
+	for i: int in OLD_RECOIL.size():
 		var key: StringName = OLD_RECOIL.keys()[i]
 		if not _config.has_section_key(SECTION, key):
 			continue

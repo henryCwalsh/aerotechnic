@@ -27,6 +27,12 @@ const WAIST_ABOVE_HIPS: float = 0.07
 const HIP: Vector3 = Vector3(0.104, -0.01, 0.0)
 const SHOULDER: Vector3 = Vector3(0.203, 0.385, 0.0)
 const STRIDE: float = 2.5
+## Of somebody whose legs are tied.
+const HOP: float = 0.075
+## Knees and feet of the standing pose models/bola_wrapped.tscn was made around:
+## the middle between both, and how far the right one is from there.
+const TIED_KNEES: Array[Vector3] = [Vector3(-0.0006, 0.4946, -0.0440), Vector3(0.1269, 0.0050, -0.0332)]
+const TIED_FEET: Array[Vector3] = [Vector3(0.0, 0.09, 0.011), Vector3(0.13, 0.0, -0.070)]
 const STAND_HEIGHT: float = 1.8
 const CROUCH_HEIGHT: float = 1.0
 ## How far the chest turns to hold a gun, with the left shoulder ahead.
@@ -36,7 +42,12 @@ const STANCE: float = deg_to_rad(34.0)
 const STOCKS: Dictionary[int, Vector3] = {
 	WeaponHolder.Kit.GUN: Vector3(0.0, 0.030, 0.270),
 	WeaponHolder.Kit.SHOTGUN: Vector3(0.0, 0.020, 0.2825),
-	WeaponHolder.Kit.SNIPER: Vector3(0.0, 0.030, 0.304)}
+	WeaponHolder.Kit.SNIPER: Vector3(0.0, 0.030, 0.304),
+	# These have none. The place behind them that brings them in front of the chest.
+	WeaponHolder.Kit.DEAGLE: Vector3(0.085, 0.030, 0.300), WeaponHolder.Kit.GOLDEN: Vector3(0.085, 0.030, 0.300),
+	WeaponHolder.Kit.UZIS: Vector3(-0.060, 0.110, 0.300), WeaponHolder.Kit.RAILGUN: Vector3(0.0, 0.030, 0.304)}
+## Pistols come up in front of the eyes by this much while you aim.
+const PISTOL_RISE: float = 0.13
 ## Where the end of the stock rests on the chest, from the hip and down the sight.
 const POCKET: Vector3 = Vector3(0.150, 0.385, -0.150)
 const POCKET_AIM: Vector3 = Vector3(0.135, 0.445, -0.135)
@@ -66,6 +77,12 @@ var gliding: bool = false
 var pounding: bool = false
 var climbing: bool = false
 
+## 0 to 1: a bola holds the legs together. Set before animate(), see WrapView.
+var tied: float = 0.0
+
+var _tied: float = 0.0
+## How high the tied feet are off the ground in the middle of a hop.
+var _hop: float = 0.0
 var _glide: float = 0.0
 var _pound: float = 0.0
 var _climb: float = 0.0
@@ -190,9 +207,32 @@ func animate(delta: float, pace: Vector3, wanted_height: float, on_foot: bool, s
 	_pound = _ease(_pound, 1.0 if pounding else 0.0, 18.0, delta)
 	_climb = _ease(_climb, 1.0 if climbing else 0.0, 14.0, delta)
 	_stance = _ease(_stance, stance, 12.0, delta)
+	_tied = _ease(_tied, tied, 22.0 if tied > _tied else 9.0, delta)
 	var steps := pace.length() / lerpf(STRIDE, STRIDE * 0.6, _low)
+	# Tied legs take small hops, and wriggle a little when they stand.
+	steps = lerpf(steps, 2.1 * clampf(pace.length() / 1.2, 0.0, 1.0), _tied)
 	_stride = fposmod(_stride + maxf(steps, 2.6 * _climb) * delta, 1.0)
+	_hop = HOP * _tied * maxf(0.0, sin(_stride * TAU)) * clampf(pace.length() / 1.2, 0.0, 1.0) * (1.0 - _in_air)
 	_pose(pitch)
+
+
+## Where models/bola_wrapped.tscn goes, seen from here: around the shins, however
+## they lean.
+func tie_place() -> Transform3D:
+	var mirrored := _stance > 0.5
+	var side := -1.0 if mirrored else 1.0
+	var knees: Array[Vector3] = [_parts["Shin1"].position, _parts["Shin-1"].position]
+	var feet: Array[Vector3] = [_parts["Foot1"].position, _parts["Foot-1"].position]
+	var now := _shins((knees[0] + knees[1]) * 0.5, (feet[0] + feet[1]) * 0.5, feet[0] - feet[1])
+	# A gun turns the feet the other way around, and the cords with them.
+	var made := _shins(TIED_KNEES[0], TIED_FEET[0], TIED_FEET[1] * Vector3(1.0, 1.0, side))
+	return now * made.affine_inverse() * Transform3D(Basis.from_scale(Vector3(side, 1.0, 1.0)), Vector3.ZERO)
+
+
+static func _shins(knee: Vector3, foot: Vector3, right: Vector3) -> Transform3D:
+	var up := (knee - foot).normalized()
+	right = (right - up * up.dot(right)).normalized()
+	return Transform3D(Basis(right, up, right.cross(up)), foot)
 
 
 ## Someone hit this body.
@@ -264,8 +304,9 @@ func too_far(side: int, hand: Vector3) -> Vector3:
 
 ## Bends one arm so its hand is there, in the world. No part of it ever gets
 ## longer. pole is the way the elbow likes to point; how the wrist feels about it
-## counts too. Call after animate(). Works with any arms that have the same bones.
-func hold(arm: Skeleton3D, side: int, hand: Transform3D, pole: Vector3) -> void:
+## counts too, but with low the elbow stays down even then. Call after animate().
+## Works with any arms that have the same bones.
+func hold(arm: Skeleton3D, side: int, hand: Transform3D, pole: Vector3, low: bool = false) -> void:
 	hand.origin += too_far(side, hand.origin)
 	var from := shoulder(side)
 	var way := hand.origin - from
@@ -286,6 +327,8 @@ func hold(arm: Skeleton3D, side: int, hand: Transform3D, pole: Vector3) -> void:
 		var easy := hand.origin + back * FOREARM - middle
 		easy.y = minf(easy.y, 0.0)
 		easy -= along * along.dot(easy)
+		if low:
+			easy *= clampf(1.0 - 3.0 * easy.normalized().y, 0.0, 1.0)
 		elbow = middle + (pole + easy.normalized() * 1.4 * pain).normalized() * out
 	lay_arm(arm, side, from, elbow, hand)
 
@@ -351,7 +394,7 @@ func show_upper_arms(on: bool) -> void:
 
 
 func _pose(pitch: float) -> void:
-	var bob := 0.035 * _walking * cos(_stride * TAU * 2.0) + 0.004 * sin(_time * 1.8) + _dip
+	var bob := 0.035 * _walking * (1.0 - _tied) * cos(_stride * TAU * 2.0) + 0.004 * sin(_time * 1.8) + _dip + _hop
 	# Bends at the hips to get low, and leans into a run.
 	var bend := deg_to_rad(42.0) * _low * (1.0 - _sliding) - deg_to_rad(24.0) * _sliding
 	bend += deg_to_rad(10.0) * _walking * clampf(-_pace.z / 6.0, -0.6, 1.6) - 0.18 * pitch
@@ -360,7 +403,10 @@ func _pose(pitch: float) -> void:
 	bend += deg_to_rad(62.0) * _glide + deg_to_rad(20.0) * _pound - deg_to_rad(6.0) * _climb
 	var sideways := -deg_to_rad(6.0) * _walking * clampf(_pace.x / 6.0, -1.0, 1.0)
 	sideways += deg_to_rad(17.0) * _wall - deg_to_rad(26.0) * _dash.x
-	var twist := 0.10 * sin(_stride * TAU) * _walking
+	var twist := 0.10 * sin(_stride * TAU) * _walking * (1.0 - _tied)
+	# Struggles for balance.
+	sideways += 0.075 * _tied * sin(_time * 7.0)
+	twist += 0.11 * _tied * sin(_time * 9.3)
 	var turned := STANCE * _stance * (1.0 - 0.5 * _sliding)
 	var chest := Basis(Vector3.UP, -turned) * Basis.from_euler(Vector3(-bend, twist * 0.4, sideways))
 	var neck := Vector3(0.0, height - NECK_BELOW_TOP + bob, 0.02)
@@ -420,6 +466,12 @@ func _pose_leg(side: int, hips: Transform3D) -> void:
 	var out := Vector3(0.10 * side, ANKLE + 0.02, hips.origin.z - (0.76 if side > 0 else 0.30))
 	foot = foot.lerp(out, _sliding)
 	toes = lerpf(toes, 1.15 if side > 0 else 0.35, _sliding)
+	if _tied > 0.001:
+		var held := Vector3(0.13 * side, ANKLE + _hop, hips.origin.z * 0.55 - 0.07 * lerpf(1.0, -1.0, _stance) * side)
+		if _in_air > 0.0:
+			held = held.lerp(Vector3(held.x, maxf(held.y, hip.y - 0.80), held.z), _in_air)
+		foot = foot.lerp(held, _tied)
+		toes = lerpf(toes, -3.0 * _hop, _tied)
 
 	var limb := foot - hip
 	var length := clampf(limb.length(), 0.12, THIGH + SHIN - 0.005)
@@ -460,3 +512,9 @@ static func _own_material(root: Node, title: StringName) -> ShaderMaterial:
 
 static func _ease(from: float, to: float, speed: float, delta: float) -> float:
 	return lerpf(from, to, 1.0 - exp(-speed * delta))
+
+
+## The place on the model of this weapon that belongs at the shoulder.
+static func stock_of(kit: int, aim: float) -> Vector3:
+	var rise := PISTOL_RISE * aim if kit in [WeaponHolder.Kit.DEAGLE, WeaponHolder.Kit.GOLDEN] else 0.0
+	return STOCKS[kit] + Vector3.DOWN * rise

@@ -25,6 +25,11 @@ extends Resource
 @export_range(0.0, 3.0) var sky_light: float = 0.7
 ## A sea of clouds below the map.
 @export var cloud_sea: bool = false
+## Light of a city around the map, low in the sky and on the clouds. 0 is none.
+@export var city_glow: Color = Color(1.0, 0.45, 0.6)
+@export_range(0.0, 2.0) var city_glow_strength: float = 0.0
+## How far up it reaches. Lower is a thinner band.
+@export_range(0.02, 1.0) var city_glow_height: float = 0.15
 
 @export_group("Sun")
 ## Where it stands, in degrees. 90 is east and -90 west. The teams start north
@@ -44,9 +49,19 @@ extends Resource
 @export_range(0.0, 1.0) var sun_scatter: float = 0.05
 ## Of the air in rooms, where it shows shafts of light.
 @export_range(0.0, 0.05) var room_haze: float = 0.007
+## Shafts of light below lamps and coloured haze before signs: see Beams. The same on
+## every quality, and only a hint of light: it may hide nobody.
+@export_range(0.0, 3.0) var beams: float = 0.0
 ## Motes around the camera.
 @export_range(0, 200) var motes: int = 90
 @export var mote_color: Color = Color(1.0, 0.97, 0.9)
+
+@export_group("Weather")
+## 0 is dry and 1 is soaked: floors darken and mirror, and puddles fill. Sets
+## the global shader value "wetness".
+@export_range(0.0, 1.0) var wetness: float = 0.0
+## How much rain falls. Only for show, and never thick enough to hide anyone.
+@export_range(0.0, 1.0) var rain: float = 0.0
 
 @export_group("Lamps")
 @export var lamp_color: Color = Color(1.0, 0.86, 0.68)
@@ -59,6 +74,30 @@ extends Resource
 @export var more_lamps: PackedVector3Array
 ## Thin lights along the top of the surf ramps.
 @export var ramp_lights: Color = Color(0, 0, 0)
+
+@export_group("Glows")
+## How bright the signs of MapGlows shine on what is around them. 0 is off.
+@export_range(0.0, 20.0) var glow_energy: float = 3.0
+
+## Dark corners get at least this much light, in the colour of the horizon, so
+## that nobody can hide in them. 0 leaves them as they are.
+@export_range(0.0, 0.3) var least_light: float = 0.0
+
+@export_group("Players")
+## Times the least brightness and the outline of players, where a map is so dark or
+## colourful that they need more. See player_rim.gdshaderinc.
+@export_range(0.5, 4.0) var player_light: float = 1.0
+@export_range(0.5, 4.0) var player_rim: float = 1.0
+
+@export_group("Bloom")
+## The soft glow around bright things: how much of it, how far it spreads, and how
+## bright something has to be to get one. 1 is white paper in full light.
+@export_range(0.0, 2.0) var bloom: float = 0.35
+@export_range(0.5, 1.5) var bloom_spread: float = 0.9
+@export_range(0.0, 8.0) var bloom_from: float = 1.6
+@export_range(0.1, 8.0) var bloom_ease: float = 2.0
+## Shares of the seven sizes of glow, small to large. Empty is what Godot does.
+@export var bloom_sizes: PackedFloat32Array
 
 @export_group("Picture")
 @export_range(0.2, 3.0) var exposure: float = 1.0
@@ -92,6 +131,8 @@ func sky_at(way: Vector3) -> Color:
 	var near := maxf(way.dot(sun_way()), 0.0)
 	var glow := sun_glow.srgb_to_linear() * sun_glow_strength * (pow(near, 6.0) * 0.5 + pow(near, 40.0))
 	color += glow
+	if city_glow_strength > 0.0:
+		color += city_glow.srgb_to_linear() * city_glow_strength * exp(-high / city_glow_height)
 	if way.y < 0.0:
 		color = horizon.srgb_to_linear().lerp(below.srgb_to_linear(), smoothstep(0.0, -0.25, way.y))
 	return color * sky_light

@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/neon_tube.gdshader" id="shader"]
+
+[resource]
+resource_name = "lamp_cold"
+shader = ExtResource("shader")
+shader_parameter/tint = Color(0.8, 0.91, 1, 1)
+shader_parameter/strength = 3.4

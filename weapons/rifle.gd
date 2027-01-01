@@ -1,6 +1,7 @@
 class_name Rifle
 extends RefCounted
-## Mid-range hitscan rifle. Keeps no state of its own; see WeaponData.
+## Mid-range hitscan rifle, and every other gun that fires one bullet at a time:
+## what sets those apart is in their tuning files. Keeps no state of its own; see WeaponData.
 
 var tuning: RifleTuning
 ## Multiplies the kick. What the player picked, see AvatarBuild.recoil.
@@ -43,7 +44,14 @@ func tick(holder: WeaponHolder, command: InputCommand) -> void:
 	if data.ammo == 0:
 		_start_reload(holder)
 		return
-	if (command.is_held(InputCommand.Action.FIRE) or data.fire_buffer_ticks > 0) and data.fire_cooldown_ticks == 0:
+	_pull_trigger(holder, command)
+
+
+## Loaded and not reloading. Fires if the player wants to.
+func _pull_trigger(holder: WeaponHolder, command: InputCommand) -> void:
+	var data := holder.data
+	var held := tuning.automatic and command.is_held(InputCommand.Action.FIRE)
+	if (held or data.fire_buffer_ticks > 0) and data.fire_cooldown_ticks == 0:
 		_fire(holder, command)
 
 
@@ -87,7 +95,9 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	data.ticks_since_shot = 0
 
 	var shot := Hitscan.fire(holder.body, holder.motor.eye_position(),
-			_aim(holder, command), tuning.max_range, damage_at, 0, 1.0, tuning.headshot_multiplier)
+			_aim(holder, command), tuning.max_range, damage_at, 0, tuning.block_cost, tuning.headshot_multiplier,
+			Hitscan.Kind.RAIL if tuning.goes_through_blocks else Hitscan.Kind.BULLET)
+	shot.left = tuning.is_pair and data.total_shots % 2 == 0
 	# The kick comes after the bullet, so the first shot goes exactly where you aim.
 	var kick := Vector2(
 			sin(data.burst_shots * 0.9) * tuning.recoil_side, tuning.recoil_up)

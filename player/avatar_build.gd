@@ -170,10 +170,12 @@ var butterfly: bool = false
 ## How hard each gun kicks, 1 is as it was made. In the order of
 ## WeaponHolder.GUNS. Follows GameSettings.RECOIL, and is in here because the
 ## host works out the same shots.
-var recoil: PackedFloat32Array = [1.0, 1.0, 1.0]
+var recoil: PackedFloat32Array = []
 
 
 func _init() -> void:
+	recoil.resize(WeaponHolder.GUNS.size())
+	recoil.fill(1.0)
 	var start: MobilityClass = Classes.LOADOUTS[Classes.AVATAR]
 	for line: Array in SWITCHES:
 		switches[line[0]] = start.get(line[0])

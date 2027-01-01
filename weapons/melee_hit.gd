@@ -7,4 +7,6 @@ var damage: float = 0.0
 var killed: bool = false
 var stab: bool = false
 var dash: bool = false
+## With the dagger, not the katana.
+var dagger: bool = false
 var from_behind: bool = false

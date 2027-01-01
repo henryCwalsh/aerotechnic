@@ -7,7 +7,7 @@ extends Resource
 @export_group("Speed")
 ## Share of the running speed with each weapon in hand, in the order of
 ## WeaponHolder.Kit. Nothing in hand is as light as the pen.
-@export var kit_speed: PackedFloat32Array = [1.0, 1.1, 1.0, 0.95, 0.88, 1.0, 1.2]
+@export var kit_speed: PackedFloat32Array = [1.0, 1.1, 1.0, 0.95, 0.88, 1.0, 1.2, 1.08, 1.15, 0.85, 1.0, 1.2, 1.08, 1.2]
 ## Walking makes no sound.
 @export_range(0.0, 1.0) var walk_share: float = 0.52
 

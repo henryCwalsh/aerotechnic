@@ -14,6 +14,8 @@ const BLAST_TIME: float = 0.25
 @export var bounce_sound: AudioStream
 
 var _shown: Dictionary[int, Node3D] = {}
+## The shurikens and bolas, which are drawn elsewhere.
+var _thrown: ThrownModels = ThrownModels.new()
 ## Where each one left the eye, and how far off to the side the weapon was.
 var _starts: Dictionary[int, Vector3] = {}
 var _offsets: Dictionary[int, Vector3] = {}
@@ -21,15 +23,17 @@ var _offsets: Dictionary[int, Vector3] = {}
 @onready var _player: Player = owner
 @onready var _arrow: Node3D = $"../WeaponView/Bow/Arrow"
 @onready var _muzzle: Marker3D = $"../WeaponView/Launcher/Muzzle"
+@onready var _hand: ThrownView = $"../WeaponView/Thrown"
 
 
 func _ready() -> void:
+	add_child(_thrown)
 	await _player.ready
 	_player.weapons.projectile_hit.connect(_on_hit)
 	_player.weapons.grenade_bounced.connect(func(at: Vector3) -> void: _play(bounce_sound, at, -10.0))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _player.weapons.data == null:
 		return
 	var fraction := Engine.get_physics_interpolation_fraction()
@@ -41,18 +45,27 @@ func _process(_delta: float) -> void:
 		var at := projectile.previous_position.lerp(projectile.position, fraction)
 		var share := clampf(at.distance_to(_starts[projectile.id]) / JOIN_DISTANCE, 0.0, 1.0)
 		at += _offsets[projectile.id] * (1.0 - share)
-		_place(_shown[projectile.id], at, projectile.velocity)
+		if projectile.kind in ThrownModels.SCENES:
+			_thrown.fly(_shown[projectile.id], projectile.kind, at, projectile.velocity, delta)
+		else:
+			_place(_shown[projectile.id], at, projectile.velocity)
 	for id: int in _shown.keys():
 		if not flying.has(id):
-			_shown[id].queue_free()
+			if not _thrown.take_back(_shown[id]):
+				_shown[id].queue_free()
 			_shown.erase(id)
 			_starts.erase(id)
 			_offsets.erase(id)
 
 
 func _add(projectile: ProjectileData) -> void:
-	var is_arrow := projectile.kind == ProjectileData.Kind.ARROW
-	var model := _new_arrow() if is_arrow else _new_ball(
+	if projectile.kind in ThrownModels.SCENES:
+		_shown[projectile.id] = _thrown.take(projectile.kind)
+		_starts[projectile.id] = projectile.previous_position
+		_offsets[projectile.id] = Vector3.ZERO if projectile.deflected else _hand.start() - global_position
+		return
+	var is_arrow := projectile.kind != ProjectileData.Kind.GRENADE
+	var model := _new_model() if is_arrow else _new_ball(
 			_player.weapons.launcher.tuning.grenade_radius, Color(0.85, 0.5, 0.15))
 	add_child(model)
 	_shown[projectile.id] = model
@@ -67,11 +80,14 @@ func _on_hit(hit: ProjectileHit) -> void:
 		_play(explosion_sound, hit.position, 0.0)
 		_show_blast(hit.position)
 		return
+	if hit.kind in ThrownModels.SCENES:
+		_thrown.land(hit)
+		return
 	_play(arrow_hit_sound, hit.position, -4.0)
 	if hit.hit_world:
-		var arrow := _new_arrow()
+		var arrow := _new_model()
 		add_child(arrow)
-		# The origin is the back end, so step back most of its length.
+		# The origin of an arrow is the back end, so step back most of its length.
 		_place(arrow, hit.position - hit.direction * 0.6, hit.direction)
 		get_tree().create_timer(STUCK_ARROW_TIME).timeout.connect(arrow.queue_free)
 
@@ -93,7 +109,7 @@ func _show_blast(at: Vector3) -> void:
 
 
 ## The same arrow as on the bow, but visible to every camera and reflection.
-func _new_arrow() -> Node3D:
+func _new_model() -> Node3D:
 	var arrow := _arrow.duplicate() as Node3D
 	arrow.top_level = true
 	arrow.show()

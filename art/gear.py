@@ -1,6 +1,7 @@
 """Harpoon, its launcher for the left forearm, and the satchel charge.
 
 Forward is +Y, up is +Z.
+Only some: blender -b --factory-startup -P art/gear.py -- launcher
 Harpoon: the tip is the origin. Launcher: the middle of the tube is the origin
 and the forearm runs 75 mm below it. Satchel: lies flat around the origin.
 """
@@ -53,11 +54,38 @@ def arc(r0, r1, start, end, z=ARM, steps=26):
     return [(r0 * math.cos(a), z + r0 * math.sin(a)) for a in at] + [(r1 * math.cos(a), z + r1 * math.sin(a)) for a in reversed(at)]
 
 
+# Each strap of the launcher: where it starts, and the sleeve it is pulled around, as
+# (middle, half width, half height). STRAPPED in art/arm_paint.py holds the cloth down.
+STRAPS = ((-0.092, 0.0005, 0.0485, 0.0456), (0.040, 0.0015, 0.0425, 0.0354))
+
+
+def taut(middle, wide, high, out):
+    """The way of a strap from one edge of the cradle under the arm to the other."""
+    at = [math.radians(a) for a in range(180, 361, 6)]
+    points = [(middle + (wide + out) * math.cos(a), ARM + (high + out) * math.sin(a)) for a in at]
+    edge = [(x, z) for a in (26, 19, 12) for x, z in [((0.0626 + out) * math.cos(math.radians(a)), ARM + (0.0626 + out) * math.sin(math.radians(a)))]]
+    points = [(-x, z) for x, z in edge] + points + edge[::-1]
+    # It is tight, so it never curves inwards.
+    path = []
+    for p in points:
+        while len(path) > 1 and (path[-1][0] - path[-2][0]) * (p[1] - path[-2][1]) <= (path[-1][1] - path[-2][1]) * (p[0] - path[-2][0]):
+            path.pop()
+        path.append(p)
+    return path
+
+
 def launcher():
     parts = [finish(section("Cradle", "polymer", arc(0.0585, 0.0625, 12, 168), -0.105, 0.075), 0.0012, 2)]
-    for y in (-0.092, 0.040):
-        parts.append(finish(section("Strap", "rubber", arc(0.0580, 0.0612, 165, 375), y, y + 0.022), 0.0008, 2))
-        parts.append(finish(prism("Buckle", "steel", rect(y - 0.002, y + 0.024, -0.090, -0.062, 0.004), -0.0655, -0.0600), 0.0008, 2))
+    # Foam between the cradle and the sleeve.
+    parts.append(finish(section("Foam", "rubber", arc(0.0510, 0.0588, 15, 165), -0.100, 0.070), 0.0020, 2))
+    for y, *arm in STRAPS:
+        path = taut(*arm, 0.0)
+        parts.append(finish(section("Strap", "rubber", path + taut(*arm, 0.0022)[::-1], y, y + 0.022), 0.0007, 2))
+        # The buckle lies flat on the straight part beside the arm.
+        (x0, z0), (x1, z1) = max(zip(path, path[1:]), key=lambda two: math.dist(*two) if two[0][0] < 0 else 0)
+        buckle = prism("Buckle", "steel", rect(y - 0.002, y + 0.024, -0.011, 0.011, 0.004), -0.0040, -0.0006)
+        buckle.data.transform(Matrix.Translation(((x0 + x1) / 2, 0, (z0 + z1) / 2)) @ Matrix.Rotation(math.atan2(x0 - x1, z0 - z1), 4, "Y"))
+        parts.append(finish(buckle, 0.0008, 2))
     # Tube on two mounts, open along the top so the harpoon shows.
     tube = turned("Tube", "receiver", [(-0.096, 0.0190), (-0.088, 0.0205), (0.088, 0.0205), (0.092, 0.0225), (0.106, 0.0225), (0.110, 0.0205)], sides=48)
     tools = [turned("t", "receiver", [(-0.085, 0.0145), (0.12, 0.0145)], sides=36)]
@@ -119,7 +147,10 @@ def satchel():
     return join("Satchel", parts)
 
 
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for make in (harpoon, launcher, satchel):
+    if only and make.__name__ not in only:
+        continue
     reset()
     name = make.__name__
     save_gun(name, [make()], 1 if name == "satchel" else 2)

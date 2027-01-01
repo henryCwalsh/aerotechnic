@@ -33,6 +33,9 @@ signal power_slid
 signal pound_started
 signal pounded(center: Vector3, hurt: bool, killed: bool)
 signal pound_bounced
+## A bola is around the legs, and it fell off again.
+signal legs_wrapped
+signal legs_freed
 
 const SWORD_STATES: Array[int] = [
 	MovementMotor.StateId.DASH, MovementMotor.StateId.WALL_RUN]
@@ -54,6 +57,7 @@ const AFTER_SMOKE_TIME: float = 0.8
 @export var avatar_tuning: AvatarTuning = preload("res://tuning/avatar.tres")
 @export var slow_tuning: SlowPaceTuning = preload("res://tuning/slow_pace.tres")
 @export var heal_tuning: HealTuning = preload("res://tuning/heal.tres")
+@export var bola_tuning: BolaTuning = preload("res://tuning/bola.tres")
 ## Which of the moves below this player has.
 @export var mobility: MobilityClass
 
@@ -115,6 +119,7 @@ func simulate(command: InputCommand) -> void:
 		_refill_fuel()
 	_stop_moves_of_other_kit(command)
 	_stop_moves_of_other_class(command)
+	_simulate_bola()
 	var pressed := command.buttons & ~_motor.data.previous_buttons
 	_simulate_heal(pressed)
 	if mobility.satchels:
@@ -122,7 +127,9 @@ func simulate(command: InputCommand) -> void:
 	if _motor.data.state != MovementMotor.StateId.MANTLE:
 		if pressed & (InputCommand.Action.GRAPPLE | InputCommand.Action.STAB) and _try_stab(command):
 			pressed &= ~InputCommand.Action.GRAPPLE
-		if mobility.free_moves:
+		if is_wrapped():
+			pass
+		elif mobility.free_moves:
 			_simulate_free(command, pressed)
 		elif has_sword_moves():
 			_simulate_sword(command, pressed)
@@ -154,7 +161,7 @@ func _simulate_heal(pressed: int) -> void:
 	var weapon := _weapons.data
 	# Both hands must be free.
 	if (data.heal_buffer_ticks > 0 and data.heal_cooldown_ticks == 0 and weapon.swap_ticks == 0
-			and weapon.swing_tick == 0 and weapon.reload_ticks == 0 and weapon.pen_tick == 0
+			and weapon.swing_tick == 0 and weapon.reload_ticks == 0 and weapon.pen_tick == 0 and weapon.dagger_tick == 0
 			and data.harpoon == AbilityData.Harpoon.STOWED and _motor.data.state != MovementMotor.StateId.MANTLE):
 		data.heal_buffer_ticks = 0
 		data.smoke_ticks = 1
@@ -166,6 +173,77 @@ func _heal() -> void:
 	# In a joined game the host says how much health there is.
 	if health and health.authority and health.is_alive():
 		health.current = maxf(health.current, minf(health.maximum, health.current + heal_tuning.heal))
+
+
+## A bola around the legs. Weapons, stabbing and healing still work.
+func is_wrapped() -> bool:
+	return data.bola_ticks > 0
+
+
+## Called where a bola lands, which only the host decides. False if it does
+## nothing: they are tied up already, or were a moment ago.
+func wrap_legs() -> bool:
+	if data.bola_ticks > 0 or data.bola_immune_ticks > 0:
+		return false
+	data.bola_ticks = Ticks.from_seconds(bola_tuning.wrap_time) + 1
+	var move := _motor.data
+	_let_go_of_grapple()
+	if move.state != MovementMotor.StateId.MANTLE:  # Halfway up a ledge there may be no room.
+		move.state = MovementMotor.StateId.GROUND if move.grounded else MovementMotor.StateId.AIR
+	move.jump_buffer_ticks = 0
+	move.climb_buffer_ticks = 0
+	move.hop_buffer_ticks = 0
+	move.hop_window_ticks = 0
+	move.coyote_ticks = 0
+	data.hops_left = 0
+	data.charge_ticks = 0
+	data.pound_ticks = 0
+	data.pound_window_ticks = 0
+	data.glide_armed = false
+	_drag_legs()
+	legs_wrapped.emit()
+	return true
+
+
+## Multiplies running speed.
+func leg_share() -> float:
+	return bola_tuning.speed_multiplier if is_wrapped() else 1.0
+
+
+## What the legs get to do of a command: no jumping or climbing while tied up.
+func for_legs(command: InputCommand) -> InputCommand:
+	if not is_wrapped():
+		return command
+	var rest := InputCommand.new()
+	rest.tick = command.tick
+	rest.move = command.move
+	rest.yaw = command.yaw
+	rest.pitch = command.pitch
+	rest.buttons = command.buttons & ~InputCommand.Action.JUMP
+	return rest
+
+
+func _simulate_bola() -> void:
+	if data.bola_ticks > 0:
+		data.bola_ticks -= 1
+		if data.bola_ticks > 0:
+			_drag_legs()
+			return
+		data.bola_immune_ticks = Ticks.from_seconds(bola_tuning.immune_time)
+		legs_freed.emit()
+	elif data.bola_immune_ticks > 0:
+		data.bola_immune_ticks -= 1
+
+
+## Whatever would carry them away stops here too, like a push shot or a stab.
+func _drag_legs() -> void:
+	var move := _motor.data
+	if move.state == MovementMotor.StateId.MANTLE:
+		return
+	var flat := MovementMotor.flatten(move.velocity).limit_length(_motor.tuning.run_speed * bola_tuning.speed_multiplier)
+	move.velocity = Vector3(flat.x, move.velocity.y if move.grounded else minf(move.velocity.y, 0.0), flat.z)
+	if data.harpoon in [AbilityData.Harpoon.FLYING, AbilityData.Harpoon.STUCK]:
+		data.harpoon = AbilityData.Harpoon.REELING
 
 
 ## Multiplies running speed: the pen is light.
@@ -288,7 +366,7 @@ func dash_moved(from: Vector3) -> void:
 
 
 func can_wall_run() -> bool:
-	return mobility.wall_run and (mobility.free_moves or has_sword_moves())
+	return mobility.wall_run and not is_wrapped() and (mobility.free_moves or has_sword_moves())
 
 
 func can_dash() -> bool:
@@ -471,7 +549,7 @@ func motor() -> MovementMotor:
 ## blast is right underneath; without it that goes straight up.
 func launch(center: Vector3, tuning: BlastMovementTuning, steer: Vector3) -> void:
 	var move := _motor.data
-	if move.state == MovementMotor.StateId.MANTLE:
+	if move.state == MovementMotor.StateId.MANTLE or is_wrapped():
 		return  # Halfway up a ledge there may be no room to be thrown.
 	var away := MovementMotor.flatten(_motor.body_position() - center)
 	if away.length() < 0.1:
@@ -490,8 +568,8 @@ func launch(center: Vector3, tuning: BlastMovementTuning, steer: Vector3) -> voi
 ## Runs right after movement each tick, with the state it wants next and the
 ## velocity from before it. Returns the state to really use.
 func react(next: int, before: Vector3, command: InputCommand) -> int:
-	if _motor.data.state == MovementMotor.StateId.POUND:
-		return next  # It lands in its own way.
+	if _motor.data.state == MovementMotor.StateId.POUND or is_wrapped():
+		return next  # It lands in its own way, and tied legs neither hop nor kick.
 	if _motor.data.state == MovementMotor.StateId.MANTLE:
 		data.hops_left = 0  # Climbing up is not a landing.
 	elif data.hops_left > 0 and next in [MovementMotor.StateId.GROUND, MovementMotor.StateId.SLIDE]:

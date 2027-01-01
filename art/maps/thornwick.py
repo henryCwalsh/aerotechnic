@@ -114,7 +114,19 @@ def draw_ground():
                 x, z = float(r.uniform(-A, A)), float(r.uniform(0.5, 43.5))
                 if abs(x) < edge(z) - 0.2 and math.hypot(x, z) > 9 and not (x > 9 and z > 11):
                     return x, z
-        grass(q, 300, R, spot)
+        r = np.random.default_rng(77)
+        patches = [spot(r) for _ in range(150)]
+
+        def clump(r):  # In patches, and the rest anywhere
+            x, z = patches[int(r.integers(150))] if r.random() < 0.7 else spot(r)
+            return x + float(r.normal(0, 0.35)), z + float(r.normal(0, 0.35))
+        with q.only("Clutter"):
+            grass(q, 1100, r, clump)
+            for s in (-1, 1):  # Along the kerb, where nobody mows
+                for z in r.uniform(1, 43, 260):
+                    if s < 0 or z < 11:
+                        with q.at(s * (edge(z) + float(r.choice((-0.2, 0.17)))), 0, z):
+                            grass(q, 1, r, lambda r: (0.0, 0.0), 1.2)
         for x, z in ((-15.3, 8.0), (-15.3, 26.0), (16.4, 4.5), (24.5, 46.4), (-22, 46.4)):  # Drains
             bar(q, x - 0.35, x + 0.35, -0.01, 0.012, z - 0.35, z + 0.35, "iron", 0.8, skip="-y")
             for i in range(5):
@@ -183,18 +195,21 @@ def bay(q, i, s):
     hall, gallery = s < 0 and 1 <= i <= 5, s > 0 and 1 <= i <= 6
     ramped, jump = s < 0 and i >= 6, s > 0 and i == 8
     q.quad((-3, 0, 0), (3, 0, 0), (3, LOW, 0), (-3, LOW, 0), "stone", shade(0.95))
-    bar(q, -3, 3, 0, 0.42, 0, 0.09, "stone_dark", shade(0.9), 0.03, "-z-y")
+    plinth(q, -3, 3, 0.42, 0.09)
     if not hall:
-        bar(q, -3, 3, 5.3, 5.52, 0, 0.11, "stone_trim", shade(0.92), 0.03, "-z")
-    bar(q, -3, 3, 11.3, 11.57, 0, 0.12, "stone_trim", shade(0.92), 0.03, "-z")
+        plain = not i or ramped or jump  # Without windows
+        course(q, -3, 3, 5.3, 5.52, 0.115)
+        rough(q, -2.5, 2.5, 0.4, 5.2, 0.16, lambda x0, x1, y0, y1: plain or x0 > -0.3 and x1 < 0.3)
+    rough(q, -2.5, 2.5, 5.6, 10.8, 0.16, lambda x0, x1, y0, y1: x0 > -0.35 and x1 < 0.35)
+    course(q, -3, 3, 11.3, 11.57, 0.12)
     for x in np.arange(-2.7, 3, 0.6):
         bar(q, x - 0.13, x + 0.13, 10.95, 11.31, 0, 0.10, "stone_trim", shade(0.85), 0, "-z+y")
     bar(q, -3, 3, LOW - 0.14, LOW, 0, 0.12, "timber", 0.9, 0.02, "-z")
     q.face([(-3, LOW, 0.12), (3, LOW, 0.12), (3, LOW, 0), (-3, LOW, 0)], "timber")
     with q.at(-3 if s > 0 else 3, 0, 0):  # A pier between two bays
         if not hall:
-            bar(q, -0.42, 0.42, 0.42, 5.3, 0, 0.115, "stone_trim", shade(0.88), 0.03, "-z")
-        bar(q, -0.34, 0.34, 5.52, 10.95, 0, 0.105, "stone_trim", shade(0.88), 0.03, "-z")
+            pier(q, 0.42, 0.42, 5.3, 0.115)
+        pier(q, 0.34, 5.52, 10.95, 0.105)
         if i % 2 == 0 and i:
             with q.at(0, 10.7, 0.105):
                 banner(q, 1.05, 3.4 if hall else 4.3, RED if i > 2 else "cloth_cream", out=0.015)
@@ -227,6 +242,7 @@ def bay(q, i, s):
         with q.at(-1.2, DECK, 0):
             ivy(q, 2.4, 6.5, 240, seed=i * 7 + s)
     # The tiled top of the wall
+    wall_eaves(q, 6)
     tiled(q, (-3, LOW + 2.1, -1.2), (3, LOW + 2.1, -1.2), (3, LOW, 0.12), (-3, LOW, 0.12), "slate")
     tiled(q, (3, LOW + 2.1, -1.2), (-3, LOW + 2.1, -1.2), (-3, LOW, -DEEP), (3, LOW, -DEEP), "slate")
     q.quad((3, 4, -DEEP), (-3, 4, -DEEP), (-3, LOW, -DEEP), (3, LOW, -DEEP), "stone", 0.9)
@@ -253,12 +269,13 @@ def hall_front(q):
             with q.at(s * x, 0.42, 0):
                 blind_arch(q, 1.7, 3.9)
         for x in (9.1, 12.0, 14.75, 17.35):
-            bar(q, s * x - 0.24, s * x + 0.24, 0, 10.95, 0, 0.11, "stone_trim", shade(0.88), 0.03, "-z-y")
-        bar(q, min(s * 8.5, s * 17.5), max(s * 8.5, s * 17.5), 5.25, 5.47, 0, 0.12, "stone_trim", 0.93, 0.03, "-z")
+            pier(q, 0.24, 0, 10.95, 0.11, x=s * x)
+        course(q, min(s * 8.5, s * 17.5), max(s * 8.5, s * 17.5), 5.25, 5.47, 0.12)
         with q.at(s * (17.5 + GATE) / 2, 0, 0):
             top_course(q, 17.5 - GATE)
             wall_top(q, 17.5 - GATE)
-    bar(q, -GATE, GATE, 5.25, 5.47, 0, 0.12, "stone_trim", 0.93, 0.03, "-z")
+    course(q, -GATE, GATE, 5.25, 5.47, 0.12)
+    rough(q, -GATE, GATE, 0.4, 5.2, 0.3, lambda x0, x1, y0, y1: 4.55 < min(abs(x0), abs(x1)) and max(abs(x0), abs(x1)) < GATE)
 
 
 def gate_gable(g):
@@ -322,7 +339,7 @@ def end_wall(g, s, side):
             for i in range(0, len(edges), 2):
                 a, b = sorted((here(edges[i]), here(edges[i + 1])))
                 q.quad((a, 0, 0), (b, 0, 0), (b, NICHE_H, 0), (a, NICHE_H, 0), "stone", 0.97)
-                bar(q, a, b, 0, 0.42, 0, 0.09, "stone_dark", 0.9, 0.03, "-z-y")
+                plinth(q, a, b, 0.42, 0.09)
             for n, x in enumerate(NICHES):
                 with q.at(here(x), 0, 0):
                     niche(q, spring, curve)
@@ -331,10 +348,10 @@ def end_wall(g, s, side):
                 with q.at(here(x), 6.0, 0):
                     window(q, 1.7, 4.5, "window_warm" if n != 1 else "window_dark")
             for x in (21.5, 25.3, 29.1):
-                bar(q, here(x) - 0.3, here(x) + 0.3, 0.42, 10.95, 0, 0.11, "stone_trim", shade(0.88), 0.03, "-z")
+                pier(q, 0.3, 0.42, 10.95, 0.11, x=here(x))
                 with q.at(here(x), 3.7, 0.11):
                     wall_lantern(q)
-            bar(q, -w / 2, w / 2, 5.1, 5.32, 0, 0.12, "stone_trim", 0.93, 0.03, "-z")
+            course(q, -w / 2, w / 2, 5.1, 5.32, 0.12)
             top_course(q, w)
             wall_top(q, w)
             with q.at(here(25.3), 0, 0.10):
@@ -447,7 +464,11 @@ def draw_bend():
                 p = [a + (d - a) * u0, a + (d - a) * u1, b + (c - b) * u1, b + (c - b) * u0]
                 q.face([v + UP * DECK for v in p], "flagstone" if u0 == 0.12 else "stone_trim", shade(0.92), flip=np.cross(p[1] - p[0], p[2] - p[0])[1] < 0)
             p = [v + UP * (DECK - 0.4) for v in (a, b, c, d)]
-            q.face(p, "stone", 0.8, flip=np.cross(p[1] - p[0], p[2] - p[0])[1] > 0)
+            q.face(p, "planks", 0.9, grain=b - a, flip=np.cross(p[1] - p[0], p[2] - p[0])[1] > 0)
+            drop = vec(0, -0.05, 0)
+            for u in (0.12, 0.31, 0.5, 0.69, 0.88):  # Joists from arch to arch, on a heavy beam at each pair of piers
+                q.beam(p[0] + (p[3] - p[0]) * u + drop, p[1] + (p[2] - p[1]) * u + drop, 0.15, 0.1, "timber", shade(0.8), 0.012, skip="+z")
+            q.beam(p[0] + drop * 1.5, p[3] + drop * 1.5, 0.3, 0.15, "timber", shade(0.9), 0.02, skip="+z")
             for u, v in ((a, b), (c, d)):
                 away = unit((u + v) / 2 - (a + b + c + d) / 4)
                 pts = [u + UP * (DECK - 0.4), v + UP * (DECK - 0.4), v + UP * DECK, u + UP * DECK]
@@ -462,7 +483,14 @@ def draw_bend():
 
 def big_column(q, r, h):
     """A round pier that is as thick as its solid all the way up."""
-    q.lathe([(r * 1.12, 0), (r * 1.12, 0.18), (r, 0.26), (r, h - 0.42), (r * 1.1, h - 0.36), (r * 1.02, h - 0.28), (r * 1.2, h - 0.08), (r * 1.2, h)], "stone_trim", shade(0.86), 8, False, caps=False)
+    tone = shade(0.86)
+    joints = [float(y) for y in np.arange(0.85, h - 0.75, 0.62)]  # It is built of drums
+    parts = [(r * 1.12, 0), (r * 1.12, 0.18), (r, 0.26)]
+    for y in joints:
+        q.lathe([*parts, (r, y - 0.012)], "stone_trim", tone * float(D.uniform(0.9, 1)), 8, False, caps=False)
+        q.lathe([(r, y - 0.012), (r - 0.014, y), (r, y + 0.012)], "stone_trim", tone * 0.5, 8, False, caps=False)
+        parts = [(r, y + 0.012)]
+    q.lathe([*parts, (r, h - 0.42), (r * 1.1, h - 0.36), (r * 1.02, h - 0.28), (r * 1.2, h - 0.08), (r * 1.2, h)], "stone_trim", tone, 8, False, caps=False)
 
 
 def draw_links():
@@ -500,7 +528,7 @@ def draw_hall():
     bays = [HALL0 + 0.5 + 5.4 * i for i in range(6)]
     mids = [(a + b) / 2 for a, b in zip(bays, bays[1:])]
     holes = [opening(z - HALL0, w, top, sill) for z, w, top, sill in zip(mids, (2.6, 2.8, 3.0, 2.8, 2.6), (4.0, 5.2, 5.2, 5.2, 4.0), (0, 0.8, 0, 0.8, 0))]
-    arch_wall(g, "Front", (FRONT - 0.3, HALL0), (FRONT - 0.3, HALL1), 0, 5.6, holes, 0.6)
+    arch_wall(g, "Front", (FRONT - 0.3, HALL0), (FRONT - 0.3, HALL1), 0, 5.6, holes, 0.6, corner=-1)
     k.hull(g, "Plate", [(x, y, z) for z in (HALL0, HALL1) for x, y in ((FRONT, 5.6), (FRONT - 0.6, 5.6), (FRONT - 0.6, 6.4), (FRONT, 5.7))])
     aisle = [opening(z - HALL0, 4.5, 5.3, pointed=0.6) for z in mids]
     arch_wall(g, "Aisle", (AISLE - 0.15, HALL0 + 0.5), (AISLE - 0.15, HALL1 - 0.5), 0, WALK - 0.4, [{**o, "at": o["at"] - 0.5} for o in aisle], 0.5, foot=False, ends="")
@@ -555,6 +583,9 @@ def hall_roof(q):
     # Outside
     tiled(q, (RX, RY, HALL1), (RX, RY, HALL0), (eave, roof_y(eave), HALL0), (eave, roof_y(eave), HALL1))
     tiled(q, (RX, RY, HALL0), (RX, RY, HALL1), (AISLE, roof_y(AISLE), HALL1), (AISLE, roof_y(AISLE), HALL0))
+    with q.only("Clutter"):
+        loose(q, (RX, RY, HALL1), (RX, RY, HALL0), (eave, roof_y(eave), HALL0), (eave, roof_y(eave), HALL1), 220)
+        loose(q, (RX, RY, HALL0), (RX, RY, HALL1), (AISLE, roof_y(AISLE), HALL1), (AISLE, roof_y(AISLE), HALL0), 200)
     ridge(q, (RX, RY, HALL0), (RX, RY, HALL1), "clay", 0.085)
     with q.at((-X + AISLE) / 2, WALK, (HALL0 + HALL1) / 2):
         w = AISLE + X
@@ -587,7 +618,7 @@ def hall_roof(q):
         z = HALL0 + 0.5 + 5.4 * i
         with q.at(FRONT, 0, z, ry=90):
             if 0 < i < 5:
-                bar(q, -0.4, 0.4, 0, 5.1, 0, 0.05, "stone_trim", shade(0.88), 0.03, "-z-y")
+                pier(q, 0.4, 0, 5.1, 0.06)
                 with q.at(0, 5.0, 0.05):
                     banner(q, 1.0, 3.0, RED if i % 2 else "cloth_cream", out=0.005)
     for z in (HALL0 + 5.9, HALL1 - 5.9):
@@ -627,6 +658,9 @@ def truss(g, n, z):
         for s in (-1, 1):
             with q.at(RX + s * 2.2, WALK - 0.4, z):  # Carved ends
                 q.lathe([(0, -0.32), (0.09, -0.24), (0.06, -0.16), (0.15, -0.06), (0.12, 0.0)], "gold", 0.9, 8)
+            for x in (RX + s * 2.05, RX + s * 2.95, FRONT - 0.66 if s > 0 else AISLE + 0.16):  # Iron bands
+                with q.at(x, WALK - 0.42, z):
+                    q.box((0.06, 0.44, 0.44), "iron", 0.9, 0.006)
         with q.at(RX, 10.28, z):
             chandelier(q, 0.95, 1.7, 10)
     k.both(look)
@@ -644,6 +678,17 @@ def hall_things(g):
     globe(g, (-29.2, 0, 31.6))
     k.two(g, "Desk", (-29.35, 0, 9.0), (1.3, 1.1, 2.0), draw=reading_table)
     put((RX, 0, 20), 0, lambda q: rug(q, 2.4, 9.0))
+
+    def trophies(q):
+        with q.only("Clutter"):
+            for i in range(1, 5):
+                with q.at(FRONT - 0.6, 3.0, HALL0 + 0.5 + 5.4 * i, ry=-90):
+                    shield(q, 0.85, i % 2 == 0)
+            for z, ry in ((HALL0 + 0.5, 0), (HALL1 - 0.5, 180)):
+                for x in (-25.6, -18.5):
+                    with q.at(x, 3.0, z, ry=ry):
+                        shield(q, 0.9)
+    k.both(trophies)
 
     def lights(q):
         r = np.random.default_rng(3)
@@ -704,7 +749,10 @@ def draw_bank():
                     if math.dist(a, b) < 1e-6:
                         continue
                     i0, i1 = (vec(*v) + unit(c - vec(*v)) * 0.09 for v in (a, b))
-                    q.quad((*i0, 0.17), (*i1, 0.17), (*i1, -0.17), (*i0, -0.17), "stone_trim", shade(0.85))
+                    tone, e = np.ones(3) * shade(0.85), 0.02 / math.dist(i0, i1)
+                    for t0, t1, c0, c1 in ((0, e, 0.45, 1), (e, 1 - e, 1, 1), (1 - e, 1, 1, 0.45)):  # Dark at the joints
+                        p0, p1 = i0 + (i1 - i0) * t0, i0 + (i1 - i0) * t1
+                        q.face([(*p0, 0.17), (*p1, 0.17), (*p1, -0.17), (*p0, -0.17)], "stone_trim", [tone * c0, tone * c1, tone * c1, tone * c0])
                     for d in (-0.17, 0.17):
                         q.quad((*a, d), (*b, d), (*i1, d), (*i0, d), "stone_trim", 0.85, flip=d < 0)
         for z in np.arange(z0 + 1.8, BANK1, 5.9):
@@ -718,10 +766,11 @@ def draw_bank():
         def spot(r):
             return 0.0, 0.0
         r = np.random.default_rng(8)
-        for _ in range(150):  # Tufts and flowers
-            u, z = float(r.uniform(0.05, 0.95)), float(r.uniform(15.3, 36.7))
-            with q.at(FOOT + (BROW - FOOT) * u, DECK * u, z):
-                grass(q, 1, r, spot)
+        with q.only("Clutter"):
+            for _ in range(420):  # Tufts
+                u, z = float(r.uniform(0.02, 0.97)), float(r.uniform(15.2, 36.8))
+                with q.at(FOOT + (BROW - FOOT) * u, DECK * u, z):
+                    grass(q, 1, r, spot, 1.15)
     k.both(look)
     put(((FOOT + BROW) / 2, 0, 13.25), -90, lambda q: steps(q, (3.5, DECK, BROW - FOOT), sides=False, back=False, runner=(RED, 1.7)))
     for i, z in enumerate((24.0, 33.2)):
@@ -827,7 +876,11 @@ def floor_with_hole(g, n, y, hole, thick=0.4):
             if x1 - x0 < 0.01 or z1 - z0 < 0.01:
                 continue
             q.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), "flagstone", 0.95)
-            q.quad((x0, y - thick, z0), (x1, y - thick, z0), (x1, y - thick, z1), (x0, y - thick, z1), "planks", 0.75)
+            q.quad((x0, y - thick, z0), (x1, y - thick, z0), (x1, y - thick, z1), (x0, y - thick, z1), "planks", 0.9)
+            for i in range(round((x1 - x0) / 0.95)):
+                x = x0 + (x1 - x0) * (i + 0.5) / round((x1 - x0) / 0.95)
+                if z1 - z0 > 0.5:
+                    q.beam((x, y - thick - 0.05, z0), (x, y - thick - 0.05, z1), 0.16, 0.1, "timber", shade(0.85), 0.015, skip="+z")
         for (p, r) in (((a, d), (a, c)), ((b, c), (b, d)), ((a, c), (b, c)), ((b, d), (a, d))):  # The edge of the hole
             q.quad((p[0], y - thick, p[1]), (r[0], y - thick, r[1]), (r[0], y, r[1]), (p[0], y, p[1]), "stone_trim", 0.9, flip=True)
         with q.at((TX0 + TX1) / 2, y - thick - 0.06, (TZ0 + TZ1) / 2):
@@ -838,8 +891,8 @@ def floor_with_hole(g, n, y, hole, thick=0.4):
 def draw_clock_tower():
     g = "Tower"
     x0, x1, z0, z1, t = TX0 + 0.3, TX1 - 0.3, TZ0 + 0.3, TZ1 - 0.3, 0.6
-    north = lambda n, y0, y1, holes, **more: arch_wall(g, "North" + n, (TX0, z0), (TX1, z0), y0, y1, [opening(x - TX0, *rest) for x, *rest in holes], t, **more)
-    south = lambda n, y0, y1, holes, **more: arch_wall(g, "South" + n, (TX0, z1), (TX1, z1), y0, y1, [opening(x - TX0, *rest) for x, *rest in holes], t, **more)
+    north = lambda n, y0, y1, holes, **more: arch_wall(g, "North" + n, (TX0, z0), (TX1, z0), y0, y1, [opening(x - TX0, *rest) for x, *rest in holes], t, corner=-1, **more)
+    south = lambda n, y0, y1, holes, **more: arch_wall(g, "South" + n, (TX0, z1), (TX1, z1), y0, y1, [opening(x - TX0, *rest) for x, *rest in holes], t, corner=1, **more)
     west = lambda n, y0, y1, holes, **more: arch_wall(g, "West" + n, (x0, TZ0 + 0.6), (x0, TZ1 - 0.6), y0, y1, [opening(z - TZ0 - 0.6, *rest) for z, *rest in holes], t, ends="", **more)
     east = lambda n, y0, y1, holes, **more: arch_wall(g, "East" + n, (x1, TZ0 + 0.6), (x1, TZ1 - 0.6), y0, y1, [opening(z - TZ0 - 0.6, *rest) for z, *rest in holes], t, ends="", **more)
     low = DECK - 0.4
@@ -886,7 +939,7 @@ def belfry(g):
     roof, head = TOP + 4.3, 5.6
     for n, a, b, ends in (("N", (TX0, TZ0 + 0.35), (TX1, TZ0 + 0.35), "ab"), ("S", (TX0, TZ1 - 0.35), (TX1, TZ1 - 0.35), "ab"), ("W", (TX0 + 0.35, TZ0 + 0.7), (TX0 + 0.35, TZ1 - 0.7), ""), ("E", (TX1 - 0.35, TZ0 + 0.7), (TX1 - 0.35, TZ1 - 0.7), "")):
         long = math.dist(a, b)
-        arch_wall(g, "Belfry" + n, a, b, TOP, roof, [opening(long / 2, 7.0 if ends else 7.0, 3.9, pointed=0.3)], 0.7, foot=False, ends=ends)
+        arch_wall(g, "Belfry" + n, a, b, TOP, roof, [opening(long / 2, 7.0 if ends else 7.0, 3.9, pointed=0.3)], 0.7, foot=False, ends=ends, corner={"N": -1, "S": 1}.get(n, 0))
     k.span(g, "Clock", TX0, TX1, roof, roof + head, TZ0, TZ1)
     c, y = ((TX0 + TX1) / 2, (TZ0 + TZ1) / 2), roof + head
     k.span(g, "ClockRim", TX0 - 0.3, TX1 + 0.3, y, y + 0.9, TZ0 - 0.3, TZ1 + 0.3)
@@ -1077,6 +1130,8 @@ def draw_yard():
     k.two(g, "Scoreboard", (-3.6, 0, 21.4), (7.2, 5.0, 0.6), draw=scoreboard)
     for i, (x, z, w, ry) in enumerate(((5.6, 13.6, 4.2, 14), (-8.8, 9.4, 3.6, -52), (3.6, 25.4, 3.0, -24))):
         k.two(g, f"Hedge{i}", (x, 0, z), (w, 1.25, 0.7), ry, draw=lambda q, s, n=i: hedge(q, s, 5 + n))
+        for s in (0, 180):
+            put((x, 0, z), ry + s, lambda q: litter(q, (-w / 2, 0.36), (w / 2, 0.36), 60 + i, 0.8, 1.6, 0.2))
     for i, (x, z) in enumerate(((-15.0, 19.2), (-14.6, 24.8), (-14.9, 30.4), (23.8, 22.0), (23.8, 26.0), (23.8, 34.0))):
         size = (2.4, 0.5, 2.4) if x > 0 else (2.6, 0.5, 2.6)
         k.two(g, f"Hop{i}", (x, 0, z), size, draw=(lambda q, s, n=i: stage(q, s) if n % 2 else dais(q, s, n)))
@@ -1107,6 +1162,42 @@ def draw_yard():
     k.both(candles)
 
 
+def draw_litter():
+    """What grows and gathers along the walls: a, b, how much, and how green. The wall is
+    on the left of every line from a to b."""
+    lines = [((29.9, 0), (29.9, 9.4), 1, 1), ((29.9, 10), (29.9, 37), 0.5, 0.4), ((29.9, 40), (29.9, 47), 1, 1), ((-29.9, 53.9), (-29.9, 48.7), 1, 1), ((-29.9, 5.8), (-29.9, 0), 1, 1),
+             ((29, 53.9), (17.5, 53.9), 0.6, 0.7), ((17.5, 53.9), (2.4, 53.9), 0.9, 0.9), ((-2.4, 53.9), (-17.5, 53.9), 0.9, 0.9), ((-17.5, 53.9), (-29, 53.9), 0.6, 0.7),
+             ((-16.5, 34), (-16.5, 32.4), 1, 1), ((-16.5, 29.2), (-16.5, 21.7), 1, 1), ((-16.5, 18.3), (-16.5, 10.7), 1, 1), ((-16.5, 7.7), (-16.5, 6), 1, 1),
+             ((-27.4, 34.1), (-24, 34.1), 1, 1), ((-20, 34.1), (-17, 34.1), 1, 1), ((-17, 5.9), (-19.7, 5.9), 1, 1), ((-24.3, 5.9), (-27.4, 5.9), 1, 1),
+             ((9.45, 15), (9.45, 37), 1, 1.3), ((9.8, 37.1), (17, 37.1), 1, 1), ((16.8, 11.4), (9.8, 11.4), 1, 1), ((21.65, 37), (21.65, 35), 1, 1), ((21.65, 32.8), (21.65, 22.7), 1, 1.2), ((21.65, 20.5), (21.65, 18.6), 1, 1),
+             ((25.95, 18.6), (25.95, 36.5), 0.6, 1.2), ((16.95, 9.5), (16.95, 11.5), 1, 1), ((19, 9.4), (17, 9.4), 1, 1), ((26, 9.4), (24.1, 9.4), 1, 1), ((-7.2, 21.75), (0, 21.75), 1, 1.5), ((0, 21.05), (-7.2, 21.05), 1, 1.5),
+             ((17.7, 37), (17.7, 18.6), 0.5, 0.2), ((20.9, 18.6), (20.9, 37), 0.4, 0.2), ((-25.9, 48.4), (-25.9, 40.2), 0.8, 1), ((22.4, 40.2), (22.4, 48.4), 0.8, 1)]
+    for i, (a, b, thick, green) in enumerate(lines):
+        put((0, 0, 0), 0, lambda q: litter(q, a, b, i, thick, green))
+
+
+def draw_shafts():
+    """Sunlight in the air of the blue hall, over everyone's heads. Made of faces and not
+    of fog, because low quality has no fog: everybody has to see the same."""
+    side, high = math.radians(-104), math.radians(33)  # As in the mood
+    way = -vec(math.sin(side) * math.cos(high), math.sin(high), -math.cos(side) * math.cos(high))
+    low = 2.5
+    for z, w, top, sill in zip((9.2, 14.6, 20.0, 25.4, 30.8), (2.6, 2.8, 3.0, 2.8, 2.6), (4.0, 5.2, 5.2, 5.2, 4.0), (0, 0.8, 0, 0.8, 0)):
+        for t in (-0.6, -0.2, 0.2, 0.6):
+            y1 = top - 0.9 * abs(t) * w / 2
+            at = lambda y, far: vec(-FRONT + 0.6, y, -z + t * w / 2) + way * far
+            # Rows from the lower to the upper edge of the light, soft at both.
+            ys = np.linspace(low - 0.9, y1, 4)
+            for (ya, a), (yb, b) in zip(zip(ys, (0, 1, 1)), zip(ys[1:], (1, 1, 0))):
+                for f0, f1, c0, c1 in ((0, 0.35, 0.8, 1.0), (0.35, 1, 1.0, 0.0)):
+                    ends = [(y, max(0.0, (y - low) / -way[1]), c) for y, c in ((ya, a), (yb, b))]
+                    if ends[1][1] <= 0:
+                        continue
+                    (p, l0, k0), (q, l1, k1) = ends
+                    p = max(p, low)
+                    m.face([at(p, l0 * f0), at(p, l0 * f1), at(q, l1 * f1), at(q, l1 * f0)], "shaft", [np.ones(3) * v for v in (k0 * c0, k0 * c1, k1 * c1, k1 * c0)])
+
+
 def places():
     """Where players start, and what the modes need."""
     home = [(-9.5, 0, 48.0), (10.4, 0, 50.6), (-3.4, 0, 51.8), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-24.6, DECK, 38.4)]  # None sees one of the other side
@@ -1129,6 +1220,8 @@ def main():
     draw_gallery()
     draw_bridge()
     draw_yard()
+    draw_litter()
+    draw_shafts()
     m.save("thornwick")
     k.save(["thornwick", "thornwick_skyline"], hoop=HOOP, half_size=(X + 1, Z + 1), targets=(("Stationary", (-4, 0.01, 8), 1, ""), ("Strafing", (12, 0.01, -8), 1, "strafes = true\n"),
                                                                        ("Shooting", (0, 0.01, -26), 2, "rotation_degrees = Vector3(0, 180, 0)\n")), **places())

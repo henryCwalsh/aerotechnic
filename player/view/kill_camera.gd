@@ -9,7 +9,7 @@ extends Node3D
 ## pictures do: the game itself goes on, so nobody else has to wait.
 ## It has no sounds of its own. The replay of a death ends with a quick one, see
 ## play_quick().
-## Esc, M or Tab ends it early.
+## Esc and the keys of the menu, the weapons and the scoreboard end it early.
 
 ## Seconds in the air: this much, and more for every meter.
 const FLIGHT_TIME: Vector2 = Vector2(1.15, 0.02)
@@ -273,7 +273,9 @@ func finish() -> void:
 
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if is_playing() and not _quick and (event.is_action_pressed(&"open_menu") or event.is_action_pressed(&"open_weapons")
+	if is_playing() and not _quick and event.is_action_pressed(&"open_scores"):
+		finish()  # The scoreboard hears the key too, and opens at once.
+	elif is_playing() and not _quick and (event.is_action_pressed(&"open_menu") or event.is_action_pressed(&"open_weapons")
 			or key and key.pressed and key.physical_keycode == KEY_ESCAPE):
 		finish()
 		get_viewport().set_input_as_handled()
@@ -351,7 +353,7 @@ func _leave_gun(eye: Vector3) -> void:
 		var muzzle := (gun.get_node(^"Muzzle") as Node3D).global_position
 		if absf(_way.y) < 0.95:
 			var model := gun.get_node(^"Model") as Node3D
-			_shooter = ShooterFigure.stand(self, _gunner, _gunner_color, _way, model, one[1], BodyModel.STOCKS[one[2]])
+			_shooter = ShooterFigure.stand(self, _gunner, _gunner_color, _way, model, one[1], one[2])
 			_shooter.hide()
 			var place := model.transform.affine_inverse() * (gun.get_node(^"Muzzle") as Node3D).position
 			muzzle = _shooter.on_weapon(place)

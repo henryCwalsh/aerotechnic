@@ -2,10 +2,11 @@ extends SceneTree
 ## Works out how light bounces around in each map, and hangs the lamps. Run it
 ## after a change to a map or to its mood, from the project folder:
 ##   godot --headless --path . -s art/bake_light.gd -- [map ...]
-## A quick look with fewer rays: add "fast". Writes world/moods/<map>_light.res.
+## A quick look with fewer rays: add "fast". Writes world/moods/<map>_light.res,
+## and one more for each other weather of the map.
 
 const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal", "azulejo",
-	"monolith", "paperwest", "inkwash", "afterglow", "mirage", "sunken"]
+	"monolith", "paperwest", "inkwash", "afterglow", "mirage", "sunken", "neon"]
 ## Metres between two samples, and rays for each.
 const CELL: float = 0.75
 const RAYS: int = 96
@@ -19,8 +20,18 @@ const ROOF_TO: float = 7.5
 const LEAST_ROOM: float = 16.0
 const LAMP_GAP: float = 6.0
 const LAMP_REACH: float = 12.0
+## Metres between two heights that rain can fall to.
+const HEIGHT_CELL: float = 0.25
+const DRIP_GAP: float = 0.45
+const MOST_DRIPS: int = 700
+## Only edges this far above what is below them drip.
+const LEAST_DRIP: float = 1.6
 ## Share of the light that comes back from the solids of a map with its own model.
 const MODEL_PAINT: Vector3 = Vector3(0.32, 0.30, 0.28)
+
+## Radius of the door of a washing machine, and its light by the material it has.
+const DRUM: float = 0.16
+const DRUMS: Dictionary[String, Color] = {"neon_cyan": Color(0.35, 0.85, 1.0), "neon_violet": Color(0.66, 0.45, 1.0), "window_dark": Color(0.22, 0.26, 0.32)}
 
 var _space: PhysicsDirectSpaceState3D
 var _mood: MapMood
@@ -28,6 +39,9 @@ var _sun: Vector3
 var _sunlight: Vector3
 var _lamplight: Vector3
 var _lamps: PackedVector3Array
+var _glows: PackedVector3Array
+var _glowlights: PackedVector3Array
+var _glow_reaches: PackedFloat32Array
 var _paints: Dictionary[int, Vector3] = {}
 var _ways: PackedVector3Array
 
@@ -51,13 +65,17 @@ func _go() -> void:
 	var fast := "fast" in words
 	var maps: Array = MAPS.filter(func(map: String) -> bool: return map in words)
 	for map: String in (maps if maps else MAPS):
-		await _bake(map, fast)
+		for weather: int in Atmosphere.WEATHERS.size():
+			var title := Atmosphere.weather_title(map, weather)
+			if weather == 0 or title != map:
+				await _bake(map, title, fast)
 	quit()
 
 
-func _bake(title: String, fast: bool) -> void:
+## title is the one of the mood. Most maps have only one, named after them.
+func _bake(map_title: String, title: String, fast: bool) -> void:
 	var began := Time.get_ticks_msec()
-	var map := (load("res://world/%s.tscn" % title) as PackedScene).instantiate()
+	var map := (load("res://world/%s.tscn" % map_title) as PackedScene).instantiate()
 	for rig: Node in [map.get_node(^"TestRig"), map.get_node_or_null(^"SkyWalls")]:
 		if rig:
 			map.remove_child(rig)
@@ -72,6 +90,7 @@ func _bake(title: String, fast: bool) -> void:
 	_sun = _mood.sun_way()
 	_sunlight = _vector(_mood.sun_color) * _mood.sun_energy
 	_lamplight = _vector(_mood.lamp_color) * _mood.lamp_energy
+	_take_glows(MapGlows.of(map))
 	_paints.clear()
 	var bounds := AABB()
 	for body: Node in map.find_children("*", "StaticBody3D", true, false):
@@ -92,8 +111,12 @@ func _bake(title: String, fast: bool) -> void:
 	_measure(bounds, 1.6 if fast else CELL, 40 if fast else RAYS)
 	made.origin = _origin
 	made.size = Vector3(_count) * _cell
+	_lift_corners()
 	_write(made)
+	if _mood.rain > 0.0:
+		_find_heights(made)
 	made.lamps = _lamps
+	_find_drums(map, made)
 	ResourceSaver.save(made, "res://world/moods/%s_light.res" % title, ResourceSaver.FLAG_COMPRESS)
 	print("%s: %s cells, %d lamps, %d rooms, %.0f s" % [title, _count, made.lamps.size(), made.rooms.size(), (Time.get_ticks_msec() - began) / 1000.0])
 	map.queue_free()
@@ -107,6 +130,19 @@ func _wall_height(map: Node) -> float:
 		if block is GrayboxBlock and Surfaces.kind_of(block.color) != Surfaces.Kind.MARKER:
 			top = maxf(top, block.global_position.y + block.size.y)
 	return minf(top, 24.0)
+
+
+func _take_glows(glows: MapGlows) -> void:
+	_glows.clear()
+	_glowlights.clear()
+	_glow_reaches.clear()
+	if glows == null or _mood.glow_energy <= 0.0:
+		return
+	for i: int in glows.spots.size():
+		var color := glows.colors[i]
+		_glows.append(glows.to_global(glows.spots[i]))
+		_glowlights.append(_vector(Color(color, 1.0)) * color.a * _mood.glow_energy)
+		_glow_reaches.append(MapGlows.reach(color.a))
 
 
 # --- Light ---
@@ -195,6 +231,21 @@ func _measure_cell(index: int, spot: Vector3, query: PhysicsRayQueryParameters3D
 		var came := _lamplight * strength
 		sum += came * 0.25
 		lean += way * _bright(came) * 0.5
+	# Signs are large, so close to one it does not get much brighter.
+	for i: int in _glows.size():
+		var way := _glows[i] - spot
+		var far := way.length()
+		var reach := _glow_reaches[i]
+		if far > reach:
+			continue
+		way /= maxf(far, 0.01)
+		query.from = spot
+		query.to = _glows[i]
+		if not _space.intersect_ray(query).is_empty():
+			continue
+		var came := _glowlights[i] * pow(1.0 - pow(far / reach, 4.0), 2.0) / (far * far + 1.5)
+		sum += came * 0.25
+		lean += way * _bright(came) * 0.5
 	_light[index] = sum
 	_side[index] = (lean / maxf(_bright(sum), 0.0001)).limit_length(1.6)
 	_open[index] = sky / (_ways.size() * 0.5)
@@ -239,6 +290,19 @@ func _spread() -> void:
 					_buried[index] = 0
 
 
+func _lift_corners() -> void:
+	if _mood.least_light <= 0.0:
+		return
+	var tint := _vector(_mood.horizon)
+	tint /= _bright(tint)
+	for i: int in _light.size():
+		var bright := _bright(_light[i])
+		if bright < _mood.least_light:
+			_light[i] += tint * (_mood.least_light - bright)
+			# What is added comes from everywhere.
+			_side[i] *= bright / _mood.least_light
+
+
 func _write(made: MapLight) -> void:
 	made.count = _count
 	made.color = PackedByteArray()
@@ -255,6 +319,96 @@ func _write(made: MapLight) -> void:
 				side.set_pixel(x, y, Color(lean.x, lean.y, lean.z, _open[index]))
 		made.color.append_array(color.get_data())
 		made.side.append_array(side.get_data())
+
+
+# --- Washing machines ---
+
+## Their doors are flat discs of this radius, made by shop() in art/maps/neon_parts.py.
+## The circle through any three corners of a disc tells where its middle is.
+func _find_drums(map: Node, made: MapLight) -> void:
+	for part: MeshInstance3D in map.find_children("*", "MeshInstance3D", true, false):
+		for i: int in part.mesh.get_surface_count():
+			var material := part.mesh.surface_get_material(i)
+			var color: Variant = DRUMS.get(material.resource_name) if material else null
+			if color == null:
+				continue
+			var arrays := part.mesh.surface_get_arrays(i)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for k: int in range(0, order.size(), 3):
+				var a := part.global_transform * points[order[k]]
+				var b := part.global_transform * points[order[k + 1]] - a
+				var c := part.global_transform * points[order[k + 2]] - a
+				var across := b.cross(c)
+				if across.length_squared() < 1e-12:
+					continue
+				var to := (c.length_squared() * across.cross(b) + b.length_squared() * c.cross(across)) / (2.0 * across.length_squared())
+				if absf(to.length() - DRUM) > 0.002 or absf(across.normalized().y) > 0.01:
+					continue
+				var middle := a + to
+				if made.drums.any(func(one: Transform3D) -> bool: return one.origin.distance_to(middle) < DRUM):
+					continue
+				var out := (part.global_basis * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[order[k]]).normalized()
+				made.drums.append(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), middle + out * 0.014))
+				made.drum_colors.append(color)
+
+
+# --- Rain ---
+
+## What lies open to the sky, for the rain to land on, and the edges that drip.
+func _find_heights(made: MapLight) -> void:
+	var query := PhysicsRayQueryParameters3D.new()
+	var wide := roundi(made.size.x / HEIGHT_CELL)
+	var long := roundi(made.size.z / HEIGHT_CELL)
+	var heights := PackedFloat32Array()
+	heights.resize(wide * long)
+	for z: int in long:
+		for x: int in wide:
+			query.from = Vector3(made.origin.x + (x + 0.5) / wide * made.size.x, 80.0, made.origin.z + (z + 0.5) / long * made.size.z)
+			query.to = query.from + Vector3.DOWN * 120.0
+			var hit := _space.intersect_ray(query)
+			heights[z * wide + x] = hit.position.y if hit else -1000.0
+	made.heights_count = Vector2i(wide, long)
+	made.heights = PackedByteArray()
+	made.heights.resize(heights.size() * 2)
+	for i: int in heights.size():
+		made.heights.encode_half(i * 2, heights[i])
+	var drips := PackedVector3Array()
+	var falls := PackedFloat32Array()
+	for z: int in range(1, long - 1):
+		for x: int in range(1, wide - 1):
+			for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var high := heights[z * wide + x]
+				var low := heights[(z + step.y) * wide + x + step.x]
+				if high - low < LEAST_DRIP or low < -100.0:
+					continue
+				var out := Vector3(step.x, 0.0, step.y)
+				var inside := Vector3(made.origin.x + (x + 0.5) * HEIGHT_CELL, high - 0.03, made.origin.z + (z + 0.5) * HEIGHT_CELL)
+				query.from = inside + out * HEIGHT_CELL
+				query.to = inside
+				var edge := _space.intersect_ray(query)
+				if edge.is_empty():
+					continue
+				# Down a wall it runs instead of dripping.
+				query.from += Vector3.DOWN * 0.9
+				query.to = query.from - out * HEIGHT_CELL * 2.0
+				if _space.intersect_ray(query):
+					continue
+				var spot: Vector3 = edge.position + out * 0.03
+				var close := false
+				for other: Vector3 in drips.slice(-60):
+					close = close or other.distance_squared_to(spot) < DRIP_GAP * DRIP_GAP
+				if not close:
+					drips.append(spot)
+					falls.append(spot.y - low)
+	# Evenly fewer if there are too many.
+	var kept := mini(drips.size(), MOST_DRIPS)
+	made.drips = PackedVector3Array()
+	made.drip_falls = PackedFloat32Array()
+	for i: int in kept:
+		var index := i * drips.size() / kept
+		made.drips.append(drips[index])
+		made.drip_falls.append(falls[index])
 
 
 # --- Rooms and lamps ---

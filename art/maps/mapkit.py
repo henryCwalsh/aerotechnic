@@ -59,6 +59,11 @@ class Model:
         self.origin = np.zeros(3)
         self.swap = {}
         self.tint = np.ones(3)
+        self.tier = ""
+        self.other_end = False
+        # Materials whose shadow nobody would miss: flat on a wall or floor, or a light
+        # themselves. They go into parts named Flat, which are not drawn for the shadows.
+        self.flat = set()
 
     # --- Where things go ---
 
@@ -81,19 +86,25 @@ class Model:
         """A flat polygon, counter-clockwise from outside. Convex, or see prism().
         color may be one per point, for soft shades such as dirt under a ledge.
         grain is the way the texture's U axis runs, for planks and boards."""
-        p = [self.origin + self.matrix @ np.asarray(q, float) for q in points]
+        if self.tier and self.other_end:
+            return
+        p = np.array([tuple(q) for q in points], float) @ self.matrix.T + self.origin
         shaded = np.ndim(color) > 0 and len(color) == len(p) and np.ndim(color[0]) > 0
         if flip:
             p = p[::-1]
             color = color[::-1] if shaded else color
             normals = None if normals is None else normals[::-1]
             uvs = None if uvs is None else uvs[::-1]
-        n = np.zeros(3)
-        for i in range(1, len(p) - 1):
-            n = n + np.cross(p[i] - p[0], p[i + 1] - p[0])
-        if np.linalg.norm(n) < 1e-10:
+        # By hand: there are hundreds of thousands of faces, and numpy is slow with small things.
+        nx = ny = nz = 0.0
+        (ox, oy, oz), *rest = p.tolist()
+        for (ax, ay, az), (bx, by, bz) in zip(rest, rest[1:]):
+            ax, ay, az, bx, by, bz = ax - ox, ay - oy, az - oz, bx - ox, by - oy, bz - oz
+            nx, ny, nz = nx + ay * bz - az * by, ny + az * bx - ax * bz, nz + ax * by - ay * bx
+        long = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if long < 1e-10:
             return
-        n = unit(n)
+        n = np.array((nx / long, ny / long, nz / long))
         mat = self.swap.get(mat, mat)
         if uvs is None:
             if grain is not None:
@@ -101,19 +112,35 @@ class Model:
                 t = g - n * float(g @ n)
                 t = unit(t) if np.linalg.norm(t) > 1e-3 * np.linalg.norm(g) else unit(np.cross(UP, n) if abs(n[1]) < 0.99 else vec(1, 0, 0))
             else:
-                t = unit(np.cross(UP, n)) if abs(n[1]) < 0.99 else vec(1, 0, 0)
-            b = np.cross(n, t)
-            size = TILE.get(mat, 2.0)
-            uvs = [(float(q @ t) / size, -float(q @ b) / size) for q in p]
+                flat = math.hypot(n[2], n[0])
+                t = np.array((n[2] / flat, 0.0, -n[0] / flat)) if abs(n[1]) < 0.99 else vec(1, 0, 0)
+            b = np.array((n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]))
+            uvs = p @ np.array((t, -b)).T / TILE.get(mat, 2.0)
         if normals is None:
             normals = [n] * len(p)
         else:
-            spin = self.matrix / max(1e-9, abs(np.linalg.det(self.matrix)) ** (1 / 3))
-            normals = [unit(spin @ np.asarray(q, float)) for q in normals]
+            normals = np.array([tuple(q) for q in normals], float) @ self.matrix.T
+            normals = normals / np.maximum(1e-9, np.sqrt((normals * normals).sum(1)))[:, None]
         c = self.tint * (np.array(color, float) if np.ndim(color) else np.full(3, float(color)))
-        middle = sum(p) / len(p)
-        key = (int(math.floor(middle[0] / self.cell[0])), int(math.floor(middle[2] / self.cell[1])), mat)
+        middle = p.mean(0)
+        # Small things go by smaller parts, so that they can vanish from near to far.
+        size = 0.5 if self.tier in ("Clutter", "Far") else 1.0
+        if self.tier == "Beyond":  # Seen from everywhere: one part for all.
+            middle = (0, 0, 0)
+        key = (int(math.floor(middle[0] / self.cell[0] / size)), int(math.floor(middle[2] / self.cell[1] / size)), mat, self.tier)
         self.faces.setdefault(key, []).append((p, normals, uvs, np.clip(c, 0, 1)))
+
+    @contextmanager
+    def only(self, tier):
+        """What is drawn inside goes into parts of its own. "Clutter" shows only from near,
+        "Far" is a plain stand-in for it that shows only from further away, and "Beyond"
+        is out of reach and throws no shadow. See MapModel. All are written once, and the
+        blue end shows the same again: so nothing in them has the colour of an end."""
+        old, self.tier = self.tier, tier
+        try:
+            yield self
+        finally:
+            self.tier = old
 
     def quad(self, a, b, c, d, mat, color=1.0, **more):
         self.face([a, b, c, d], mat, color, **more)
@@ -148,7 +175,9 @@ class Model:
                     a, c = si * b * axes[i], sj * b * axes[j]
                     pts = [ends[0] - c, ends[1] - c, ends[1] - a, ends[0] - a]
                     way = np.cross(pts[1] - pts[0], pts[2] - pts[0]) @ (si * axes[i] + sj * axes[j])
-                    self.face(pts, mat, np.clip(np.multiply(color, 1.08), 0, 1), grain=grain, flip=way < 0)
+                    # Shaded from one side to the other, so the edge looks round.
+                    soft = [si * axes[i]] * 2 + [sj * axes[j]] * 2
+                    self.face(pts, mat, np.clip(np.multiply(color, 1.08), 0, 1), grain=grain, normals=soft, flip=way < 0)
         for sx in (-1, 1):
             for sy in (-1, 1):
                 for sz in (-1, 1):
@@ -157,7 +186,7 @@ class Model:
                     c = corner(sx, sy, sz)
                     s = vec(sx, sy, sz) * b
                     pts = [c - vec(0, s[1], s[2]), c - vec(s[0], 0, s[2]), c - vec(s[0], s[1], 0)]
-                    self.face(pts, mat, color, flip=sx * sy * sz < 0)
+                    self.face(pts, mat, color, normals=[sx * axes[0], sy * axes[1], sz * axes[2]], flip=sx * sy * sz < 0)
 
     def beam(self, a, b, w, h, mat, color=1.0, bevel=0.0, up=(0, 1, 0), skip=""):
         """A box from point a to point b, w wide and h high around that line. The
@@ -289,6 +318,25 @@ class Model:
     def count(self):
         return sum(len(f[0]) - 2 for one in self.faces.values() for f in one)
 
+    def rough(self, least=0.03):
+        """The same map for a mirror on wet ground: whole, with one surface per material,
+        and without goods, bevels and whatever else is thinner than least. Lights stay."""
+        plain = Model()
+        for (_, _, mat, tier), faces in self.faces.items():
+            if tier == "Clutter":
+                continue
+            for p, normals, uvs, color in faces:
+                if mat not in self.flat:
+                    ends = np.roll(p, -1, 0)
+                    area = np.linalg.norm(np.cross(p - p[0], ends - p[0]).sum(0)) / 2
+                    if area < least * max(np.linalg.norm(ends - p, axis=1).max(), .15):
+                        continue
+                one = plain.faces.setdefault((0, 0, mat, ""), [])
+                one.append((p, normals, uvs, color))
+                if tier:  # Those are there once for both ends.
+                    one.append((p * (-1, 1, -1), np.asarray(normals) * (-1, 1, -1), uvs, color))
+        return plain
+
     def save(self, name):
         """Writes models/maps/<name>.glb. One object per part of the map, with one
         surface per material. MapModel puts the materials on by name."""
@@ -312,31 +360,38 @@ class Model:
             return len(access) - 1
 
         cells = {}
-        for (x, z, mat), faces in sorted(self.faces.items()):
-            cells.setdefault((x, z), []).append((mat, faces))
-        for (x, z), surfaces in cells.items():
+        for (x, z, mat, tier), faces in sorted(self.faces.items()):
+            tier = tier or ("Flat" if mat in self.flat else "Part")
+            cells.setdefault((x, z, tier), []).append((mat, faces))
+        for (x, z, tier), surfaces in cells.items():
             parts = []
             for mat, faces in surfaces:
-                index, seen, rows = [], {}, []
-                for p, n, uv, shades in faces:
-                    ids = []
-                    for q, m, t, c in zip(p, n, uv, shades if shades.ndim == 2 else [shades] * len(p)):
-                        row = (*np.round(q, 4), *np.round(m, 3), round(t[0], 4), round(t[1], 4), *np.round(c * 255))
-                        if row not in seen:
-                            seen[row] = len(rows)
-                            rows.append(row)
-                        ids.append(seen[row])
-                    for i in range(1, len(ids) - 1):
-                        index += [ids[0], ids[i], ids[i + 1]]
-                data = np.array(rows, dtype=np.float64)
+                counts = np.array([len(f[0]) for f in faces])
+                rows = np.concatenate([np.concatenate([np.round(np.concatenate([one[k] for one in faces]), digits) for k, digits in ((0, 4), (1, 3), (2, 4))], axis=1),
+                                       np.round(np.concatenate([np.broadcast_to(one[3], (len(one[0]), 3)) for one in faces]) * 255)], axis=1) + 0.0
+                # Equal corners become one, in the order they came.
+                _, first, back = np.unique(rows, axis=0, return_index=True, return_inverse=True)
+                order = np.argsort(first)
+                place = np.empty(len(order), int)
+                place[order] = np.arange(len(order))
+                ids, data = place[back.reshape(-1)], rows[first[order]]
+                index, starts = [], np.cumsum(counts) - counts
+                for size in np.unique(counts):
+                    at = starts[counts == size]
+                    for i in range(1, size - 1):
+                        index.append(np.stack([at, at + i, at + i + 1], axis=1))
+                index = ids[np.concatenate(index)].reshape(-1)
                 rgba = np.concatenate([_linear(data[:, 8:11] / 255.0) * 255, np.full((len(data), 1), 255.0)], axis=1)
                 normals = data[:, 3:6] / np.linalg.norm(data[:, 3:6], axis=1, keepdims=True)
                 parts.append({"attributes": {"POSITION": put(data[:, :3].astype(np.float32), "VEC3", 34962, True), "NORMAL": put(np.round(np.pad(normals, ((0, 0), (0, 1))) * 127).astype(np.int8), "VEC3", 34962),
                                              "TEXCOORD_0": put(data[:, 6:8].astype(np.float32), "VEC2", 34962), "COLOR_0": put(np.round(rgba).astype(np.uint8), "VEC4", 34962)},
-                              "indices": put(np.array(index, dtype=np.uint16 if len(data) < 65535 else np.uint32), "SCALAR", 34963), "material": mats.index(mat)})
-            title = f"Part_{x}_{z}".replace("-", "m")
+                              "indices": put(index.astype(np.uint16 if len(data) < 65535 else np.uint32), "SCALAR", 34963), "material": mats.index(mat)})
+            title = f"{tier}_{x}_{z}".replace("-", "m")
             meshes.append({"name": title, "primitives": parts})
             nodes.append({"name": title, "mesh": len(meshes) - 1})
+            if tier not in ("Part", "Flat"):
+                assert not {"paint_red", "glow_red"} & {mat for mat, _ in surfaces}, title
+                nodes.append({"name": title + "_N", "mesh": len(meshes) - 1, "rotation": [0, 1, 0, 0]})
         while len(blob) % 4:
             blob.append(0)
         head = {"asset": {"version": "2.0", "generator": "mapkit"}, "extensionsUsed": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
@@ -413,8 +468,10 @@ class Map:
 
     @contextmanager
     def _one(self, side):
+        self.model.other_end = side == "N"
         with self.model.at(ry=0 if side == "S" else 180, swap=self.swap if side == "N" else None):
             yield
+        self.model.other_end = False
 
     def both(self, draw):
         """Calls draw(model) for red and, turned around, for blue. Look only."""
@@ -456,6 +513,8 @@ class Map:
         """What is drawn nearest to each spot decides how the solid sounds."""
         parts = []
         for key, faces in self.model.faces.items():
+            if key[3]:
+                continue  # Too small to step on, or out of reach.
             kind = SOUNDS.get(key[2])
             for q, *_ in faces:
                 n = np.cross(q[1] - q[0], q[2] - q[0])
@@ -529,14 +588,16 @@ class Map:
             with self._one(side), self.model.at(*p, ry=ry):
                 draw(self.model)
 
-    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=(), zones=()):
+    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=(), zones=(), glows=None, scenes=()):
         """Everything is given for red. looks are the names of .glb files in models/maps;
-        those that end in _skyline throw no shadows. targets are for playing alone."""
+        those that end in _skyline throw no shadows. targets are for playing alone. glows:
+        (place, colour, strength) of each sign of the whole map, for MapGlows. scenes: (name, path) of others to put at the origin."""
         neg = lambda p: (-p[0], p[1], -p[2])
         lift = lambda pts: "Array[Vector3]([" + ", ".join(f"Vector3({_f((p[0], p[1] + 0.05, p[2]))})" for p in pts) + "])"
         ext = [("PackedScene", "world/test_rig.tscn", "rig"), ("Script", "world/graybox_block.gd", "block"), ("Script", "world/sky_walls.gd", "sky"), ("Script", "world/match_points.gd", "points"),
                ("Script", "world/launch_ramp.gd", "launch"), ("Script", "world/surf_ramp.gd", "surf"), ("Script", "world/core_hoop.gd", "hoop"), ("Script", "world/map_model.gd", "look")]
         ext += [("PackedScene", f"models/maps/{one}.glb", one) for one in looks]
+        ext += [("PackedScene", path, one) for one, path in scenes]
         s = "[gd_scene format=3]\n\n" + "".join(f'[ext_resource type="{t}" path="res://{p}" id="{i}"]\n' for t, p, i in ext) + "".join("\n" + one for one in self.shapes)
         s += f'\n[node name="{self.name}" type="Node3D"]\n\n[node name="TestRig" parent="." instance=ExtResource("rig")]\nposition = Vector3({_f((start[0], start[1] + 0.05, start[2]))})\n'
         s += f'\n[node name="MatchPoints" type="Node3D" parent="."]\nscript = ExtResource("points")\nspawns = {lift(list(spawns) + [neg(p) for p in spawns])}\n'
@@ -552,6 +613,12 @@ class Map:
         for title, p, team in (("Red", hoop, 1), ("Blue", neg(hoop), 2)):
             s += f'\n[node name="Hoop{title}" type="StaticBody3D" parent="."]\nposition = Vector3({_f(p)})\nscript = ExtResource("hoop")\nteam = {team}\nradius = {hoop_radius:g}\n'
         s += f'\n[node name="SkyWalls" type="StaticBody3D" parent="."]\nscript = ExtResource("sky")\nhalf_size = Vector2({half_size[0]:g}, {half_size[1]:g})\n'
+        for one, _ in scenes:
+            s += f'\n[node name="{one}" parent="." instance=ExtResource("{one}")]\n'
+        if glows:
+            s = s.replace("\n\n", '\n\n[ext_resource type="Script" path="res://world/atmosphere/map_glows.gd" id="glows"]\n', 1)
+            s += f'\n[node name="Glows" type="Node3D" parent="."]\nscript = ExtResource("glows")\nspots = PackedVector3Array({_f(v for p, _, _ in glows for v in p)})\n'
+            s += f"colors = PackedColorArray({_f(v for _, c, strong in glows for v in (*c, strong))})\n"
         path = os.path.join(ROOT, "world", self.name.lower())
         open(path + ".tscn", "w", newline="\n").write(s)
         t = '[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="res://world/target_dummy.tscn" id="1"]\n[ext_resource type="PackedScene" path="res://world/shooting_dummy.tscn" id="2"]\n\n[node name="Targets" type="Node3D"]\n'

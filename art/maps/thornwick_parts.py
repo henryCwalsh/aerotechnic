@@ -5,6 +5,8 @@ stand out of it by 12 cm at most, because the wall behind them is what is solid.
 from mapkit import *
 
 R = np.random.default_rng(23)
+D = np.random.default_rng(41)  # For loose stones, leaves and slates
+COURSE = 0.4  # As high as a row of stones in the texture of the walls
 FLUSH = 0.003  # Just in front of a face, and still behind the bullet holes.
 
 
@@ -38,15 +40,138 @@ def circle(r, x=0.0, y=0.0, n=16, start=0.0):
 def molding(m, inner, outer, depth, mat, color=1.0, closed=False, soft=0.35, base=0.0, vary=0.0):
     """A frame between two outlines, soft at its inner edge. Nothing at its back."""
     profile = [(0.0, base), (0.0, base + depth * 0.5), (soft, base + depth), (1.0, base + depth), (1.0, base)]
+    dirt = [0.5, 0.85, 1.04, 1.0, 0.6]
     if m.origin[1] > 5:  # One slope instead of two, where nobody stands close
-        del profile[1]
+        del profile[1], dirt[1]
     rows = [[(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z) for t, z in profile] for a, b in zip(inner, outer)]
     if closed:
         rows.append(rows[0])
     for one, two in zip(rows, rows[1:]):
         c = np.multiply(color, 1.0 - vary * R.random())
         for k in range(len(profile) - 1):
-            m.face([one[k], one[k + 1], two[k + 1], two[k]], mat, c)
+            m.face([one[k], one[k + 1], two[k + 1], two[k]], mat, [np.ones(3) * c * dirt[j] for j in (k, k + 1, k + 1, k)])
+
+
+# --- Single stones ---
+
+def inset(points, b):
+    """The same outline, b smaller all around."""
+    p = [vec(*q) for q in points]
+    ways = [unit(r - q) for q, r in zip(p, p[1:] + p[:1])]
+    out = []
+    for i, q in enumerate(p):
+        n0, n1 = (vec(-w[1], w[0]) for w in (ways[i - 1], ways[i]))
+        out.append(q + (n0 + n1) * b / max(0.35, 1 + float(n0 @ n1)))
+    return out
+
+
+def stone(m, outline, out, mat="stone_trim", color=1.0, b=0.02, upright=False, tilt=0.006, z=0.0):
+    """One dressed stone on a wall, with worn edges and dirt in the joints around it. The
+    outline goes counter-clockwise. upright: the grain runs up, for boards."""
+    small = inset(outline, b)
+    middle = sum(small) / len(small)
+    lean = D.uniform(-tilt, tilt, 2) / 0.3
+    top = [vec(*p, z + out + float(lean @ (p - middle))) for p in small]
+    size, (du, dv) = TILE.get(mat, 2.0), D.uniform(0, 1, 2)  # No two show the same piece of the texture
+    uv = lambda p: (p[1] / size + du, p[0] / size + dv) if upright else (p[0] / size + du, -p[1] / size + dv)
+    tone = np.ones(3) * color * float(D.uniform(0.86, 1.0))
+    ahead = vec(0, 0, 1)
+    m.face(top, mat, tone, normals=[ahead] * len(top), uvs=[uv(p) for p in top])
+    for i in range(len(top)):
+        j = (i + 1) % len(top)
+        a, c = vec(*outline[i], z), vec(*outline[j], z)
+        side = unit(vec(c[1] - a[1], a[0] - c[0], 0) + ahead * 0.02)
+        m.face([a, c, top[j], top[i]], mat, [tone * 0.5, tone * 0.5, tone * 1.04, tone * 1.04], normals=[side, side, ahead, ahead], uvs=[uv(p) for p in (a, c, top[j], top[i])])
+
+
+def slab(x0, x1, y0, y1, gap=0.005):
+    return [(x0 + gap, y0 + gap), (x1 - gap, y0 + gap), (x1 - gap, y1 - gap), (x0 + gap, y1 - gap)]
+
+
+def courses(m, y0, y1, rise=COURSE):
+    """Cuts from y0 to y1 at the joints of the wall behind."""
+    up = m.origin[1]
+    cuts = [y0] + [k * rise - up for k in range(math.ceil((y0 + up) / rise), math.ceil((y1 + up) / rise)) if y0 + 0.14 < k * rise - up < y1 - 0.14] + [y1]
+    return list(zip(cuts, cuts[1:]))
+
+
+def pier(m, half, y0, y1, out, mat="stone_trim", color=0.95, x=0.0, cap=True):
+    """A flat buttress of dressed stones, one and two beside each other in turn."""
+    for i, (a, b) in enumerate(courses(m, y0, y1 - 0.16 if cap else y1)):
+        cuts = (-half, half) if i % 2 else (-half + 0.03, float(D.uniform(-0.3, 0.3)) * half, half - 0.03)
+        for c, d in zip(cuts, cuts[1:]):
+            stone(m, slab(x + c, x + d, a, b), out - float(D.uniform(0, 0.012)), mat, color, 0.022)
+    if cap:  # Its sloping head, where the rain runs off
+        h, w = y1 - 0.16, half + 0.02
+        q = [vec(x + u, y, z) for u, y, z in ((-w, h, out + 0.01), (w, h, out + 0.01), (half * 0.9, y1, 0), (-half * 0.9, y1, 0))]
+        m.face(q, mat, color)
+        m.face([q[1], vec(x + w, h, 0), q[2]], mat, 0.8 * color), m.face([vec(x - w, h, 0), q[0], q[3]], mat, 0.8 * color)
+        m.quad((x - w, h, 0), (x + w, h, 0), (x + w, h, out + 0.01), (x - w, h, out + 0.01), mat, 0.5 * color)
+
+
+def course(m, x0, x1, y0, y1, out, mat="stone_trim", color=0.95, long=1.1):
+    """A string course: a sloping top, a nose and a hollow under it, stone by stone."""
+    h = y1 - y0
+    shape = [(y0, 0.0, 0.45), (y0 + h * 0.2, out * 0.35, 0.7), (y0 + h * 0.48, out * 0.92, 0.95), (y0 + h * 0.62, out, 1.05), (y0 + h * 0.8, out * 0.96, 1.05), (y1, out * 0.3, 1.0), (y1, 0.0, 0.9)]
+    n = max(1, round((x1 - x0) / long))
+    cuts = [x0] + [x0 + (x1 - x0) * (i + float(D.uniform(-0.2, 0.2))) / n for i in range(1, n)] + [x1]
+    for a, b in zip(cuts, cuts[1:]):
+        tone, more = color * float(D.uniform(0.86, 1.0)), float(D.uniform(0.93, 1.0))
+        for (p, z, c), (q, w, d) in zip(shape, shape[1:]):
+            m.face([(a + 0.003, p, z * more), (b - 0.003, p, z * more), (b - 0.003, q, w * more), (a + 0.003, q, w * more)], mat, [np.ones(3) * tone * k for k in (c, c, d, d)])
+    for x, s in ((x0, -1), (x1, 1)):
+        m.face([(x, p, z) for p, z, _ in shape], mat, 0.8 * color, flip=s < 0)
+
+
+def plinth(m, x0, x1, h, out, color=0.9):
+    """The foot of a wall: large dark stones with a slanted upper edge."""
+    n = max(1, round((x1 - x0) / 1.05))
+    cuts = [x0] + [x0 + (x1 - x0) * (i + float(D.uniform(-0.25, 0.25))) / n for i in range(1, n)] + [x1]
+    for a, b in zip(cuts, cuts[1:]):
+        stone(m, [(a + 0.004, -0.02), (b - 0.004, -0.02), (b - 0.004, h), (a + 0.004, h)], out - float(D.uniform(0, 0.015)), "stone_dark", color, 0.035)
+
+
+def rough(m, x0, x1, y0, y1, chance=0.07, free=lambda x0, x1, y0, y1: True, color=0.84):
+    """Here and there a stone stands out of the rows of a wall a little."""
+    for a, b in courses(m, y0, y1):
+        if b - a < COURSE * 0.9:
+            continue
+        x = x0 + float(D.uniform(0.0, 0.6))
+        while x < x1 - 0.5:
+            w = float(D.uniform(0.38, 0.72))
+            if D.random() < chance and x + w < x1 and free(x, x + w, a, b):
+                stone(m, slab(x, x + w, a, b, 0.012), float(D.uniform(0.012, 0.03)), "stone_trim", color * np.array((1, 0.97, 0.93)), 0.02)
+            x += w
+
+
+def arch_stones(m, curve, wide, out, key=0.03, mat="stone_trim", color=0.97):
+    """Wedge stones around an arch. Every second point of the curve is a joint, and the
+    one in the middle has the keystone. Both outlines go from the right foot to the left."""
+    p = [vec(*q) for q in curve]
+    ways = [unit(b - a) for a, b in zip(p, p[1:])]
+    outer = []
+    for i, q in enumerate(p):
+        a, b = ways[max(0, i - 1)], ways[min(len(ways) - 1, i)]
+        n = vec(a[1] + b[1], -a[0] - b[0])
+        outer.append(q + n * wide / max(0.7, float(n @ n) / 2))
+    top = len(p) // 2
+    for i in range(0, len(p) - 2, 2):
+        middle = i + 1 == top
+        far = [outer[k] + (vec(0, 0.05) if middle else 0) for k in range(i, i + 3)]
+        stone(m, [far[1], far[2], p[i + 2], p[i + 1], p[i]] + [far[0]], out + (key if middle else float(D.uniform(-0.01, 0.006))), mat, color, 0.018)
+    return outer
+
+
+def lining(m, path, t, mat="stone_trim", color=0.9):
+    """The inside of an opening in a wall from z -t to t. path: lists of points, each one stone."""
+    e = 0.016
+    for points in path:
+        p = [vec(*q) for q in points]
+        tone = np.ones(3) * color * float(D.uniform(0.84, 1.0))
+        first, last = p[0] + unit(p[1] - p[0]) * e, p[-1] - unit(p[-1] - p[-2]) * e
+        rows = [(p[0], 0.45), (first, 1.0)] + [(q, 1.0) for q in p[1:-1]] + [(last, 1.0), (p[-1], 0.45)]
+        for (a, c), (b, d) in zip(rows, rows[1:]):
+            m.face([(*a, -t), (*a, t), (*b, t), (*b, -t)], mat, [tone * k for k in (c, c, d, d)])
 
 
 def band(m, w, d, y, h, out, mat="stone_trim", color=1.0, bevel=0.03, skip=""):
@@ -65,8 +190,8 @@ def quoins(m, w, d, y0, y1, mat="stone_trim", out=0.035, rise=0.36):
                 a, b = (0.52, 0.30) if i % 2 else (0.30, 0.52)
                 a, b = min(a, w * 0.42), min(b, d * 0.42)
                 hide = ("-x" if sx > 0 else "+x") + ("-z" if sz > 0 else "+z")
-                with m.at(sx * (w / 2 + out - a / 2), y0 + i * h + 0.008, sz * (d / 2 + out - b / 2)):
-                    m.box((a, h - 0.016, b), mat, shade(), 0.018 if y0 + i * h < 4 else 0.0, skip=hide)  # Nobody sees the bevels higher up
+                with m.at(sx * (w / 2 + out - a / 2 - D.uniform(0, 0.01)), y0 + i * h + 0.008, sz * (d / 2 + out - b / 2)):
+                    m.box((a, h - 0.016, b), mat, shade(), 0.022 if m.origin[1] + y0 + i * h < 9 else 0.0, skip=hide)  # Nobody sees the bevels higher up
 
 
 def around(m, w, d, draw):
@@ -98,10 +223,16 @@ def window(m, w, h, glass="window_warm", lights=2, depth=0.09, sill=True, mat="s
     """A pointed window with stone tracery and leaded panes, on a wall."""
     steps = 5
     inner, outer = gothic(w, h, steps=steps), gothic(w + 2 * border, h + border * 1.35, steps=steps)
-    sheet(m, inner, glass, shade(0.3, 0.7), FLUSH)
+    sheet(m, inner, glass, vec(0.84, 1, 1) * shade(0.6, 0.85), FLUSH)
     molding(m, inner, outer, depth, mat, color, vary=0.12)
     spring = h - 0.866 * w
     each = w / lights
+    if mat == "stone_trim" and w >= 1.1 and m.origin[1] < 9:  # A hood that keeps the rain off
+        hood = gothic(w + 2 * border + 0.13, h + border * 1.35 + 0.085, steps=steps)
+        molding(m, outer[1:-1], hood[1:-1], depth + 0.03, mat, color, vary=0.12)
+        for s in (-1, 1):
+            with m.at(s * (w / 2 + border + 0.03), spring - 0.13, 0):
+                m.lathe([(0.0, -0.06), (0.05, -0.02), (0.085, 0.08), (0.085, 0.14)], mat, 0.85, 8, start=-90, sweep=180, caps=False)
     if lights > 1:
         for i in range(lights):
             x = -w / 2 + each * (i + 0.5)
@@ -117,24 +248,29 @@ def window(m, w, h, glass="window_warm", lights=2, depth=0.09, sill=True, mat="s
     wide = w / columns
     for i in range(columns):  # No two panes are alike, and some are stained
         for j in range(int(spring / 0.34)):
-            chance = R.random()
-            if chance < 0.3:
-                x, y = -w / 2 + i * wide, j * 0.34
-                what = glass if chance < 0.2 else "window_dark" if glass == "window_warm" else STAINED[int(R.integers(5))]
-                sheet(m, [(x, y), (x + wide, y), (x + wide, y + 0.34), (x, y + 0.34)], what, shade(0.0, 1.0) if what == glass else shade(0.5, 0.9), FLUSH + 0.0015)
-    y = 0.34
-    while y < h - 0.5 * w:
-        half = w / 2 if y < spring else w / 2 * (1 - ((y - spring) / (0.95 * w)) ** 1.5)
-        bar(m, -half, half, y - 0.011, y + 0.011, FLUSH, 0.02, "iron", skip="-z-x+x+y-y")
-        y += 0.34
-    for i in range(lights):
-        x = -w / 2 + each * (i + 0.5)
-        n = 2 if each > 0.75 else 1
-        for k in range(n):
-            q = x + (k - (n - 1) / 2) * each / (n + 1)
-            bar(m, q - 0.009, q + 0.009, 0, spring + 0.25 * each, FLUSH, 0.017, "iron", skip="-z+y-y+x-x")
+            chance, x, y = R.random(), -w / 2 + i * wide, j * 0.34
+            what = glass if chance < 0.93 else "window_dark" if glass == "window_warm" else STAINED[int(R.integers(5))]
+            tone = shade(0.5, 1.0) if what == glass else shade(0.5, 0.9)
+            m.face([(x, y, FLUSH + 0.0015), (x + wide, y, FLUSH + 0.0015), (x + wide, y + 0.34, FLUSH + 0.0015), (x, y + 0.34, FLUSH + 0.0015)], what,
+                   [vec(0.84, 1, 1) * tone * k for k in (0.72, 0.78, 1.0, 0.94)], normals=[(*R.normal(0, 0.05, 2), 1)] * 4)
+    with m.only("Clutter"):  # From further away the lead is thinner than a pixel
+        y = 0.34
+        while y < h - 0.5 * w:
+            half = w / 2 if y < spring else w / 2 * (1 - ((y - spring) / (0.95 * w)) ** 1.5)
+            bar(m, -half, half, y - 0.011, y + 0.011, FLUSH, 0.022, "iron", skip="-z-x+x")
+            y += 0.34
+        for i in range(lights):
+            x = -w / 2 + each * (i + 0.5)
+            n = 2 if each > 0.75 else 1
+            for k in range(n):
+                q = x + (k - (n - 1) / 2) * each / (n + 1)
+                bar(m, q - 0.009, q + 0.009, 0, spring + 0.25 * each, FLUSH, 0.019, "iron", skip="-z+y-y")
     if sill:
         bar(m, -w / 2 - border - 0.08, w / 2 + border + 0.08, -0.15, 0.0, 0, 0.12, mat, color, 0.03, "-z")
+        if mat == "stone_trim" and w >= 1.1 and m.origin[1] < 9:
+            for s in (-1, 1):
+                x = s * (w / 2 + border * 0.5)
+                bar(m, x - 0.07, x + 0.07, -0.3, -0.14, 0, 0.085, mat, 0.85, 0.03, "-z+y")
 
 
 def blind_arch(m, w, h, fill="stone_dark", depth=0.09, border=0.16, columns=True, mat="stone_trim"):
@@ -161,22 +297,35 @@ def column(m, r, h, sides=10, base=0.2, mat="stone_trim", color=1.0, start=0.0):
              (r * 1.05, h - base * 1.25), (r * 1.55, h - base * 0.4), (r * 1.6, h - base * 0.4), (r * 1.6, h)], mat, c, sides, start=start)
 
 
-def door(m, w, h, mat="planks"):
+def door(m, w, h):
     """A heavy pointed door with iron straps in a stone frame."""
     border, steps = 0.22, 6
     inner, outer = gothic(w, h, steps=steps), gothic(w + 2 * border, h + border * 1.35, steps=steps)
-    sheet(m, inner, mat, 0.85, FLUSH, grain=(0, 1, 0))
-    molding(m, inner, outer, 0.11, "stone_trim", vary=0.14)
     spring = h - 0.866 * w
+    sheet(m, inner, "void", 1.0, FLUSH)
+    head = lambda x: spring + math.sqrt(max(0.0, w * w - (abs(x) + w / 2) ** 2))
+    n = 2 * max(2, round(w / 0.42))
+    for i in range(n):  # Every board by itself
+        a, b = -w / 2 + w * i / n, -w / 2 + w * (i + 1) / n
+        stone(m, [(a + 0.004, 0.01), (b - 0.004, 0.01), (b - 0.004, head(b) + 0.02), (a + 0.004, head(a) + 0.02)], 0.022, "timber", (1.0, 0.9, 0.78), 0.007, True, 0.0)
+    molding(m, inner, outer, 0.11, "stone_trim", vary=0.14)
+    with m.only("Clutter"):  # Studs
+        for i in range(n):
+            x = -w / 2 + w * (i + 0.5) / n
+            for k in range(1, int(head(x) / 0.3)):
+                with m.at(x, k * 0.3, 0.02, basis=turn((1, 0, 0), 90)):
+                    m.lathe([(0.02, 0), (0.016, 0.01), (0.0, 0.016)], "iron", 1.0, 5, caps=False)
     for y in (0.35, spring * 0.62, spring * 0.98):
         for s in (-1, 1):
-            bar(m, min(0.04 * s, s * w * 0.47), max(0.04 * s, s * w * 0.47), y, y + 0.07, FLUSH, 0.025, "iron", 1.0, 0.005, "-z")
+            bar(m, min(0.04 * s, s * w * 0.47), max(0.04 * s, s * w * 0.47), y, y + 0.07, FLUSH, 0.036, "iron", 1.0, 0.006, "-z")
+            with m.at(s * w * 0.06, y + 0.035, 0.03):  # It ends in a leaf
+                m.prism([(-0.06, 0.0), (0, -0.07), (0.06, 0.0), (0, 0.07)], 0, 0.006, "iron")
             for k in range(4):
-                with m.at(s * w * (0.1 + 0.1 * k), y + 0.035, 0.025, basis=turn((1, 0, 0), 90)):
+                with m.at(s * w * (0.1 + 0.1 * k), y + 0.035, 0.036, basis=turn((1, 0, 0), 90)):
                     m.lathe([(0.016, 0), (0.0, 0.012)], "iron", 1.0, 5, caps=False)
     bar(m, -0.012, 0.012, 0, h * 0.97, FLUSH, 0.012, "void", skip="-z")
     for s in (-1, 1):
-        with m.at(s * 0.16, spring * 0.52, 0.045):
+        with m.at(s * 0.16, spring * 0.52, 0.06):
             ring = [(math.cos(t) * 0.075, math.sin(t) * 0.075, 0) for t in np.linspace(0, 2 * math.pi, 11)]
             m.tube(ring, 0.011, "gold", sides=5, caps=False)
 
@@ -222,6 +371,41 @@ def tiled(m, tl, tr, br, bl, mat="slate", color=1.0, row=0.27, lift=0.022, piece
             tone = np.multiply(color, shade(0.84))
             m.face([d + n * lift, c + n * lift, b, a], mat, tone, uvs=[(u(d), v1), (u(c), v1), (u(b), v0), (u(a), v0)])
             m.face([d, c, c + n * lift, d + n * lift], mat, np.multiply(tone, 0.6), uvs=[(u(d), v1), (u(c), v1), (u(c), v1 - 0.01), (u(d), v1 - 0.01)])
+
+
+def loose(m, tl, tr, br, bl, count, mat="slate", row=0.27, lift=0.03):
+    """Single slates on a roof that lie a little askew, at the ends of its rows."""
+    tl, tr, br, bl = (np.asarray(p, float) for p in (tl, tr, br, bl))
+    along, down = unit(br - bl), (bl + br - tl - tr) / 2
+    rows = max(1, round(float(np.linalg.norm(down)) / row))
+    n = unit(np.cross(along, -down))
+    down = unit(down)
+    for _ in range(count):
+        t, s = (int(D.integers(1, rows + 1)) - 0.02) / rows, float(D.uniform(0.02, 0.98))
+        end = (tl * (1 - s) + tr * s) * (1 - t) + (bl * (1 - s) + br * s) * t + down * float(D.uniform(0.0, 0.035))
+        single(m, end, along, down, n, mat, lift)
+
+
+def single(m, end, along, down, n, mat="slate", lift=0.03, spin=7.0):
+    """One slate. end is the middle of its lower edge on the roof."""
+    a = turn(n, float(D.uniform(-spin, spin)))
+    x, y = a @ along * float(D.uniform(0.10, 0.16)), a @ down * 0.26
+    up = n * lift * float(D.uniform(0.85, 1.25))
+    p = [end - x + up, end + x + up, end + x - y + n * 0.012, end - x - y + n * 0.012]
+    tone, size, off = float(D.uniform(0.62, 1.0)), TILE[mat], float(D.uniform(0, 1))
+    m.face(p, mat, tone, uvs=[(off, 0.97 * 0.26 / size), (off + 0.28 / size, 0.97 * 0.26 / size), (off + 0.28 / size, 0), (off, 0)])
+    under = [p[0] - n * 0.014, p[1] - n * 0.014]
+    m.face([under[0], under[1], p[1], p[0]], mat, tone * 0.55)
+    m.face([p[1], under[1], p[2]], mat, tone * 0.5), m.face([p[0], p[3], under[0]], mat, tone * 0.5)
+
+
+def eaves(m, a, b, n, down, mat="slate"):
+    """The lowest row of a roof, slate by slate: no two are equally long, and some are gone."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    count = round(float(np.linalg.norm(b - a)) / 0.25)
+    for i in range(count):
+        if D.random() > 0.05:
+            single(m, a + (b - a) * (i + 0.5) / count + down * float(D.uniform(0.01, 0.075)), unit(b - a), down, n, mat, 0.03, 4.0)
 
 
 def ridge(m, a, b, mat="clay", r=0.09, step=0.6):
@@ -412,11 +596,18 @@ def steps(m, size, side="stone", rise=0.126, runner=None, back=True, color=1.0, 
             cuts.append(w / 2 if q > w / 2 - 0.6 else q)
         for a, b in zip(cuts, cuts[1:]):
             tone = np.multiply(color, shade(0.80, 0.98))
-            if i:
-                m.quad((a, y0, z0), (b, y0, z0), (b, y0, z1 - over), (a, y0, z1 - over), stone, tone)
-            m.quad((a, y1 - lip, z1), (b, y1 - lip, z1), (b, y1, z1), (a, y1, z1), stone, tone)
-            m.quad((a, y1 - lip, z1 - over), (b, y1 - lip, z1 - over), (b, y1 - lip, z1), (a, y1 - lip, z1), stone, np.multiply(tone, 0.6))
-            m.quad((a, y0, z1 - over), (b, y0, z1 - over), (b, y1 - lip, z1 - over), (a, y1 - lip, z1 - over), stone, np.multiply(tone, 0.72))
+            tone, e = np.ones(3) * tone, 0.014 + 0.012 * float(D.random()) ** 2
+            # Feet have hollowed them out in the middle.
+            worn = lambda x: 0.0 if runner else 0.02 * math.exp(-(x / (w * 0.24)) ** 2)
+            xs = [a + 0.003, a + (b - a) * 0.33, a + (b - a) * 0.67, b - 0.003]
+            for p, q in zip(xs, xs[1:]):
+                if i:
+                    m.face([(p, y0 - worn(p), z0 - e), (q, y0 - worn(q), z0 - e), (q, y0, z1 - over), (p, y0, z1 - over)], stone, [tone, tone, tone * 0.66, tone * 0.66])
+                u, v = worn(p), worn(q)
+                m.face([(p, y1 - u - e, z1), (q, y1 - v - e, z1), (q, y1 - v, z1 - e), (p, y1 - u, z1 - e)], stone, tone * 1.06, normals=[(0, 0, 1)] * 2 + [UP] * 2)
+                m.quad((p, y1 - lip, z1), (q, y1 - lip, z1), (q, y1 - v - e, z1), (p, y1 - u - e, z1), stone, tone)
+            m.quad((a, y1 - lip, z1 - over), (b, y1 - lip, z1 - over), (b, y1 - lip, z1), (a, y1 - lip, z1), stone, tone * 0.5)
+            m.face([(a, y0, z1 - over), (b, y0, z1 - over), (b, y1 - lip, z1 - over), (a, y1 - lip, z1 - over)], stone, [tone * 0.6, tone * 0.6, tone * 0.7, tone * 0.7])
         if runner:
             r = runner[1] / 2
             f = 0.006
@@ -505,9 +696,9 @@ def emblem(m, r, mat="gold"):
 
 def banner(m, w, h, mat="cloth_red", rod=True, sign=True, both=False, tails=2, out=0.03):
     """Hangs down from its origin with soft folds."""
-    nx, ny = 8, 7
-    phase, wave = float(R.uniform(0, 6)), 0.018
-    z = lambda x, y: out + wave * (1 + math.sin(x / w * 9 + phase + y * 0.8)) * min(1.0, 0.25 - y / h)
+    nx, ny = 14, 8
+    phase, wave = float(R.uniform(0, 6)), 0.024
+    z = lambda x, y: out + wave * (1 + 0.7 * math.sin(x / w * 13 + phase + y * 0.7) + 0.3 * math.sin(x / w * 27 - phase + y * 1.9)) * min(1.0, 0.25 - y / h)
     end = lambda x: -h + (0.13 * h * (1 - abs(2 * abs(x) / (w / 2) - 1)) * -1 + 0.13 * h * 0.5 if tails == 2 else 0.22 * h * abs(x) / (w / 2) - 0.06 * h)
     xs = [-w / 2 + w * i / nx for i in range(nx + 1)]
     p = lambda i, j: vec(xs[i], end(xs[i]) * j / ny, z(xs[i], end(xs[i]) * j / ny))
@@ -818,11 +1009,61 @@ def feast(m, size, cloth="cloth_red"):
                     m.lathe([(0.06, 0), (0.13, 0.018), (0.12, 0.018), (0.05, 0.008), (0, 0.008)], "gold", 1.0, 10, caps=False)
                     with m.at(0.02, 0.0, 0.24):
                         m.lathe([(0.03, 0), (0.008, 0.02), (0.01, 0.06), (0.04, 0.09), (0.038, 0.13), (0.03, 0.09), (0, 0.075)], "gold", 0.9, 7, caps=False)
+        with m.only("Clutter"):
+            for q in np.arange(-L + 0.5, L - 0.3, 0.55):
+                with m.at(q if long else float(D.uniform(-0.1, 0.1)), 0.004, float(D.uniform(-0.1, 0.1)) if long else q, ry=float(D.uniform(0, 360))):
+                    dish(m, int(D.integers(5)))
         for q in (-0.5, 0.5):
             with m.at(q * L if long else 0, 0.004, 0 if long else q * L):
                 m.lathe([(0.09, 0), (0.02, 0.05), (0.02, 0.16), (0.05, 0.19)], "gold", 1.0, 8)
                 with m.at(0, 0.18, 0):
                     candle(m, 0.17, 0.024)
+
+
+def dish(m, kind):
+    """What is served: a loaf, apples, a pie, a jug or a cheese."""
+    if kind == 0:
+        with m.at(0, 0.0, 0):
+            m.box((0.34, 0.016, 0.2), "timber", 0.9, 0.005, skip="-y")
+        with m.at(0, 0.055, 0, basis=np.diag((1.0, 0.62, 0.55))):
+            m.sphere(0.125, "planks", (1, 0.86, 0.6), 9, 6)
+    elif kind == 1:
+        m.lathe([(0.05, 0), (0.04, 0.02), (0.13, 0.07), (0.12, 0.07), (0.0, 0.035)], "timber", 1.0, 10, caps=False)
+        for i in range(6):
+            t = i * 1.05
+            with m.at(0.065 * math.sin(t) * (i < 5), 0.08 + 0.035 * (i == 5), 0.065 * math.cos(t) * (i < 5)):
+                m.sphere(0.037, "leaves" if i % 2 else "copper", (1, 0.75, 0.45), 7, 5)
+    elif kind == 2:
+        m.lathe([(0.1, 0), (0.14, 0.05), (0.145, 0.055), (0.11, 0.075), (0, 0.085)], "planks", (1, 0.84, 0.56), 12, caps=False)
+    elif kind == 3:
+        m.lathe([(0.05, 0), (0.075, 0.03), (0.08, 0.1), (0.045, 0.17), (0.055, 0.22), (0.045, 0.215), (0.0, 0.12)], "copper", 0.9, 10, caps=False)
+        m.tube(smooth([(0.05, 0.19, 0), (0.12, 0.17, 0), (0.12, 0.09, 0), (0.075, 0.06, 0)], 3), 0.009, "copper", 0.9, 5, caps=False)
+    else:
+        m.lathe([(0.11, 0), (0.115, 0.03), (0.11, 0.075), (0, 0.078)], "cloth_cream", (1, 0.85, 0.5), 12, start=40, sweep=290, caps=False)
+
+
+def shield(m, h=0.8, swords=True):
+    """A shield on a wall, and two swords behind it."""
+    if swords:
+        for s in (-1, 1):
+            way = unit(vec(s * 0.75, 1, 0))
+            p = lambda t: way * t + vec(0, -0.05, 0.02)
+            m.beam(p(-0.62), p(0.42), 0.045, 0.01, "steel", up=(0, 0, 1))
+            m.beam(p(0.42) - vec(way[1], -way[0], 0) * 0.1, p(0.42) + vec(way[1], -way[0], 0) * 0.1, 0.03, 0.03, "gold", 1.0, 0.006, (0, 0, 1))
+            m.tube([p(0.42), p(0.58)], 0.016, "timber", sides=6)
+            with m.at(*p(0.6)):
+                m.sphere(0.028, "gold", sides=7, rings=4)
+    half = lambda y: 0.36 * h * (1.0 if y > 0.1 * h else math.sqrt(max(0.0, 1 - ((0.1 * h - y) / (0.6 * h)) ** 2)))
+    ys = np.linspace(-0.49 * h, 0.5 * h, 9)
+    bulge = lambda x: 0.03 + 0.055 * (1 - (x / (0.36 * h)) ** 2)
+    for y0, y1 in zip(ys, ys[1:]):
+        for i in range(8):
+            a, b = i / 4 - 1, (i + 1) / 4 - 1
+            q = [(t * half(y), y) for t, y in ((a, y0), (b, y0), (b, y1), (a, y1))]
+            edge = i in (0, 7) or y1 == ys[-1]
+            m.face([(x, y, bulge(x) + 0.008 * edge) for x, y in q], "iron" if edge else "steel", 0.95, normals=[(x * 2.6, 0, 1) for x, _ in q])
+    with m.at(0, 0.06, bulge(0)):
+        emblem(m, h * 0.2)
 
 
 def armour(m, plume="cloth_red"):
@@ -927,9 +1168,10 @@ def rug(m, w, d, mat="cloth_red"):
 # --- Green ---
 
 def ivy(m, w, h, count=320, seed=0, spread=0.0):
-    """Climbs up a wall from the ground, dense below and in fingers above."""
+    """Climbs up a wall from the ground, dense below and in fingers above. From far away
+    fewer and larger leaves do."""
     r = np.random.default_rng(seed)
-    stems = [[(float(r.uniform(-w / 2, w / 2)) * 0.5, 0.0)] for _ in range(6)]
+    stems = [[(float(r.uniform(-w / 2, w / 2)) * 0.5, 0.0)] for _ in range(7)]
     for stem in stems:
         lean = float(r.uniform(-0.5, 0.5))
         reach = h * float(r.uniform(0.45, 1.0))
@@ -937,50 +1179,110 @@ def ivy(m, w, h, count=320, seed=0, spread=0.0):
             lean = 0.8 * lean + float(r.uniform(-0.25, 0.25))
             x, y = stem[-1]
             stem.append((min(w / 2, max(-w / 2, x + lean * 0.3)), y + 0.28))
-        m.tube([(x, y, 0.015) for x, y in stem], 0.013, "timber", 0.9, 4)
-    for _ in range(count):
-        stem = stems[int(r.integers(6))]
-        x, y = stem[int(len(stem) * float(r.random()) ** 1.25)]
-        loose = max(0.07, 0.34 * (1.15 - y / (h * 1.1)) + spread)
-        x, y = x + float(r.normal(0, loose)), max(0.04, y + float(r.normal(0, 0.18)))
-        leaf(m, vec(x, y, float(r.uniform(0.02, 0.09))), float(r.uniform(0.07, 0.13)), r)
+        m.tube([(x, y, 0.015) for x, y in stem], 0.014, "timber", 0.9, 4)
+    for tier, many, big in (("Clutter", count * 5, 1.0), ("Far", count, 1.9)):
+        with m.only(tier):
+            for _ in range(many):
+                stem = stems[int(r.integers(7))]
+                x, y = stem[int(len(stem) * float(r.random()) ** 1.25)]
+                loose_ = max(0.06, 0.30 * (1.15 - y / (h * 1.1)) + spread)
+                out = abs(float(r.normal(0, 1)))  # Thick along the stem, thin beside it
+                x, y = x + loose_ * out * (1 if r.random() < 0.5 else -1), max(0.04, y + float(r.normal(0, 0.18)))
+                deep = float(r.uniform(0.02, 0.02 + 0.09 * math.exp(-0.5 * out)))
+                leaf(m, vec(x, y, deep), float(r.uniform(0.07, 0.12)) * big, r, 0.6 + 4.5 * deep)
 
 
-def leaf(m, at, s, r):
+def leaf(m, at, s, r, light=1.0):
     """Two bent halves. Light ones between dark ones, or it is one green spot."""
     mat = "grass" if r.random() < 0.55 else "leaves"
     spin = turn((0, 0, 1), float(r.uniform(-70, 70)) + 180) @ turn((1, 0, 0), float(r.uniform(10, 40)))
     p = lambda x, y, z: at + spin @ vec(x * s, y * s, z * s)
-    tone = float(r.uniform(0.6, 1.0))
+    tone = float(r.uniform(0.6, 1.0)) * min(1.0, light)
     m.face([p(0, -0.6, 0), p(0.75, 0.0, 0.22), p(0.35, 0.65, 0.12), p(0, 1.0, 0)], mat, tone)
     m.face([p(0, -0.6, 0), p(0, 1.0, 0), p(-0.35, 0.65, 0.12), p(-0.75, 0.0, 0.22)], mat, tone * 0.85)
 
 
 def hedge(m, size, seed=0):
-    """Clipped into a block, with leaves standing out of it."""
+    """Clipped, but it grows: uneven, round at its edges, with leaves standing out of it."""
     w, h, d = size
     r = np.random.default_rng(seed)
-    m.box(size, "leaves", 0.8, 0.05, skip="-y")
+    a, b, c, e = r.uniform(0, 6, 4)
+    bump = lambda p: (math.sin(p[0] * 3.1 + a + p[1] * 2.3) + math.sin(p[1] * 4.7 + b - p[2] * 3.9) + math.sin(p[2] * 5.3 + c + p[0] * 5.9) + 0.8 * math.sin(p[0] * 11 + e + p[1] * 9)) / 3.8
+    soft, half = 0.13, vec(w / 2, h, d / 2)
 
-    def side(wide, i, high=h):
-        for _ in range(int(wide * high * 32)):
-            leaf(m, vec(float(r.uniform(-wide / 2, wide / 2)), float(r.uniform(0.05, high)), 0.01), float(r.uniform(0.07, 0.13)), r)
+    def skin(p):
+        """Where that point of the block lies, which way it looks, and how deep it is."""
+        inner = np.minimum(np.maximum(p, (-half[0] + soft, 0, -half[2] + soft)), (half[0] - soft, h - soft, half[2] - soft))
+        way, k = unit(p - inner), bump(p)
+        return inner + way * (soft - 0.02 + 0.035 * k), way, 0.8 + 0.25 * k
+
+    def side(at, wide, high):
+        nx, ny = round(wide / 0.17), round(high / 0.17)
+        grid = [[skin(at(wide * (i / nx - 0.5), high * j / ny)) for i in range(nx + 1)] for j in range(ny + 1)]
+        for j in range(ny):
+            for i in range(nx):
+                q = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]
+                m.face([p for p, _, _ in q], "leaves", [np.ones(3) * max(0.25, t) for _, _, t in q], normals=[n for _, n, _ in q])
+        with m.only("Clutter"):
+            for _ in range(int(wide * high * 85)):
+                p, n, t = skin(at(float(r.uniform(-wide / 2, wide / 2)), float(r.uniform(0.03, high))))
+                with m.at(*p, basis=facing(n)):
+                    leaf(m, vec(0, 0, float(r.uniform(-0.01, 0.03))), float(r.uniform(0.04, 0.085)), r, t + 0.25)
         for _ in range(int(wide * high * 2)):  # Roses
-            with m.at(float(r.uniform(-wide / 2, wide / 2)), float(r.uniform(0.3, high)), 0.03, basis=turn((1, 0, 0), 80)):
+            p, n, _ = skin(at(float(r.uniform(-wide / 2, wide / 2)), float(r.uniform(0.3, high))))
+            with m.at(*(p + n * 0.02), basis=facing(n) @ turn((1, 0, 0), 80)):
                 m.lathe([(0.02, 0), (0.055, 0.03), (0.03, 0.05), (0.035, 0.06), (0, 0.05)], "cloth_red", float(r.uniform(0.8, 1)), 6, caps=False)
-    around(m, w, d, side)
-    with m.at(0, h, d / 2, basis=turn((1, 0, 0), -90)):
-        side(w, 4, d)
+    for ry in (0, 90, 180, 270):
+        wide, deep = (w, d) if ry % 180 == 0 else (d, w)
+        side(lambda x, y, spin=yaw(ry), deep=deep: spin @ vec(x, y, deep / 2), wide, h)
+    side(lambda x, y: vec(x, h, d / 2 - y), w, d)
 
 
-def grass(m, count, r, spot):
+def facing(n):
+    """Turns what looks to +Z that way."""
+    side = unit(np.cross(UP, n)) if abs(n[1]) < 0.95 else vec(1, 0, 0)
+    return np.stack([side, np.cross(n, side), n], axis=1)
+
+
+def litter(m, a, b, seed=0, thick=1.0, green=1.0, pebbles=1.0):
+    """What gathers at the foot of a wall from a to b, given on the plan: tufts, moss,
+    gravel and dry leaves. The wall is on the left, seen from a."""
+    r = np.random.default_rng(900 + seed)
+    a, b = vec(a[0], 0, a[1]), vec(b[0], 0, b[1])
+    way = unit(b - a)
+    off = np.cross(way, UP)
+    long = float(np.linalg.norm(b - a))
+    centres = r.uniform(0, long, max(2, round(long / 1.7)))  # In patches, not evenly
+    near = lambda: float(np.clip(centres[int(r.integers(len(centres)))] + r.normal(0, 0.45), 0, long))
+    spot = lambda reach: a + way * near() + off * (0.02 + abs(float(r.normal(0, reach))))
+    with m.only("Clutter"):
+        for _ in range(int(long * 3.2 * thick * green)):
+            p = spot(0.10)
+            with m.at(*p):
+                grass(m, 1, r, lambda r: (0.0, 0.0), 1.35, 8)
+        for _ in range(int(long * 2.6 * thick * green)):
+            p, s = spot(0.08), float(r.uniform(0.04, 0.13))
+            with m.at(*p, ry=float(r.uniform(0, 360)), basis=np.diag((1.0, 1.0, float(r.uniform(0.6, 1.0))))):
+                m.lathe([(s, 0), (s * 0.8, s * 0.22), (s * 0.4, s * 0.36), (0, s * 0.4)], "leaves", np.array((0.75, 0.72, 0.42)) * float(r.uniform(0.6, 1)), 7, caps=False)
+        for _ in range(int(long * 7 * thick * pebbles)):
+            p, s = spot(0.2), float(r.uniform(0.008, 0.03))
+            with m.at(*p, ry=float(r.uniform(0, 360))):
+                m.lathe([(s, 0), (s * 0.75, s * 0.7), (0, s * 0.85)], "stone_trim", float(r.uniform(0.45, 0.85)), 5, False, caps=False)
+        for _ in range(int(long * 2.5 * thick)):
+            p, s = spot(0.25), float(r.uniform(0.03, 0.055))
+            with m.at(p[0], 0.008, p[2], ry=float(r.uniform(0, 360)), basis=turn((1, 0, 0), float(r.uniform(-14, 14)))):
+                m.face([(0, 0, s), (s * 0.55, 0.012, 0), (0, 0, -s), (-s * 0.55, 0.012, 0)], "timber", (1.0, float(r.uniform(0.6, 0.9)), 0.4))
+
+
+def grass(m, count, r, spot, tall=1.0, blades=6):
     """Loose tufts. spot(r) gives where one stands."""
     for _ in range(count):
         x, z = spot(r)
-        for _ in range(5):
-            t, h, lean = float(r.uniform(0, 6.28)), float(r.uniform(0.07, 0.2)), float(r.uniform(0.02, 0.09))
-            a, side = vec(x + r.normal(0, 0.06), 0, z + r.normal(0, 0.06)), vec(math.cos(t), 0, math.sin(t)) * 0.012
+        size = tall * float(r.uniform(0.6, 1.1))
+        for _ in range(blades):
+            t, h, lean = float(r.uniform(0, 6.28)), float(r.uniform(0.07, 0.17)) * size, float(r.uniform(0.02, 0.08)) * size
+            a, side = vec(x + r.normal(0, 0.03), 0, z + r.normal(0, 0.03)), vec(math.cos(t), 0, math.sin(t)) * 0.009
             tip = a + vec(-math.sin(t) * lean, h, math.cos(t) * lean)
-            tone = float(r.uniform(0.75, 1))
-            m.face([a - side, a + side, tip], "grass", tone, normals=[UP] * 3)
-            m.face([a + side, a - side, tip], "grass", tone, normals=[UP] * 3)
+            tone = np.ones(3) * float(r.uniform(0.75, 1))
+            m.face([a - side, a + side, tip], "grass", [tone * 0.65, tone * 0.65, tone], normals=[UP] * 3)
+            m.face([a + side, a - side, tip], "grass", [tone * 0.65, tone * 0.65, tone], normals=[UP] * 3)

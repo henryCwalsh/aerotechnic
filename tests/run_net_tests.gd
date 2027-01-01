@@ -19,7 +19,7 @@ const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK, GUN_GAME }
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
 const CONTESTED: int = -1
@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netreplay": _replay, "netunlock": _unlock, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netreplay": _replay, "netunlock": _unlock, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes, "netgungame": _gun_game, "netweather": _weather}
 
 
 func _run() -> void:
@@ -415,6 +415,18 @@ func _sword() -> void:
 				and _net.roster[id].kills - before == int(behind) and (behind or _who(1).health.current == 2.5),
 				"%d kills, health %.1f, %d corrections" % [_net.roster[id].kills - before, _who(1).health.current, there.corrections])
 		_bench.order.rpc_id(id, {})
+
+	# A client with a rifle pulls the dagger on the host: 15 of 100.
+	await _set_up({1: _lane + Vector3(1.6, 0, 0), id: _lane}, {1: GUN, id: GUN})
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(0.4)
+	_bench.order.rpc_id(id, {"aim": 1, "hold": InputCommand.Action.STAB})
+	await _wait(0.9)
+	there = await _ask(id)
+	_check("a client's dagger does 15 to the host", is_equal_approx(_who(1).health.current, 4.25) and there.hits == 1
+			and there.seen.get("%d:dagger_drawn" % id, 0) == 1 and there.corrections <= 1,
+			"health %.2f, %d hits, %d corrections" % [_who(1).health.current, there.hits, there.corrections])
+	_bench.order.rpc_id(id, {})
 
 	# A client dashes through the host.
 	await _set_up({1: _lane + Vector3(2.2, 0, 0), id: _lane}, {1: SWORD, id: SWORD})
@@ -1673,6 +1685,136 @@ func _match() -> void:
 	there = await _ask(bob)
 	var off: float = there.places[bob].distance_to(_who(bob).motor.data.position)
 	_check("and can be played", off < 0.01, "%.4f m off, %d corrections" % [off, there.corrections])
+	_net.next_mode = 0
+	_net.next_map = 0
+	await _finish()
+
+
+## Everyone has the weather that the host picked, also who comes later.
+func _weather() -> void:
+	var map: int = range(Maps.ALL.size()).filter(func(i: int) -> bool: return not Maps.weathers_of(i).is_empty()).front()
+	_net.next_mode = Mode.CORE
+	_net.next_map = map
+	_net.next_weather = 1
+	await _start(48060, ["Ann"])
+	var ann := _client()
+	var there := await _ask(ann)
+	_check("who joins gets the rain", there.map == Maps.path_of(map) and there.weather == 1 and there.mood.ends_with("_rain.tres"), there.mood)
+	_bench.send_nonsense.rpc_id(ann)
+	await _wait(0.5)
+	_check("a guest cannot change it", _net.map == map and _net.weather == 1 and _net.game_mode == Mode.CORE and _net.is_host(), [_net.map, _net.weather])
+	for weather: int in [0, 1]:
+		var number: int = _net.round_number
+		_net.start_match(Mode.CORE, map, weather)
+		for i: int in 900:
+			await physics_frame
+			if _net.round_number != number and _net.match_.running and _net.match_.players.size() == 2:
+				break
+		await _wait(1.0)
+		there = await _ask(ann)
+		_check("the next match in the %s" % Maps.weathers_of(map)[weather], there.weather == weather and there.mood.ends_with("_rain.tres") == (weather == 1), there.mood)
+	_net.start_match(Mode.CORE, 5, 1)
+	for i: int in 900:
+		await physics_frame
+		if _net.map == 5 and _net.match_.running and _net.match_.players.size() == 2:
+			break
+	await _wait(1.0)
+	there = await _ask(ann)
+	_check("no rain on a map without", there.map == Maps.path_of(5) and there.weather == 0 and _net.weather == 0, there.weather)
+	_net.next_mode = 0
+	_net.next_map = 0
+	_net.next_weather = 0
+	await _finish()
+
+
+## A client climbs through the weapons, and both computers agree on them.
+func _gun_game() -> void:
+	await _start(47960, ["Ann", "Bob"])
+	_net.start_match(Mode.GUN_GAME, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3:
+			break
+	await _wait(1.0)
+	_find_lane()
+	var ann: int = _net.roster.find_key(_net.roster.values().filter(func(one: Dictionary) -> bool: return one.name == "Ann")[0])
+	var bob: int = _net.match_.players.keys().filter(func(id: int) -> bool: return id not in [1, ann])[0]
+	var order: Array = _net.match_.rules.tuning.gun_game
+	var there := await _ask(ann)
+	_check("everyone starts with the first weapon", there.shown.values().all(func(one: Dictionary) -> bool: return one.kit == order[0]), there.shown)
+	_check("no block sends anything back, here or there", there.shown.values().all(func(one: Dictionary) -> bool: return not one.returns)
+			and not _who(ann).weapons.returns_blocked, "")
+	_bench.change_build.rpc_id(ann, {&"kits": [WeaponHolder.Kit.RAILGUN, WeaponHolder.Kit.BOLA]})
+	await _wait(0.5)
+	var from := _lane
+	var to := _lane + Vector3(6, 0, 0)
+	for step: int in 4:
+		await _set_up({1: to, ann: from, bob: _lane + Vector3(18, 0, 0)}, {1: 0, ann: InputCommand.Action.TAKE_RAILGUN | InputCommand.Action.TAKE_BOLA, bob: 0})
+		_who(1).health.current = 0.5
+		for i: int in 8:
+			_bench.order.rpc_id(ann, {"aim": 1, "hold": FIRE, "steady": true})
+			await _wait(0.2)
+			_bench.order.rpc_id(ann, {"aim": 1, "steady": true})
+			await _wait(0.1)
+			if _net.roster[ann].score > step:
+				break
+		await _wait(0.6)
+		there = await _ask(ann)
+		var right: Array = [order[step + 1], WeaponHolder.Kit.SWORD]
+		_check("kill %d brings the next weapon on both computers" % (step + 1), _net.roster[ann].score == step + 1 and there.roster[ann].score == step + 1
+				and there.shown[ann].kit == right[0] and _who(ann).weapons.data.kit == right[0] and there.shown[ann].kits == right and _who(ann).weapons.allowed_kits() == right,
+				"%s, %s" % [there.shown[ann], _net.roster[ann]])
+		# One is how she hears of it. On a busy computer the host may say it twice.
+		var first: int = there.corrections
+		_bench.clear_counts.rpc()
+		_bench.order.rpc_id(ann, {"aim": 1, "steady": true, "strafe": 15})
+		await _wait(0.8)
+		there = await _ask(ann)
+		_check("full, and with no lasting corrections", first <= 5 and there.corrections <= 1 and there.shown[ann].ammo == _who(ann).weapons.data.ammo, "%d corrections, then %d" % [first, there.corrections])
+	there = await _ask(bob)
+	_check("others see it too", there.shown[ann].kits == [order[4], WeaponHolder.Kit.SWORD] and there.roster[ann].score == 4, there.shown[ann])
+
+	_bench.clear_counts.rpc()
+	_bench.order.rpc_id(ann, {"random": 4})
+	await _wait(5.0)
+	_bench.order.rpc_id(ann, {})
+	await _wait(1.0)
+	there = await _ask(ann)
+	_check("random play ends in the same place", there.places[ann].distance_to(_who(ann).motor.data.position) < 0.01 and there.corrections < 8, "%d corrections" % there.corrections)
+
+	# Lost, and back in by herself.
+	(_net.multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(ann)
+	for i: int in 900:
+		await physics_frame
+		if not _net.match_.players.has(ann) and _net.match_.players.size() == 3:
+			break
+	ann = _net.roster.find_key(_net.roster.values().filter(func(one: Dictionary) -> bool: return one.name == "Ann")[0])
+	await _wait(1.0)
+	there = await _ask(ann)
+	_check("a lost player comes back to the same step", _net.roster[ann].score == 4 and there.shown[ann].kit == order[4] and _who(ann).weapons.data.kit == order[4], there.shown[ann])
+
+	# The host cuts her down a step, then she wins with the blade.
+	_net.roster[ann].score = 9
+	await _wait(0.5)
+	there = await _ask(ann)
+	_check("only the katana on the last step", there.shown[ann].kits == [WeaponHolder.Kit.SWORD] and _who(ann).weapons.allowed_kits() == [WeaponHolder.Kit.SWORD], there.shown[ann])
+	for victim: int in [ann, 1]:
+		var killer := 1 + ann - victim
+		await _set_up({victim: _lane + Vector3(1.8, 0, 0), killer: _lane, bob: _lane + Vector3(18, 0, 0)}, {1: SWORD, ann: 0, bob: 0})
+		_who(victim).health.current = 0.5
+		_bench.order.rpc_id(ann, {"aim": 1, "hold": FIRE if victim == 1 else 0})
+		_bench.order({"aim": ann, "hold": FIRE if victim == ann else 0})
+		await _wait(0.5)
+		_bench.order.rpc_id(ann, {})
+		_bench.order({})
+		await _wait(0.6)
+		there = await _ask(ann)
+		if victim == ann:
+			_check("a katana knocks her back a weapon on both computers", _net.roster[ann].score == 8 and there.shown[ann].kit == order[8] and _who(ann).weapons.data.kit == order[8]
+					and there.news.has("Host knocked Ann back a weapon") and there.corrections <= 3, [there.shown[ann], there.news, there.corrections])
+			_net.roster[ann].score = 9
+			await _wait(0.3)
+	_check("her slash wins, and she sees it", _net.match_.rules.over and there.rules[0] and there.rules[2] == "Ann" and there.roster[ann].score == 10, there.rules)
 	_net.next_mode = 0
 	_net.next_map = 0
 	await _finish()

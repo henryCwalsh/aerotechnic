@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/neon_tube.gdshader" id="shader"]
+
+[resource]
+resource_name = "neon_amber"
+shader = ExtResource("shader")
+shader_parameter/tint = Color(1, 0.56, 0.1, 1)
+shader_parameter/strength = 4.2

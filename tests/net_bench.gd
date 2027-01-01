@@ -165,6 +165,13 @@ func question() -> void:
 	answer.rpc_id(1, describe())
 
 
+## A client that claims to be the host. Only the host may say what is played.
+@rpc("authority", "call_remote", "reliable")
+func send_nonsense() -> void:
+	net._new_match.rpc_id(1, 0, 0, 77, 0)
+	net._welcome.rpc_id(1, 0, 0, 77, -9)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func answer(what: Dictionary) -> void:
 	answered.emit(multiplayer.get_remote_sender_id(), what)
@@ -176,6 +183,9 @@ func own_carry() -> int:
 
 func describe() -> Dictionary:
 	var game: NetMatch = net.match_
+	var mood: MapMood = null
+	if get_tree().current_scene:
+		mood = get_tree().current_scene.get_node(^"TestRig/Atmosphere").mood
 	var places := {}
 	var shown := {}
 	for id: int in game.players:
@@ -184,13 +194,14 @@ func describe() -> Dictionary:
 		shown[id] = {"kit": player.weapons.data.kit, "loadout": player.weapons.data.loadout,
 				"shotgun": player.weapons.holds_shotgun(), "ammo": player.weapons.data.ammo,
 				"satchel": player.abilities.data.satchel_stage, "health": player.health.current,
+				"kits": player.weapons.allowed_kits(), "returns": player.weapons.returns_blocked,
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0,
 				"moves": fingerprint(player), "stowed": player.weapons.ammo_of(WeaponHolder.Kit.GUN),
 				"aim": player.weapons.data.aim, "pen_tick": player.weapons.data.pen_tick}
 	var core: Object = game.rules.core
 	var replay := game.local.get_node(^"../DeathReplay")
-	return {"replay": [replay.playing, get_viewport().get_camera_3d().global_position, -get_viewport().get_camera_3d().global_basis.z], "acted": acted, "balls": game.rules.balls().map(func(ball: Object) -> Array: return [ball.stage, ball.holder, ball.shown_place(), ball.is_loose()]), "core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
+	return {"weather": net.weather, "mood": mood.resource_path if mood else "", "replay": [replay.playing, get_viewport().get_camera_3d().global_position, -get_viewport().get_camera_3d().global_basis.z], "acted": acted, "balls": game.rules.balls().map(func(ball: Object) -> Array: return [ball.stage, ball.holder, ball.shown_place(), ball.is_loose()]), "core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "numbers": numbers, "final": game.local.get_node(^"../KillCamera").is_playing(), "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),

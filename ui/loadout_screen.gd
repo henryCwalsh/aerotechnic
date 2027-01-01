@@ -1,7 +1,6 @@
 class_name LoadoutScreen
 extends Control
-## Pick two weapons. Opens before the first game, then with its key, where it also
-## shows the scores in a game with others. Scrolls
+## Pick two weapons. Opens before the first game, then with its key. Scrolls
 ## through 3D models that tilt a little with the mouse. What can be picked is
 ## listed in Loadouts.
 
@@ -29,10 +28,11 @@ var slot: int = 0
 var _page: Control
 var _back: Button
 var _play: Button
-var _scores: GridContainer
 ## What the start screen wants done after the first choice.
 var _then: Callable
 var _name: Label
+## Says when the match decides the weapons.
+var _note: Label
 var _about: Label
 var _facts: HBoxContainer
 var _slots: Array[Button] = []
@@ -54,7 +54,6 @@ func _ready() -> void:
 	_build()
 	resized.connect(_fit)
 	_fit()
-	Net.roster_changed.connect(_list_scores)
 	hide()
 
 
@@ -76,9 +75,12 @@ func open() -> void:
 		buy_screen.put_away()
 	picks = Loadouts.saved()
 	slot = 0
+	_note.text = ""
+	if Net.match_.running and (Net.match_.rules.gives_weapons() or WeaponHolder.nobody_armed):
+		_note.text = "%s %s. These are for the next match" % [MatchRules.MODES[Net.game_mode].name,
+				"has no weapons" if WeaponHolder.nobody_armed else "gives out the weapons"]
 	_back.text = "Cancel" if Net.started else "Back"
 	_play.text = "Done" if Net.started else "Play"
-	_list_scores()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	show()
@@ -114,13 +116,14 @@ func show_shop() -> void:
 	buy_screen.open()
 
 
-## To the next weapon or the one before. The one in the other slot is taken.
+## To the next weapon or the one before. The one in the other slot is taken, and
+## some only go in the second.
 func scroll(way: int) -> void:
 	var here := _place()
 	var count := Loadouts.WEAPONS.size()
 	for i: int in count:
 		here = posmod(here + way, count)
-		if not picks.has(Loadouts.WEAPONS[here].kit):
+		if not picks.has(Loadouts.WEAPONS[here].kit) and Loadouts.fits(Loadouts.WEAPONS[here].kit, slot):
 			break
 	_pick(Loadouts.WEAPONS[here].kit, way)
 
@@ -133,7 +136,7 @@ func choose_slot(index: int) -> void:
 
 
 func _pick(kit: int, way: int) -> void:
-	if picks.has(kit):
+	if picks.has(kit) or not Loadouts.fits(kit, slot):
 		return
 	picks[slot] = kit
 	_way = way
@@ -233,7 +236,7 @@ func _show_weapon() -> void:
 		MenuStyle.fill(_slots[i], on)
 	for i: int in _marks.get_child_count():
 		var kit: int = Loadouts.WEAPONS[i].kit
-		(_marks.get_child(i) as ColorRect).color = Color(1, 1, 1, 1.0 if kit == picks[slot] else 0.12 if picks.has(kit) else 0.35)
+		(_marks.get_child(i) as ColorRect).color = Color(1, 1, 1, 1.0 if kit == picks[slot] else 0.12 if picks.has(kit) or not Loadouts.fits(kit, slot) else 0.35)
 
 
 # --- Building the screen ---
@@ -244,6 +247,8 @@ func _build() -> void:
 	_page.size = LAYOUT
 	add_child(_page)
 	_place_text("LOADOUT", 34, 52.0).add_theme_font_override(&"font", MenuStyle.title_font())
+	_note = _place_text("", 17, 97.0)
+	_note.modulate = Hud.RUSH
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override(&"separation", 14)
@@ -287,35 +292,6 @@ func _build() -> void:
 	var play := _play
 	play.pressed.connect(confirm)
 	MenuStyle.fill(play, true)
-	_scores = GridContainer.new()
-	_scores.columns = 4
-	_scores.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scores.add_theme_constant_override(&"h_separation", 22)
-	_put(_scores, Rect2(48, 610, 300, 0))
-
-
-func _list_scores() -> void:
-	for old: Node in _scores.get_children():
-		old.free()
-	if not Net.is_online():
-		return
-	for title: String in ["Player", "Score", "Kills", "Deaths"]:
-		_text(_scores, title, 13).modulate.a = 0.55
-	var teams: bool = MatchRules.MODES[Net.game_mode].teams
-	var entries: Array = Net.roster.values()
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if teams and a.team != b.team:
-			return a.team < b.team
-		if a.score != b.score:
-			return a.score > b.score
-		return a.kills > b.kills if a.kills != b.kills else a.deaths < b.deaths)
-	for entry: Dictionary in entries:
-		var title := _text(_scores, entry.name, 16)
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if teams:
-			title.modulate = MatchRules.TEAM_COLORS[entry.team].lightened(0.35)
-		for value: int in [entry.score, entry.kills, entry.deaths]:
-			_text(_scores, str(value), 16)
 
 
 ## The models are in a small world of their own, with their own light.
@@ -357,12 +333,24 @@ func _new_model(weapon: Dictionary) -> Node3D:
 	var holder := Node3D.new()
 	_pivot.add_child(holder)
 	holder.add_child(model)
-	model.basis = Basis(Vector3.BACK, deg_to_rad(weapon.roll)) * Basis(Vector3.UP, PI / 2) * model.basis
+	if weapon.kit == WeaponHolder.Kit.BOLA:
+		ThrownView.spread(model)
+	var turn := (Basis.from_euler(weapon.turn * PI / 180.0) if weapon.has("turn")
+			else Basis(Vector3.BACK, deg_to_rad(weapon.roll)) * Basis(Vector3.UP, PI / 2))
+	model.basis = turn * model.basis
 	var box := AABB()
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var bounds := _pivot.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
 		box = bounds if box.size == Vector3.ZERO else box.merge(bounds)
 	model.position -= box.get_center()
+	if weapon.get("pair"):
+		# Side by side.
+		var other := model.duplicate() as Node3D
+		holder.add_child(other)
+		var apart := Vector3(0.56 * box.size.x, 0.04 * box.size.y, 0.05)
+		model.position -= apart
+		other.position += apart * Vector3(1, 1, -1)
+		box = box.merge(AABB(box.position + apart * 2.0, box.size))
 	var wide := 2.0 * CAMERA_AWAY * tan(deg_to_rad(CAMERA_VIEW) * 0.5) * STAGE.x / STAGE.y
 	holder.scale = Vector3.ONE * minf(wide * 0.78 / box.size.x, wide * 0.3 / box.size.y)
 	return holder

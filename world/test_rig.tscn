@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
 [ext_resource type="Script" path="res://ui/match_hud.gd" id="match_hud"]
 [ext_resource type="Script" path="res://ui/kill_feed.gd" id="kill_feed"]
+[ext_resource type="Script" path="res://ui/scoreboard.gd" id="scoreboard"]
 [ext_resource type="Script" path="res://player/view/kill_camera.gd" id="kill_camera"]
 [ext_resource type="Script" path="res://player/view/death_replay.gd" id="death_replay"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
@@ -14,10 +15,13 @@
 [ext_resource type="Script" path="res://ui/ability_bar.gd" id="ability_bar"]
 [ext_resource type="Script" path="res://ui/ammo_counter.gd" id="ammo_counter"]
 [ext_resource type="Script" path="res://ui/health_bar.gd" id="health_bar"]
+[ext_resource type="Script" path="res://ui/low_health.gd" id="low_health"]
 [ext_resource type="Script" path="res://ui/damage_numbers.gd" id="damage_numbers"]
 [ext_resource type="Script" path="res://world/atmosphere/atmosphere.gd" id="atmosphere"]
 [ext_resource type="Script" path="res://sound/world_sounds.gd" id="world_sounds"]
 [ext_resource type="Script" path="res://ui/fps_counter.gd" id="fps_counter"]
+[ext_resource type="Script" path="res://ui/burn_screen.gd" id="burn_screen"]
+[ext_resource type="Script" path="res://ui/tied_sign.gd" id="tied_sign"]
 
 [sub_resource type="Environment" id="env"]
 resource_local_to_scene = true
@@ -81,6 +85,30 @@ mouse_filter = 2
 script = ExtResource("5")
 player = NodePath("../../Player")
 
+[node name="LowHealth" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("low_health")
+player = NodePath("../../Player")
+
+[node name="BurnScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("burn_screen")
+player = NodePath("../../Player")
+
+[node name="TiedSign" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("tied_sign")
+player = NodePath("../../Player")
+
 [node name="DamageNumbers" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
 anchors_preset = 15
 anchor_right = 1.0
@@ -127,6 +155,19 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("kill_feed")
 player = NodePath("../../Player")
+
+[node name="Scoreboard" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "feed", "match_hud", "menu", "abilities", "loadout_screen")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("scoreboard")
+player = NodePath("../../Player")
+feed = NodePath("../KillFeed")
+match_hud = NodePath("../MatchHud")
+menu = NodePath("../MultiplayerMenu")
+abilities = NodePath("../BuyScreen")
+loadout_screen = NodePath("../LoadoutScreen")
 
 [node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("loadout_screen")]
 anchors_preset = 15

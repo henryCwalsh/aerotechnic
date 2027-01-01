@@ -548,6 +548,34 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 
 [shader_globals]
 
+glow_count={
+"type": "float",
+"value": 0.0
+}
+glow_list={
+"type": "sampler2D",
+"value": ""
+}
+floor_mirror={
+"type": "sampler2D",
+"value": ""
+}
+floor_mirror_soft={
+"type": "sampler2D",
+"value": ""
+}
+floor_mirror_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wetness={
+"type": "float",
+"value": 0.0
+}
+player_light_scale={
+"type": "vec2",
+"value": Vector2(1, 1)
+}
 cloud_drift={
 "type": "float",
 "value": 0.0

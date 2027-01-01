@@ -12,6 +12,8 @@ signal reload_finished
 signal kit_swapped(kit: Kit)
 signal swung
 signal stabbed
+## The melee key: the dagger comes out, see Dagger.
+signal dagger_drawn
 ## The sword cuts someone the player dashes through.
 signal dash_cut
 signal melee_hit(hit: MeleeHit)
@@ -23,7 +25,18 @@ signal bow_drawn
 signal projectile_launched(kind: ProjectileData.Kind)
 signal projectile_hit(hit: ProjectileHit)
 signal grenade_bounced(at: Vector3)
-## Only in a joined game: the host says your shot or projectile hurt someone.
+## The grimoire's bolt of fire, which hits at once. Who burns after it is in
+## HealthComponent.burn_ticks.
+signal bolt_cast(shot: ShotResult)
+## The railgun starts to charge, and gives up before it was full. How far it is
+## is in WeaponData.charge_ticks. When full it fires like any gun.
+signal charge_started
+signal charge_cancelled
+## Your bola is around somebody's legs. Only where that is decided: alone or on
+## the host, who tells the thrower.
+signal bola_caught
+## Harm that was decided elsewhere or later: the host says your shot or
+## projectile hurt someone, or someone you set on fire died of it.
 signal hit_confirmed(killed: bool, headshot: bool)
 ## All the harm one attack did to one enemy, wherever it was worked out.
 signal damage_dealt(amount: float, headshot: bool, place: Vector3, victim: int)
@@ -32,10 +45,14 @@ signal core_lost
 signal core_thrown(from: Vector3, velocity: Vector3)
 
 ## The number is sent over the network, so add new ones at the end.
-enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, PEN }
+enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, PEN, DEAGLE, GRIMOIRE, RAILGUN, UZIS, SHURIKEN, GOLDEN, BOLA }
 
-## Every gun with ammo of its own. See WeaponData.stored_ammo.
-const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN]
+## Every gun with ammo of its own. See WeaponData.stored_ammo. Sent over the
+## network in this order, so add new ones at the end.
+const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN, Kit.DEAGLE, Kit.RAILGUN, Kit.UZIS, Kit.GOLDEN]
+## Weapons that never run out, but need a moment after each use. See
+## WeaponData.cooling_ticks.
+const COOLING: Array[int] = [Kit.GRIMOIRE, Kit.SHURIKEN, Kit.BOLA]
 ## The KillCamera follows only the bullets of these, the rifle and the sniper.
 const WITH_KILL_CAMERA: Array[int] = [Kit.GUN, Kit.SNIPER]
 
@@ -49,6 +66,13 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 	InputCommand.Action.TAKE_SNIPER: Kit.SNIPER,
 	InputCommand.Action.TAKE_SHOTGUN: Kit.SHOTGUN,
 	InputCommand.Action.TAKE_PEN: Kit.PEN,
+	InputCommand.Action.TAKE_DEAGLE: Kit.DEAGLE,
+	InputCommand.Action.TAKE_GRIMOIRE: Kit.GRIMOIRE,
+	InputCommand.Action.TAKE_RAILGUN: Kit.RAILGUN,
+	InputCommand.Action.TAKE_UZIS: Kit.UZIS,
+	InputCommand.Action.TAKE_SHURIKEN: Kit.SHURIKEN,
+	InputCommand.Action.TAKE_GOLDEN: Kit.GOLDEN,
+	InputCommand.Action.TAKE_BOLA: Kit.BOLA,
 }
 
 @export var rifle_tuning: RifleTuning
@@ -59,6 +83,14 @@ const TAKE_ACTIONS: Dictionary[int, int] = {
 @export var sniper_tuning: SniperTuning
 @export var pen_tuning: PenTuning
 @export var core_tuning: CoreTuning = preload("res://tuning/core.tres")
+@export var deagle_tuning: RifleTuning = preload("res://tuning/deagle.tres")
+@export var railgun_tuning: RailgunTuning = preload("res://tuning/railgun.tres")
+@export var uzis_tuning: RifleTuning = preload("res://tuning/uzis.tres")
+@export var golden_tuning: RifleTuning = preload("res://tuning/golden.tres")
+@export var grimoire_tuning: GrimoireTuning = preload("res://tuning/grimoire.tres")
+@export var shuriken_tuning: ShurikenTuning = preload("res://tuning/shuriken.tres")
+@export var bola_tuning: BolaTuning = preload("res://tuning/bola.tres")
+@export var dagger_tuning: DaggerTuning = preload("res://tuning/dagger.tres")
 
 var data: WeaponData
 var rifle: Rifle
@@ -68,6 +100,14 @@ var sword: Sword
 var bow: Bow
 var launcher: Launcher
 var pen: Pen
+var deagle: Rifle
+var railgun: Railgun
+var uzis: Rifle
+var golden: Rifle
+var grimoire: Grimoire
+var shuriken: Thrown
+var bola: Thrown
+var dagger: Dagger
 var stamina: StaminaComponent
 var body: CharacterBody3D
 var motor: MovementMotor
@@ -75,6 +115,9 @@ var motor: MovementMotor
 ## Nobody has a weapon in this mode, only what they can carry. Net sets it.
 static var nobody_armed: bool = false
 
+## Turned off, a sword block only stops bullets and projectiles. Nothing flies
+## back, so it hurts nobody. The host's switch is the one that counts.
+var returns_blocked: bool = true
 ## True while a blocked bullet flies back, so its harm counts for this player.
 var returning_bullet: bool = false
 ## Weapons the class may take out.
@@ -99,6 +142,14 @@ func setup(owner_body: CharacterBody3D, owner_motor: MovementMotor,
 	bow = Bow.new(bow_tuning)
 	launcher = Launcher.new(launcher_tuning)
 	pen = Pen.new(pen_tuning)
+	deagle = Rifle.new(deagle_tuning)
+	railgun = Railgun.new(railgun_tuning)
+	uzis = Rifle.new(uzis_tuning)
+	golden = Rifle.new(golden_tuning)
+	grimoire = Grimoire.new(grimoire_tuning)
+	shuriken = Thrown.new(ProjectileData.Kind.SHURIKEN, Kit.SHURIKEN, shuriken_tuning)
+	bola = Thrown.new(ProjectileData.Kind.BOLA, Kit.BOLA, bola_tuning)
+	dagger = Dagger.new(dagger_tuning)
 	_player_tuning = player_tuning
 	reset()
 
@@ -110,11 +161,14 @@ func simulate(command: InputCommand) -> void:
 	gun().cool_down(data)
 	for i: int in GUNS.size():
 		data.stored_cooldown[i] = maxi(0, data.stored_cooldown[i] - 1)
+	for i: int in COOLING.size():
+		data.cooling_ticks[i] = maxi(0, data.cooling_ticks[i] - 1)
 	bow.cool_down(data)
 	launcher.cool_down(data)
 	RifleStance.update(self, command)
 	Projectiles.simulate(self)
 	_carry_core(command)
+	dagger.listen(self)
 	var wanted := _wanted_kit()
 	if data.swap_ticks > 0:
 		data.swap_ticks -= 1
@@ -128,6 +182,9 @@ func simulate(command: InputCommand) -> void:
 		data.fire_buffer_ticks = 0
 		bow.put_away(data)
 		pen.put_away(data)
+		railgun.put_away(self)
+	elif data.kit != Kit.SWORD and dagger.tick(self, command):
+		pass  # Both the weapon and its trigger are out of the way.
 	elif holds_gun():
 		gun().tick(self, command)
 	elif data.kit == Kit.SWORD:
@@ -136,6 +193,12 @@ func simulate(command: InputCommand) -> void:
 		bow.tick(self, command)
 	elif data.kit == Kit.PEN:
 		pen.tick(self)
+	elif data.kit == Kit.GRIMOIRE:
+		grimoire.tick(self, command)
+	elif data.kit == Kit.SHURIKEN:
+		shuriken.tick(self, command)
+	elif data.kit == Kit.BOLA:
+		bola.tick(self, command)
 	else:
 		launcher.tick(self, command)
 	motor.data.speed_scale = 1.0
@@ -145,7 +208,7 @@ func simulate(command: InputCommand) -> void:
 		motor.data.speed_scale = bow.tuning.draw_speed_multiplier
 	elif holds_gun():
 		motor.data.speed_scale = RifleStance.speed_multiplier(self)
-	motor.data.speed_scale *= motor.abilities.speed_boost()
+	motor.data.speed_scale *= motor.abilities.speed_boost() * motor.abilities.leg_share()
 
 
 ## True while the core or nothing at all is in hand.
@@ -170,10 +233,8 @@ func has_core() -> bool:
 ## The host says so when the player reaches the core.
 func take_core() -> void:
 	data.carry_ticks = 1
-	sword.put_away(data)
-	bow.put_away(data)
-	pen.put_away(data)
-	data.reload_ticks = 0
+	lower_weapon()
+	dagger.put_away(data)
 	core_taken.emit()
 
 
@@ -227,6 +288,10 @@ func gun_of(kit: int) -> Rifle:
 	match kit:
 		Kit.SNIPER: return sniper
 		Kit.SHOTGUN: return shotgun
+		Kit.DEAGLE: return deagle
+		Kit.RAILGUN: return railgun
+		Kit.UZIS: return uzis
+		Kit.GOLDEN: return golden
 	return rifle
 
 
@@ -246,6 +311,15 @@ func holds_shotgun() -> bool:
 
 func holds_rifle() -> bool:
 	return data.kit == Kit.GUN and not nobody_armed
+
+
+## Ticks until a weapon in COOLING can be used again.
+func cooling(kit: int) -> int:
+	return data.cooling_ticks[COOLING.find(kit)]
+
+
+func start_cooling(kit: int, seconds: float) -> void:
+	data.cooling_ticks[COOLING.find(kit)] = maxi(1, Ticks.from_seconds(seconds))
 
 
 func was_pressed(action: InputCommand.Action) -> bool:
@@ -276,15 +350,17 @@ func return_bullet(shot: ShotResult, max_range: float, damage_at: Callable, retu
 	bullet_returned.emit(returned)
 
 
-## Takes over an arrow or grenade this player just blocked and sends it back.
+## Takes over an arrow, shuriken or grenade this player just blocked and sends it back.
 func deflect(projectile: ProjectileData) -> void:
 	var speed := maxf(projectile.velocity.length() * sword.tuning.deflect_speed_multiplier,
 			sword.tuning.deflect_minimum_speed)
 	projectile.velocity = -projectile.velocity.normalized() * speed
 	projectile.previous_position = projectile.position
 	projectile.deflected = true
-	projectile.ticks_left = Ticks.from_seconds(bow.tuning.life_time
-			if projectile.kind == ProjectileData.Kind.ARROW else launcher.tuning.fuse_time)
+	match projectile.kind:
+		ProjectileData.Kind.ARROW: projectile.ticks_left = Ticks.from_seconds(bow.tuning.life_time)
+		ProjectileData.Kind.SHURIKEN: projectile.ticks_left = Ticks.from_seconds(shuriken.tuning.life_time)
+		_: projectile.ticks_left = Ticks.from_seconds(launcher.tuning.fuse_time)
 	projectile.id = data.next_projectile_id
 	data.next_projectile_id += 1
 	data.projectiles.append(projectile)
@@ -296,7 +372,7 @@ func aim_direction(command: InputCommand) -> Vector3:
 	return Basis.from_euler(Vector3(pitch, command.yaw + data.recoil.x, 0.0)) * Vector3.FORWARD
 
 
-## Sends an arrow or grenade off from the eye.
+## Sends an arrow, grenade or whatever was thrown off from the eye.
 func launch(projectile: ProjectileData) -> void:
 	projectile.id = data.next_projectile_id
 	data.next_projectile_id += 1
@@ -315,6 +391,7 @@ func reset() -> void:
 		data.previous_kit = old.previous_kit
 		data.loadout = old.loadout
 		data.only_kit = old.only_kit
+		data.issued_kit = old.issued_kit
 		data.next_projectile_id = old.next_projectile_id
 	data.grenades = launcher.tuning.magazine_size
 	fill_guns()
@@ -366,7 +443,7 @@ func allow_kits(mobility: MobilityClass) -> void:
 				_allowed_kits.append(choice[1])
 	if _allowed_kits.is_empty():
 		_allowed_kits.append(Kit.SWORD)
-	if not mobility.kits.is_empty():
+	if not mobility.kits.is_empty() and not mobility.only_kits:
 		_allowed_kits.append(Kit.PEN)
 	_second_kit = _allowed_kits[1 % _allowed_kits.size()]
 	if data.only_kit >= 0:
@@ -392,6 +469,8 @@ func start_with_first() -> void:
 
 
 func kit_name() -> String:
+	if data.kit in [Kit.DEAGLE, Kit.UZIS]:
+		return "Heavy pistol" if data.kit == Kit.DEAGLE else "Twin SMGs"
 	return (Kit.find_key(data.kit) as String).capitalize()
 
 
@@ -436,11 +515,19 @@ func _change_kit(kit: int) -> void:
 	data.previous_kit = data.kit
 	data.kit = kit
 	data.swap_ticks = Ticks.from_seconds(_player_tuning.kit_swap_time)
+	lower_weapon()
+	dagger.put_away(data)
+	kit_swapped.emit(data.kit)
+
+
+## Whatever the weapon was doing stops, a reload too.
+func lower_weapon() -> void:
 	sword.put_away(data)
 	bow.put_away(data)
 	pen.put_away(data)
-	data.reload_ticks = 0  # Swapping away cancels a reload.
-	kit_swapped.emit(data.kit)
+	railgun.put_away(self)
+	data.reload_ticks = 0
+	data.fire_buffer_ticks = 0
 
 
 ## Where a gun's ammo is kept. Weapons without any leave the rifle's in place.

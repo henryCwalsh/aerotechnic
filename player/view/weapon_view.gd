@@ -31,6 +31,9 @@ var climb: ClimbMotion = ClimbMotion.new()
 var smoke: SmokeMotion = SmokeMotion.new()
 var core: CoreMotion = CoreMotion.new()
 var effects: GunEffects = GunEffects.new()
+## Nothing of the weapon is to be seen: the core or the dagger is in hand.
+var weapon_hidden: bool:
+	get: return core.weapon_hidden or dagger.out
 var _clicks: int = 0
 var _kick: float = 0.0
 var _lowered: float = 0.0
@@ -44,6 +47,10 @@ var _draw_shown: float = 0.0
 @onready var _sword: SwordView = $Sword
 @onready var sniper: SniperView = $Sniper
 @onready var pen: PenView = $Pen
+@onready var new_guns: NewGunsView = $NewGuns
+@onready var grimoire: MagicView = $Grimoire
+@onready var thrown: ThrownView = $Thrown
+@onready var dagger: DaggerView = $Dagger
 @onready var _magazine: Node3D = $Gun/Model/Magazine
 @onready var _bolt: Node3D = $Gun/Model/Bolt
 @onready var _trigger: Node3D = $Gun/Model/Trigger
@@ -70,6 +77,7 @@ func _ready() -> void:
 	weapons.projectile_launched.connect(_on_projectile_launched)
 	weapons.projectile_hit.connect(_on_projectile_hit)
 	weapons.bullet_returned.connect(_on_bullet_returned)
+	weapons.bolt_cast.connect(_on_bolt_cast)
 	weapons.hit_confirmed.connect(play_hit)
 	_player.health.damaged.connect(_on_damaged)
 
@@ -79,7 +87,9 @@ func _process(delta: float) -> void:
 		return
 	var data := _player.weapons.data
 	core.update(_player, delta)
-	var in_hand := not _sword.visible and not core.weapon_hidden
+	dagger.follow(delta)
+	var book_shuts := grimoire.is_leaving(data) and not _sword.visible and not weapon_hidden
+	var in_hand := not _sword.visible and not weapon_hidden and not book_shuts
 	_gun.visible = in_hand and _player.weapons.holds_rifle()
 	_bow.visible = in_hand and data.kit == WeaponHolder.Kit.BOW
 	_launcher.visible = in_hand and data.kit == WeaponHolder.Kit.LAUNCHER
@@ -87,17 +97,20 @@ func _process(delta: float) -> void:
 	_move_parts(data)
 	sniper.pose(delta)
 	_lowered = lerpf(_lowered, 1.0 if data.swap_ticks > 0 else 0.0, 1.0 - exp(-14.0 * delta))
-	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD
+	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD or book_shuts
 	_hidden = 1.0 if leaving else lerpf(_hidden, 0.0, 1.0 - exp(-16.0 * delta))
 	position = REST + Vector3(0.0, -0.14 * _lowered - (0.0 if leaving else 0.4 * _hidden), 0.07 * _kick)
 	rotation = Vector3(deg_to_rad(3.0 * _kick - 28.0 * _lowered), 0.0, 0.0)
-	position += RELOAD_PLACE * reload.tilt + Vector3(0.0, 0.010, 0.004) * reload.jolt
-	rotation += (RELOAD_TURN * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
+	var is_new := new_guns.shown
+	position += (NewGunsView.RELOAD_PLACE[data.kit] if is_new else RELOAD_PLACE) * reload.tilt + Vector3(0.0, 0.010, 0.004) * reload.jolt
+	rotation += ((NewGunsView.RELOAD_TURN[data.kit] if is_new else RELOAD_TURN) * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
 	climb.update(_player, delta)
 	smoke.update(_player, delta)
 	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
 	pen.pose(in_hand and data.kit == WeaponHolder.Kit.PEN, delta)
+	grimoire.pose(in_hand and data.kit == WeaponHolder.Kit.GRIMOIRE or book_shuts, book_shuts, delta)
+	thrown.pose(in_hand, data.kit, delta)
 	core.sway(_player, motion, delta)
 	# A cut keeps its exact path, and the pen stays at the mouth.
 	var share := (1.0 - _sword.left_arm_busy) * (1.0 - 0.8 * pen.raised)
@@ -105,15 +118,19 @@ func _process(delta: float) -> void:
 	rotation += motion.turn * share
 	position += CoreMotion.DOWN * core.away
 	rotation.x += CoreMotion.DOWN_TURN * core.away
-	if _view.aim > 0.0:
+	if _view.aim > 0.0 and not dagger.out:
 		_look_through_sight(_view.aim)
+	if not dagger.out:  # It has its own way down and up.
+		position += CoreMotion.DOWN * dagger.away
+		rotation.x += CoreMotion.DOWN_TURN * dagger.away
+	new_guns.pose(delta)
 	if _bow.visible:
 		_pose_bow(data, delta)
 
 
 ## In the hands right now, even if the scope hides it.
 func holds_shotgun() -> bool:
-	return _player.weapons.holds_shotgun() and not _sword.visible and not core.weapon_hidden
+	return _player.weapons.holds_shotgun() and not _sword.visible and not weapon_hidden
 
 
 func has_scope() -> bool:
@@ -128,6 +145,8 @@ func _look_through_sight(share: float) -> void:
 		at = SniperView.AT_EYE
 	elif holds_shotgun():
 		at = Vector3(0.0, 0.0, -SHOTGUN_RELIEF) - SHOTGUN_SIGHT
+	elif new_guns.shown:
+		at = NewGunsView.AT_EYE.get(_player.weapons.data.kit, at)
 	at += motion.offset * Vector3(0.12, 0.12, 0.3) + Vector3(0.0, 0.0015, 0.022) * _kick
 	# A little sideways and tilted on the way up, like a shoulder coming in.
 	var between := sin(share * PI)
@@ -142,6 +161,11 @@ func _move_parts(data: WeaponData) -> void:
 	if data.reload_ticks > 0 and _player.weapons.holds_gun():
 		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.gun().tuning.reload_time))
 		share = clampf(1.0 - (data.reload_ticks - Engine.get_physics_interpolation_fraction()) / total, 0.0, 1.0)
+	var is_new := NewGunsView.has(data.kit)
+	new_guns.follow(data, not _sword.visible and not weapon_hidden, share if is_new else -1.0)
+	if is_new:
+		_clicks = 0
+		return
 	var way := ReloadMotion.Way.MAGAZINE
 	if is_sniper:
 		way = ReloadMotion.Way.BOLT_ACTION
@@ -190,13 +214,15 @@ func _pose_bow(data: WeaponData, delta: float) -> void:
 
 
 func _on_projectile_launched(kind: ProjectileData.Kind) -> void:
+	if kind in [ProjectileData.Kind.SHURIKEN, ProjectileData.Kind.BOLA]:
+		return  # ThrownView shows and plays those.
 	_kick = 1.0
-	($BowShoot if kind == ProjectileData.Kind.ARROW else $LauncherShot).play()
+	($LauncherShot if kind == ProjectileData.Kind.GRENADE else $BowShoot).play()
 
 
 func _on_projectile_hit(hit: ProjectileHit) -> void:
 	if hit.damage > 0.0:
-		if hit.kind == ProjectileData.Kind.ARROW:
+		if hit.kind != ProjectileData.Kind.GRENADE:
 			BloodEffects.spray(self, hit.position, hit.direction, hit.damage, hit.killed)
 		($Kill if hit.killed else $Hit).play()
 
@@ -204,6 +230,11 @@ func _on_projectile_hit(hit: ProjectileHit) -> void:
 func _on_fired(shot: ShotResult) -> void:
 	if _player.weapons.data.kit == WeaponHolder.Kit.SNIPER:
 		sniper.fire(shot)
+		if shot.damage > 0.0:
+			play_hit(shot.killed, shot.headshot)
+		return
+	if NewGunsView.has(_player.weapons.data.kit):
+		new_guns.fire(shot)
 		if shot.damage > 0.0:
 			play_hit(shot.killed, shot.headshot)
 		return
@@ -244,6 +275,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _player.weapons.holds_gun() and _player.weapons.data.ammo == 0 and _player.health.is_alive():
 		WorldSounds.tell(&"empty_click", -12.0, randf_range(0.97, 1.03), Sounds.WEAPONS)
+
+
+## Only the hit. The rest is in MagicView.
+func _on_bolt_cast(shot: ShotResult) -> void:
+	if shot.damage > 0.0:
+		play_hit(shot.killed, shot.headshot)
 
 
 func _on_bullet_returned(shot: ShotResult) -> void:

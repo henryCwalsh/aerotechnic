@@ -15,7 +15,7 @@ material("night_shutter", "night", GRAIN, base="#6a5f86", folded=0.25, rough=0.5
 material("night_metal", "night", GRAIN, base="#2c2b38", rough=0.4, metal=0.6)
 material("night_crate", "night", GRAIN, base="#7a4f8f", joints=(0.8, 0.8), rough=0.55)
 for one, color, strong in (("pink", "#ff1f80", 1.15), ("cyan", "#10d0ff", 1.0), ("orange", "#ff7a18", 1.1), ("violet", "#8a48ff", 1.3), ("red", "#ff2028", 1.2), ("blue", "#2a6dff", 1.4)):
-    material("neon_" + one, "glow", color=color, strength=strong, breathe=0.10)
+    material(("glow_" if one in ("pink", "cyan", "violet") else "neon_") + one, "glow", color=color, strength=strong, breathe=0.10)
 material("neon_screen", "glow", color="#3ee6d8", strength=0.7, core=0.0, breathe=0.15, scan=0.35)
 material("neon_warm", "glow", color="#ffc98a", strength=0.85, core=0.0)
 material("evening_sun", "evening_sun")
@@ -40,7 +40,7 @@ def lamp(x, y, z, color, strong=2.2, far=8.0):
                       f'light_specular = 1.4\nomni_range = {far:g}\nomni_attenuation = 1.3\ndistance_fade_enabled = true\ndistance_fade_begin = 32.0\ndistance_fade_length = 8.0\n')
 
 
-HEX = {"neon_pink": "#ff2e88", "neon_cyan": "#22e0ff", "neon_orange": "#ff8a2a", "neon_violet": "#9a5cff", "neon_red": "#ff3038"}
+HEX = {"glow_pink": "#ff2e88", "glow_cyan": "#22e0ff", "neon_orange": "#ff8a2a", "glow_violet": "#9a5cff", "neon_red": "#ff3038"}
 
 
 def sign(text, p, ry, high, mat, frame=None, light=2.2, upright=False):
@@ -76,9 +76,9 @@ for x0, x1, z0, z1 in ((-7.5, -3.6, -7.5, 7.5), (3.6, 7.5, -7.5, 7.5), (-3.6, 3.
 for x in (-7.0, 7.0):
     for z in (-7.0, 7.0):
         k.column(x, z, .32, 0, DECK - .35, W, 8, once=True)
-for y, mat in ((DECK - .18, "neon_pink"),):
+for y, mat in ((DECK - .18, "glow_pink"),):
     k.look(lambda m: [m.beam(a, b, .05, .07, mat) for a, b in (((-7.53, y, 7.53), (7.53, y, 7.53)), ((7.53, y, 7.53), (7.53, y, 0)), ((-7.53, y, 7.53), (-7.53, y, 0)))])
-    k.look(lambda m: [m.beam(a, b, .05, .07, "neon_cyan") for a, b in (((-3.57, y, 3.57), (3.57, y, 3.57)), ((3.57, y, 3.57), (3.57, y, 0)), ((-3.57, y, 3.57), (-3.57, y, 0)))])
+    k.look(lambda m: [m.beam(a, b, .05, .07, "glow_cyan") for a, b in (((-3.57, y, 3.57), (3.57, y, 3.57)), ((3.57, y, 3.57), (3.57, y, 0)), ((-3.57, y, 3.57), (-3.57, y, 0)))])
 k.ramp(-5.6, 0, 12.0, 3.0, DECK, 9.0, D, steps=.25, side=W)
 k.box(1.0, 5.4, DECK, DECK + 1.1, 6.9, 7.1, M)
 k.box(-7.5, -7.3, DECK, DECK + 1.1, -3.0, 3.0, M)
@@ -90,12 +90,12 @@ def holo(m):
     y0, y1, r = 1.5, 4.6, 1.25
     foot = [(r * math.cos(a), y0, r * math.sin(a)) for a in (math.pi * (i / 2 + .25) for i in range(4))]
     for i in range(4):
-        m.beam(foot[i], foot[(i + 1) % 4], .035, .035, "neon_cyan")
-        m.beam(foot[i], (0, y1, 0), .035, .035, "neon_violet")
+        m.beam(foot[i], foot[(i + 1) % 4], .035, .035, "glow_cyan")
+        m.beam(foot[i], (0, y1, 0), .035, .035, "glow_violet")
     for t in (.33, .66):
         ring = [tuple(np.array(f) * (1 - t) + vec(0, y1, 0) * t) for f in foot]
         for i in range(4):
-            m.beam(ring[i], ring[(i + 1) % 4], .02, .02, "neon_cyan")
+            m.beam(ring[i], ring[(i + 1) % 4], .02, .02, "glow_cyan")
 k.look(holo, once=True)
 lamp(.01, 2.6, .01, "#7fb8ff", 1.6, 9.0)
 
@@ -117,8 +117,8 @@ for z, mat in ((6.0, "neon_warm"), (10.0, "neon_screen"), (14.0, "neon_warm"), (
             m.face([(-1.7, .55, 0), (1.7, .55, 0), (1.7, .1, .9), (-1.7, .1, .9)], C)
     k.look(shop)
     lamp(9.4, 1.7, z, "#ffb878" if mat == "neon_warm" else "#3ee6d8", 1.1, 5.0) if z != 14.0 else None
-sign("RAMEN", (10.6, 4.25, 15.4), -90, .85, "neon_pink", "neon_cyan")
-sign("ARCADE", (12.4, 6.4, 14.9), -90, .72, "neon_cyan", "neon_pink", 1.6)
+sign("RAMEN", (10.6, 4.25, 15.4), -90, .85, "glow_pink", "glow_cyan")
+sign("ARCADE", (12.4, 6.4, 14.9), -90, .72, "glow_cyan", "glow_pink", 1.6)
 sign("BAR", (16.4, 3.0, 7.0), 90, .62, "neon_orange", None, 1.8, upright=True)
 
 # --- On the left: a covered market, open on two sides ---
@@ -129,7 +129,7 @@ for z in (7.6, 12.0, 16.4):
     k.box(-19.8, -17.0, 0, 1.1, z - .9, z + .9, C)
 
     def stall(m, z=z):
-        m.beam((-19.6, 2.5, z), (-17.2, 2.5, z), .9, .05, "neon_violet" if z == 12.0 else "neon_warm")
+        m.beam((-19.6, 2.5, z), (-17.2, 2.5, z), .9, .05, "glow_violet" if z == 12.0 else "neon_warm")
         for x in (-19.7, -17.1):
             m.beam((x, 1.1, z + .7), (x, 3.65, z + .7), .05, .05, M)
     k.look(stall)
@@ -137,8 +137,8 @@ k.box(-15.0, -14.6, 0, 2.7, 9.0, 14.6, U)
 k.ramp(-13.8, 0, 23.4, 3.2, DECK, 8.8, D, steps=.25, side=W)
 k.box(-11.6, -11.4, DECK, DECK + 1.1, 6.0, 11.0, M)
 k.box(-X, -18.0, DECK, 6.6, 10.0, 14.0, H, top=D, skip="-x")
-sign("MARKET", (-11.4, 4.15, 15.0), 90, .7, "neon_violet", None, 2.0)
-tube([(-11.38, DECK - .18, 5.0), (-11.38, DECK - .18, 19.0)], "neon_violet")
+sign("MARKET", (-11.4, 4.15, 15.0), 90, .7, "glow_violet", None, 2.0)
+tube([(-11.38, DECK - .18, 5.0), (-11.38, DECK - .18, 19.0)], "glow_violet")
 lamp(-16.0, 2.4, 12.0, "#9a5cff", 1.6)
 
 # --- Red's end: the hotel ---
@@ -162,7 +162,7 @@ def machine(x, z, ry, mat):
             m.quad((-.48, .5, .456), (.3, .5, .456), (.3, 1.85, .456), (-.48, 1.85, .456), mat)
             for i in range(3):
                 for j in range(4):
-                    m.quad((-.42 + j * .18, .62 + i * .42, .462), (-.32 + j * .18, .62 + i * .42, .462), (-.32 + j * .18, .88 + i * .42, .462), (-.42 + j * .18, .88 + i * .42, .462), ("neon_pink", "neon_orange", "neon_violet", C)[(i + j) % 4], .8)
+                    m.quad((-.42 + j * .18, .62 + i * .42, .462), (-.32 + j * .18, .62 + i * .42, .462), (-.32 + j * .18, .88 + i * .42, .462), (-.42 + j * .18, .88 + i * .42, .462), ("glow_pink", "neon_orange", "glow_violet", C)[(i + j) % 4], .8)
     k.look(front)
     n = yaw(ry) @ vec(0, 0, 1.0)
     lamp(x + n[0], 1.2, z + n[2], "#3ee6d8", .9, 4.0)
@@ -171,7 +171,7 @@ machine(-8.9, 9.4, 90, "neon_screen")
 for x, z, w, h, ry in ((2.6, 11.6, 1.8, 1.3, 15), (5.6, 16.0, 1.6, 1.3, -20), (-1.8, 17.2, 2.0, 1.2, 8), (-8.6, 15.8, 1.5, 1.4, 30), (13.6, 23.4, 2.0, 1.4, -12), (19.6, 24.6, 1.6, 1.3, 20), (-19.6, 23.6, 1.8, 1.4, 5), (9.0, 1.2, 1.5, 1.3, 10)):
     k.box(x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, C, ry=ry)
 k.box(13.2, 14.8, DECK, DECK + 1.2, 6.0, 8.0, U)
-k.launch_ramp(17.6, 27.4, 90, M, 3.0, 3.0, trim="neon_pink")
+k.launch_ramp(17.6, 27.4, 90, M, 3.0, 3.0, trim="glow_pink")
 # Lanterns on wires across the street.
 for z in (11.0, 18.0):
     a, b = vec(-11.4, 5.4, z), vec(10.6, 5.6, z - 1.5)
@@ -185,7 +185,7 @@ for z in (11.0, 18.0):
     k.look(wire)
 for x, y, z in ((9.0, 13.5, 2.0), (-8.0, 15.0, 20.0)):
     k.box(x - 1.1, x + 1.1, y, y + .6, z - 1.1, z + 1.1, M)
-    tube([(x - 1.12, y + .3, z - 1.12), (x + 1.12, y + .3, z - 1.12), (x + 1.12, y + .3, z + 1.12), (x - 1.12, y + .3, z + 1.12), (x - 1.12, y + .3, z - 1.12)], "neon_cyan", .035)
+    tube([(x - 1.12, y + .3, z - 1.12), (x + 1.12, y + .3, z - 1.12), (x + 1.12, y + .3, z + 1.12), (x - 1.12, y + .3, z + 1.12), (x - 1.12, y + .3, z - 1.12)], "glow_cyan", .035)
 
 # --- The city around it, and the sun behind ---
 far = Model((400.0, 400.0))

@@ -17,15 +17,15 @@ var _rest: Transform3D
 
 ## weapon is what you see in your hands. A copy of it is held here, with the end
 ## of its stock at the shoulder.
-static func stand(parent: Node3D, player: Player, color: Color, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> ShooterFigure:
+static func stand(parent: Node3D, player: Player, color: Color, way: Vector3, weapon: Node3D, grip: StringName, kit: int) -> ShooterFigure:
 	var figure := ShooterFigure.new()
 	figure.top_level = true
 	parent.add_child(figure)
-	figure._pose(player, color, way, weapon, grip, stock)
+	figure._pose(player, color, way, weapon, grip, kit)
 	return figure
 
 
-func _pose(player: Player, color: Color, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> void:
+func _pose(player: Player, color: Color, way: Vector3, weapon: Node3D, grip: StringName, kit: int) -> void:
 	add_child(_body)
 	add_child(_arms)
 	WorldLook.apply(_arms)
@@ -46,7 +46,7 @@ func _pose(player: Player, color: Color, way: Vector3, weapon: Node3D, grip: Str
 	_held.global_transform = Transform3D(Basis.looking_at(way, flat), _body.pocket())
 	_held.show()
 	# The stock at the shoulder, and close enough for both arms.
-	_held.global_position += _body.pocket() - _held.to_global(stock)
+	_held.global_position += _body.pocket() - _held.to_global(BodyModel.stock_of(kit, 1.0))
 	_grip = grip
 	for side: String in ["right", "left"]:
 		_poses.append(load("res://models/arm_poses/%s_%s.tres" % [grip, side]) as ArmPose)

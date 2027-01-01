@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks the shotgun, picking weapons, the damage numbers, the health bar,
 ## the settings tab and the health a kill gives.
-## Groups: iron classes picks screen numbers health settings siphon tally visuals feed camera pen holes blood
+## Groups: iron classes picks screen numbers health low settings siphon tally visuals feed camera pen holes blood
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -16,7 +16,7 @@ const FALCON: int = 2
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
+	return {"iron": _iron, "classes": _classes, "picks": _picks, "screen": _screen, "numbers": _numbers, "health": _health, "low": _low, "settings": _settings, "siphon": _siphon, "tally": _tally, "visuals": _visuals, "feed": _feed, "camera": _camera, "pen": _pen, "holes": _holes, "blood": _blood, "recoil": _recoil}
 
 
 ## Plays a class with these weapons, the first of them up and the push shot used.
@@ -154,10 +154,11 @@ func _screen() -> void:
 	_check("one model at a time", screen._models.values().filter(func(one: Node3D) -> bool: return one.visible).size() == 1, "")
 	var seen: Array[int] = []
 	await _press(KEY_2)
-	for i: int in 3:
+	var others := Loadouts.WEAPONS.size() - 1
+	for i: int in others:
 		seen.append(screen.picks[1])
 		await _press(KEY_RIGHT)
-	_check("scrolling shows all but the other pick", seen.size() == 3 and not seen.has(WeaponHolder.Kit.GUN) and screen.picks[1] == seen[0], seen)
+	_check("scrolling shows all but the other pick", seen.size() == others and not seen.has(WeaponHolder.Kit.GUN) and screen.picks[1] == seen[0], seen)
 	screen._look = Vector2.ONE
 	await process_frame
 	_check("the model only tilts a little", absf(screen._pivot.rotation_degrees.y) <= 20.0 and absf(screen._pivot.rotation_degrees.x) <= 12.0, screen._pivot.rotation_degrees)
@@ -183,12 +184,14 @@ func _screen() -> void:
 	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _player.abilities.mobility.updraft and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
-	_check("Tab goes to the weapons", screen.visible and not abilities.visible, "")
+	_check("Tab does nothing on the abilities screen", abilities.visible and not screen.visible and not _world.get_node(^"TestRig/HudLayer/Scoreboard").visible, "")
+	await _press(KEY_L)
+	_check("L goes to the weapons", screen.visible and not abilities.visible, "")
 	screen._pick(WeaponHolder.Kit.GUN, 1)
-	await _press(KEY_TAB)
-	_check("and Tab again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
+	await _press(KEY_L)
+	_check("and L again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _data().kit == WeaponHolder.Kit.GUN and _data().ammo == _player.weapons.gun().tuning.magazine_size and _player.abilities.mobility.updraft, _player.weapons.allowed_kits())
-	await _press(KEY_TAB)
+	await _press(KEY_L)
 	await _press(KEY_B)
 	_check("B goes to the abilities", abilities.visible and not screen.visible, "")
 	abilities.close()
@@ -274,6 +277,67 @@ func _health() -> void:
 	for i: int in 60:
 		bar._process(0.03)
 	_check("full and white again", bar._shown > 4.99 and bar._redness < 0.05, bar._shown)
+
+
+## The red borders with little health left.
+func _low() -> void:
+	_clear()
+	GameSettings._config = null
+	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
+	root.add_child(_world)
+	_player = _world.get_node(^"TestRig/Player")
+	await process_frame
+	var glow: LowHealth = _world.get_node(^"TestRig/HudLayer/LowHealth")
+	glow.set_process(false)
+	# Health, and how strong it gets. The strongest and weakest of a whole breath.
+	var seen: Array[Vector2] = []
+	for health: float in [5.0, 2.5, 2.0, 1.0, 0.5]:
+		_player.health.follow(health)
+		_glow_for(glow, 2.0)
+		var range_seen := Vector2(INF, 0.0)
+		for i: int in 120:
+			glow._process(1.0 / 60.0)
+			var now := glow.self_modulate.a if glow.visible else 0.0
+			range_seen = Vector2(minf(range_seen.x, now), maxf(range_seen.y, now))
+		seen.append(range_seen)
+	_check("nothing with enough health", seen[0].y == 0.0 and seen[1].y == 0.0, seen)
+	_check("steady with 2 ticks", seen[2].x > 0.1 and seen[2].y - seen[2].x < 0.01, seen[2])
+	_check("stronger with less", seen[3].y > seen[2].y * 1.4 and seen[4].y > seen[3].y, seen)
+	_check("breathes with 1, but never goes out", seen[3].x < seen[3].y * 0.9 and seen[3].x > seen[2].y, seen[3])
+	_player.health.follow(5.0)
+	_glow_for(glow, 0.05)
+	_check("fades after healing", glow.visible and glow._strength < seen[4].y * 0.7, glow._strength)
+	_glow_for(glow, 0.4)
+	_check("and is gone soon", not glow.visible, glow._strength)
+	_player.health.follow(1.0)
+	glow._process(1.0 / 60.0)
+	_check("comes in smoothly", glow.visible and glow.self_modulate.a < 0.1, glow.self_modulate.a)
+	_glow_for(glow, 1.0)
+	GameSettings.turn(GameSettings.LOW_HEALTH, false)
+	_glow_for(glow, 0.5)
+	_check("the setting turns it off", not glow.visible, glow._strength)
+	GameSettings.turn(GameSettings.LOW_HEALTH, true)
+	_glow_for(glow, 1.0)
+	_check("and on again", glow.visible, glow._strength)
+	HealthComponent.peace = true
+	_glow_for(glow, 0.5)
+	_check("nothing once the match is over", not glow.visible, glow._strength)
+	HealthComponent.peace = false
+	_glow_for(glow, 1.0)
+	_player.health.follow(0.0)
+	glow._process(1.0 / 60.0)
+	_check("gone at once when dead", not glow.visible, glow._strength)
+	_player.health.follow(0.5)
+	_glow_for(glow, 1.0)
+	_player.respawn()
+	_glow_for(glow, 0.5)
+	_check("and after a respawn", not glow.visible, glow._strength)
+	GameSettings._config = null
+
+
+func _glow_for(glow: LowHealth, seconds: float) -> void:
+	for i: int in roundi(seconds * 60.0):
+		glow._process(1.0 / 60.0)
 
 
 func _settings() -> void:
@@ -637,10 +701,10 @@ func _recoil() -> void:
 	var plain := _kicks()
 	_check("every gun kicks", plain.min() > 0.0, plain)
 	for i: int in sliders.size():
-		(sliders[i] as HSlider).value = [0.0, 50.0, 300.0][i]
+		(sliders[i] as HSlider).value = [0.0, 50.0, 300.0][i] if i < 3 else 200.0
 	for i: int in 3:
 		await physics_frame
-	var shares: PackedFloat32Array = [0.0, 0.5, 3.0]
+	var shares: PackedFloat32Array = [0.0, 0.5, 3.0, 2.0, 2.0, 2.0, 2.0]
 	_check("the player follows the sliders", _player.build.recoil == shares, _player.build.recoil)
 	_check("the host hears the same", AvatarBuild.from_wire(_player.build.to_wire()).recoil == shares, "")
 	var kicks := _kicks()
@@ -654,7 +718,7 @@ func _recoil() -> void:
 		GameSettings._config.set_value(GameSettings.SECTION, GameSettings.OLD_RECOIL.keys()[case[0]], case[1])
 		GameSettings._keep_recoil()
 		_check("gun %d's old %d%% is now %d%%" % case, GameSettings.value(GameSettings.RECOIL[case[0]]) == case[2], GameSettings.value(GameSettings.RECOIL[case[0]]))
-	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
+	_check("nonsense stays within the sliders", AvatarBuild.from_wire(wire).recoil == PackedFloat32Array([0.0, 0.5, 3.0, 2.0, 3.0, 0.0, 1.0]), AvatarBuild.from_wire(wire).recoil)
 	GameSettings._config = null
 
 
@@ -673,7 +737,7 @@ func _kicks() -> Array[float]:
 
 ## Every gun leaves holes, also with the nose at the wall.
 func _holes() -> void:
-	for kit: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SNIPER]:
+	for kit: int in WeaponHolder.GUNS.filter(func(one: int) -> bool: return one != WeaponHolder.Kit.RAILGUN):  # It has to charge first.
 		for gap: float in [0.0, 0.5, 6.0]:
 			await _new_world([_box(Vector3(0, -1, 0), Vector3(100, 1, 100)), _box(Vector3(0, 0, -1.5 - gap), Vector3(40, 20, 1))], Vector3(0, 0.02, 0))
 			_play(RIFLE, [kit, WeaponHolder.Kit.GUN if kit != WeaponHolder.Kit.GUN else WeaponHolder.Kit.SNIPER])

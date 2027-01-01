@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://weapons/effects/flame.gd" id="1"]
+[ext_resource type="Material" path="res://weapons/effects/flame_body.tres" id="2"]
+
+[node name="Burning" type="MeshInstance3D"]
+material_override = ExtResource("2")
+cast_shadow = 0
+extra_cull_margin = 0.6
+script = ExtResource("1")
+kind = 1

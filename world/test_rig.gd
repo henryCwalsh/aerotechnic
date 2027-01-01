@@ -68,6 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var maps: Array = Maps.ALL.map(func(one: Dictionary) -> String: return one.path) + [TEST_ROOM]
 		var next := (maps.find(get_tree().current_scene.scene_file_path) + 1) % maps.size()
 		Net.map = next if next < Maps.ALL.size() else 0
+		Net.weather = Maps.fitting_weather(Net.map, Net.next_weather)
 		Net.loading.open(maps[next], Maps.ALL[next].name if next < Maps.ALL.size() else "Test room")
 	elif event.is_action_pressed(&"toggle_shooter"):
 		get_tree().call_group(&"shooters", &"toggle")
@@ -96,6 +97,10 @@ func _reload_tuning() -> void:
 	player.weapons.sniper.tuning = player.weapons.sniper_tuning
 	player.weapons.pen_tuning = _saved("pen")
 	player.weapons.pen.tuning = player.weapons.pen_tuning
+	for title: String in ["deagle", "railgun", "uzis", "golden", "grimoire", "shuriken", "bola"]:
+		player.weapons.set(title + "_tuning", _saved(title))
+		(player.weapons.get(title) as RefCounted).set("tuning", player.weapons.get(title + "_tuning"))
+	player.abilities.bola_tuning = player.weapons.bola_tuning
 	player.abilities.heal_tuning = _saved("heal")
 	player.abilities.updraft_tuning = _saved("updraft")
 	player.abilities.avatar_tuning = _saved("avatar")

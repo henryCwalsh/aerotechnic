@@ -7,13 +7,13 @@ class_name Maps
 
 const ALL: Array[Dictionary] = [
 	{"name": "Arena", "path": "res://world/arena.tscn", "about": "The house, the alley and the long lane",
-		"plays": [&"free", &"teams", &"hill", &"flags", &"tags", &"crown", &"arsenal", &"outbreak"]},
+		"plays": [&"free", &"teams", &"hill", &"flags", &"tags", &"crown", &"arsenal", &"gungame", &"outbreak"]},
 	{"name": "Twin Keeps", "path": "res://world/twin_keeps.tscn", "about": "Two forts with a bridge between them",
 		"plays": [&"teams", &"flags", &"zones", &"tags"]},
 	{"name": "Spire", "path": "res://world/spire.tscn", "about": "One tall tower and a lot of sky",
-		"plays": [&"free", &"hill", &"crown", &"arsenal"]},
+		"plays": [&"free", &"hill", &"crown", &"arsenal", &"gungame"]},
 	{"name": "Foundry", "path": "res://world/foundry.tscn", "about": "Small, two floors, close fights",
-		"plays": [&"free", &"teams", &"hill", &"zones", &"tags", &"arsenal", &"outbreak"]},
+		"plays": [&"free", &"teams", &"hill", &"zones", &"tags", &"arsenal", &"gungame", &"outbreak"]},
 	{"name": "Slipstream", "path": "res://world/slipstream.tscn", "about": "Long ramps to surf and wide floors to bunny hop",
 		"plays": [&"free", &"teams", &"flags"]},
 	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky",
@@ -27,15 +27,17 @@ const ALL: Array[Dictionary] = [
 	{"name": "Monolith", "path": "res://world/monolith.tscn", "about": "Bare concrete, still water and one red line",
 		"plays": [&"free", &"teams", &"zones", &"tags", &"crown"]},
 	{"name": "Paper West", "path": "res://world/paperwest.tscn", "about": "A frontier town folded from a picture book",
-		"plays": [&"free", &"teams", &"flags", &"tags", &"arsenal", &"outbreak"]},
+		"plays": [&"free", &"teams", &"flags", &"tags", &"arsenal", &"gungame", &"outbreak"]},
 	{"name": "Inkwash", "path": "res://world/inkwash.tscn", "about": "A garden painted in ink, with one red gate",
-		"plays": [&"free", &"hill", &"crown", &"arsenal"]},
+		"plays": [&"free", &"hill", &"crown", &"arsenal", &"gungame"]},
 	{"name": "Afterglow", "path": "res://world/afterglow.tscn", "about": "A night market under a sun that never sets",
-		"plays": [&"free", &"teams", &"tags", &"arsenal", &"outbreak"]},
+		"plays": [&"free", &"teams", &"tags", &"arsenal", &"gungame", &"outbreak"]},
 	{"name": "Mirage", "path": "res://world/mirage.tscn", "about": "Stairs, arches and terraces in sunset colors",
 		"plays": [&"free", &"hill", &"zones", &"crown"]},
 	{"name": "Sunken", "path": "res://world/sunken.tscn", "about": "A drowned temple below the waves",
 		"plays": [&"teams", &"flags", &"zones", &"tags"]},
+	{"name": "Neon Ward", "path": "res://world/neon.tscn", "about": "A city block at night, in the dry or in the rain",
+		"plays": [&"core", &"bedlam", &"teams", &"flags"], "weathers": ["Clear", "Rain"]},
 ]
 const CARD: String = "res://ui/maps/%s.webp"
 
@@ -45,8 +47,30 @@ static func path_of(index: int) -> String:
 
 
 ## The name of the scene, which its light, its mood and its picture share.
-static func title_of(index: int) -> String:
+static func scene_of(index: int) -> String:
 	return path_of(index).get_file().get_basename()
+
+
+## The name, and the weather where there is a choice.
+static func title_of(index: int, weather: int) -> String:
+	var choice := weathers_of(index)
+	return "%s, %s" % [ALL[index].name, choice[fitting_weather(index, weather)]] if choice else ALL[index].name
+
+
+## Names of the weathers a map can have, or none.
+static func weathers_of(index: int) -> Array:
+	return ALL[index].get("weathers", [])
+
+
+## This weather if the map has it, or else the first. 0 on maps without a choice.
+static func fitting_weather(index: int, weather: int) -> int:
+	return weather if weather > 0 and weather < weathers_of(index).size() else 0
+
+
+## The weather after this one, or before it.
+static func weather_after(index: int, weather: int, way: int = 1) -> int:
+	return posmod(weather + way, maxi(1, weathers_of(index).size()))
+
 
 
 static func plays(index: int, mode: StringName) -> bool:

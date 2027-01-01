@@ -19,7 +19,7 @@ const ALL: Array[Array] = [
 	[&"fire", "Fire, slash", [-MOUSE_BUTTON_LEFT], "Fighting"],
 	[&"block", "Aim, block, push shot", [-MOUSE_BUTTON_RIGHT], "Fighting"],
 	[&"reload", "Reload", [KEY_R], "Fighting"],
-	[&"avatar_stab", "Stab", [KEY_V], "Fighting"],
+	[&"avatar_stab", "Melee", [KEY_V], "Fighting"],
 	[&"avatar_weapon_1", "First weapon", [KEY_1], "Weapons"],
 	[&"avatar_weapon_2", "Second weapon", [KEY_2], "Weapons"],
 	[&"avatar_weapon_3", "Pen", [KEY_3], "Weapons"],
@@ -27,12 +27,17 @@ const ALL: Array[Array] = [
 	[&"avatar_last_weapon", "Previous weapon", [-MOUSE_BUTTON_WHEEL_UP], "Weapons"],
 	[&"avatar_swap", "Last used weapon", [KEY_QUOTELEFT, -MOUSE_BUTTON_XBUTTON2], "Weapons"],
 	[&"open_menu", "Menu", [KEY_M], "Screens"],
-	[&"open_weapons", "Weapons, scores", [KEY_TAB], "Screens"],
+	[&"open_scores", "Scoreboard", [KEY_TAB], "Screens"],
+	[&"open_weapons", "Weapons", [KEY_L], "Screens"],
 	[&"avatar_builder", "Buy abilities", [KEY_B], "Screens"],
 	[&"toggle_fullscreen", "Full screen", [KEY_F11], "Screens"],
 	[&"respawn", "Respawn, alone only", [KEY_BACKSPACE], "Screens"],
 ]
 const SECTION: String = "keys"
+## Whoever changed keys before the scoreboard had one may use these for something
+## else. Then it and the weapons start with the first of the others that is free.
+const NEW: Array[StringName] = [&"open_scores", &"open_weapons"]
+const SPARE: Array[int] = [KEY_TAB, KEY_L, KEY_O, KEY_K, KEY_I, KEY_U, KEY_J, KEY_H, KEY_P, KEY_Y, KEY_T, KEY_N]
 ## Esc always leaves a screen, and the others are for testing the game.
 const TAKEN: Array[int] = [KEY_ESCAPE, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
 
@@ -41,11 +46,19 @@ const TAKEN: Array[int] = [KEY_ESCAPE, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
 static func of_slot(slot: int) -> StringName:
 	return StringName("avatar_ability_%d" % (slot + 1))
 
+
 static func set_up() -> void:
 	var saved := AvatarBuild.settings()
 	for line: Array in ALL:
 		var codes: Variant = saved.get_value(SECTION, line[0], line[2])
 		bind(line[0], codes if codes is Array else line[2])
+	# Tab was for the weapons and the scores together.
+	var moved := not saved.has_section_key(SECTION, &"open_scores") and codes_of(&"open_weapons") == [KEY_TAB]
+	if moved:
+		bind(&"open_weapons", [KEY_L])
+	for action: StringName in NEW:
+		if (moved or not saved.has_section_key(SECTION, action)) and not shared_with(action).is_empty():
+			bind(action, SPARE.filter(_is_free).slice(0, 1))
 
 
 ## Codes are physical keys, or mouse buttons as negative numbers.
@@ -118,6 +131,10 @@ static func shared_with(action: StringName) -> Array[StringName]:
 		if line[0] != action and codes_of(line[0]).any(func(code: int) -> bool: return code in mine):
 			others.append(line[0])
 	return others
+
+
+static func _is_free(code: int) -> bool:
+	return not ALL.any(func(line: Array) -> bool: return code in codes_of(line[0]))
 
 
 static func is_taken(code: int) -> bool:

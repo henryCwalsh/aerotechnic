@@ -3,7 +3,8 @@ extends SceneTree
 ##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 55 -Arguments "-s tests/map_pictures.gd -- thornwick C:/out front:0,1.7,20:0,5,0 roof:9,14,3:0,0,0:50"
 ## Each view is title:from:to, and :degrees for the field of view. "sheet" as a
 ## view puts all of them on one picture, two beside each other. "quick" draws them
-## small and with the lowest quality.
+## small and with the lowest quality, and "rain" shows the map in the rain, if it
+## has that.
 
 ## The size of a picture, or of a sheet with two beside each other. "small" as a view halves it.
 var SIZE: Vector2i = Vector2i(1600, 900)
@@ -29,6 +30,7 @@ func _go() -> void:
 	# Without a graphics card every frame counts, so nothing is drawn while it loads.
 	# Waits are counted in frames: add --fixed-fps 60.
 	RenderingServer.render_loop_enabled = false
+	net.weather = 1 if words.has("rain") else 0
 	change_scene_to_file("res://world/%s.tscn" % words[0])
 	for i: int in 20:
 		await process_frame
@@ -46,7 +48,7 @@ func _go() -> void:
 	camera.make_current()
 	var pictures: Array[Image] = []
 	for word: String in words.slice(2):
-		if word in ["sheet", "quick", "small"]:
+		if word in ["sheet", "quick", "small", "rain"]:
 			continue
 		var parts := word.split(":")
 		var from := _vector(parts[1])

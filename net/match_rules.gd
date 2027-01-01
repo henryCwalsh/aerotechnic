@@ -9,26 +9,48 @@ signal news(text: String)
 ## The result has been shown long enough.
 signal finished
 
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK, GUN_GAME }
 enum FlagState { HOME, CARRIED, DROPPED }
 
 ## The number in this list is sent to the others, and is the same as in Mode. New ones go to the
 ## end. Maps says by the key where each can be played.
+## "to_win" and "columns" are for the Scoreboard: what each player has besides the usual, as [title, name in
+## COUNTED]. A third entry, true, shows it as a time. &"step" and &"weapon" show
+## how far that is in Gun Game. "wins" is the column that stands out, because
+## "score" follows it.
 const MODES: Array[Dictionary] = [
-	{"key": &"free", "name": "Free for all", "teams": false, "about": "Everyone against everyone"},
-	{"key": &"teams", "name": "Team fight", "teams": true, "about": "Red against blue, every kill counts"},
-	{"key": &"hill", "name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves"},
-	{"key": &"flags", "name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
-	{"key": &"core", "name": "Core Run", "teams": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
-	{"key": &"bedlam", "name": "Bedlam", "teams": true, "about": "No weapons, only bludgers. Score, hit people, or catch the snitch to win"},
-	{"key": &"bomb", "name": "Bomb defusal", "teams": true, "about": "Slow and careful, one life a round. Blow up A or B, or stop them"},
-	{"key": &"zones", "name": "Zones", "teams": true, "about": "Take three zones and hold them. Each is a point a second"},
-	{"key": &"tags", "name": "Dog tags", "teams": true, "about": "A kill only counts once you pick up the tag"},
-	{"key": &"crown", "name": "Crown", "teams": false, "about": "Wear the crown to score. Everyone sees you"},
-	{"key": &"arsenal", "name": "Arsenal", "teams": false, "about": "Every few kills the next weapon. The pen wins"},
+	{"key": &"free", "name": "Free for all", "teams": false, "about": "Everyone against everyone",
+		"to_win": "First to %d kills", "wins": "kills", "columns": []},
+	{"key": &"teams", "name": "Team fight", "teams": true, "about": "Red against blue, every kill counts",
+		"to_win": "First to %d kills", "wins": "kills", "columns": []},
+	{"key": &"hill", "name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves",
+		"to_win": "First to %d seconds", "wins": "score", "columns": [["Hill time", "score", true]]},
+	{"key": &"flags", "name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there",
+		"to_win": "First to %d flags", "wins": "captures", "columns": [["Captures", "captures"], ["Returns", "returns"]]},
+	{"key": &"core", "name": "Core Run", "teams": true, "about": "Throw the core through their ring for 1, carry it through for 2",
+		"to_win": "First to %d", "wins": "score", "columns": [["Score", "score"], ["Goals", "goals"], ["Goal assists", "goal_assists"], ["Steals", "steals"]]},
+	{"key": &"bedlam", "name": "Bedlam", "teams": true, "about": "No weapons, only bludgers. Score, hit people, or catch the snitch to win",
+		"to_win": "First to %d, or the snitch", "wins": "score", "columns": [["Score", "score"], ["Goals", "goals"], ["Goal assists", "goal_assists"]]},
+	{"key": &"bomb", "name": "Bomb defusal", "teams": true, "about": "Slow and careful, one life a round. Blow up A or B, or stop them",
+		"to_win": "First to %d rounds", "wins": "score", "columns": [["Score", "score"]]},
+	{"key": &"zones", "name": "Zones", "teams": true, "about": "Take three zones and hold them. Each is a point a second",
+		"to_win": "First to %d", "wins": "score", "columns": [["Zones taken", "score"]]},
+	{"key": &"tags", "name": "Dog tags", "teams": true, "about": "A kill only counts once you pick up the tag",
+		"to_win": "First to %d tags", "wins": "score", "columns": [["Tags", "score"]]},
+	{"key": &"crown", "name": "Crown", "teams": false, "about": "Wear the crown to score. Everyone sees you",
+		"to_win": "First to %d seconds", "wins": "score", "columns": [["Crown time", "score", true]]},
+	{"key": &"arsenal", "name": "Arsenal", "teams": false, "about": "Every few kills the next weapon. The pen wins",
+		"to_win": "First to %d kills", "wins": "score", "columns": [["Progress", "score"]]},
 	{"key": &"outbreak", "name": "Outbreak", "teams": true, "about": "One is infected, and whoever they cut joins them",
-		"sides": ["", "Survivors", "Infected"]},
+		"sides": ["", "Survivors", "Infected"],
+		"to_win": "Last until the clock runs out", "wins": "score", "columns": []},
+	{"key": &"gungame", "name": "Gun Game", "teams": false, "about": "Every kill brings the next weapon. The katana wins",
+		"to_win": "First through all %d weapons", "wins": "score", "columns": [["Step", "score", &"step"], ["Weapon", "score", &"weapon"]]},
 ]
+## Everything that is counted for each player, in Net.roster. All of it starts at
+## 0 in every match. "score" decides who wins, "points" only shows who did how much, and "earned"
+## buys abilities.
+const COUNTED: Array[String] = ["score", "kills", "deaths", "assists", "points", "captures", "returns", "goals", "goal_assists", "steals", "earned"]
 const TEAM_NAMES: Array[String] = ["", "Red", "Blue"]
 const TEAM_COLORS: Array[Color] = [Color(0.62, 0.64, 0.68), Color(0.84, 0.30, 0.24), Color(0.26, 0.50, 0.86)]
 const CONTESTED: int = -1
@@ -63,6 +85,8 @@ var _ticks_left: int = 0
 var _hill_ticks: int = 0
 var _held: Dictionary[int, int] = {}
 var _flag_ticks: Array[int] = [0, 0, 0]
+## Who moved on a step and has not got the new weapon up yet.
+var _climbed: Array[int] = []
 
 
 func _init() -> void:
@@ -75,6 +99,7 @@ func _init() -> void:
 	bomb.round_won.connect(func(team: int) -> void: add_team_score(team))
 	bomb.credit.connect(add_score)
 	bomb.restarted.connect(func() -> void: team_scores = [0, 0, 0])
+	core.stolen.connect(func(id: int) -> void: reward(id, tuning.steal_points, "steals"))
 
 
 ## The name that Maps knows a mode by.
@@ -176,6 +201,7 @@ func goal() -> int:
 		Mode.CORE: return tuning.core_points
 		Mode.BEDLAM: return tuning.bedlam_points
 		Mode.BOMB: return tuning.bomb_rounds
+		Mode.GUN_GAME: return tuning.gun_game.size()
 	if extra:
 		return extra.goal()
 	return tuning.free_for_all_kills
@@ -208,6 +234,7 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 	_hill_ticks = Ticks.from_seconds(tuning.hill_time)
 	hill_seconds = ceili(tuning.hill_time)
 	_held.clear()
+	_climbed.clear()
 	for team: int in [1, 2]:
 		flags[team] = [FlagState.HOME, 0, points.flag(team)]
 	if mode == Mode.CORE:
@@ -267,13 +294,16 @@ func host_tick(players: Dictionary[int, Player]) -> void:
 		core.host_tick(players)
 	elif mode == Mode.BEDLAM:
 		bedlam.host_tick(players)
+	elif mode == Mode.GUN_GAME:
+		_arm_all(players)
 	elif extra:
 		extra.host_tick(players)
 	if _ticks_left <= 0 and not over and not (extra and extra.on_time_up()):
 		_end()
 
 
-func on_kill(killer: int, victim: int, killed_with: String = "") -> void:
+## by_blade is only true if a katana itself did it.
+func on_kill(killer: int, victim: int, killed_with: String = "", by_blade: bool = false) -> void:
 	if over or killer == victim or not Net.roster.has(killer):
 		return
 	if mode == Mode.FREE_FOR_ALL:
@@ -285,6 +315,58 @@ func on_kill(killer: int, victim: int, killed_with: String = "") -> void:
 		extra.on_kill(killer, victim, killed_with)
 	elif mode == Mode.BOMB and not bomb.practice:
 		add_score(killer, 1)
+	elif mode == Mode.GUN_GAME:
+		_on_gun_game_kill(killer, victim, killed_with, by_blade)
+
+
+# --- Gun Game. "score" is how many steps someone has done. ---
+
+## Whether the match decides what everyone carries.
+func gives_weapons() -> bool:
+	return mode == Mode.GUN_GAME
+
+
+## Everyone holds the last weapon until the match is over.
+func weapon_at(score: int) -> int:
+	return tuning.gun_game[clampi(score, 0, tuning.gun_game.size() - 1)]
+
+
+## The number of the step someone is on, from 1.
+func step_at(score: int) -> int:
+	return clampi(score + 1, 1, tuning.gun_game.size())
+
+
+func arm(id: int, player: Player) -> void:
+	if gives_weapons():
+		player.issue(weapon_at(Net.roster[id].score if Net.roster.has(id) else 0))
+
+
+func _arm_all(players: Dictionary[int, Player]) -> void:
+	for id: int in players:
+		arm(id, players[id])
+		if players[id].weapons.data.swap_ticks == 0:
+			_climbed.erase(id)
+
+
+## A kill with the weapon of this step or with the katana is one step, and the
+## katana takes one from whoever it hit. Anything else is only a kill.
+func _on_gun_game_kill(killer: int, victim: int, killed_with: String, by_blade: bool) -> void:
+	if by_blade and Net.roster.has(victim) and Net.roster[victim].score > 0:
+		Net.roster[victim].score -= 1
+		Net.roster[killer].points += tuning.knock_back_points
+		news.emit("%s knocked %s back a weapon" % [Net.name_of(killer), Net.name_of(victim)])
+	var weapon := weapon_at(Net.roster[killer].score)
+	if by_blade:
+		if _climbed.has(killer):
+			return  # The same slash or dash went through two.
+	elif weapon == WeaponHolder.Kit.SWORD or killed_with != (WeaponHolder.Kit.find_key(weapon) as String).to_lower():
+		return
+	if not _climbed.has(killer):
+		_climbed.append(killer)
+	Net.roster[killer].points += tuning.step_points
+	add_score(killer, 1)
+	if not over and weapon_at(Net.roster[killer].score) == WeaponHolder.Kit.SWORD:
+		news.emit("%s is on the katana" % Net.name_of(killer))
 
 
 ## Before the player is anywhere else.
@@ -309,10 +391,21 @@ func add_score(id: int, amount: int) -> void:
 		_end()
 
 
-func _on_core_goal(by: int, team: int, worth: int, own_goal: bool) -> void:
-	if Net.roster.has(by) and not own_goal:
-		Net.roster[by].earned += AbilityShop.GOAL
-		add_score(by, worth)
+## Points for a player, and one more of what they are for.
+func reward(id: int, amount: int, what: String) -> void:
+	if Net.roster.has(id):
+		Net.roster[id][what] += 1
+		Net.roster[id].points += amount
+		Net.share_roster_soon()
+
+
+func _on_core_goal(by: int, team: int, worth: int, own_goal: bool, helper: int) -> void:
+	if not own_goal:
+		if Net.roster.has(by):
+			Net.roster[by].earned += AbilityShop.GOAL
+			add_score(by, worth)
+		reward(by, tuning.carried_goal_points if worth > core.tuning.throw_points else tuning.thrown_goal_points, "goals")
+		reward(helper, tuning.goal_assist_points, "goal_assists")
 	add_team_score(team, worth)
 
 
@@ -372,6 +465,7 @@ func _run_hill(players: Dictionary[int, Player]) -> void:
 	if hill_owner > 0:
 		_held[hill_owner] = _held.get(hill_owner, 0) + 1
 		if _held[hill_owner] % Ticks.RATE == 0 and Net.roster.has(hill_owner):
+			Net.roster[hill_owner].points += tuning.hill_second_points
 			add_score(hill_owner, 1)
 
 
@@ -400,6 +494,7 @@ func _run_flags(players: Dictionary[int, Player]) -> void:
 				break
 			if flag[0] == FlagState.DROPPED:
 				_send_home(team, "%s returned the %s flag" % [Net.name_of(id), TEAM_NAMES[team].to_lower()])
+				reward(id, tuning.return_points, "returns")
 				break
 
 
@@ -418,6 +513,7 @@ func _carry(team: int, carrier: Player) -> void:
 	elif flags[own][0] == FlagState.HOME and _near(at, flags[own][2]):
 		_send_home(team, "%s captured the %s flag" % [Net.name_of(id), TEAM_NAMES[team].to_lower()])
 		Net.roster[id].earned += AbilityShop.GOAL
+		reward(id, tuning.capture_points, "captures")
 		add_score(id, 1)
 		add_team_score(own)
 

@@ -4,6 +4,7 @@ What is drawn here can be recorded, and then becomes the solid as well. So what 
 see and what you hit are the same, also for round things and deep windows.
 """
 import random
+from contextlib import nullcontext
 
 from mapkit import *
 from mapkit import _ears
@@ -23,6 +24,8 @@ class Concrete(Model):
     drawn = True
     cores = ()
     r = random.Random(1)
+    # Chipped edges, rounded openings, blinds and base plates.
+    rich = False
 
     def face(self, points, mat, color=1.0, grain=None, normals=None, uvs=None, flip=False):
         if self.solid is not None:
@@ -50,6 +53,12 @@ class Concrete(Model):
             yield
         finally:
             self.solid = old
+
+    @contextmanager
+    def small(self, tier="Clutter"):
+        """Only looks, and only from near. See Model.only()."""
+        with self.thin(), self.only(tier):
+            yield
 
     @contextmanager
     def unseen(self):
@@ -94,7 +103,48 @@ class Works(Map):
             mass(self.model, x0, x1, y0, y1, z0, z1, mat, **more)
 
 
+def dice(m, salt=""):
+    """Chance that depends only on the place, so that it changes no solid that uses m.r."""
+    return random.Random(f"{salt} {np.round(m.origin, 2).tolist()}")
+
+
 # --- Cast walls ---
+
+def _bites(m, a, b, whole):
+    """Chips out of the edge from a to b: (metres from a, how deep), for both walls that
+    meet there the same. whole: whether the edge ends in a corner at a and at b."""
+    long = math.dist(a, b)
+    if long < 0.5:
+        return []
+    p, q = (m.origin + m.matrix @ np.asarray(v, float) for v in (a, b))
+    way = (q - p) / long
+    if way @ vec(1, 1.01, 1.02) < 0:
+        way = -way
+    start, line = float(p @ way), p - way * float(p @ way)
+    turned = 1 if (q - p) @ way > 0 else -1
+    # High up nobody sees them.
+    if min(p[1], q[1]) > 9.5:
+        return []
+    key = f"{np.round(way, 1) + 0.0} {np.round(line + .0137, 1) + 0.0}"
+    low, high = sorted((start, start + turned * long))
+    safe_low, safe_high = [v if one else w for one, v, w in zip(whole[::turned], (low + .1, high - .1), (-1e9, 1e9))]
+    out = []
+    for cell in range(math.floor(low / 0.8), math.floor(high / 0.8) + 1):
+        r = random.Random(f"{key} {cell}")
+        if r.random() > 0.55:
+            continue
+        half, deep = (r.uniform(.02, .06), r.uniform(.008, .02)) if r.random() < .6 else (r.uniform(.06, .17), r.uniform(.02, .045))
+        middle = (cell + r.uniform(.25, .75)) * 0.8
+        high_up = line[1] + way[1] * middle > 5.5
+        if middle - half > safe_low and middle + half < safe_high and not (high_up and half < .06):
+            out += [(middle + half * x, deep * y) for x, y in ((-1, 0), (-.7, r.uniform(.4, .8)), (-.2, 1), (.25, r.uniform(.5, .9)), (.6, r.uniform(.5, 1)), (1, 0))]
+    inner = [q for q in out if low + .005 < q[0] < high - .005]
+    if not out:
+        return []
+    at = lambda s: float(np.interp(s, *zip(*out)))
+    return sorted(((s - start) * turned, d) for s, d in [(low, at(low)), *inner, (high, at(high))])
+
+
 
 def hole(a0, a1, y0, y1, depth=0.35, fill=None, back="window_dark", solid=None, hard=False):
     """A recess in a wall. solid: how deep it is for bodies, if that differs. hard: what
@@ -120,7 +170,8 @@ def _lines(length, step, start):
 def panels(m, w, h, mat, holes=(), grid=(2.5, 2.5), start=(0.0, 0.0), ends="....", tint=1.0, dirt=(0.16, 0.10), drips=0, varied=0.10):
     """A wall in the XY plane that faces +Z, cast in panels with joints between them.
     ends: left, right, bottom, top. "." runs on, "c" draws a cut-off corner, "i" leaves room for one."""
-    holes = [dict(o) for o in holes]
+    drawn = [dict(o) for o in holes]
+    holes = [o for o in drawn if not o.get("carved")]
     if m.solid is not None:
         with m.unseen():
             xs = sorted({0.0, w, *(v for o in holes for v in (o["x0"], o["x1"]))})
@@ -132,6 +183,7 @@ def panels(m, w, h, mat, holes=(), grid=(2.5, 2.5), start=(0.0, 0.0), ends="....
     shade = lambda y: tint * (1 - dirt[0] * math.exp(-(h - y) / 1.1)) * (1 - dirt[1] * math.exp(-y / 0.7))
     with m.thin():
         px, py = _lines(w, grid[0], start[0]), _lines(h, grid[1], start[1])
+        true, holes = drawn, [_widened(o, w, h) if m.rich and o["d"] > .05 else o for o in drawn]
         for i, (x0, x1) in enumerate(zip(px, px[1:])):
             for j, (y0, y1) in enumerate(zip(py, py[1:])):
                 tone = 1 - varied / 2 + varied * m.r.random()
@@ -142,8 +194,11 @@ def panels(m, w, h, mat, holes=(), grid=(2.5, 2.5), start=(0.0, 0.0), ends="....
                 for a0, a1, b0, b1 in _cells(xs, ys, near):
                     k = [kinds[0] if a0 == x0 else ".", kinds[1] if a1 == x1 else ".", kinds[2] if b0 == y0 else ".", kinds[3] if b1 == y1 else "."]
                     _piece(m, a0, a1, b0, b1, k, mat, lambda y: tone * shade(y))
-        for o in holes:
+        for o, big in zip(true, holes):
             _recess(m, o, o["d"], mat, 0.86 * shade((o["y0"] + o["y1"]) / 2))
+            if big is not o:
+                _lip(m, o, big, mat, 1.02 * shade((o["y0"] + o["y1"]) / 2))
+        holes = true
         for o in holes:
             if o["y0"] > 0.7 and o["back"]:
                 for x in (o["x0"] + 0.1, o["x1"] - 0.1):
@@ -165,25 +220,90 @@ def _piece(m, x0, x1, y0, y1, k, mat, shade):
     room = {"g": GROOVE, "c": EDGE, "i": EDGE, ".": 0.0}
     l, r, b, t = (room[q] for q in k)
     low, high = np.full(3, shade(y0)), np.full(3, shade(y1))
-    m.face([(x0 + l, y0 + b, 0), (x1 - r, y0 + b, 0), (x1 - r, y1 - t, 0), (x0 + l, y1 - t, 0)], mat, [low, low, high, high])
+    corners = [(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)]
+    solid = [q in "ci" and m.rich and mat.endswith("concrete") for q in k]
+    chips = [_bites(m, corners[i], corners[(i + 1) % 4], ends) if solid[side] else [] for i, (side, ends) in enumerate(((2, (solid[0], solid[1])), (1, (solid[2], solid[3])), (3, (solid[1], solid[0])), (0, (solid[3], solid[2]))))]
+    if any(chips):
+        # The flat part has dents where the edge is chipped.
+        line = []
+        for i, (at, (px, py), (qx, qy)) in enumerate(zip(chips, ((x0 + l, y0 + b), (x1 - r, y0 + b), (x1 - r, y1 - t), (x0 + l, y1 - t)), ((1, 0), (0, 1), (-1, 0), (0, -1)))):
+            first = {0: l, 1: b, 2: r, 3: t}[i]
+            here, last = at[0][1] if at else 0, chips[i - 1][-1][1] if chips[i - 1] else 0
+            line.append((px - qy * here + qx * last, py + qx * here + qy * last))
+            line += [(px + qx * (v - first) - qy * d, py + qy * (v - first) + qx * d) for v, d in at[1:-1]]
+        for tri in _ears(line):
+            m.face([(*q, 0) for q in tri], mat, [np.full(3, shade(q[1])) for q in tri])
+    else:
+        m.face([(x0 + l, y0 + b, 0), (x1 - r, y0 + b, 0), (x1 - r, y1 - t, 0), (x0 + l, y1 - t, 0)], mat, [low, low, high, high])
     # Where a joint ends: in the corner of the panel, or on the cut-off corner.
     past = lambda kind, size: {"g": 0.0, "c": EDGE - GROOVE, "i": EDGE - GROOVE, ".": 0.0}[kind] if size == GROOVE else {"g": 0.0, "c": EDGE, "i": EDGE, ".": 0.0}[kind]
     for side, size in ((0, l), (1, r), (2, b), (3, t)):
         if k[side] not in "gc" or size == 0:
             continue
         dark = 0.62 if k[side] == "g" else 1.05
+        at = chips[{0: 3, 1: 1, 2: 0, 3: 2}[side]] if k[side] == "c" else []
+        if at:
+            _chipped(m, side, (x0, x1, y0, y1), (l, r, b, t), [past(q, size) for q in k], at, mat, shade)
+            continue
         if side < 2:
             x, out = (x0, 1) if side == 0 else (x1, -1)
             p = [(x + out * size, y0 + b, 0), (x + out * size, y1 - t, 0), (x, y1 - past(k[3], size), -size), (x, y0 + past(k[2], size), -size)]
-            m.face(p, mat, [low * dark, high * dark, high * dark, low * dark], flip=side == 1)
+            # A cut-off corner is shaded from one wall to the other, and looks round.
+            soft = [(0, 0, 1)] * 2 + [(-out, 0, 0)] * 2 if k[side] == "c" else None
+            m.face(p, mat, [low * dark, high * dark, high * dark, low * dark], normals=soft, flip=side == 1)
         else:
             y, out, tone = (y0, 1, low) if side == 2 else (y1, -1, high)
             p = [(x0 + l, y + out * size, 0), (x1 - r, y + out * size, 0), (x1 - past(k[1], size), y, -size), (x0 + past(k[0], size), y, -size)]
-            m.face(p, mat, np.clip(tone * dark, 0, 1), flip=side == 2)
+            soft = [(0, 0, 1)] * 2 + [(0, -out, 0)] * 2 if k[side] == "c" else None
+            m.face(p, mat, np.clip(tone * dark, 0, 1), normals=soft, flip=side == 2)
     for a, x, sx in ((0, x0, 1), (1, x1, -1)):
         for c, y, sy in ((2, y0, 1), (3, y1, -1)):
             if k[a] == "c" and k[c] == "c":
-                m.face([(x, y + sy * EDGE, -EDGE), (x + sx * EDGE, y + sy * EDGE, 0), (x + sx * EDGE, y, -EDGE)], mat, low, flip=sx * sy < 0)
+                m.face([(x, y + sy * EDGE, -EDGE), (x + sx * EDGE, y + sy * EDGE, 0), (x + sx * EDGE, y, -EDGE)], mat, low, normals=[(-sx, 0, 0), (0, 0, 1), (0, -sy, 0)], flip=sx * sy < 0)
+
+
+def _chipped(m, side, box, room, past, chips, mat, shade):
+    """The cut-off corner along one side of a wall, with bites out of it."""
+    x0, x1, y0, y1 = box
+    upright = side < 2
+    lo, hi = (y0, y1) if upright else (x0, x1)
+    edge, out = (box[side], 1 if side in (0, 2) else -1)
+    (a0, a1), (b0, b1) = ((room[2], room[3]), (past[2], past[3])) if upright else ((room[0], room[1]), (past[0], past[1]))
+    # Sides 0 and 3 are counted from their far end.
+    line = sorted((hi - v if side in (0, 3) else lo + v, d) for v, d in chips)
+    spot = lambda s, away, deep: (edge + out * away, s, -deep) if upright else (s, edge + out * away, -deep)
+    flip = side in (1, 2)
+    n_front, n_back = (0, 0, 1), ((-out, 0, 0) if upright else (0, -out, 0))
+    for i, ((s, d), (v, e)) in enumerate(zip(line, line[1:])):
+        fs, bs = (lo + a0, lo + b0) if i == 0 else (s, s)
+        fv, bv = (hi - a1, hi - b1) if i == len(line) - 2 else (v, v)
+        if fv - fs < 1e-4:
+            continue
+        ca, cb = (np.clip(np.full(3, shade(q if upright else edge)), 0, 1) for q in (fs, fv))
+        if d == e == 0:
+            m.face([spot(fs, EDGE, 0), spot(fv, EDGE, 0), spot(bv, 0, EDGE), spot(bs, 0, EDGE)], mat, [ca * 1.05, cb * 1.05, cb * 1.05, ca * 1.05], normals=[n_front, n_front, n_back, n_back], flip=flip)
+            continue
+        deep = lambda g: (EDGE + g) / 2 + g * .55
+        m.face([spot(fs, EDGE + d, 0), spot(fv, EDGE + e, 0), spot(fv, deep(e), deep(e)), spot(fs, deep(d), deep(d))], "raw_concrete", [ca, cb, cb * .62, ca * .62], flip=flip)
+        m.face([spot(fs, deep(d), deep(d)), spot(fv, deep(e), deep(e)), spot(bv, 0, EDGE + e), spot(bs, 0, EDGE + d)], "raw_concrete", [ca * .7, cb * .7, cb * 1.05, ca * 1.05], flip=flip)
+
+
+LIP = 0.014
+
+
+def _widened(o, w, h):
+    """The opening with a cut-off edge around it, where the wall goes on beyond."""
+    more = {"x0": -LIP if o["x0"] > .03 else 0, "x1": LIP if o["x1"] < w - .03 else 0, "y0": -LIP if o["y0"] > .03 else 0, "y1": LIP if o["y1"] < h - .03 else 0}
+    return {**o, **{q: o[q] + v for q, v in more.items()}}
+
+
+def _lip(m, o, big, mat, tone):
+    a, b = ([(q["x0"], q["y0"], z), (q["x1"], q["y0"], z), (q["x1"], q["y1"], z), (q["x0"], q["y1"], z)] for q, z in ((big, 0), (o, -LIP)))
+    inward = ((0, 1, 0), (-1, 0, 0), (0, -1, 0), (1, 0, 0))
+    for i in range(4):
+        j = (i + 1) % 4
+        if math.dist(a[i][:2], b[i][:2]) + math.dist(a[j][:2], b[j][:2]) > 1e-6 and any(abs(a[q][v] - b[q][v]) > 1e-6 for q in (i, j) for v in ((1,) if i % 2 == 0 else (0,))):
+            m.face([a[i], a[j], b[j], b[i]], mat, tone, normals=[(0, 0, 1)] * 2 + [inward[i]] * 2)
 
 
 def _recess(m, o, d, mat, tone):
@@ -214,15 +334,18 @@ def _drip(m, x, y, w, holes, mat, shade):
             m.face([(x, yb, 0.004), (x + s * wide, yb, 0.004), (x + s * wide, ya, 0.004), (x, ya, 0.004)], mat, [cb * eb, eb, ea, ca * ea], flip=s < 0)
 
 
-def mass(m, x0, x1, y0, y1, z0, z1, mat, holes=None, skip="", grid=(2.5, 2.5), tint=1.0, top=None, bottom=None, top_grid=None, dirt=(0.16, 0.10), drips=1, over=0.0):
+def mass(m, x0, x1, y0, y1, z0, z1, mat, holes=None, skip="", grid=(2.5, 2.5), tint=1.0, top=None, bottom=None, top_grid=None, dirt=(0.16, 0.10), drips=1, over=0.0, carved=None):
     """A cast block from corner to corner. holes: {"+x": [hole(from, to, ...)]} with the
-    places given in the map's own coordinates. Joints lie on whole steps of the grid."""
-    holes = holes or {}
+    places given in the map's own coordinates. Joints lie on whole steps of the grid.
+    carved: the same, but so shallow that the solid does not know of them."""
+    holes = {k: [*v] for k, v in (holes or {}).items()}
     has = lambda s: s not in skip
     deep = {s: 0.03 + max([o["sd"] for o in holes.get(s, ()) if o["back"]], default=0.0) for s in ("+x", "-x", "+y", "-y", "+z", "-z")}
     inside = ((x0 + deep["-x"], x1 - deep["+x"]), (y0 + deep["-y"], y1 - deep["+y"]), (z0 + deep["-z"], z1 - deep["+z"]))
     if min(b - a for a, b in inside) > 0.2:
         m.core([(x, y, z) for x in inside[0] for y in inside[1] for z in inside[2]])
+    for side, more in (carved or {}).items():
+        holes[side] = holes.get(side, []) + [{**o, "carved": True} for o in more]
     local = lambda list_, a, way: [{**o, "x0": min((o["x0"] - a) * way, (o["x1"] - a) * way), "x1": max((o["x0"] - a) * way, (o["x1"] - a) * way),
                                     "y0": max(0.0, o["y0"] - y0), "y1": o["y1"] - y0} for o in list_]
     b = "c" if has("-y") and y0 > 0.02 else "."
@@ -261,11 +384,35 @@ def slab(m, points, y0, y1, top, side=None, bottom=None, open_edges=(), tint=1.0
             m.face([(a[0], y0, -a[1]), (b[0], y0, -b[1]), (b[0], y1, -b[1]), (a[0], y1, -a[1])], side or top, tint * 0.94)
 
 
+def ribs(pitch=.1):
+    """Upright ribs whose edges were broken off by hammer: for carved, about 3 cm deep."""
+    def draw(m, w, h, d):
+        r = dice(m, "ribs")
+        n, rows = max(1, round(w / pitch)), max(1, round(h / .75))
+        ys = [h * i / rows for i in range(rows + 1)]
+        for i in range(n):
+            a, b = w * i / n, w * (i + 1) / n
+            left, right = ([r.uniform(.008, .02) if r.random() < .8 else r.uniform(.02, .034) for _ in ys] for _ in range(2))
+            tone = r.uniform(.9, 1.06)
+            for j in range(rows):
+                y0, y1 = ys[j], ys[j + 1]
+                pts = [[(a + .006, y, -d), (a + .006 + p, y, 0), (b - .006 - q, y, 0), (b - .006, y, -d)] for y, p, q in ((y0, left[j], right[j]), (y1, left[j + 1], right[j + 1]))]
+                for q, (c0, c1) in enumerate(((.45, 1), (1, 1), (1, .45))):
+                    m.face([pts[0][q], pts[0][q + 1], pts[1][q + 1], pts[1][q]], "raw_concrete", [np.full(3, min(1, tone * c)) for c in (c0, c1, c1, c0)])
+    return draw
+
+
+def ribbed(a0, a1, y0, y1, depth=.032):
+    return hole(a0, a1, y0, y1, depth, ribs(), "raw_concrete")
+
+
 # --- What is in the windows ---
 
 def glass(step=1.1, bar=0.05, mat="steel"):
     """Bars that divide a pane. The pane is the back of the hole."""
     def draw(m, w, h, d):
+        if m.rich:
+            return _window(m, w, h, d, step, mat)
         n = max(1, round(w / step))
         for i in range(n + 1):
             x = min(max(w * i / n, bar / 2), w - bar / 2)
@@ -275,6 +422,49 @@ def glass(step=1.1, bar=0.05, mat="steel"):
             with m.at(w / 2, y - bar / 2, -d + 0.035):
                 m.box((w, bar, 0.07), mat, 0.75, skip="-z-x+x")
     return draw
+
+
+def _window(m, w, h, d, step, mat):
+    """Frame, mullions, a sloping sill, blinds let down by chance, and here and there
+    a pane that stands open."""
+    r, n, f = dice(m, "window"), max(1, round(w / step)), 0.055
+    for x in (f / 2, w - f / 2):
+        with m.at(x, 0, -d + .05):
+            m.box((f, h, 0.1), mat, 0.85, skip="-z+y-y")
+    for y in (0, h - f):
+        with m.at(w / 2, y, -d + .05):
+            m.box((w - 2 * f, f, 0.1), mat, 0.8, skip="-z-x+x")
+    m.quad((0, .012, .012), (w, .012, .012), (w, .05, -d + .1), (0, .05, -d + .1), mat, 1.0)
+    m.quad((0, -.012, .012), (w, -.012, .012), (w, .012, .012), (0, .012, .012), mat, 0.8)
+    cross = h * 0.62 if h > 1.6 else 0
+    if cross:
+        with m.at(w / 2, cross, -d + .04):
+            m.box((w - 2 * f, .05, .08), mat, .8, skip="-z-x+x")
+    for i in range(n):
+        x0, x1 = (f if i == 0 else w * i / n + .02), (w - f if i == n - 1 else w * (i + 1) / n - .02)
+        if i:
+            with m.at(w * i / n, f, -d + .04):
+                m.box((.04, h - 2 * f, .08), mat, .8, skip="-z+y-y")
+        lot, y1 = r.random(), h - f
+        if lot < .34:
+            low = y1 - (y1 - f) * r.choice((.3, .45, .6, .95))
+            slats = max(1, round((y1 - low) / .075))
+            tone = r.uniform(.62, .95)
+            for q in range(slats):
+                a, b = y1 - (y1 - low) * (q + 1) / slats, y1 - (y1 - low) * q / slats
+                m.face([(x0, a, -d + .02), (x1, a, -d + .02), (x1, b - .008, -d + .006), (x0, b - .008, -d + .006)], "raw_concrete", [np.full(3, tone * c) for c in (1, 1, .42, .42)], normals=[(0, .5, 1), (0, .5, 1), (0, -.5, 1), (0, -.5, 1)])
+        elif lot < .44 and x1 - x0 > .5 and d > .28:
+            low = cross + .05 if cross else f
+            tall = y1 - low
+            with m.at((x0 + x1) / 2, y1, -d + .09, basis=turn((1, 0, 0), -min(14, math.degrees(math.asin(min(1, (d - .12) / tall)))))):
+                wide = x1 - x0 - .01
+                for x in (-wide / 2 + .02, wide / 2 - .02):
+                    with m.at(x, -tall, 0):
+                        m.box((.04, tall, .03), mat, .95)
+                for y in (-tall, -.04):
+                    with m.at(0, y, 0):
+                        m.box((wide - .08, .04, .03), mat, .95, skip="-x+x")
+                m.quad((-wide / 2 + .04, -tall + .04, 0), (wide / 2 - .04, -tall + .04, 0), (wide / 2 - .04, -.04, 0), (-wide / 2 + .04, -.04, 0), "window_dark")
 
 
 def louvre(mat="steel", step=0.13):
@@ -365,6 +555,18 @@ def door(number=None, mat="paint_red", solid_leaf=True):
                     with m.at(0, h - 0.85, 0):
                         if i == 0 and number is not None:
                             digits(m, number, 0.34, "lamp", 0.8)
+                    if m.rich:
+                        with m.small():
+                            for y in (.25, h * .5, h - .45):
+                                with m.at((-size / 2 + .012) * (1 if i == 0 else -1), y, .012):
+                                    m.cylinder(.014, .13, "steel", 1.0, 6)
+                            with m.at(side, .86, 0):
+                                m.box((.06, .1, .012), "steel", 1.0, .003, skip="-z")
+                            with m.at(-side * .5, h - .24, 0):
+                                m.box((.26, .055, .05), "steel", .9, .008, skip="-z")
+        if m.rich:
+            m.quad((0, .012, .03), (w, .012, .03), (w, .02, -.12), (0, .02, -.12), "steel", .9)
+            m.quad((0, 0, .03), (w, 0, .03), (w, .012, .03), (0, .012, .03), "steel", .7)
     return draw
 
 
@@ -378,9 +580,15 @@ def rail(m, points, inside=1, mat="steel", tint=1.0, toe=True, ends=(True, True)
         way = unit(vec(b[0] - a[0], 0, b[2] - a[2]))
         out = np.cross(way, UP) * -inside
         a2, b2 = a + out * 0.05, b + out * 0.05
-        m.beam(a2 + UP * 1.02, b2 + UP * 1.02, 0.07, 0.05, mat, tint)
-        for y in (0.42, 0.72):
-            m.beam(a2 + UP * y, b2 + UP * y, 0.03, 0.03, mat, tint * 0.9)
+        with m.unseen() if m.rich else nullcontext():
+            m.beam(a2 + UP * 1.02, b2 + UP * 1.02, 0.07, 0.05, mat, tint)
+            for y in (0.42, 0.72):
+                m.beam(a2 + UP * y, b2 + UP * y, 0.03, 0.03, mat, tint * 0.9)
+        if m.rich:
+            with m.thin():
+                m.beam(a2 + UP * 1.02, b2 + UP * 1.02, 0.07, 0.05, mat, tint, bevel=.016)
+                for y in (0.42, 0.72):
+                    m.tube([a2 + UP * y, b2 + UP * y], .016, mat, tint * 0.9, 6, caps=False)
         if toe:
             m.beam(a2 + UP * 0.06, b2 + UP * 0.06, 0.02, 0.12, mat, tint * 0.85)
         long = float(np.linalg.norm(b - a))
@@ -391,6 +599,15 @@ def rail(m, points, inside=1, mat="steel", tint=1.0, toe=True, ends=(True, True)
             p = a + (b - a) * min(max(i / count, 0.03 / long), 1 - 0.03 / long) + out * 0.075
             with m.thin():
                 m.beam(p - UP * 0.12, p + UP * 1.0, 0.045, 0.045, mat, tint * 0.8, up=way)
+            if m.rich:
+                with m.small(), m.at(*p, basis=np.stack([way, UP, np.cross(way, UP)], axis=1)):
+                    m.box((.15, .012, .13), mat, tint * .9, .003, skip="-y")
+                    for x in (-.055, .055):
+                        with m.at(x, .012, 0):
+                            m.cylinder(.012, .012, mat, 1.0, 6)
+                    for y in (.4, .7):
+                        with m.at(0, y, 0):
+                            m.box((.06, .045, .055), mat, tint * .85, .006)
 
 
 def steel_stairs(m, width, height, depth, mat="steel"):

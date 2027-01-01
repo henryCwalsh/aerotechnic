@@ -5,7 +5,10 @@ extends RefCounted
 
 ## Everyone goes back to their spawns, and the core comes down in the middle.
 signal kickoff
-signal scored(by: int, team: int, points: int, own_goal: bool)
+## helper is the teammate who passed to whoever scored, or 0.
+signal scored(by: int, team: int, points: int, own_goal: bool, helper: int)
+## Someone caught the other team's throw.
+signal stolen(by: int)
 signal news(text: String)
 
 ## WAITING: comes down in the middle. SCORED: everyone celebrates.
@@ -71,6 +74,9 @@ var _ball: CoreBall = CoreBall.new()
 var _flight: BallFlight = null
 var _idle_ticks: int = 0
 var _touched_by: int = 0
+var _thrown_by: int = 0  # Who threw it since it was last caught, or 0 if it was dropped.
+var _passed_by: int = 0  # The teammate _touched_by has it from, or 0.
+var _hook_stole: bool = false
 var _waits: Dictionary[int, int] = {}  # Peer id to ticks until they may catch it.
 var _alone_ticks: int = 0
 var _carrier_was: Vector3
@@ -330,6 +336,7 @@ func on_thrown(from: Vector3, velocity: Vector3, id: int) -> void:
 	if stage != Stage.CARRIED or holder != id:
 		return
 	_let_loose(from, velocity, tuning.straight_time, tuning.thrower_wait)
+	_thrown_by = id
 	_pass_ticks = Ticks.from_seconds(tuning.pass_time)
 	_receiver = find_receiver(id, from, velocity)
 
@@ -338,9 +345,11 @@ func on_thrown(from: Vector3, velocity: Vector3, id: int) -> void:
 func on_hooked(id: int) -> void:
 	if stage != Stage.LOOSE or not can_grapple:
 		return
+	var steals := _is_steal(id)
 	_forget_throw()
+	_hook_stole = steals
 	_hooked_by = id
-	_touched_by = id
+	_touch(id)
 	_waits.erase(id)
 
 
@@ -368,10 +377,25 @@ func _forget_throw() -> void:
 	_pass_ticks = 0
 	_receiver = 0
 	_hooked_by = 0
+	_hook_stole = false
+
+
+## Remembers whose pass it was.
+func _touch(id: int) -> void:
+	if id != _touched_by:
+		_passed_by = _thrown_by if _thrown_by and Net.team_of(_thrown_by) == Net.team_of(id) else 0
+	_touched_by = id
+	_thrown_by = 0
+
+
+func _is_steal(id: int) -> bool:
+	return _touched_by and Net.team_of(_touched_by) != Net.team_of(id) and _ball.velocity.length() > 4.0
 
 
 func _send_down(seconds: float, for_everyone: bool) -> void:
 	_forget_throw()
+	_thrown_by = 0
+	_passed_by = 0
 	stage = Stage.WAITING
 	holder = 0
 	is_kickoff = for_everyone
@@ -509,16 +533,18 @@ func _sees(from: Vector3, to: Vector3) -> bool:
 
 
 func _catch(id: int, player: Player) -> void:
-	var stolen := _touched_by and Net.team_of(_touched_by) != Net.team_of(id) and _ball.velocity.length() > 4.0
+	var steals := _is_steal(id) or (_hook_stole and id == _touched_by)
 	_forget_throw()
 	stage = Stage.CARRIED
 	holder = id
-	_touched_by = id
+	_touch(id)
 	_hurt.clear()
 	_health_was = player.health.current
 	_carrier_was = _middle(player)
 	player.weapons.take_core()
-	news.emit("%s %s the core" % [Net.name_of(id), "intercepted" if stolen else "has"])
+	news.emit("%s %s the core" % [Net.name_of(id), "intercepted" if steals else "has"])
+	if steals:
+		stolen.emit(id)
 
 
 func _middle(player: Player) -> Vector3:
@@ -573,4 +599,4 @@ func _goal(team: int, worth: int) -> void:
 	goal_points = worth
 	ticks_left = Ticks.from_seconds(tuning.goal_time)
 	_ball.velocity = Vector3.ZERO
-	scored.emit(scorer, team, worth, Net.team_of(scorer) == 3 - team)
+	scored.emit(scorer, team, worth, Net.team_of(scorer) == 3 - team, _passed_by)

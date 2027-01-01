@@ -43,6 +43,18 @@ class Yard(Map):
         """The solid of a roof with its ridge along X."""
         self.hull(group, name, [(x, y, z) for x in (x0, x1) for z in (z0 - over, z1 + over)] + [(x, y + h, (z0 + z1) / 2) for x in (x0, x1)])
 
+    def _sounds(self, text):
+        """Shared parts are walked on like any other, at both ends."""
+        faces = self.model.faces
+        here = {(*key[:3], ""): [] for key in faces if key[3] in ("", "Shared")}
+        for key, some in faces.items():
+            if key[3] in ("", "Shared"):
+                here[(*key[:3], "")] += some + ([(p * (-1, 1, -1), *rest) for p, *rest in some] if key[3] else [])
+        self.model.faces = here
+        text = super()._sounds(text)
+        self.model.faces = faces
+        return text
+
     def save(self, *args, **more):
         super().save(*args, **more)
         path = os.path.join(ROOT, "world", self.name.lower() + ".tscn")
@@ -53,10 +65,18 @@ class Yard(Map):
 class Sandstone(Model):
     """The kit's stone is grey. Thornwick is built of a warmer one."""
 
-    WARM = {"stone": (1.0, 0.92, 0.80), "stone_trim": (0.94, 0.86, 0.73), "stone_dark": (1.0, 0.93, 0.85), "flagstone": (1.0, 0.92, 0.80), "cobble": (1.0, 0.94, 0.84)}
+    WARM = {"stone": (1.0, 0.95, 0.87), "stone_trim": (1.0, 0.94, 0.85), "stone_dark": (1.0, 0.95, 0.89), "flagstone": (1.0, 0.95, 0.87), "cobble": (1.0, 0.96, 0.89)}
+    TEAM = {*BLUE_SWAP, *BLUE_SWAP.values(), "shaft"}  # And what only one end has
 
     def face(self, points, mat, color=1.0, **more):
-        warm = self.WARM.get(self.swap.get(mat, mat))
+        mat = self.swap.get(mat, mat)
+        if not self.tier and mat not in self.TEAM:
+            # Both ends show the same mesh, which halves the file.
+            with self.only("Shared"):
+                return self.face(points, mat, color, **more)
+        if self.tier and self.other_end:
+            return
+        warm = self.WARM.get(mat)
         if warm:
             color = np.multiply(color, warm)
         super().face(points, mat, color, **more)
@@ -103,9 +123,14 @@ def arch_curve(o, steps=5):
     return [(a + x, top - (high - y) * flat) for x, y in arch(w, 0.0, o["pointed"], steps)]
 
 
-def arch_wall(group, name, a, b, y0, y1, holes=(), thick=0.6, mat="stone", ends="ab", foot=True, top=False, tone=0.97, border=0.17):
+def len_of(points):
+    return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+
+
+def arch_wall(group, name, a, b, y0, y1, holes=(), thick=0.6, mat="stone", ends="ab", foot=True, top=False, tone=0.97, border=0.17, corner=0):
     """A wall between the plan points a and b with openings right through. The wall is solid
-    around them, up to the curve of every arch. ends: which ends you can see."""
+    around them, up to the curve of every arch. ends: which ends you can see. corner: 1 or
+    -1 is the side where the ends are corners of a building, and get larger stones."""
     a, b = vec(a[0], 0, a[1]), vec(b[0], 0, b[1])
     long, h = float(np.linalg.norm(b - a)), y1 - y0
     ry = math.degrees(math.atan2(-(b - a)[2], (b - a)[0]))
@@ -133,26 +158,60 @@ def arch_wall(group, name, a, b, y0, y1, holes=(), thick=0.6, mat="stone", ends=
     spans.append((x, long))
     block("PierZ", x, long, 0, h)
 
+    # Drawn with more points than the solid has: a few centimetres beside it at most.
+    fine = [arch_curve(o, max(3, 2 * round(len_of(curve) / 1.7) + 1)) if o["pointed"] is not None else curve for o, curve in zip(holes, over)]
+    room = lambda x: min(x1 - x0 for x0, x1 in spans if abs(x - x0) < 0.01 or abs(x - x1) < 0.01)
+
+    def jambs(q, o, curve, flip):
+        """Long and short stones at the sides of an opening, and wedges over it."""
+        arch_stones(q, flip(curve), min(0.3, border + 0.1), 0.07)
+        low = 0.32 if foot and o["sill"] < 0.3 else 0
+        for s, x in ((1, o["at"] + o["w"] / 2), (-1, o["at"] - o["w"] / 2)):
+            space = room(x)
+            for i, (y0, y1) in enumerate(courses(q, max(o["sill"], low), curve[0][1])):
+                wide = min(0.38 if i % 2 else 0.23, space * 0.44)
+                stone(q, flip(slab(min(x, x + s * wide) - 0.005 * s, max(x, x + s * wide) - 0.005 * s, y0, y1)), 0.065 + float(D.uniform(-0.01, 0.006)), color=0.97)
+
     def look(q):
         with q.at(*p, ry=ry):
+            for way, side in ((0, 1), (180, -1)):
+                flip = lambda pts: [(-px, py) for px, py in pts[::-1]] if way else pts
+                for x0, s, tag in ((0.0, 1, "a"), (long, -1, "b")):
+                    if tag in ends and side == corner:
+                        with q.at(ry=way), q.at(0, 0, t):
+                            for i, (c, d) in enumerate(courses(q, 0.32 if foot else 0, h)):
+                                wide = min(0.55 if i % 2 else 0.32, room(x0) * 0.55)
+                                stone(q, flip(slab(min(x0, x0 + s * wide), max(x0, x0 + s * wide), c, d)), 0.04 + float(D.uniform(-0.008, 0.006)), b=0.024)
+                        with q.at(x0, 0, 0, ry=-90 * s):  # Round the corner
+                            for i, (c, d) in enumerate(courses(q, 0.32 if foot else 0, h)):
+                                wide = 0.34 if i % 2 else 0.58
+                                u0, u1 = sorted((side * s * (t + 0.03), side * s * (t - wide)))
+                                stone(q, slab(u0, u1, c, d), 0.04 + float(D.uniform(-0.008, 0.006)), b=0.024)
             for side in (1, -1):
                 f = lambda pts, c=tone: q.face([(px, py, side * t) for px, py in pts], mat, c, flip=side < 0)
                 for x0, x1 in spans:
                     if x1 - x0 > 0.01:
                         f([(x0, 0), (x1, 0), (x1, h), (x0, h)])
-                for o, curve in zip(holes, over):
+                with q.at(ry=0 if side > 0 else 180), q.at(0, 0, t):
+                    for x0, x1 in spans:
+                        x0, x1 = (x0 + 0.45, x1 - 0.45) if side > 0 else (0.45 - x1, -x0 - 0.45)
+                        if x1 - x0 > 0.5:
+                            rough(q, x0, x1, 0.4, h)
+                for o, curve in zip(holes, fine):
                     x0, x1 = o["at"] - o["w"] / 2, o["at"] + o["w"] / 2
                     if o["sill"] > 0:
                         f([(x0, 0), (x1, 0), (x1, o["sill"]), (x0, o["sill"])])
                     for (ax, ay), (bx, by) in zip(curve, curve[1:]):
                         if min(h - ay, h - by) > 0.001:
                             f([(bx, by), (ax, ay), (ax, h), (bx, h)])
-            for o, curve in zip(holes, over):
+            for o, curve in zip(holes, fine):
                 x0, x1, s = o["at"] - o["w"] / 2, o["at"] + o["w"] / 2, o["sill"]
                 path = [(x1, s)] + curve + [(x0, s)]
-                for (ax, ay), (bx, by) in zip(path, path[1:]):
-                    if math.hypot(ax - bx, ay - by) > 1e-3:
-                        q.quad((ax, ay, -t), (ax, ay, t), (bx, by, t), (bx, by, -t), "stone_trim", shade(0.84))
+                if o["pointed"] is None:
+                    lining(q, [pair for pair in zip(path, path[1:]) if math.dist(*pair) > 1e-3], t)
+                else:
+                    rows = courses(q, s, curve[0][1]) if curve[0][1] - s > 0.02 else []
+                    lining(q, [[(x1, c), (x1, d)] for c, d in rows] + [curve[i:i + 3] for i in range(0, len(curve) - 2, 2)] + [[(x0, d), (x0, c)] for c, d in rows[::-1]], t)
                 if s > 0:
                     q.quad((x0, s, t), (x1, s, t), (x1, s, -t), (x0, s, -t), "stone_trim", 0.95)
                 if o["trim"]:
@@ -163,7 +222,10 @@ def arch_wall(group, name, a, b, y0, y1, holes=(), thick=0.6, mat="stone", ends=
                         with q.at(ry=way):
                             flip = lambda pts: [(-px, py) for px, py in pts[::-1]] if way else pts
                             with q.at(0, 0, t):
-                                molding(q, flip(path), flip(outer), 0.09, "stone_trim", vary=0.14)
+                                if o["pointed"] is None:
+                                    molding(q, flip(path), flip(outer), 0.09, "stone_trim", vary=0.14)
+                                else:
+                                    jambs(q, o, curve, flip)
                                 if s > 0:
                                     c = -o["at"] if way else o["at"]
                                     bar(q, c - wide - border - 0.06, c + wide + border + 0.06, s - 0.15, s, 0, 0.10, "stone_trim", 0.95, 0.03, "-z")
@@ -173,7 +235,8 @@ def arch_wall(group, name, a, b, y0, y1, holes=(), thick=0.6, mat="stone", ends=
                         for x0, x1 in spans + [(o["at"] - o["w"] / 2, o["at"] + o["w"] / 2) for o in holes if o["sill"] > 0.5]:
                             if x1 - x0 > 0.45:
                                 c0, c1 = (-x1, -x0) if way else (x0, x1)
-                                bar(q, c0 + 0.0, c1 - 0.0, 0, 0.32, t, t + 0.06, "stone_dark", shade(0.9), 0.03, "-z-y")
+                                with q.at(0, 0, t):
+                                    plinth(q, c0, c1, 0.32, 0.06)
             for x0, way, tag in ((0.0, -1, "a"), (long, 1, "b")):
                 if tag in ends:
                     q.quad((x0, 0, t), (x0, 0, -t), (x0, h, -t), (x0, h, t), mat, tone, flip=way < 0)
@@ -211,6 +274,9 @@ def slate_ridge(w, h, mat="slate", timber=True):
                     turned = np.cross(pts[1] - pts[0], pts[2] - pts[0]) @ n < 0
                     q.face(pts, mat, tone, uvs=uv, flip=turned)
                     q.face([at(a, t1), at(b, t1), at(b, t1) + up, at(a, t1) + up], mat, tone * 0.6, uvs=[(run / size, v1), (far / size, v1), (far / size, v1 - 0.01), (run / size, v1 - 0.01)], flip=turned)
+                with q.only("Clutter"):
+                    many = round(float(np.linalg.norm(b[0] - a[0])) * math.hypot(w, h) * 0.9)
+                    loose(q, *((a[0], b[0], b[s], a[s]) if np.cross(b[s] - a[s], a[0] - a[s])[1] > 0 else (b[0], a[0], a[s], b[s])), many, mat, row, 0.026)
                 q.beam(a[s] + vec(0, -0.07, 0), b[s] + vec(0, -0.07, 0), 0.1, 0.16, "timber", shade(0.9))  # Gutter board
             q.quad(a[1], a[2], b[2], b[1], "planks", 0.75, grain=b[0] - a[0], flip=np.cross(a[2] - a[1], b[2] - a[1])[1] > 0)
             q.beam((a[1] * 0.97 + a[2] * 0.03) - UP * 0.05, (a[2] * 0.97 + a[1] * 0.03) - UP * 0.05, 0.16, 0.1, "timber", shade(0.85))
@@ -238,14 +304,22 @@ def slate_ridge(w, h, mat="slate", timber=True):
 
 def top_course(q, w):
     """The row of corbels and the eaves of the yard walls."""
-    bar(q, -w / 2, w / 2, 11.3, 11.57, 0, 0.12, "stone_trim", 0.92, 0.03, "-z")
+    course(q, -w / 2, w / 2, 11.3, 11.57, 0.12)
     for i in range(round(w / 0.6)):
         x = -w / 2 + 0.3 + i * w / round(w / 0.6)
         bar(q, x - 0.13, x + 0.13, 10.95, 11.31, 0, 0.10, "stone_trim", shade(0.85), 0, "-z+y")
     bar(q, -w / 2, w / 2, LOW - 0.14, LOW, 0, 0.12, "timber", 0.9, 0.02, "-z")
 
 
+def wall_eaves(q, w):
+    """Single slates on the top of a wall, along its edge and here and there."""
+    down = unit(vec(0, -2.1, 1.32))
+    eaves(q, (-w / 2, LOW, 0.12), (w / 2, LOW, 0.12), vec(0, down[2], -down[1]), down)
+    loose(q, (-w / 2, LOW + 2.1, -1.2), (w / 2, LOW + 2.1, -1.2), (w / 2, LOW, 0.12), (-w / 2, LOW, 0.12), round(w * 2))
+
+
 def wall_top(q, w):
+    wall_eaves(q, w)
     tiled(q, (-w / 2, LOW + 2.1, -1.2), (w / 2, LOW + 2.1, -1.2), (w / 2, LOW, 0.12), (-w / 2, LOW, 0.12))
     tiled(q, (w / 2, LOW + 2.1, -1.2), (-w / 2, LOW + 2.1, -1.2), (-w / 2, LOW, -DEEP), (w / 2, LOW, -DEEP))
     q.quad((w / 2, 4, -DEEP), (-w / 2, 4, -DEEP), (-w / 2, LOW, -DEEP), (w / 2, LOW, -DEEP), "stone", 0.9)
@@ -391,6 +465,7 @@ def tower_body(q, size):
             return
         with q.at(0, 0.6, 0):
             blind_arch(q, 1.3, 3.9)
+        rough(q, -wide / 2 + 0.55, wide / 2 - 0.55, 0.8, 10)
         for y, tall, glass in ((5.9, 3.7, "window_warm" if i % 2 else "window_dark"), (10.9, 3.1, "window_dark" if i % 2 else "window_warm"), (15.2, 3.9, "window_dark")):
             with q.at(0, y, 0):
                 window(q, 1.25, tall, glass)

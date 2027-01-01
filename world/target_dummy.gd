@@ -15,6 +15,7 @@ var _heal_ticks: int = 0
 var _respawn_ticks: int = 0
 var _flash: float = 0.0
 var _fallen: FallenBody
+var _burning: BurnView = BurnView.new()
 
 @onready var health: HealthComponent = $Health
 @onready var _body: BodyModel = BodyModel.new()
@@ -35,6 +36,8 @@ func _ready() -> void:
 	_body.wear(_arms)
 	BodyModel.rest_fingers(_right_arm)
 	BodyModel.rest_fingers(_left_arm)
+	_body.add_child(_burning)
+	_burning.health = health
 	health.reset(tuning.max_health)
 	health.damaged.connect(_on_damaged)
 	health.died.connect(_on_died)
@@ -42,6 +45,7 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	simulate_tick()
+	health.burn_tick()
 
 
 func simulate_tick() -> void:
@@ -70,6 +74,7 @@ func _process(delta: float) -> void:
 	var shown := _previous_position.lerp(global_position, Engine.get_physics_interpolation_fraction())
 	_body.global_position = shown
 	_body.rotation.y = _facing()
+	_burning.velocity = velocity
 	_body.animate(delta, velocity * _body.global_basis, BodyModel.STAND_HEIGHT, true, false, _pitch())
 	_pose_arms()
 	_label.global_position = shown + Vector3.UP * 2.15

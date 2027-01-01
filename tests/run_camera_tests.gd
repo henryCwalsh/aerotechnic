@@ -1,10 +1,10 @@
 extends GameTest
 ## Checks the shakes, pushes and head bob of the first-person view.
-## Groups: aim still rates limits
+## Groups: aim still rates limits new
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"aim": _aim, "still": _still, "rates": _rates, "limits": _limits}
+	return {"aim": _aim, "still": _still, "rates": _rates, "limits": _limits, "new": _new_guns}
 
 
 func _view() -> PlayerView:
@@ -19,6 +19,11 @@ func _everything() -> void:
 	var none: Array[ShotResult] = []
 	weapons.volley_fired.emit(none)
 	weapons.push_fired.emit()
+	weapons.bolt_cast.emit(shot)
+	weapons.projectile_launched.emit(ProjectileData.Kind.SHURIKEN)
+	weapons.projectile_launched.emit(ProjectileData.Kind.BOLA)
+	_player.abilities.legs_wrapped.emit()
+	_player.health.burn_changed.emit(true)
 	weapons.bullet_blocked.emit()
 	weapons.block_broken.emit()
 	_player.health.damaged.emit(5.0)
@@ -113,3 +118,31 @@ func _limits() -> void:
 	_everything()
 	_view()._process(1.0 / 60.0)
 	_check("others' views stay plain", _view().feel.place == Vector3.ZERO, _view().feel.place)
+
+
+## Each of the new guns shakes the view, and none of them turns the aim with it.
+func _new_guns() -> void:
+	await _flat_world()
+	_player.add_to_group(&"local_player")
+	GameSettings.slide(GameSettings.CAMERA_SHAKE, 100.0)
+	await process_frame
+	var felt: Dictionary[int, float] = {}
+	for kit: int in NewGunsView.KITS:
+		var feel := _view().feel
+		feel.trauma = 0.0
+		_player.weapons.data.kit = kit
+		_player.weapons.fired.emit(ShotResult.new())
+		felt[kit] = feel.trauma
+		for i: int in 20 if kit == WeaponHolder.Kit.UZIS else 0:
+			_player.weapons.fired.emit(ShotResult.new())
+		if kit == WeaponHolder.Kit.UZIS:
+			_check("holding the trigger of the pair never builds up a strong shake", feel.trauma <= CameraFeel.tuning.uzis_most, feel.trauma)
+		var worst := 0.0
+		for i: int in 30:
+			_view()._process(1.0 / 60.0)
+			var recoil := _player.weapons.data.recoil
+			var way := Vector3.FORWARD.rotated(Vector3.RIGHT, _player.input.pitch + recoil.y).rotated(Vector3.UP, _player.input.yaw + recoil.x)
+			worst = maxf(worst, (-_view().global_basis.z).angle_to(way))
+		_check("%s: a shot shakes, and does not turn where you aim" % WeaponHolder.Kit.find_key(kit), felt[kit] > 0.0 and worst < 0.001, worst)
+	_check("the railgun is felt the most and the pair the least", felt[WeaponHolder.Kit.RAILGUN] > felt[WeaponHolder.Kit.DEAGLE]
+			and felt[WeaponHolder.Kit.UZIS] < felt[WeaponHolder.Kit.DEAGLE], felt)

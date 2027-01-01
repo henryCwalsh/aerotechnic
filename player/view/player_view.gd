@@ -155,16 +155,12 @@ func _walk_bob(delta: float) -> Vector3:
 func _feel_what_happens() -> void:
 	var force := CameraFeel.tuning
 	var weapons := _player.weapons
-	weapons.fired.connect(func(_shot: ShotResult) -> void:
-		if weapons.data.kit == WeaponHolder.Kit.SNIPER:
-			_kick(force.sniper, force.sniper_push, force.sniper_view * (1.0 - aim))
-		else:
-			feel.shake(force.rifle, force.rifle_most))
+	weapons.fired.connect(_feel_shot)
 	weapons.volley_fired.connect(func(_shots: Array[ShotResult]) -> void:
 		_kick(force.shotgun, force.shotgun_push, force.shotgun_view))
 	weapons.push_fired.connect(func() -> void: _kick(force.shotgun, force.shotgun_push, 5.0))
 	weapons.projectile_launched.connect(func(kind: ProjectileData.Kind) -> void:
-		if kind != ProjectileData.Kind.ARROW:
+		if kind == ProjectileData.Kind.GRENADE:
 			_kick(force.launcher, force.launcher_push, 0.0))
 	weapons.melee_hit.connect(func(_hit: MeleeHit) -> void: feel.shake(force.sword_hit))
 	weapons.bullet_blocked.connect(func() -> void: _kick(force.block, force.block_push, 0.0))
@@ -174,6 +170,23 @@ func _feel_what_happens() -> void:
 	_player.abilities.grapple_hit.connect(func() -> void:
 		feel.shake(force.grapple)
 		feel.push(-global_basis.z * force.grapple_push))
+
+
+func _feel_shot(_shot: ShotResult) -> void:
+	var force := CameraFeel.tuning
+	match _player.weapons.data.kit:
+		WeaponHolder.Kit.SNIPER:
+			_kick(force.sniper, force.sniper_push, force.sniper_view * (1.0 - aim))
+		WeaponHolder.Kit.DEAGLE:
+			_kick(force.deagle, force.pistol_push, 0.0)
+		WeaponHolder.Kit.GOLDEN:
+			_kick(force.golden, force.pistol_push, 0.0)
+		WeaponHolder.Kit.RAILGUN:
+			_kick(force.railgun, force.railgun_push, force.railgun_view * (1.0 - aim))
+		WeaponHolder.Kit.UZIS:
+			feel.shake(force.uzis, force.uzis_most)
+		_:
+			feel.shake(force.rifle, force.rifle_most)
 
 
 func _kick(amount: float, back: float, degrees: float) -> void:

@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/glow.gdshader" id="shader"]
+
+[resource]
+resource_name = "glow_pink"
+shader = ExtResource("shader")
+shader_parameter/color = Color(1, 0.1216, 0.502, 1)
+shader_parameter/strength = 1.15
+shader_parameter/breathe = 0.1

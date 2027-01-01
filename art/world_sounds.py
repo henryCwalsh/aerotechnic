@@ -248,3 +248,25 @@ write("ambience/room_air", air(lambda: loop(LONG, SLOW, 50, 500, 1.0, 0.1)), 0.3
 write("rush", loop(4.0, 22050, 140, 2600, 0.55, 0.18, 7) + 0.35 * loop(4.0, 22050, 700, 1100, 0.0, 0.5, 5), 0.6, 22050, True)
 creak = loop(3.0, 22050, 90, 420, 0.4, 0.3, 6)
 write("rope", creak * (0.55 + 0.45 * np.sin(2 * np.pi * 33 / 3.0 * np.arange(len(creak)) / 22050) ** 8) + 0.14 * loop(3.0, 22050, 1300, 2600, 0, 0.5), 0.55, 22050, True)
+
+
+# --- The city at night, dry and in the rain. Last, so that nothing above changes ---
+
+def drops(seconds, rate, each_second, low, high, half):
+    """Single drops at random moments, going on over the seam."""
+    n = int(seconds * rate)
+    out = np.zeros(n)
+    t = np.arange(int(rate * half * 9)) / rate
+    for start in random.integers(0, n, int(seconds * each_second)):
+        drop_now = np.sin(2 * np.pi * random.uniform(low, high) * t * (1 + 6 * t)) * fall(t, half, 0.0006) * random.uniform(0.15, 1) ** 2
+        out[(start + np.arange(len(t))) % n] += drop_now
+    return even(out)
+
+
+CITY = [(50, 1.0), (100, 0.6), (150, 0.12), (200, 0.2), (300, 0.08), (400, 0.05)]
+WET = 24000
+write("ambience/neon_night", air(lambda: loop(LONG, SLOW, 45, 260, 0.9, 0.35), lambda: 0.3 * loop(LONG, SLOW, 260, 900, 0.5, 0.75, 4),
+                                 lambda: 0.22 * even(hum(LONG, SLOW, CITY)), lambda: 0.03 * loop(LONG, SLOW, 2600, 4200, 0.0, 0.5, 7)), 0.42, SLOW, True)
+write("ambience/neon_rain", air(lambda: loop(LONG, WET, 500, 6500, 0.25, 0.12, 5), lambda: 0.5 * loop(LONG, WET, 120, 700, 0.6, 0.2, 4),
+                                lambda: 0.5 * drops(LONG, WET, 90, 1100, 3800, 0.006), lambda: 0.3 * drops(LONG, WET, 14, 500, 1100, 0.014),
+                                lambda: 0.1 * even(hum(LONG, WET, CITY))), 0.45, WET, True)

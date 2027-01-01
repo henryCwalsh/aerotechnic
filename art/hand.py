@@ -254,6 +254,17 @@ def bent(p, part, bone, b):
 
 # --- Surface from a distance field ---
 
+def in_parts(field, p, size=200000):
+    """Many points a part at a time, which needs less memory."""
+    return np.concatenate([field(p[i:i + size]) for i in range(0, len(p), size)])
+
+
+def slope(field, p, e=0.25):
+    """How fast the field changes, seen from four sides."""
+    ways = np.array([(1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)], float)
+    return sum(in_parts(field, p + way * e)[:, None] * way for way in ways) / (4 * e)
+
+
 def gradient(field, p, e=0.25):
     g = np.stack([field(p + np.eye(3)[i] * e) - field(p - np.eye(3)[i] * e) for i in range(3)], axis=1)
     return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
@@ -261,14 +272,21 @@ def gradient(field, p, e=0.25):
 
 def surface(field, low, high, cell):
     """Surface nets, then a few steps onto the exact surface."""
-    axes = [np.arange(l, h + cell, cell) for l, h in zip(low, high)]
-    shape = tuple(len(a) for a in axes)
-    values = np.empty(shape, np.float32)
-    yz = np.stack(np.meshgrid(axes[1], axes[2], indexing="ij"), -1).reshape(-1, 2)
-    for start in range(0, shape[0], 16):
-        xs = axes[0][start:start + 16]
-        block = np.concatenate([np.column_stack([np.full(len(yz), x), yz]) for x in xs])
-        values[start:start + 16] = field(block).reshape(len(xs), shape[1], shape[2])
+    # Blocks of points first by their middle: only those near the surface are needed.
+    side = 6
+    counts = [int(math.ceil((h - l) / cell / side)) for l, h in zip(low, high)]
+    shape = tuple(c * side for c in counts)
+    axes = [l + np.arange(s) * cell for l, s in zip(low, shape)]
+    middles = [a.reshape(-1, side).mean(1) for a in axes]
+    blocks = np.stack(np.meshgrid(*middles, indexing="ij"), -1).reshape(-1, 3)
+    rough = in_parts(field, blocks)
+    values = np.broadcast_to(rough.reshape(counts)[:, None, :, None, :, None], (counts[0], side, counts[1], side, counts[2], side)).astype(np.float32)
+    near = np.argwhere(np.abs(rough).reshape(counts) < side * cell * 0.87 * 1.35 + 2.0)
+    inner = (np.stack(np.meshgrid(*[np.arange(side)] * 3, indexing="ij"), -1).reshape(-1, 3) * cell)
+    corner = np.array(low, float) + near * side * cell
+    made = in_parts(field, (corner[:, None] + inner[None]).reshape(-1, 3)).reshape(-1, side, side, side)
+    values[near[:, 0], :, near[:, 1], :, near[:, 2], :] = made
+    values = values.reshape(shape)
     inside = values < 0
     corners = [(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)]
     cells = tuple(s - 1 for s in shape)
@@ -311,9 +329,18 @@ def surface(field, low, high, cell):
         quad[~out] = quad[~out][:, ::-1]
         faces.append(quad)
     faces = np.concatenate(faces)
-    for _ in range(4):
-        verts = verts - gradient(field, verts) * np.clip(field(verts), -cell, cell)[:, None] * 0.8
-    return verts, faces
+    return settle(field, verts, 4, cell), faces
+
+
+def settle(field, points, rounds, most):
+    """Moves points onto the surface, by at most this much each time."""
+    for _ in range(rounds):
+        value = in_parts(field, points)
+        steep = slope(field, points)
+        size = np.linalg.norm(steep, axis=1)
+        way = steep / np.maximum(size, 1e-9)[:, None]
+        points = points - way * np.clip(value / np.maximum(size, 0.7), -most, most)[:, None] * 0.8
+    return points
 
 
 # --- Which bone moves what ---
@@ -368,6 +395,20 @@ def _chain(p, f, b, soft):
     s3 = ramp(-soft[2], soft[2], _along(p, b[f"{f}_3"], bend[1]))
     s3 = np.minimum(s2, s3)
     return 1 - s2, s2 - s3, s3
+
+
+def finger_place(p, f, b):
+    """(way along the finger from its knuckle, across it, above its middle) for
+    points on the resting hand. Runs on smoothly around the joints."""
+    lengths = THUMB_LENGTHS if f == "thumb" else SHAPE[f][1]
+    out, before = np.zeros((len(p), 3)), 0.0
+    for i, share in enumerate(_chain(p, f, b, (0, 5.0, 4.5))):
+        m = b[f"{f}_{i + 1}"]
+        q = (p - m[:3, 3]) @ m[:3, :3]
+        q[:, 1] += before
+        out += q * share[:, None]
+        before += lengths[i]
+    return out[:, 1], out[:, 0], out[:, 2]
 
 
 def deform(points, skin, rest, posed):

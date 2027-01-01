@@ -4,7 +4,7 @@ extends RefCounted
 ## and one catch of the snitch wins the whole match. The host decides.
 
 signal news(text: String)
-signal scored(by: int, team: int, points: int, own_goal: bool)
+signal scored(by: int, team: int, points: int, own_goal: bool, helper: int)
 ## The match is over.
 signal snitch_caught(by: int)
 
@@ -62,6 +62,6 @@ func host_tick(players: Dictionary[int, Player]) -> void:
 		ball.host_tick(players)
 
 
-func _on_scored(by: int, team: int, points: int, own_goal: bool) -> void:
+func _on_scored(by: int, team: int, points: int, own_goal: bool, helper: int) -> void:
 	news.emit("%s %s   +%d %s" % [Net.name_of(by), "scored an own goal" if own_goal else "scored", points, MatchRules.TEAM_NAMES[team]])
-	scored.emit(by, team, points, own_goal)
+	scored.emit(by, team, points, own_goal, helper)

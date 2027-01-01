@@ -1,7 +1,8 @@
 class_name AmmoCounter
 extends Control
 ## Rounds left in the gun, bottom right. Shells for the shotgun, a number for
-## the rifle, rounds for the sniper rifle, and a bar while reloading. Only reads the simulation.
+## the others, rounds for the sniper rifle, and a bar while reloading or until
+## the next bola. Only reads the simulation.
 
 const LOW: Color = Color(0.95, 0.4, 0.3)
 const SPENT: Color = Color(1, 1, 1, 0.22)
@@ -19,7 +20,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if player.weapons.data == null or not player.weapons.holds_gun() or player.weapons.has_core():
+	if player.weapons.data == null or player.weapons.has_core() or WeaponHolder.nobody_armed:
+		return
+	if player.weapons.data.kit == WeaponHolder.Kit.BOLA:
+		draw_set_transform(size, 0.0, Vector2.ONE * size.y / 900.0)
+		_draw_bola()
+	if not player.weapons.holds_gun():
 		return
 	var data := player.weapons.data
 	var tuning := player.weapons.gun().tuning
@@ -36,12 +42,29 @@ func _draw() -> void:
 		for i: int in tuning.magazine_size:
 			var corner := Vector2(-34 - (tuning.magazine_size - i) * (SHELL_SIZE.x + 6.0) + 6.0, -116)
 			_draw_shell(corner, i < data.ammo)
-	if data.reload_ticks > 0:
-		var share := 1.0 - float(data.reload_ticks) / maxi(1, Ticks.from_seconds(tuning.reload_time))
-		var bar := Rect2(-154, -28, 120, 6)
-		draw_colored_polygon(AbilityBar.slanted(bar, 0.0, 1.0, 2.0), HealthBar.BACK)
-		if share > 0.01:
-			draw_colored_polygon(AbilityBar.slanted(bar, 0.0, share), Color.WHITE)
+	_draw_wait(data.reload_ticks, tuning.reload_time)
+
+
+## The bola, or the seconds until there is another one.
+func _draw_bola() -> void:
+	var waits := player.weapons.cooling(WeaponHolder.Kit.BOLA)
+	var middle := Vector2(-60.0, -66.0)
+	TiedSign.draw_bola(self, middle + Vector2(1.0, 1.5), 19.0, OUTLINE if waits == 0 else Color(OUTLINE, 0.3), OUTLINE if waits == 0 else Color(OUTLINE, 0.3))
+	TiedSign.draw_bola(self, middle, 19.0, SPENT if waits else Color.WHITE, SPENT if waits else TiedSign.LEATHER)
+	if waits:
+		_text(str(ceili(waits * Ticks.DELTA)), Vector2(-100.0, -50.0), 42, Color.WHITE)
+	_draw_wait(waits, player.weapons.bola.tuning.cooldown)
+
+
+## A bar that fills until it is ready.
+func _draw_wait(ticks_left: int, seconds: float) -> void:
+	if ticks_left == 0:
+		return
+	var share := 1.0 - float(ticks_left) / maxi(1, Ticks.from_seconds(seconds))
+	var bar := Rect2(-154, -28, 120, 6)
+	draw_colored_polygon(AbilityBar.slanted(bar, 0.0, 1.0, 2.0), HealthBar.BACK)
+	if share > 0.01:
+		draw_colored_polygon(AbilityBar.slanted(bar, 0.0, share), Color.WHITE)
 
 
 func _draw_shell(corner: Vector2, loaded: bool) -> void:

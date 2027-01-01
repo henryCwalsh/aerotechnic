@@ -229,7 +229,7 @@ func _build() -> void:
 	_build_join(_new_page(&"join"))
 	var now := _new_page(&"match")
 	_add_pickers(now)
-	_buttons(now, [["Start", func() -> void: Net.start_match(Net.next_mode, Net.next_map), true]])
+	_buttons(now, [["Start", func() -> void: Net.start_match(Net.next_mode, Net.next_map, Net.next_weather), true]])
 	_build_invite(_new_page(&"invite"))
 	_build_settings(_new_page(&"settings"))
 
@@ -443,7 +443,8 @@ func _show_door() -> void:
 ## The line at the top while playing.
 func _show_hint() -> void:
 	var menu := AbilityBar.key_name(&"open_menu")
-	_hint.text = "%s  Menu     %s  Weapons     %s  Buy" % [menu, AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"avatar_builder")]
+	_hint.text = "%s  Menu     %s  Scoreboard     %s  Weapons     %s  Buy" % [menu, AbilityBar.key_name(&"open_scores"),
+			AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"avatar_builder")]
 	if Net.is_host():
 		match Net.door.status:
 			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"
