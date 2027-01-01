@@ -270,8 +270,8 @@ func _block() -> void:
 	_steps(59, NONE, BLOCK)
 	_check("holding costs 10 stamina a second", absf(stamina.current - 90.0) < 0.2, stamina.current)
 	var shot := _bullet(0.0)
-	_check("front bullet stopped for 5 stamina", shot.blocked and _player.health.current == 5.0
-			and absf(stamina.current - 85.0) < 0.2, stamina.current)
+	_check("front bullet stopped for 10 stamina", shot.blocked and _player.health.current == 5.0
+			and absf(stamina.current - 80.0) < 0.2, stamina.current)
 	for setup: Array in [[50.0, true], [-50.0, true], [70.0, false], [-70.0, false], [180.0, false]]:
 		await _sword_range(20.0)
 		_step(NONE, BLOCK)
@@ -308,7 +308,7 @@ func _block() -> void:
 		if ticks % 6 == 0:
 			stopped += int(_bullet(0.0).blocked)
 		ticks += 1
-	_check("accurate rifle fire breaks block in about 1.7 s", breaks.size() == 1 and ticks > 90 and ticks < 115,
+	_check("accurate rifle fire breaks block in about 0.9 s", breaks.size() == 1 and stopped in [9, 10] and ticks > 48 and ticks < 62,
 			"%.2f s, %d bullets stopped" % [ticks / 60.0, stopped])
 	while not _player.weapons.data.blocking and _player.current_tick < breaks[0] + 300:
 		_step(NONE, BLOCK)
@@ -363,7 +363,7 @@ func _shooter() -> void:
 	_check("shooter waits 0.5 s, then kills an idle player", first >= 30 and not _player.health.is_alive(), "first hit at %.2f s" % (first / 60.0))
 
 	_player.respawn()
-	for i: int in 100:
+	for i: int in 90:
 		shooter.simulate_tick()
 		_step(NONE, BLOCK, PI)
 	_check("blocking towards it takes no damage", _player.health.current == 5.0 and _player.stamina.current < 90.0,
@@ -402,8 +402,10 @@ func _shooter() -> void:
 func _balance() -> void:
 	for setup: Array in [
 			["30 m open ground, no block", 30.0, false, false, false, 1.0],
-			# A rifle needs 10 hits, so a block now lasts all the way.
-			["30 m open ground, block held", 30.0, true, false, true, 1.0],
+			# Up close the bullets that fly back win it. From further away most of them
+			# miss, and the block breaks on the way.
+			["16 m open ground, block held", 16.0, true, false, true, 1.0],
+			["30 m open ground, block held", 30.0, true, false, false, 1.0],
 			["12 m, just as the reload starts", 12.0, false, true, true, 1.0],
 			["the same against a head hunter", 12.0, false, true, true, 1.62],
 			["6 m against a head hunter, block held", 6.0, true, false, true, 1.62]]:

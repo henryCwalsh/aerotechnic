@@ -12,7 +12,7 @@ extends Resource
 @export var falloff_end: float = 50.0
 @export var damage_at_falloff_end: float = 0.5
 @export var max_range: float = 120.0
-## A kill takes 10 hits to the body or 5 to the head.
+## Hits to the head do this much more. The rifle kills with 5 to the body or 3 to the head.
 @export_range(1.0, 3.0) var headshot_multiplier: float = 2.0
 ## Stamina a sword block pays for one, as a share of a rifle bullet.
 @export_range(0.0, 10.0) var block_cost: float = 1.0

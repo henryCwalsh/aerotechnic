@@ -98,6 +98,9 @@ func _satchel() -> void:
 			extra.append(_box(Vector3(0, 0, -6.0), Vector3(6, 4, 0.3)))
 		await _range(8.0, extra)
 		_use(CLASS)
+		var marks := [0]
+		_player.abilities.satchel_exploded.connect(func(_center: Vector3, hurt: bool, killed: bool) -> void: marks[0] += int(hurt or killed))
+		HealthComponent.take_hits()
 		if wall:
 			_player.abilities.data.satchel_stage = Satchel.Stage.STUCK
 			_player.abilities.data.satchel_ticks = 20
@@ -107,7 +110,26 @@ func _satchel() -> void:
 			_steps(50, NONE)
 		_step(NONE, SATCHEL)
 		var health := _dummy().health.current
-		_check("blast behind a wall does nothing" if wall else "a satchel on an enemy hurts it", (health < 5.0) != wall, health)
+		_check("no harm from a satchel, %s" % ("behind a wall" if wall else "right on an enemy"), _data().satchel_stage == Satchel.Stage.NONE
+				and health == 5.0 and marks[0] == 0 and HealthComponent.take_hits().is_empty(), [health, marks[0]])
+
+
+	# Another player is thrown just as hard as ever, only without harm.
+	await _flat()
+	var other := (load("res://player/player.tscn") as PackedScene).instantiate() as Player
+	other.position = Vector3(0, 0.02, -8)
+	_world.add_child(other)
+	other.set_physics_process(false)
+	_drive(other, NONE, 0, PI)
+	await physics_frame
+	await physics_frame
+	_data().satchel_stage = Satchel.Stage.STUCK
+	_data().satchel_ticks = 20
+	_data().satchel_position = Vector3(0, 0.08, -7)
+	_step(NONE, SATCHEL)
+	var thrown := other.motor.data.velocity
+	_check("an enemy is thrown up and away", absf(thrown.y - 11.6) < 0.1 and absf(thrown.z + 6.3) < 0.1 and other.motor.data.state == MovementMotor.StateId.AIR, thrown)
+	_check("and not hurt", other.health.current == 5.0, other.health.current)
 
 
 func _reach() -> void:

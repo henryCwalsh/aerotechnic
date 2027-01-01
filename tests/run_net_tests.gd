@@ -277,7 +277,7 @@ func _guns() -> void:
 
 	await _set_up({1: far, id: near}, {1: GUN, id: GUN})
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
-	await _wait(0.5)
+	await _wait(0.3)  # Five bullets would kill.
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.4)
 	var there := await _ask(id)
@@ -289,7 +289,7 @@ func _guns() -> void:
 
 	await _set_up({1: near, id: far}, {1: GUN, id: GUN})
 	_bench.order({"aim": id, "hold": FIRE, "steady": true})
-	await _wait(0.5)
+	await _wait(0.3)
 	_bench.order({"aim": id})
 	await _wait(0.4)
 	there = await _ask(id)
@@ -814,19 +814,19 @@ func _shotgun() -> void:
 	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
 	peak = await _satchel_at(id, 1)
 	there = await _ask(id)
-	_check("client satchel hurts and throws the host", _who(1).health.current < 5.0 and peak > 0.5 and there.hits == 1,
+	_check("client satchel throws the host without harm or hit marker", _who(1).health.current == 5.0 and peak > 0.5 and there.hits == 0,
 			"health %.1f, %.1f m up, %d hits" % [_who(1).health.current, peak, there.hits])
 	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
 	peak = await _satchel_at(1, id)
 	there = await _ask(id)
-	_check("host satchel hurts and throws the client", there.hurt > 0 and peak > 0.5, "%.1f m up" % peak)
+	_check("host satchel throws the client without harm", there.hurt == 0 and _who(id).health.current == 5.0 and peak > 0.5, "%.1f m up, hurt %d times" % [peak, there.hurt])
 	_check("and both agree where they landed", (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, there.places)
 
 	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
 	_who(1).health.current = 0.25
 	var kills: int = _net.roster[id].kills
 	await _satchel_at(id, 1)
-	_check("a satchel kill counts", _net.roster[id].kills == kills + 1, _net.roster)
+	_check("a satchel kills nobody, however weak", _net.roster[id].kills == kills and _who(1).health.current == 0.25, _net.roster)
 
 	# A katana block: part of the pellets come back, and the block survives.
 	await _set_up({1: close, id: near}, {1: ORIGINAL, id: JUNKRAT})
@@ -839,7 +839,7 @@ func _shotgun() -> void:
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.1)
 	var paid := _who(1).stamina.maximum() - _who(1).stamina.current
-	_check("a block stops a blast and lasts", _who(1).health.current == 5.0 and _who(1).weapons.data.blocking and paid > 5.0 and paid < 40.0,
+	_check("a block stops a blast and lasts", _who(1).health.current == 5.0 and _who(1).weapons.data.blocking and paid > 10.0 and paid < 45.0,
 			"%.0f stamina, health %.1f" % [paid, _who(1).health.current])
 	# All of them together can kill whoever fired.
 	_check("pellets come back", _who(id).health.current < 5.0 or _net.roster[id].deaths > deaths,

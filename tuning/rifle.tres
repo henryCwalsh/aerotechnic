@@ -4,3 +4,6 @@
 
 [resource]
 script = ExtResource("1")
+damage = 1.0
+damage_at_falloff_end = 0.5
+headshot_multiplier = 2.0
