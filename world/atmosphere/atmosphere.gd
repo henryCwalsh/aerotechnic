@@ -213,7 +213,7 @@ func _add_glows(glows: MapGlows) -> void:
 		var color := glows.colors[i]
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color(color, 1.0)
-		lamp.light_energy = mood.glow_energy * color.a * 0.45
+		lamp.light_energy = mood.glow_energy * color.a * 0.8
 		lamp.light_specular = 0.6
 		lamp.omni_range = minf(MapGlows.reach(color.a), 9.0)
 		lamp.omni_attenuation = 1.0
