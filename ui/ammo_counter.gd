@@ -1,7 +1,8 @@
 class_name AmmoCounter
 extends Control
 ## Rounds left in the gun, bottom right. Shells for the shotgun, a number for
-## the rifle, rounds for the sniper rifle, and a bar while reloading. Only reads the simulation.
+## the others, rounds for the sniper rifle, and a bar while reloading or until
+## the next bola. Only reads the simulation.
 
 const LOW: Color = Color(0.95, 0.4, 0.3)
 const SPENT: Color = Color(1, 1, 1, 0.22)
@@ -19,7 +20,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if player.weapons.data == null or not player.weapons.holds_gun() or player.weapons.has_core():
+	if player.weapons.data == null or player.weapons.has_core():
+		return
+	if player.weapons.data.kit == WeaponHolder.Kit.BOLA:
+		draw_set_transform(size, 0.0, Vector2.ONE * size.y / 900.0)
+		_draw_wait(player.weapons.cooling(WeaponHolder.Kit.BOLA), player.weapons.bola.tuning.cooldown)
+	if not player.weapons.holds_gun():
 		return
 	var data := player.weapons.data
 	var tuning := player.weapons.gun().tuning
@@ -36,12 +42,18 @@ func _draw() -> void:
 		for i: int in tuning.magazine_size:
 			var corner := Vector2(-34 - (tuning.magazine_size - i) * (SHELL_SIZE.x + 6.0) + 6.0, -116)
 			_draw_shell(corner, i < data.ammo)
-	if data.reload_ticks > 0:
-		var share := 1.0 - float(data.reload_ticks) / maxi(1, Ticks.from_seconds(tuning.reload_time))
-		var bar := Rect2(-154, -28, 120, 6)
-		draw_colored_polygon(AbilityBar.slanted(bar, 0.0, 1.0, 2.0), HealthBar.BACK)
-		if share > 0.01:
-			draw_colored_polygon(AbilityBar.slanted(bar, 0.0, share), Color.WHITE)
+	_draw_wait(data.reload_ticks, tuning.reload_time)
+
+
+## A bar that fills until it is ready.
+func _draw_wait(ticks_left: int, seconds: float) -> void:
+	if ticks_left == 0:
+		return
+	var share := 1.0 - float(ticks_left) / maxi(1, Ticks.from_seconds(seconds))
+	var bar := Rect2(-154, -28, 120, 6)
+	draw_colored_polygon(AbilityBar.slanted(bar, 0.0, 1.0, 2.0), HealthBar.BACK)
+	if share > 0.01:
+		draw_colored_polygon(AbilityBar.slanted(bar, 0.0, share), Color.WHITE)
 
 
 func _draw_shell(corner: Vector2, loaded: bool) -> void:

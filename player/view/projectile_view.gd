@@ -8,6 +8,9 @@ extends Node3D
 const JOIN_DISTANCE: float = 6.0
 const STUCK_ARROW_TIME: float = 5.0
 const BLAST_TIME: float = 0.25
+const THROWN: Dictionary[int, PackedScene] = {
+	ProjectileData.Kind.SHURIKEN: preload("res://models/shuriken.tscn"),
+	ProjectileData.Kind.BOLA: preload("res://models/bola.tscn")}
 
 @export var arrow_hit_sound: AudioStream
 @export var explosion_sound: AudioStream
@@ -51,8 +54,8 @@ func _process(_delta: float) -> void:
 
 
 func _add(projectile: ProjectileData) -> void:
-	var is_arrow := projectile.kind == ProjectileData.Kind.ARROW
-	var model := _new_arrow() if is_arrow else _new_ball(
+	var is_arrow := projectile.kind != ProjectileData.Kind.GRENADE
+	var model := _new_model(projectile.kind) if is_arrow else _new_ball(
 			_player.weapons.launcher.tuning.grenade_radius, Color(0.85, 0.5, 0.15))
 	add_child(model)
 	_shown[projectile.id] = model
@@ -68,11 +71,11 @@ func _on_hit(hit: ProjectileHit) -> void:
 		_show_blast(hit.position)
 		return
 	_play(arrow_hit_sound, hit.position, -4.0)
-	if hit.hit_world:
-		var arrow := _new_arrow()
+	if hit.hit_world and hit.kind != ProjectileData.Kind.BOLA:
+		var arrow := _new_model(hit.kind)
 		add_child(arrow)
-		# The origin is the back end, so step back most of its length.
-		_place(arrow, hit.position - hit.direction * 0.6, hit.direction)
+		# The origin of an arrow is the back end, so step back most of its length.
+		_place(arrow, hit.position - hit.direction * (0.6 if hit.kind == ProjectileData.Kind.ARROW else 0.0), hit.direction)
 		get_tree().create_timer(STUCK_ARROW_TIME).timeout.connect(arrow.queue_free)
 
 
@@ -92,9 +95,10 @@ func _show_blast(at: Vector3) -> void:
 	tween.chain().tween_callback(ball.queue_free)
 
 
-## The same arrow as on the bow, but visible to every camera and reflection.
-func _new_arrow() -> Node3D:
-	var arrow := _arrow.duplicate() as Node3D
+## The same arrow as on the bow, or what is thrown, but visible to every camera
+## and reflection.
+func _new_model(kind: ProjectileData.Kind) -> Node3D:
+	var arrow := (THROWN[kind].instantiate() if THROWN.has(kind) else _arrow.duplicate()) as Node3D
 	arrow.top_level = true
 	arrow.show()
 	for part: MeshInstance3D in arrow.find_children("*", "MeshInstance3D", true, false):

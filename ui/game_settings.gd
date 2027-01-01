@@ -46,8 +46,10 @@ const LOCK_ANGLE: StringName = &"lock_angle"
 const PASS_CURVE: StringName = &"pass_curve"
 const GRAPPLE_SNITCH: StringName = &"grapple_snitch"
 ## In the order of WeaponHolder.GUNS.
-const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil"]
+const RECOIL: Array[StringName] = [&"rifle_recoil", &"sniper_recoil", &"shotgun_recoil",
+	&"deagle_recoil", &"railgun_recoil", &"uzis_recoil", &"golden_recoil"]
 ## The sliders from when 100% was this many times weaker. See _loaded().
+## In the order of RECOIL, for the first ones.
 const OLD_RECOIL: Dictionary[StringName, float] = {&"recoil_rifle": 2.15, &"recoil_sniper": 2.5, &"recoil_shotgun": 2.0}
 const MOST_RECOIL: float = 300.0
 
@@ -97,6 +99,10 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	RECOIL[0]: ["Rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[1]: ["Sniper rifle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 	RECOIL[2]: ["Shotgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[3]: ["Deagle", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[4]: ["Railgun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[5]: ["Uzis", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
+	RECOIL[6]: ["Golden gun", 0.0, MOST_RECOIL, 5.0, 100.0, "%.0f%%"],
 }
 ## Everything "Reset visuals" puts back, besides the crosshairs of the weapons.
 const VISUALS: Array[StringName] = [DAMAGE_STYLE, DAMAGE_SIZE, DAMAGE_ADDS, DAMAGE_WINDOW, HIT_STYLE, HIT_SIZE,
@@ -194,7 +200,7 @@ static func _save() -> void:
 
 ## What was picked on the old sliders still feels the same.
 static func _keep_recoil() -> void:
-	for i: int in RECOIL.size():
+	for i: int in OLD_RECOIL.size():
 		var key: StringName = OLD_RECOIL.keys()[i]
 		if not _config.has_section_key(SECTION, key):
 			continue

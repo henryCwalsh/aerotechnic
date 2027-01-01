@@ -34,12 +34,12 @@ var full_blast: float:
 
 
 func _init() -> void:
-	damage = 4.0 / 14.0  # 4 ticks if all 14 hit.
-	falloff_start = 7.0
-	falloff_end = 22.0
+	damage = 5.0 / 14.0  # 5 ticks if all 14 hit, which kills.
+	falloff_start = 10.0
+	falloff_end = 28.0
 	damage_at_falloff_end = 1.0 / 14.0  # 1 tick if all 14 hit.
 	max_range = 60.0
-	headshot_multiplier = 1.25  # Kills with one blast if all 14 pellets hit the head within falloff_start.
+	headshot_multiplier = 1.25  # Up close 12 pellets to the head are enough.
 	shots_per_second = 1.25
 	magazine_size = 6
 	reload_time = 2.0

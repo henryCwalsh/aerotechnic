@@ -12,5 +12,7 @@ var damage: float = 0.0
 var victim: Node3D
 var killed: bool = false
 var headshot: bool = false
-## Stopped by a sword block and sent back.
+## Stopped by a sword block, and sent back if it was a bullet.
 var blocked: bool = false
+## Fired by the left one of two guns, see RifleTuning.is_pair.
+var left: bool = false

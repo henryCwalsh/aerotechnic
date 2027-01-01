@@ -70,6 +70,7 @@ func _ready() -> void:
 	weapons.projectile_launched.connect(_on_projectile_launched)
 	weapons.projectile_hit.connect(_on_projectile_hit)
 	weapons.bullet_returned.connect(_on_bullet_returned)
+	weapons.bolt_cast.connect(_on_bolt_cast)
 	weapons.hit_confirmed.connect(play_hit)
 	_player.health.damaged.connect(_on_damaged)
 
@@ -191,12 +192,12 @@ func _pose_bow(data: WeaponData, delta: float) -> void:
 
 func _on_projectile_launched(kind: ProjectileData.Kind) -> void:
 	_kick = 1.0
-	($BowShoot if kind == ProjectileData.Kind.ARROW else $LauncherShot).play()
+	($LauncherShot if kind == ProjectileData.Kind.GRENADE else $BowShoot).play()
 
 
 func _on_projectile_hit(hit: ProjectileHit) -> void:
 	if hit.damage > 0.0:
-		if hit.kind == ProjectileData.Kind.ARROW:
+		if hit.kind != ProjectileData.Kind.GRENADE:
 			BloodEffects.spray(self, hit.position, hit.direction, hit.damage, hit.killed)
 		($Kill if hit.killed else $Hit).play()
 
@@ -244,6 +245,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _player.weapons.holds_gun() and _player.weapons.data.ammo == 0 and _player.health.is_alive():
 		WorldSounds.tell(&"empty_click", -12.0, randf_range(0.97, 1.03), Sounds.WEAPONS)
+
+
+## Only the hit, until the grimoire has a view of its own.
+func _on_bolt_cast(shot: ShotResult) -> void:
+	if shot.damage > 0.0:
+		play_hit(shot.killed, shot.headshot)
 
 
 func _on_bullet_returned(shot: ShotResult) -> void:
