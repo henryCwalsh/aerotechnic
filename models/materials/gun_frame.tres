@@ -1,22 +1,28 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://models/worn_metal.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://models/textures/metal_worn_orm.png" id="2"]
-[ext_resource type="Texture2D" path="res://models/textures/metal_worn_normal.png" id="3"]
+[ext_resource type="Shader" path="res://models/gun_metal.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://models/textures/gun_blasted.png" id="2"]
+[ext_resource type="Texture2D" path="res://models/textures/gun_marks.png" id="3"]
+[ext_resource type="Texture2D" path="res://models/textures/gun_scratches.png" id="4"]
 
 [resource]
 resource_name = "gun_frame"
 shader = ExtResource("1")
-shader_parameter/finish_color = Color(0.15, 0.155, 0.165, 1)
-shader_parameter/finish_metallic = 0.7
-shader_parameter/finish_roughness = 0.44
-shader_parameter/worn_color = Color(0.42, 0.42, 0.43, 1)
+shader_parameter/finish_color = Color(0.2, 0.205, 0.215, 1)
+shader_parameter/finish_metallic = 0.45
+shader_parameter/finish_roughness = 0.48
+shader_parameter/worn_color = Color(0.55, 0.55, 0.56, 1)
 shader_parameter/worn_metallic = 1.0
-shader_parameter/worn_roughness = 0.34
-shader_parameter/wear = 0.36
-shader_parameter/bump = 0.25
-shader_parameter/detail_scale = 11.0
-shader_parameter/detail_shift = Vector3(0, 0, -0.097)
+shader_parameter/worn_roughness = 0.36
+shader_parameter/wear = 0.6
+shader_parameter/bump = 0.4
+shader_parameter/tone = 0.4
+shader_parameter/scratched = 0.65
+shader_parameter/smudged = 0.6
+shader_parameter/dusty = 0.45
+shader_parameter/detail_scale = 14.0
+shader_parameter/detail_shift = Vector3(0.278, 0.288, 0.170)
 shader_parameter/z_clip = 0.3
-shader_parameter/surface = ExtResource("2")
-shader_parameter/surface_normal = ExtResource("3")
+shader_parameter/grain = ExtResource("2")
+shader_parameter/marks = ExtResource("3")
+shader_parameter/scratches = ExtResource("4")

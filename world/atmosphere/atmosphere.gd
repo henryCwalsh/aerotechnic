@@ -32,6 +32,7 @@ var _fogs: Array[FogVolume] = []
 var _lamp_lights: Array[SpotLight3D] = []
 var _glow_lights: Array[OmniLight3D] = []
 var _motes: Motes
+var _mirror: FloorMirror
 
 
 func _ready() -> void:
@@ -348,6 +349,7 @@ func _follow_quality() -> void:
 		lamp.visible = not low
 	_motes.emitting = not low
 	_motes.visible = not low
+	_mirror = FloorMirror.follow(self, _mirror)
 	sun.shadow_enabled = true
 	# Shadows that soften with distance (light_angular_distance) show as speckle
 	# without TAA, so they stay off.

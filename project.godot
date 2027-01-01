@@ -554,6 +554,18 @@ glow_list={
 "type": "sampler2D",
 "value": ""
 }
+floor_mirror={
+"type": "sampler2D",
+"value": ""
+}
+floor_mirror_soft={
+"type": "sampler2D",
+"value": ""
+}
+floor_mirror_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wetness={
 "type": "float",
 "value": 0.0
