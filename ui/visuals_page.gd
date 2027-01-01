@@ -41,7 +41,7 @@ func _fill() -> void:
 	_switch(right, GameSettings.CROSSHAIR_SPREADS)
 	_title(right, "Effects")
 	_choice(right, GameSettings.BULLET_CAMERA)
-	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BLOOD, GameSettings.BULLET_TRAILS,
+	for setting: StringName in [GameSettings.KILL_FEED, GameSettings.IMPACTS, GameSettings.BLOOD, GameSettings.BULLET_TRAILS, GameSettings.SNITCH_PATH,
 			GameSettings.SPEED_LINES, GameSettings.SPEED_VIEW, GameSettings.HURT_FLASH]:
 		_switch(right, setting)
 	_switch(right, GameSettings.HEAD_BOB)

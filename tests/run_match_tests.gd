@@ -18,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "next": _next, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -34,6 +34,7 @@ func _run() -> void:
 func _host(mode: int, map: int, others: int) -> void:
 	_net.announce = false
 	_net.match_.rules.tuning.replay_time = 0.0  # See _replay().
+	_net.match_.rules.core.tuning.idle_time = 1000.0  # See _core_fly().
 	_net.next_mode = mode
 	_net.next_map = map
 	_net.host(48000 + randi() % 900)
@@ -723,6 +724,45 @@ func _core_hook() -> void:
 		else:
 			_check("turned off, it pulls the player as before", not hauled and moved > 3.0, "%.2f m" % moved)
 	GameSettings._config = null
+	await _stop()
+
+
+## Left alone it flies around by itself. In the other groups it stays down.
+func _core_fly() -> void:
+	await _host(Mode.CORE, 0, 3)
+	var core: Object = _rules.core
+	core.tuning.idle_time = 2.5
+	for id: int in 4:
+		_who(id + 1).collision_layer = 0  # Nobody catches it.
+	var middle: Vector3 = _net.match_.points.core_start
+	await _core_down()
+	await _wait(120)
+	_check("for two seconds it lies in the middle", core.position.distance_to(middle) < 0.4 and not core.is_flying(), core.position)
+	await _wait(120)
+	_check("then it flies off", core.is_flying() and core.position.distance_to(middle) > 5.0 and core.stage == Stage.LOOSE, core.position)
+	_check("everyone can know where to", core.route.size() > 0 and core.next_route.size() > 0 and _rules.pack()[10] == [core.route, core.next_route], _rules.pack()[10])
+	var ring: CoreHoop = core.hoops[1]
+	core._flight.start(ring.global_position - Vector3(0, 0, 2), Vector3(0, 0, 19))
+	core._flight.route = PackedVector3Array([ring.global_position + Vector3(0, 0, 8)])
+	var passed := false
+	for i: int in 30:
+		var was: Vector3 = core.position
+		await physics_frame
+		passed = passed or ring.is_passed(was, core.position)
+	_check("through a ring it is no goal", passed and core.stage == Stage.LOOSE and _rules.team_scores == [0, 0, 0], [core.stage, core.position])
+	await _wait(60 * 35)
+	_check("it does not go back to the middle while it flies", core.is_flying(), core.stage)
+	_who(2).collision_layer = 2
+	_put(2, core.position + core._ball.velocity * 0.05 - Vector3.UP)
+	await _wait(4)
+	_check("whoever touches it has it", core.stage == Stage.CARRIED and core.holder == 2 and not core.is_flying() and core.route.is_empty(), [core.stage, core.holder])
+	_who(2).weapons.lose_core()
+	core.on_thrown(middle + Vector3.UP * 3.0, Vector3(20, 0, 0), 2)
+	_who(2).collision_layer = 0
+	await _wait(20)
+	_check("a throw goes where it is thrown", not core.is_flying() and core.position.x > middle.x + 4.0, core.position)
+	await _wait(60 * 7)
+	_check("and then it flies again", core.is_flying(), core.position)
 	await _stop()
 
 
