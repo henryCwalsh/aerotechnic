@@ -8,6 +8,7 @@ high one to the stacked blocks. Everything is described for the red end (+Z).
 """
 import map_textures
 from concrete import *
+from brutal_parts import *
 
 m = Concrete((33.0, 29.0))
 m.rich = True
@@ -38,6 +39,16 @@ def post(group, name, x, z, y0, y1, size=0.8, mat=RAW, **more):
                     m.quad((-s + EDGE, 1.5, s + .004), (s - EDGE, 1.5, s + .004), (s - EDGE, 1.62, s + .004), (-s + EDGE, 1.62, s + .004), "paint_red", 0.95)
                     with m.at(0, 1.74, s):
                         digits(m, 40 + int(abs(x) * 3 + z) % 50, 0.28, "paint_red")
+        if size < .7:
+            return
+        r = dice(m, f"post{x}{z}")
+        with m.at(x, y0, z, ry=r.choice((0, 90, 180, 270))), m.at(0, 0, s):
+            conduit(m, [(s * .62, 1.25), (s * .62, y1 - y0)], boxes=(0,))
+        with m.at(x, y0, z, ry=r.choice((0, 90, 180, 270))), m.at(0, 0, s):
+            spall(m, r.uniform(-.3, .3) * s, r.uniform(.45, 1.1), r.uniform(.16, .3), r.uniform(.25, .5), r.choice((1, 2)))
+        for ry in (0, 90, 180, 270):
+            with m.at(x, y0, z, ry=ry):
+                tuft(m, r.uniform(-.8, .8) * s, s + .03, r.uniform(.06, .13))
     look(marks)
 
 
@@ -185,6 +196,113 @@ def _eye(m, w, h, d):
         m.lathe([(1.84, 0), (1.84, .05), (1.72, .05), (1.72, 0)], "glow_red", 1, 40, smooth=False, caps=False)
 
 
+def wear():
+    """What lies on the floor and hangs on the walls and under the decks."""
+    def walls(m):
+        r = dice(m, "walls")
+        # East, west and behind the ring: joints, pipes, wires, boxes and plates.
+        with onto(m, "-x", X) as way:
+            for z in (9.3, 20.0, 31.2, 44.4):
+                joint_cover(m, way * z, 0, 9.3)
+            for z, y1, mat in ((9.0, 10.2, "steel"), (23.2, 10.1, "rust"), (40.4, 9.4, "steel"), (53.55, 10.3, "rust")):
+                downpipe(m, way * z, 0, y1, mat)
+            conduit(m, [(35.6, 2.9), (35.6, 2.62), (39.7, 2.62), (39.7, 1.5)], boxes=(-1,))
+            conduit(m, [(44.2, 3.1), (44.2, 4.36)], boxes=())
+            conduit(m, [(49.4, 2.9), (49.4, 1.5)], boxes=(-1,))
+            cabinet(m, 45.05, .7, .5, .85)
+            cabinet(m, 31.95, 1.0, .42, .6, False)
+            sign(m, 35.25, 1.55, "side")
+            sign(m, 49.1, 1.62, "stairs", .34)
+            for z, y, w, h, b in ((33.9, 3.2, .5, .3, 2), (40.0, 1.0, .25, .5, 1), (48.9, .55, .5, .35, 2), (52.4, 2.2, .35, .6, 2), (12.0, 1.2, .5, .7, 3), (27.5, 2.0, .6, .5, 2)):
+                spall(m, z, y, w, h, b)
+            for z, y, long, t in ((34.95, 2.5, 1.6, 60), (39.5, 2.3, 1.2, 35), (48.5, 2.3, 1.7, 70), (46.5, 0, 1.0, 95), (22.0, 0, 2.2, 80)):
+                crack(m, z, y, long, t)
+        with onto(m, "+x", -X) as way:
+            for z in (33.0, 47.4):
+                joint_cover(m, way * z, 0, 9.5)
+            for z, y1, mat in ((32.5, 9.6, "rust"), (47.8, 12.9, "steel"), (53.6, 12.9, "rust")):
+                downpipe(m, way * z, 0, y1, mat)
+            conduit(m, [(-38.0, 2.9), (-38.0, 1.5)], boxes=(-1,))
+            conduit(m, [(-50.6, 2.9), (-50.6, 1.45)], boxes=(-1,))
+            conduit(m, [(-34.2, 3.1), (-34.2, 4.36)], boxes=())
+            cabinet(m, -37.7 + .05, .6, .5, .85)
+            cabinet(m, -43.1, .8, .7, 1.0)
+            sign(m, -34.6, 1.6, "side")
+            for z, y, w, h, b in ((45.2, 1.3, .6, .45, 2), (52.9, 1.0, .3, .6, 1), (44.3, 3.4, .4, .3, 1), (40.5, 3.3, .5, .3, 2)):
+                spall(m, -z, y, w, h, b)
+            for z, y, long, t in ((37.2, 2.5, 1.5, 120), (51.1, 2.5, 1.3, 50), (46.0, 0, 1.8, 80)):
+                crack(m, -z, y, long, t)
+        with onto(m, "-z", Z) as way:
+            for x in (-24.2, -13.0, 8.9, 17.6, 28.6):
+                joint_cover(m, way * x, 0, 6.2 if x < 9 else 7.8)
+            for x, y1, mat in ((-29.5, 9.7, "steel"), (-16.5, 12.9, "rust"), (12.6, 7.8, "steel"), (24.3, 7.8, "rust")):
+                downpipe(m, way * x, 0, y1, mat)
+            for x in (-24.0, -16.0, 18.2, 24.0):
+                conduit(m, [(-x, 3.1), (-x, 4.36)], boxes=())
+            conduit(m, [(-18.2, 2.9), (-18.2, 1.5)], boxes=(-1,))
+            conduit(m, [(-23.55, 2.9), (-23.55, 2.7), (-22.9, 2.7)], boxes=(0,))
+            cabinet(m, -13.9, .7, .6, .9)
+            cabinet(m, 15.2, .7, .6, .9)
+            sign(m, 20.4, 1.6, "side")
+            sign(m, -24.72, 1.6, "stairs", .36)
+            for x, y, w, h, b in ((23.5, 1.0, .5, .4, 2), (-15.9, 2.4, .6, .4, 2), (-28.1, 1.5, .3, .6, 1), (12.0, 1.8, .5, .6, 3)):
+                spall(m, x, y, w, h, b)
+            for x, y, long, t in ((20.7, 2.5, 1.4, 120), (-25.1, 2.5, 1.5, 70), (-27.3, 2.5, 1.2, 50), (24.95, 2.4, 1.0, 140), (16.6, 0, 1.6, 85)):
+                crack(m, x, y, long, t)
+    look(walls, "wear")
+
+    def ground(m):
+        r = dice(m, "ground")
+        with m.at(0, 0, 0, basis=FLOOR):
+            for _ in range(70):
+                crack(m, r.uniform(-29, 29), -r.uniform(1, 53), r.uniform(.6, 2.6), r.uniform(0, 360), wide=.009)
+        for x, z in ((-27.5, 36.4), (-15.3, 38.5), (-24.0, 31.7), (16.4, 37.6), (27.0, 37.0), (13.6, 50.0), (-3.0, 12.4), (12.9, 31.0), (-14.2, 21.0), (23.8, 6.6)):
+            manhole(m, x, z)
+        for x, z in ((29.3, 33.5), (29.4, 49.2), (24.6, 53.4), (12.9, 53.4), (-29.4, 32.6), (-29.4, 47.3), (-16.0, 53.4), (-24.8, 53.3), (0.6, 21.5), (8.0, 9.2), (-4.0, 6.0), (17.2, 32.0), (26.4, 11.2), (19.9, 28.9)):
+            gully(m, x, z)
+        # Grass and moss along the feet of the walls.
+        feet = [((29.95, 31.2), (29.95, 53.9)), ((-29.95, 32), (-29.95, 53.9)), ((-28, 53.95), (-15, 53.95)), ((8, 53.95), (29, 53.95)), ((-7.45, 35), (-7.45, 39)), ((7.45, 35), (7.45, 39)), ((-27, 47.05), (-18, 47.05)), ((-17.95, 41.2), (-17.95, 46.8)),
+                ((14.95, 18.8), (14.95, 24.2)), ((14.95, 9.6), (14.95, 14.4)), ((19.35, 47.1), (19.35, 49.5)), ((19.5, 46.95), (22.5, 46.95)), ((18.5, 39.55), (22.3, 39.55)), ((18.5, 40.85), (22.3, 40.85)), ((-1.45, 13), (-1.45, 21)) , ((-7.95, 1.3), (-7.95, 4.3)), ((-27.3, 7.5), (-25.9, 30))]
+        for a, b in feet:
+            long = math.dist(a, b)
+            for _ in range(round(long * 1.5)):
+                t = r.random()
+                x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                lot = r.random()
+                if lot < .45:
+                    tuft(m, x, z, r.uniform(.05, .17), r.randrange(4, 9))
+                elif lot < .8:
+                    flat = abs(a[0] - b[0]) > abs(a[1] - b[1])
+                    moss(m, x, z, *((.5, .09) if flat else (.09, .5)))
+                else:
+                    litter(m, x, z, .12, 5)
+        for _ in range(60):
+            tuft(m, r.uniform(-29, 29), r.uniform(1, 53), r.uniform(.03, .08), 4)
+    look(ground, "ground")
+
+    def ceilings(m):
+        low = DECK - .4
+        # Under the deck in front of the ring, the one behind it and the stacks.
+        cable_tray(m, (-4.6, 22.3), (-4.6, 32.6), low)
+        cable_tray(m, (5.2, 22.3), (5.2, 32.6), low, .2, 3)
+        ceiling_pipe(m, (-3.4, 22.3), (-3.4, 32.6), low, heads=3)
+        ceiling_pipe(m, (3.6, 22.3), (3.6, 32.6), low, .025, "steel")
+        cable_tray(m, (3.0, 41.5), (3.0, 53.9), low)
+        ceiling_pipe(m, (-3.2, 41.5), (-3.2, 53.9), low, heads=3)
+        ceiling_pipe(m, (-14.8, 49.2), (-7.2, 49.2), low, .03, "steel")
+        cable_tray(m, (19.6, 9.3), (19.6, 30.7), low)
+        ceiling_pipe(m, (20.3, 9.3), (20.3, 30.7), low, heads=3)
+        ceiling_pipe(m, (15.2, 12.9), (29.9, 12.9), low, .03, "steel")
+        cable_tray(m, (21.2, 29.4), (29.9, 29.4), low, .2, 3)
+        ceiling_pipe(m, (24.0, 13.4), (24.0, 14.4), 7.5, .03)
+        for x0, x1, z0, z1, y, sides in ((-9, 9, 22, FRONT, low, "-x+x-z"), (-7, 7, BACK, Z, low, "+x-z"), (-15, -7, 48.4, Z, low, "-x-z"), (15, 30, 9, 31, low, "-x-z+z"), (18, 30, 13, 29, 7.5, "-x-z+z"), (-7.6, 7.6, 34.4, 47.2, 16.0, "-x+x-z+z")):
+            drip_groove(m, x0, x1, y, z0, z1, sides=sides)
+        for x, z, w, h in ((-6.3, 25.0, .6, .4), (1.8, 30.9, .5, .7), (4.6, 44.5, .5, .5), (-1.5, 52.0, .7, .4), (17.5, 20.0, .5, .6), (23.0, 27.5, .8, .5), (28.0, 11.4, .5, .5)):
+            with m.at(x, low, z, basis=CEILING):
+                spall(m, 0, 0, w, h, 3)
+    look(ceilings, "ceilings")
+
+
 def lamps():
     def draw(m):
         for x, z, ry in [(X, q, -90) for q in (31.7, 35.6, 44.2, 49.4)] + [(-X, q, 90) for q in (34.2, 38.0, 43.4, 50.6)]:
@@ -232,6 +350,13 @@ def stair_look(m, size):
     m.stairs(size[0], size[1], size[2], RAW, 1.0, 0.12, BOARD)
     x, y, z = size
     m.quad((x / 2, 0, -z / 2), (-x / 2, 0, -z / 2), (-x / 2, y, -z / 2), (x / 2, y, -z / 2), BOARD, 0.9)
+    # Dark strips with two grooves along the front of every step.
+    n, w = max(1, round(y / 0.12)), x / 2 - .12
+    for i in range(1, n):
+        h, front = y * i / n + .003, z / 2 - z * i / n
+        for a, b, tone in ((.006, .024, .62), (.028, .046, .62), (.05, .068, .62)):
+            m.quad((-w, h, front - a), (w, h, front - a), (w, h, front - b), (-w, h, front - b), DARK, tone)
+        m.quad((-w, h - .035, front + .003), (w, h - .035, front + .003), (w, h - .006, front + .003), (-w, h - .006, front + .003), DARK, .75)
 
 
 def ramp_look(m, size):
@@ -503,6 +628,21 @@ def tower():
                     m.box((1.0, 1.3, .03), "paint_red", .95, .01, skip="-z")
                     with m.at(0, .2, .03):
                         digits(m, number, .9, "lamp", .8)
+        # A handrail inside the parapet, on brackets.
+        for first, last in ((-18, -10), (-26, -18), (-46, -29)):
+            way = [toward(i) * 5.33 + UP * (climb(i) + .78) for i in range(first, last + 1)]
+            m.tube(way, .02, "steel", 1.0, 8)
+            with m.small():
+                for i in range(first, last + 1):
+                    m.tube([toward(i) * 5.4 + UP * (climb(i) + .7), toward(i) * 5.33 + UP * (climb(i) + .71), toward(i) * 5.33 + UP * (climb(i) + .77)], .008, "steel", .9, 6)
+        # Bolts around the round windows.
+        with m.small():
+            for j in range(TURN):
+                if WALLS.get(j, "port") == "port":
+                    with m.at(ry=SECTOR * (j + .5)):
+                        for q in range(10):
+                            t = 2 * math.pi * (q + .5) / 10
+                            bolt(m, math.cos(t) * .8, 9.9 + math.sin(t) * .8, 8.6 * math.cos(math.radians(SECTOR / 2)) + .135, .016)
         # The way in, painted on the floor.
         d, e = toward(-8) * 2.6 + UP * .006, toward(-8) * 5.5 + UP * .006
         out = toward(-2) * .12
@@ -992,7 +1132,10 @@ def middle():
                 with m.at(ry=SECTOR * i):
                     with m.at(0, .12 + (.06 if i % 2 else 0), 1.2):
                         m.box((.17, .98, .2), RAW, .92 + .12 * m.r.random())
-            grasses(m, -.62, .62, -.62, .62, .74, 90)
+            shrub(m, 0, .74, 0, .5, .62, .5, 260)
+            for i in range(9):
+                d = toward(i * 24 / 9 + .4)
+                fern(m, d[0] * .68, .74, d[2] * .68, .42, 11)
     thing(g, "Planter", planter)
 
     def posts(m):
@@ -1016,7 +1159,14 @@ def corners():
         m.quad((a, h - .1, d), (b, h - .1, d), (b, h - .1, c), (a, h - .1, c), "leaves", 0.5)
         for p, q in (((a, d), (a, c)), ((a, c), (b, c)), ((b, c), (b, d)), ((b, d), (a, d))):
             m.quad((q[0], h - .1, q[1]), (p[0], h - .1, p[1]), (p[0], h, p[1]), (q[0], h, q[1]), RAW, 0.8, flip=True)
-        grasses(m, a + .05, b - .05, c + .05, d - .05, h - .11)
+        bed(m, a + .03, b - .03, c + .03, d - .03, h - .1)
+        for side, at, lo, hi in (("+z", z1, x0, x1), ("-z", z0, x0, x1), ("+x", x1, z0, z1), ("-x", x0, z0, z1)):
+            with onto(m, side, at) as way:
+                r = dice(m, side + str(x0))
+                for i in range(round((hi - lo) * 1.1)):
+                    ivy(m, way * r.uniform(lo + .2, hi - .2), h + .01, r.uniform(.2, .75), i)
+        litter(m, x0 - .2, z1 + .2, .35, 14)
+        litter(m, x1 + .2, z0 - .2, .35, 10)
     thing(g, "Troughs", lambda m: [trough(m, *q) for q in ((18.4, 22.4, 39.6, 40.8, 1.0), (26.4, 28.6, 45.0, 47.4, 1.1), (-17.6, -16.4, 49.2, 52.4, 1.1), (-28.4, -26.0, 48.6, 49.8, 1.1))])
 
     def bunker(m):
@@ -1060,6 +1210,7 @@ def cables():
 
 
 shell()
+wear()
 goal()
 tower()
 bridge()
