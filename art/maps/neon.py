@@ -1255,7 +1255,9 @@ street()
 
 m.save("neon")
 home_spawns = [(-5.4, FIRST, 50), (4.6, FIRST, 50.6), (10.4, 0, 41.2), (-10.4, 0, 41.0), (20.6, 0, 50.6), (-20.6, 0, 50.6)]
-spawns = [(-2.2, FIRST, 21.6), (-4.4, FIRST, 50), (16.4, 0, 44.8), (-24.4, 0, 46.4), (24.4, 0, 23.4), (16.0, FIRST, 30.8), (-18.6, 0, 21), (-15, FIRST, 25)]
+spawns = [(-2.2, FIRST, 21.6), (-4.4, FIRST, 50), (16.4, 0, 44.8), (-24.4, 0, 46.4), (24.4, 0, 23.4), (16.0, FIRST, 30.8), (-18.6, 0, 21), (-25.6, FIRST, 25.8)]
 hills = [(0, 0, 0), (0, FIRST, 26), (0, FIRST, -26), (22, PLATFORM, 1.6), (-22, PLATFORM, -1.6)]
-k.save(["neon"], (0, FIRST, 26), spawns, home_spawns, hills, (0, 0, HOOP[2]), HOOP, (X + 1, Z + 1), glows=m.glows,
+# The city around it has its own file, which may not be there yet.
+looks = ["neon"] + [one for one in ("neon_skyline",) if os.path.exists(os.path.join(ROOT, "models", "maps", one + ".glb"))]
+k.save(looks, (0, FIRST, 26), spawns, home_spawns, hills, (0, 0, HOOP[2]), HOOP, (X + 1, Z + 1), glows=m.glows,
        targets=[("Stationary", (-4, .01, 8), 1, ""), ("Strafing", (-9.5, .01, 30), 1, "strafes = true\n"), ("Shooting", (0, FIRST + .01, -26), 2, "rotation_degrees = Vector3(0, 180, 0)\n")])

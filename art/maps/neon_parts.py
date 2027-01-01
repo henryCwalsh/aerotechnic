@@ -118,8 +118,8 @@ def hard(m, *boxes):
         for x0, x1, y0, y1, z0, z1 in boxes:
             with m.at((x0 + x1) / 2, y0, (z0 + z1) / 2):
                 m.box((x1 - x0, y1 - y0, z1 - z0), "steel")
-            if min(x1 - x0, y1 - y0, z1 - z0) > 0.25:
-                e = 0.04
+            if min(x1 - x0, y1 - y0, z1 - z0) > 0.1:
+                e = min(0.04, 0.1 * min(x1 - x0, y1 - y0, z1 - z0))
                 m.core([(x, y, z) for x in (x0 + e, x1 - e) for y in (y0 + e, y1 - e) for z in (z0 + e, z1 - e)])
     with m.thin():
         yield m
@@ -165,6 +165,7 @@ def sign(m, kind, cell, h, glow=1.0, deep=0.16, frame=PAINT, tint=(0.3, 0.3, 0.3
     b = min(0.07, 0.06 * min(w, h) + 0.02)
     with m.at(0, -h / 2 - b, deep / 2):
         m.box((w + 2 * b, h + 2 * b, deep), frame, tint, min(0.02, b * .4), skip="+z-z" if both else "+z")
+        m.core([(x, y, z) for x in (-w / 2, w / 2) for y in (b, b + h) for z in (-deep * .45, deep * .45)])
     with m.thin():
         for way in (0, 180) if both else (0,):
             with m.at(0, 0, deep / 2, ry=way):
