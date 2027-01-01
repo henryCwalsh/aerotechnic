@@ -262,7 +262,8 @@ func _draw() -> void:
 	for i: int in list.size():
 		_draw_ability(list[i], Rect2(Vector2(left + i * (TILE.x + GAP), -TILE.y - LIFT), TILE), ICON, HealthBar.FULL)
 	draw_set_transform(Vector2(0.0, size.y), 0.0, Vector2.ONE * size.y / 900.0)
-	_draw_ability(read_heal(), HEAL_TILE, ICON, HealthBar.FULL)
+	if not player.slow_pace:
+		_draw_ability(read_heal(), HEAL_TILE, ICON, HealthBar.FULL)
 
 
 ## The icon as lines around a point, for the buy screen too.

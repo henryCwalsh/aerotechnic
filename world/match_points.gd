@@ -16,6 +16,8 @@ extends Node3D
 @export var flag_2: Vector3
 ## The floor under the core at a kickoff. The goals are CoreHoops.
 @export var core_start: Vector3
+## Where the bomb can be planted: A and B. The foot of each box is the floor.
+@export var bomb_sites: Array[AABB] = []
 
 
 func _enter_tree() -> void:

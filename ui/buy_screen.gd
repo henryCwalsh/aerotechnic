@@ -121,7 +121,7 @@ func go_on() -> void:
 
 ## No other screen is open.
 func _is_free() -> bool:
-	return not visible and not loadout_screen.visible and not menu.is_open() and not DeathReplay.playing
+	return not player.slow_pace and not visible and not loadout_screen.visible and not menu.is_open() and not DeathReplay.playing
 
 
 ## Buys an ability or a wall move, or gives it back.

@@ -52,6 +52,7 @@ const AFTER_SMOKE_TIME: float = 0.8
 @export var blast_tuning: BlastMovementTuning
 @export var updraft_tuning: UpdraftTuning
 @export var avatar_tuning: AvatarTuning = preload("res://tuning/avatar.tres")
+@export var slow_tuning: SlowPaceTuning = preload("res://tuning/slow_pace.tres")
 @export var heal_tuning: HealTuning = preload("res://tuning/heal.tres")
 ## Which of the moves below this player has.
 @export var mobility: MobilityClass
@@ -143,7 +144,7 @@ func _simulate_heal(pressed: int) -> void:
 			_heal()
 			healed.emit()
 		return
-	if pressed & InputCommand.Action.HEAL:
+	if pressed & InputCommand.Action.HEAL and not mobility.slow_pace:
 		data.heal_buffer_ticks = Ticks.from_seconds(heal_tuning.buffer_time)
 	var weapon := _weapons.data
 	# Both hands must be free.
@@ -164,6 +165,8 @@ func _heal() -> void:
 
 ## Multiplies running speed: the pen is light.
 func speed_boost() -> float:
+	if mobility.slow_pace:
+		return 1.0  # Every weapon has its own speed there, see run_speed().
 	return _weapons.pen.tuning.run_speed_multiplier if _weapons.holds_pen() else 1.0
 
 
@@ -432,6 +435,9 @@ func _stop_moves_of_other_kit(command: InputCommand) -> void:
 
 ## Running speed before anything slows or boosts it.
 func run_speed(command: InputCommand) -> float:
+	if mobility.slow_pace:
+		var share := slow_tuning.kit_speed[_weapons.data.kit]
+		return _motor.tuning.run_speed * share * (slow_tuning.walk_share if command.is_held(InputCommand.Action.WALK) else 1.0)
 	return _motor.tuning.run_speed
 
 

@@ -5,11 +5,14 @@ extends SceneTree
 ## view puts all of them on one picture, two beside each other. "quick" draws them
 ## small and with the lowest quality.
 
-const SIZE: Vector2i = Vector2i(1600, 900)
+## The size of a picture, or of a sheet with two beside each other. "small" as a view halves it.
+var SIZE: Vector2i = Vector2i(1600, 900)
 
 
 func _initialize() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
+	if OS.get_cmdline_user_args().has("small"):
+		SIZE /= 2
 	root.size = SIZE
 	if OS.get_cmdline_user_args().has("quick"):
 		root.size = SIZE / 2
@@ -29,6 +32,7 @@ func _go() -> void:
 	change_scene_to_file("res://world/%s.tscn" % words[0])
 	for i: int in 20:
 		await process_frame
+	print("loaded after %.1f s" % (Time.get_ticks_msec() / 1000.0))
 	for layer: Node in root.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
 	for hidden: String in ["Player", "DebugOverlay"]:
@@ -42,7 +46,7 @@ func _go() -> void:
 	camera.make_current()
 	var pictures: Array[Image] = []
 	for word: String in words.slice(2):
-		if word in ["sheet", "quick"]:
+		if word in ["sheet", "quick", "small"]:
 			continue
 		var parts := word.split(":")
 		var from := _vector(parts[1])
@@ -55,6 +59,7 @@ func _go() -> void:
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()
 		picture.convert(Image.FORMAT_RGB8)
+		print("%s after %.1f s" % [parts[0], Time.get_ticks_msec() / 1000.0])
 		if words.has("sheet"):
 			picture.resize(SIZE.x / 2, SIZE.y / 2, Image.INTERPOLATE_LANCZOS)
 			pictures.append(picture)

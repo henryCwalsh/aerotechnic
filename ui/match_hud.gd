@@ -7,7 +7,7 @@ extends Control
 ## Playing alone it only draws the points for the ability shop. Everything is measured on a screen 900 high
 ## and grows with it.
 
-enum Glyph { RING, BALL, FLAG, HILL, PLAYER, TAG, CROWN }
+enum Glyph { RING, BALL, FLAG, HILL, PLAYER, SITE_A, SITE_B, BOMB, TAG, CROWN }
 
 const BEATEN_TIME: float = 2.0
 const NEWS_TIME: float = 3.0
@@ -57,6 +57,7 @@ var _zoom: float = 1.0
 
 
 func _ready() -> void:
+	add_to_group(&"match_hud")
 	Net.kill.connect(func(killer: int, victim: int, _killed_with: String, _headshot: bool) -> void:
 		if victim == Net.match_.local_id:
 			_beaten_by = "%s got you" % Net.name_of(killer) if killer else "You died"
@@ -87,12 +88,15 @@ func _count_times(delta: float) -> void:
 	_in_match += delta
 	_carrying = _carrying + delta if _carries(rules) else 0.0
 	var goal := rules.mode == MatchRules.Mode.CORE and rules.core.stage == CoreRun.Stage.SCORED
-	_banner = _banner + delta if rules.over or goal else 0.0
+	var round_over := rules.mode == MatchRules.Mode.BOMB and rules.bomb.stage == BombRun.Stage.OVER
+	_banner = _banner + delta if rules.over or goal or round_over else 0.0
 
 
 ## Whether you have the core or their flag.
 func _carries(rules: MatchRules) -> bool:
 	var you := Net.match_.local_id
+	if rules.mode == MatchRules.Mode.BOMB:
+		return rules.bomb.bomb == BombRun.Bomb.CARRIED and rules.bomb.carrier == you
 	if rules.balls():
 		return rules.balls().any(func(ball: CoreRun) -> bool: return ball.stage == CoreRun.Stage.CARRIED and ball.holder == you)
 	if rules.extra is CrownRules:
@@ -103,6 +107,8 @@ func _carries(rules: MatchRules) -> bool:
 
 func _ring_last_minute() -> void:
 	var left := Net.match_.rules.seconds_left if Net.is_online() and Net.match_.running and not Net.match_.rules.over else 0
+	if Net.match_.rules.mode == MatchRules.Mode.BOMB:
+		left = 0  # Its rounds have sounds of their own.
 	if _seconds_before > 60 and left == 60:
 		WorldSounds.tell(&"last_minute", -10.0, 1.0, Sounds.INTERFACE)
 	_seconds_before = left
@@ -128,6 +134,8 @@ func _draw() -> void:
 		return
 	if rules.mode == MatchRules.Mode.CORE:
 		_draw_core(rules.core, middle)
+	elif rules.mode == MatchRules.Mode.BOMB:
+		_draw_bomb(rules, middle)
 	elif rules.mode == MatchRules.Mode.BEDLAM:
 		_draw_kickoff(rules.bedlam.bludgers[0], middle)
 	elif rules.extra is ArsenalRules:
@@ -136,7 +144,7 @@ func _draw() -> void:
 		_draw_outbreak(rules.extra, middle)
 	elif rules.extra is ZonesRules:
 		_draw_zones(rules.extra, middle)
-	if _carrying > 0.0:
+	if _carrying > 0.0 and rules.mode != MatchRules.Mode.BOMB:
 		var hint := "Run it in  +2     Throw it in  +1"
 		if rules.mode == MatchRules.Mode.FLAGS:
 			hint = "Bring it home"
@@ -144,7 +152,7 @@ func _draw() -> void:
 			hint = "You wear the crown. Stay alive"
 		_chip(Vector2(middle, 650.0), hint, _fade(HINT_TIME - _carrying), _carrying)
 	if _beaten_left > 0.0:
-		_chip(Vector2(middle, 330.0), _beaten_by, _fade(_beaten_left), BEATEN_TIME - _beaten_left)
+		_chip(Vector2(middle, 330.0 if _banner == 0.0 else 430.0), _beaten_by, _fade(_beaten_left), BEATEN_TIME - _beaten_left)
 	if _news_left > 0.0 and _banner == 0.0:
 		_chip(Vector2(middle, TOP + 88.0), _news, _fade(_news_left), NEWS_TIME - _news_left)
 
@@ -163,7 +171,7 @@ func _count_points(delta: float) -> void:
 
 func _draw_points() -> void:
 	var player := get_tree().get_first_node_in_group(&"local_player") as Player
-	if player == null or not Net.started or not player.is_avatar() or not shows_markers:
+	if player == null or not Net.started or not player.is_avatar() or player.slow_pace or not shows_markers:
 		return
 	if Net.unlocked:
 		return  # Everything is free.
@@ -181,10 +189,19 @@ func _draw_points() -> void:
 
 func _draw_score(rules: MatchRules, middle: float) -> void:
 	var waiting := Net.roster.size() < 2 and not rules.over
+	var bomb: BombRun = rules.bomb if rules.mode == MatchRules.Mode.BOMB and not rules.over else null
+	if bomb:
+		waiting = bomb.practice
 	var clock := Rect2(middle - CLOCK.x * 0.5, TOP, CLOCK.x, CLOCK.y)
 	_plate(clock, HealthBar.BACK)
 	var last := not waiting and not rules.over and rules.seconds_left <= 60
-	_write(clock.get_center() + Vector2(0.0, 6.0 if waiting else 7.5), "Waiting" if waiting else "%d:%02d" % [rules.seconds_left / 60, rules.seconds_left % 60],
+	if bomb:
+		last = not waiting and bomb.stage == BombRun.Stage.LIVE and rules.seconds_left <= 20
+	if bomb and bomb.stage == BombRun.Stage.PLANTED:
+		# No clock: you have to listen.
+		_glyph(Glyph.BOMB, clock.get_center(), 9.0, HealthBar.LOW.lerp(Color.WHITE, 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)))
+	else:
+		_write(clock.get_center() + Vector2(0.0, 6.0 if waiting else 7.5), ("Practice" if bomb else "Waiting") if waiting else "%d:%02d" % [rules.seconds_left / 60, rules.seconds_left % 60],
 			16 if waiting else 21, HealthBar.LOW if last else Color.WHITE, MenuStyle.BOLD)
 	var you := Net.match_.local_id
 	var own := Net.team_of(you)
@@ -225,7 +242,9 @@ func _draw_score(rules: MatchRules, middle: float) -> void:
 ## Beside a score: the flag that this team has to guard, faint while it is away,
 ## or the core if they carry it.
 func _draw_holding(rules: MatchRules, team: int, at: Vector2) -> void:
-	if rules.mode == MatchRules.Mode.FLAGS:
+	if rules.mode == MatchRules.Mode.BOMB:
+		_draw_alive(team, at)
+	elif rules.mode == MatchRules.Mode.FLAGS:
 		var home: bool = rules.flags[team][0] == MatchRules.FlagState.HOME
 		var pulse := 1.0 if home else 0.35 + 0.25 * sin(Time.get_ticks_msec() * 0.007)
 		_glyph(Glyph.FLAG, at, 9.0, Color(MatchRules.TEAM_COLORS[team].lightened(0.3), pulse))
@@ -237,6 +256,20 @@ func _draw_holding(rules: MatchRules, team: int, at: Vector2) -> void:
 			if ball.stage == CoreRun.Stage.CARRIED and Net.team_of(ball.holder) == team:
 				_glyph(Glyph.BALL, at + Vector2((team * 2 - 3) * 19.0 * held, 0.0), 7.0, CoreView.BLUDGER_COLOR)
 				held += 1
+
+
+## A stroke for each player of a team, faint for those who are out.
+func _draw_alive(team: int, at: Vector2) -> void:
+	var way := -1.0 if team == 1 else 1.0
+	var number := 0
+	var players := Net.match_.players
+	var ids := players.keys().filter(func(id: int) -> bool: return Net.team_of(id) == team)
+	ids.sort_custom(func(a: int, b: int) -> bool: return players[a].health.is_alive() and not players[b].health.is_alive())
+	for id: int in ids:
+		var box := Rect2(at.x - way * 14.0 + way * number * 11.0 - 3.5, at.y - 9.0, 7.0, 18.0)
+		var color := MatchRules.TEAM_COLORS[team].lightened(0.3)
+		_plate(box, color if players[id].health.is_alive() else Color(HealthBar.BACK, 0.55), false)
+		number += 1
 
 
 func _draw_result(rules: MatchRules, middle: float) -> void:
@@ -307,6 +340,8 @@ func _draw_markers(rules: MatchRules) -> void:
 		_mark_tags(rules.extra)
 	elif rules.extra is CrownRules:
 		_mark_crown(rules.extra)
+	elif rules.mode == MatchRules.Mode.BOMB:
+		_mark_bomb(rules.bomb)
 
 
 func _mark_zones(zones: ZonesRules) -> void:
@@ -333,6 +368,26 @@ func _mark_tags(tags: TagsRules) -> void:
 func _mark_crown(crown: CrownRules) -> void:
 	if crown.wearer != Net.match_.local_id:
 		_mark(ModeProps.crown_place(crown) + Vector3.UP * 0.7, Glyph.CROWN, Net.name_of(crown.wearer) if crown.wearer else "Take", ModeProps.GOLD)
+
+
+## Both sites, and the bomb for those who may know where it is.
+func _mark_bomb(bomb: BombRun) -> void:
+	var you := Net.match_.local_id
+	var attacks := bomb.is_attacker(you)
+	if bomb.stage in [BombRun.Stage.FREEZE, BombRun.Stage.LIVE]:
+		for i: int in bomb.points.bomb_sites.size():
+			_mark(bomb.site_place(i) + Vector3.UP * 2.4, Glyph.SITE_B if i else Glyph.SITE_A, "", WHITE)
+	match bomb.bomb:
+		BombRun.Bomb.DROPPED:
+			if attacks:
+				_mark(bomb.place + Vector3.UP * 0.9, Glyph.BOMB, "Pick up", CORE_COLOR)
+		BombRun.Bomb.PLANTED:
+			_mark(bomb.place + Vector3.UP * 0.9, Glyph.BOMB, "Guard" if attacks else "Defuse", HealthBar.LOW)
+		BombRun.Bomb.CARRIED:
+			if attacks and bomb.carrier != you and Net.match_.players.has(bomb.carrier):
+				var carrier := Net.match_.players[bomb.carrier]
+				var at := carrier.previous_position.lerp(carrier.global_position, Engine.get_physics_interpolation_fraction())
+				_mark(at + Vector3.UP * 2.6, Glyph.BOMB, "", CORE_COLOR)
 
 
 ## The rings, who has a bludger, and while you have none also the closest loose
@@ -463,6 +518,60 @@ func _draw_outbreak(outbreak: OutbreakRules, middle: float) -> void:
 	_chip(Vector2(middle, TOP + 58.0), text, 1.0)
 
 
+# --- Bomb defusal ---
+
+const WHY: Array[String] = ["Time ran out", "Everyone on the other side is out", "The bomb went off", "The bomb was defused"]
+const PROGRESS: Vector2 = Vector2(300, 10)
+
+
+func _draw_bomb(rules: MatchRules, middle: float) -> void:
+	var bomb := rules.bomb
+	var you := Net.match_.local_id
+	var own := Net.match_.local
+	if bomb.stage == BombRun.Stage.OVER:
+		var yours := bomb.winner == Net.team_of(you)
+		_draw_banner(middle, "%s wins the round" % MatchRules.TEAM_NAMES[bomb.winner], WHY[bomb.why], MatchRules.TEAM_COLORS[bomb.winner], yours)
+		return
+	var use := AbilityBar.key_name(&"use")
+	if bomb.stage == BombRun.Stage.FREEZE:
+		var attacks := bomb.is_attacker(you)
+		_write(Vector2(middle, 236.0), ("Attack" if attacks else "Defend").to_upper(), 46, Color.WHITE, MenuStyle.title_font())
+		_write(Vector2(middle, 266.0), "Plant the bomb at A or B" if attacks else "Keep the bomb away from A and B", 18, Color(1, 1, 1, 0.9))
+		_write(Vector2(middle, 290.0), "%s   Weapons      %s   Walk quietly" % [AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"walk")], 15, Color(1, 1, 1, 0.65))
+		var left := bomb.ticks_left * Ticks.DELTA
+		if left > 0.0 and left <= 3.0:
+			var fresh := clampf(1.0 - (ceilf(left) - left) / OPEN, 0.0, 1.0)
+			_write(Vector2(middle, 380.0 + 10.0 * fresh), str(ceili(left)), roundi(84.0 + 26.0 * fresh), Color(1, 1, 1, 1.0 - 0.5 * fresh), MenuStyle.title_font())
+	if Spectator.active:
+		var others := "      %s   Next" % AbilityBar.key_name(&"fire") if Spectator.watched else ""
+		_chip(Vector2(middle, 800.0), ("Watching %s" % Net.name_of(Spectator.watched) if Spectator.watched else "You are back next round") + others, 1.0)
+	var seen := Spectator.watched if Spectator.active else you
+	if bomb.acting and (bomb.acting == seen):
+		_draw_progress(bomb, middle)
+	elif own.health.is_alive() and not DeathReplay.playing:
+		match bomb.use_of(you, own):
+			BombRun.Use.PLANT:
+				_chip(Vector2(middle, 650.0), "%s   Hold to plant the bomb" % use, 1.0)
+			BombRun.Use.DEFUSE:
+				_chip(Vector2(middle, 650.0), "%s   Hold to defuse the bomb" % use, 1.0)
+			_:
+				if _carrying > 0.0 and bomb.stage != BombRun.Stage.PLANTED:
+					_chip(Vector2(middle, 650.0), "You have the bomb      %s   Drop it" % AbilityBar.key_name(&"avatar_speed_shot"), _fade(HINT_TIME * 1.5 - _carrying), _carrying)
+	if bomb.bomb == BombRun.Bomb.CARRIED and bomb.carrier == seen and not DeathReplay.playing:
+		_glyph(Glyph.BOMB, Vector2(size.x / _zoom - 46.0, 780.0), 13.0, CORE_COLOR)
+
+
+func _draw_progress(bomb: BombRun, middle: float) -> void:
+	var share := clampf(bomb.act_ticks * Ticks.DELTA / bomb.use_time(), 0.0, 1.0)
+	var box := Rect2(middle - PROGRESS.x * 0.5, 640.0, PROGRESS.x, PROGRESS.y)
+	_plate(box.grow(3.0), HealthBar.BACK)
+	if share > 0.01:
+		draw_colored_polygon(AbilityBar.slanted(box, 0.0, share), WHITE)
+	var planting := bomb.stage == BombRun.Stage.LIVE
+	_write(Vector2(middle, 628.0), "Planting" if planting else "Defusing", 18, Color.WHITE, MenuStyle.BOLD)
+	_write(Vector2(middle, 676.0), "%.1f" % maxf(0.0, bomb.use_time() * (1.0 - share)), 16, Color(1, 1, 1, 0.8))
+
+
 ## A small sign over a place, with a word and how far it is. Outside of the
 ## screen it stays at the edge, and an arrow points the way. A zone has a letter,
 ## and fills up while someone takes it.
@@ -532,6 +641,15 @@ func _glyph(glyph: Glyph, at: Vector2, half: float, color: Color) -> void:
 			for i: int in crown.size():
 				crown[i] = at + crown[i] * half
 			_outlined(crown, color)
+		Glyph.SITE_A, Glyph.SITE_B:
+			_plate(Rect2(at - Vector2(half, half) * 1.35, Vector2(half, half) * 2.7), Color(HealthBar.BACK, 0.75 * color.a))
+			_write(at + Vector2(0.0, half * 0.78), "A" if glyph == Glyph.SITE_A else "B", roundi(half * 2.1), color, MenuStyle.BOLD)
+		Glyph.BOMB:
+			var box := Rect2(at - Vector2(half, half * 0.45), Vector2(half * 2.0, half * 1.25))
+			draw_rect(box.grow(2.5), Color(HealthBar.BACK, 0.6 * color.a))
+			draw_rect(box, color)
+			draw_rect(Rect2(at + Vector2(-half * 0.5, -half * 0.05), Vector2(half, half * 0.4)), Color(HealthBar.BACK, 0.85 * color.a))
+			_stroke(PackedVector2Array([at + Vector2(half * 0.55, -half * 0.45), at + Vector2(half * 0.55, -half * 1.15), at + Vector2(half * 1.0, -half * 1.15)]), color)
 		Glyph.PLAYER:
 			_stroke(PackedVector2Array([at + Vector2(-0.8, -0.4) * half, at + Vector2(0.0, 0.4) * half, at + Vector2(0.8, -0.4) * half]), color)
 

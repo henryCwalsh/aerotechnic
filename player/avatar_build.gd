@@ -295,6 +295,16 @@ func mobility() -> MobilityClass:
 	return made
 
 
+## The same weapons at the pace of Bomb defusal, without any of the moves.
+func slow_mobility() -> MobilityClass:
+	var made := mobility()
+	for line: Array in SWITCHES:
+		if line[1] != "Weapons":
+			made.set(line[0], false)
+	made.slow_pace = true
+	return made
+
+
 ## A copy of one tuning file with this build's numbers in it.
 func tuned(file: StringName, plain: Resource) -> Resource:
 	var made := plain.duplicate()

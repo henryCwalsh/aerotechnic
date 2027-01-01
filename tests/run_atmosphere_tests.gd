@@ -2,7 +2,7 @@ extends GameTest
 ## Checks the light and air of every map.
 ## Groups: moods fairness surfaces quality
 
-const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal",
+const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal", "azulejo",
 	"monolith", "paperwest", "inkwash", "afterglow", "mirage", "sunken"]
 
 

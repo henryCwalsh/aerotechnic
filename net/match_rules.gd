@@ -9,7 +9,7 @@ signal news(text: String)
 ## The result has been shown long enough.
 signal finished
 
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK }
 enum FlagState { HOME, CARRIED, DROPPED }
 
 ## The number in this list is sent to the others, and is the same as in Mode. New ones go to the
@@ -21,6 +21,7 @@ const MODES: Array[Dictionary] = [
 	{"key": &"flags", "name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
 	{"key": &"core", "name": "Core Run", "teams": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
 	{"key": &"bedlam", "name": "Bedlam", "teams": true, "about": "Score with flying bludgers, or catch the snitch to win it all"},
+	{"key": &"bomb", "name": "Bomb defusal", "teams": true, "about": "Slow and careful, one life a round. Blow up A or B, or stop them"},
 	{"key": &"zones", "name": "Zones", "teams": true, "about": "Take three zones and hold them. Each is a point a second"},
 	{"key": &"tags", "name": "Dog tags", "teams": true, "about": "A kill only counts once you pick up the tag"},
 	{"key": &"crown", "name": "Crown", "teams": false, "about": "Wear the crown to score. Everyone sees you"},
@@ -39,6 +40,7 @@ var tuning: MatchTuning = preload("res://tuning/match.tres")
 var points: MatchPoints
 var core: CoreRun = CoreRun.new()
 var bedlam: Bedlam = Bedlam.new()
+var bomb: BombRun = BombRun.new()
 ## The rules of the modes in net/modes, or nothing.
 var extra: ModeRules
 
@@ -69,6 +71,10 @@ func _init() -> void:
 	bedlam.news.connect(func(text: String) -> void: news.emit(text))
 	bedlam.scored.connect(_on_core_goal)
 	bedlam.snitch_caught.connect(_on_snitch_caught)
+	bomb.news.connect(func(text: String) -> void: news.emit(text))
+	bomb.round_won.connect(func(team: int) -> void: add_team_score(team))
+	bomb.credit.connect(add_score)
+	bomb.restarted.connect(func() -> void: team_scores = [0, 0, 0])
 
 
 ## The name that Maps knows a mode by.
@@ -99,6 +105,8 @@ func follow_balls(a: Array, b: Array, share: float, own_id: int) -> void:
 
 ## How long a player who appears now has to stand still.
 func ticks_to_wait() -> int:
+	if mode == Mode.BOMB:
+		return bomb.ticks_to_wait()
 	return balls()[0].ticks_to_wait() if balls() else 0
 
 
@@ -167,9 +175,15 @@ func goal() -> int:
 		Mode.FLAGS: return tuning.flag_captures
 		Mode.CORE: return tuning.core_points
 		Mode.BEDLAM: return tuning.bedlam_points
+		Mode.BOMB: return tuning.bomb_rounds
 	if extra:
 		return extra.goal()
 	return tuning.free_for_all_kills
+
+
+## False while whoever dies has to wait for the next round.
+func comes_back() -> bool:
+	return mode != Mode.BOMB or over or bomb.comes_back()
 
 
 func hill_place() -> Vector3:
@@ -200,10 +214,13 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 		core.start(points)
 	elif mode == Mode.BEDLAM:
 		bedlam.start(points)
+	elif mode == Mode.BOMB:
+		bomb.start(points, tuning)
+		seconds_left = bomb.seconds_left()
 
 
 func pack() -> Array:
-	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else [], core.pack_route() if mode == Mode.CORE else [], extra.pack() if extra else []]
+	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else [], core.pack_route() if mode == Mode.CORE else [], extra.pack() if extra else bomb.pack() if mode == Mode.BOMB else []]
 
 
 func follow(sent: Array) -> void:
@@ -223,11 +240,18 @@ func follow(sent: Array) -> void:
 		core.follow_route(sent[10])
 	if extra and sent[11]:
 		extra.follow(sent[11])
+	elif sent[11]:
+		bomb.follow(sent[11], tuning)
 
 
 # --- Host ---
 
 func host_tick(players: Dictionary[int, Player]) -> void:
+	if mode == Mode.BOMB and not over:
+		bomb.host_tick(players)  # It has a clock for every round.
+		if not over:
+			seconds_left = bomb.seconds_left()
+		return
 	if over or Net.roster.size() > 1:
 		_ticks_left -= 1
 	seconds_left = maxi(0, ceili(_ticks_left * Ticks.DELTA))
@@ -259,6 +283,8 @@ func on_kill(killer: int, victim: int, killed_with: String = "") -> void:
 		add_team_score(Net.team_of(killer))
 	elif extra:
 		extra.on_kill(killer, victim, killed_with)
+	elif mode == Mode.BOMB and not bomb.practice:
+		add_score(killer, 1)
 
 
 ## Before the player is anywhere else.
@@ -267,6 +293,8 @@ func on_gone(id: int, at: Vector3) -> void:
 		ball.on_gone(id, at)
 	if extra:
 		extra.on_gone(id, at)
+	if mode == Mode.BOMB:
+		bomb.on_gone(id, at)
 	if mode != Mode.FLAGS:
 		return
 	for team: int in [1, 2]:
