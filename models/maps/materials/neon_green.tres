@@ -5,8 +5,8 @@
 [resource]
 resource_name = "neon_green"
 shader = ExtResource("shader")
-shader_parameter/tint = Color(0.25, 1, 0.45, 1)
-shader_parameter/roughness = 0.6
+shader_parameter/tint = Color(0.22, 1, 0.42, 1)
+shader_parameter/roughness = 0.4
 shader_parameter/metallic = 0.0
-shader_parameter/shine = Color(0.25, 1, 0.45, 1)
+shader_parameter/shine = Color(0.22, 1, 0.42, 1)
 shader_parameter/shine_strength = 1.4

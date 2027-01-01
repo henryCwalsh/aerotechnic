@@ -5,8 +5,8 @@
 [resource]
 resource_name = "lamp_warm"
 shader = ExtResource("shader")
-shader_parameter/tint = Color(1, 0.75, 0.45, 1)
-shader_parameter/roughness = 0.6
+shader_parameter/tint = Color(1, 0.8, 0.55, 1)
+shader_parameter/roughness = 0.5
 shader_parameter/metallic = 0.0
-shader_parameter/shine = Color(1, 0.75, 0.45, 1)
-shader_parameter/shine_strength = 1.4
+shader_parameter/shine = Color(1, 0.8, 0.55, 1)
+shader_parameter/shine_strength = 1.5

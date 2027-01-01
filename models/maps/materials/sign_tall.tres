@@ -1,12 +1,10 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]
+[ext_resource type="Shader" path="res://world/neon_sign.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/sign_tall.png" id="picture"]
 
 [resource]
 resource_name = "sign_tall"
 shader = ExtResource("shader")
-shader_parameter/tint = Color(0.15, 0.6, 0.75, 1)
-shader_parameter/roughness = 0.6
-shader_parameter/metallic = 0.0
-shader_parameter/shine = Color(0.15, 0.6, 0.75, 1)
-shader_parameter/shine_strength = 0.8
+shader_parameter/cells = Vector2(8, 2)
+shader_parameter/picture = ExtResource("picture")
