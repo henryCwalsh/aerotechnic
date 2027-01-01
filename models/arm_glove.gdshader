@@ -42,8 +42,8 @@ void fragment() {
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	color.rgb *= 1.0 + 0.9 * edge * edge * edge * (1.0 - skin) * (1.0 - leathery);
 	// Light that comes out of skin in the shade is red.
-	ALBEDO = color.rgb * mix(mix(vec3(0.45), vec3(0.58, 0.36, 0.30), skin), vec3(1.0), COLOR.a);
-	BACKLIGHT = vec3(0.20, 0.050, 0.028) * skin * (1.0 - 0.6 * nail) * COLOR.a * open;
+	ALBEDO = color.rgb * mix(mix(vec3(0.45), vec3(0.55, 0.43, 0.38), skin), vec3(1.0), COLOR.a);
+	BACKLIGHT = vec3(0.14, 0.042, 0.026) * skin * (1.0 - 0.6 * nail) * COLOR.a * open;
 	ROUGHNESS = clamp(mark.g + 0.16 * (0.6 - grain.w) * leathery, 0.15, 1.0);
 	SPECULAR = mix(mix(0.22, 0.5, leathery), 0.45, skin) * mix(0.35, 1.0, open);
 	// A thin film of grease on the skin, and the polish of a nail.

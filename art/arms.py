@@ -152,8 +152,7 @@ def finger_pad(p, rest, f):
 
 def grid_sleeve(left=False):
     """Rings of points around the arm, from the elbow to the wrist, and a lid."""
-    around = 92
-    rows = np.concatenate([np.linspace(P.SLEEVE_END, -330, 26), np.linspace(-325, P.BAND - 4, 53), np.array([-1.6, 0.2, 2.0, 10.0]) + P.BAND, np.linspace(P.BAND + 22, P.SLEEVE_TOP - 4, 4)])
+    around, rows = P.AROUND, P.ROWS
     turn, y = np.meshgrid(np.arange(around) / around * 2 * np.pi, rows)
     at = (-300, -230, -180, -130, -80, -40, -10, 20)
     rx, rz = np.interp(y, at, (43, 45, 43.5, 39, 33, 29.5, 28.5, 28)), np.interp(y, at, (42, 41, 37.5, 32, 25.5, 21, 19.5, 19))
@@ -208,7 +207,7 @@ def build_parts():
     rest = H.bones(H.rest_pose())
     shell = lambda p: glove(p, rest)
     fields = [
-        ("arm_glove", GLOVE, "", shell, (-90, CUFF - 6, -80), (82, 208, 46), CELL, 24000),
+        ("arm_glove", GLOVE, "", shell, (-90, CUFF - 6, -80), (82, 208, 46), CELL, 23400),
         ("arm_strap", STRAPS, "", strap, (-48, -30, -40), (48, 1, 40), 0.8, 2400),
         ("arm_strap", STRAPS, "wrist", pull_loop, (-6, -80, -46), (12, -46, -18), 0.6, 600),
         ("arm_guard", GUARD, "", strap_tip, (10, -26, 12), (28, -4, 36), 0.5, 600),
@@ -241,7 +240,7 @@ def build_parts():
         faces.append(f + count)
         normals.append(n)
         names += [name] * len(f)
-        kinds += list(np.where(past_hem(v[f].mean(1)) > 0.1, SKIN, kind)) if kind == GLOVE else [kind] * len(f)
+        kinds += list(np.where(past_hem(v[f].mean(1)) > 0.3, SKIN, kind)) if kind == GLOVE else [kind] * len(f)
         rigid += [bone] * len(v)
         count += len(v)
         print("SURFACE", name, bone, len(f), "triangles")
@@ -485,6 +484,7 @@ def paint(parts, w, side_value, size, draw=True):
     smooth = parts.normals.copy()
     glove_points = np.unique(faces[mine[np.isin(kinds, (GLOVE, SKIN))]])
     smooth[glove_points] = H.gradient(lambda p: H.hand(p, rest), verts[glove_points], 1.0)
+    calm = smooth.copy()
     steep = (smooth * parts.normals).sum(1) < 0.55
     smooth[steep] = parts.normals[steep]
     places, chart, names, scale = P.lay_out(verts, smooth, faces[mine], owner, group, rest, size, {SKIN * 2: SKIN_SCALE})
@@ -496,7 +496,7 @@ def paint(parts, w, side_value, size, draw=True):
     at = np.full(len(verts), -1)
     at[used] = np.arange(len(used))
     shaded[used] = shaded_normals(verts[used], at[faces[mine]])
-    values = np.column_stack([verts, parts.normals, side_value, shaded])
+    values = np.column_stack([verts, calm, side_value, shaded])
     index, at, clash = P.rasterise(places, chart, faces[mine], values, size)
     covered = index >= 0
     print("PAINT", len(names), "charts, %.1f texels per mm, %.0f%% used, %d texels twice" % (1 / scale, covered.mean() * 100, clash))

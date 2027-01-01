@@ -187,10 +187,12 @@ THREAD = (0.47, 0.41, 0.31)
 GREY_THREAD = (0.30, 0.305, 0.305)
 DUST = (0.43, 0.395, 0.345)
 GRIME = (0.085, 0.070, 0.056)
-FLESH = (0.680, 0.500, 0.400)
-BLUSH = (0.680, 0.405, 0.325)
+FLESH = (0.655, 0.490, 0.390)
+BLUSH = (0.640, 0.400, 0.320)
 PALE = (0.735, 0.585, 0.475)
-NAIL = (0.730, 0.555, 0.475)
+NAIL = (0.715, 0.530, 0.440)
+# Where the leather of the palm ends at the wrist.
+WRIST = 16.0
 # The fine patterns, see arm_glove.gdshader: 0 leather, 0.5 none, 1 knit.
 NONE = 0.5
 
@@ -265,7 +267,7 @@ def paint_skin(p, n, level, chain, across, finger):
     out = Paint(len(p))
     wide, small = cloud(p, 9, 2), cloud(p, 2.2, 2)
     out.skin[:] = 0.8
-    out.lay(np.ones(len(p)), FLESH, 0.52, NONE)
+    out.lay(np.ones(len(p)), FLESH, 0.56, NONE)
     for k, f in enumerate(G.NAMES):
         here = np.flatnonzero(finger == k)
         if not len(here):
@@ -276,7 +278,7 @@ def paint_skin(p, n, level, chain, across, finger):
         up = step(-0.45, 0.30, l / r[3])
         d, way = G.nail(f, c, a, l)
         part = Paint(len(here))
-        part.color[:], part.rough[:], part.cloth[:], part.skin[:] = out.color[here], 0.50, NONE, 0.8
+        part.color[:], part.rough[:], part.cloth[:], part.skin[:] = out.color[here], 0.56, NONE, 0.8
         # Colour zones.
         part.tint(0.70 * line(joint, 5.0) * up * step(0.2, 0.7, wide[here] * 0.5 + 0.35), BLUSH)
         tip = step(13, 1, e)
@@ -333,12 +335,13 @@ def paint_skin(p, n, level, chain, across, finger):
         edge = 0.875 + 0.02 * np.sin(a * 1.9 + k)
         part.tint(plate * step(edge - 0.015, edge + 0.02, way) * 0.9, (0.800, 0.735, 0.640))
         part.tint(plate * 0.75 * step(0.955, 0.99, way), (0.33, 0.25, 0.19))  # Dirt below the edge.
-        part.height += plate * (0.022 * np.sin(a * 5.3 + k) * np.sin(a * 2.1) + 0.02 * small[here])
+        part.height += plate * (0.009 * np.sin(a * 5.3 + k) * np.sin(a * 2.1) + 0.02 * small[here])
         part.rough = part.rough * (1 - plate) + plate * (0.33 + 0.10 * small[here])
         part.skin += plate * 0.2
         rim = line(d - 0.15, 0.30) * (l > 0) * step(0.97, 0.85, way)
-        part.open *= 1 - 0.55 * rim
-        part.tint(0.50 * rim, (0.42, 0.22, 0.17))
+        part.open *= 1 - 0.38 * rim
+        part.open *= 1 - 0.55 * (l > 0) * step(0.96, 1.0, way) * step(2.0, 0.6, d)
+        part.tint(0.36 * rim, (0.42, 0.22, 0.17))
         cuticle = line(d - 0.5, 0.35) * step(0.25, 0.05, way) * (l > 0)
         part.tint(0.45 * cuticle, (0.86, 0.70, 0.60))
         part.rough += 0.12 * cuticle
@@ -384,12 +387,16 @@ def paint_glove(p, n, level, chain, across, finger, shells):
     edge = level + 2.6
     # The hollow of the palm is high too, but it faces the palm.
     edge -= 12 * step(0.25, 0.65, -n[:, 2]) * np.where(on_finger, step(16, 6, chain), 1.0) * np.where(thumb, 0, 1)
-    leather = step(0.12, -0.12, edge) * step(-27, -25.5, y)
+    # It ends where the wrist begins, and the wrist is knit all around.
+    wrist = np.where(on_finger, -99.0, WRIST - y - 0.006 * x * x)
+    across_it = wrist > edge
+    edge = np.maximum(edge, wrist)
+    leather = step(0.12, -0.12, edge)
     out.lay(leather, LEATHER, 0.68, 0.0)
-    out.height += 0.35 * step(0.3, -0.5, edge) * step(-27, -25.5, y)
-    share = step(-23, -20, y) * step(-4.2, -5.2, past)
+    out.height += 0.35 * step(0.3, -0.5, edge)
+    share = step(-4.2, -5.2, past)
     out.seam(edge, share)
-    along = np.where(on_finger, chain, y * 0.95 + x * 0.25)
+    along = np.where(on_finger, chain, np.where(across_it, x, y * 0.95 + x * 0.25))
     out.stitches(edge + 1.7, along, share)
     hide = leather.copy()
 
@@ -501,7 +508,7 @@ def paint_glove(p, n, level, chain, across, finger, shells):
 
     # Polish where things are gripped: the finger pads, the edge of the palm and along
     # its lines. There the leather is dark and smooth. Elsewhere it is scuffed pale.
-    grip = np.where(on_finger, step(1, -5, level) * (0.55 + 0.45 * line(np.abs(chain % 27 - 13), 7)), step(-3, -9, z) * step(20, 45, y) * 0.8)
+    grip = np.where(on_finger, step(1, -5, level) * (0.55 + 0.45 * line(np.abs(chain % 27 - 13), 7)), step(-3, -9, z) * (0.45 + 0.35 * step(20, 45, y)))
     grip = np.clip(grip * (0.35 + 1.1 * wide), 0, 1) * hide
     out.tint(0.60 * grip, POLISHED)
     out.rough -= 0.20 * grip
@@ -628,6 +635,9 @@ def paint_strap(p, n, tab, loop):
 SLEEVE_TOP, SLEEVE_END = -40.0, -484.0
 SLEEVE_ROUND = 285.0  # About how far it is around the arm.
 BAND = -92.0  # The jacket's own cuff ends here.
+# The points of its mesh: so many around the arm, in rows at these places along it.
+AROUND = 80
+ROWS = np.concatenate([np.linspace(SLEEVE_END, -330, 21), np.linspace(-324, BAND - 4, 44), np.array([-1.6, 0.2, 2.0, 10.0]) + BAND, np.linspace(BAND + 22, SLEEVE_TOP - 4, 4)])
 
 
 def wrap(turn, y, scale, seed, octaves=2):
@@ -643,9 +653,9 @@ def folds(turn, y):
     and at the elbow, where the arm bends, and are pulled long in the middle."""
     warp = (wrap(turn, y, (45, 60), 1) - 0.5) * 2
     rows = []
-    for number, (length, slant, high) in enumerate(((31, 1.05, 1.0), (25, -1.35, 0.85), (44, 2.2, 0.9))):
-        phase = y / length + slant * np.sin(turn + 1.7 * number) * 0.42 + warp * 0.60 + number * 0.37
-        there = step(0.34, 0.60, wrap(turn, y, (48, 62), 5 + number))
+    for number, (length, slant, high) in enumerate(((37, 1.25, 1.0), (29, -1.75, 0.85), (58, 3.0, 1.0))):
+        phase = y / length + slant * np.sin(turn + 1.7 * number) * 0.42 + warp * 1.05 + number * 0.37
+        there = step(0.40, 0.66, wrap(turn, y, (40, 52), 5 + number))
         rows.append(G.fold(phase) * there * high)
     out = G.both(G.both(rows[0], rows[1], 0.16), rows[2], 0.16)
     loose = step(BAND - 2, BAND - 24, y)
@@ -685,6 +695,22 @@ def sleeve_offset(turn, y, left=False):
     return out
 
 
+def sharper(turn, y, around, along):
+    """The slopes of the big folds that the triangles are too coarse for."""
+    whole = sleeve_offset(turn, y)
+    exact = (np.roll(whole, -1, 1) - np.roll(whole, 1, 1)) / (2 * around), np.gradient(whole, axis=0) / along
+    at, rows = np.meshgrid(np.arange(AROUND) / AROUND * 2 * np.pi, ROWS)
+    points = sleeve_offset(at, rows)
+    seen = (np.roll(points, -1, 1) - np.roll(points, 1, 1)) / (2 * SLEEVE_ROUND / AROUND), np.gradient(points, ROWS, axis=0)
+    # How the mesh is shaded: evenly from point to point.
+    u = (turn / (2 * np.pi) * AROUND) % AROUND
+    v = np.interp(y, ROWS, np.arange(len(ROWS)))
+    i, k = np.floor(u).astype(int) % AROUND, np.minimum(np.floor(v).astype(int), len(ROWS) - 2)
+    fu, fv, j = u - np.floor(u), v - k, (i + 1) % AROUND
+    between = lambda a: (a[k, i] * (1 - fu) + a[k, j] * fu) * (1 - fv) + (a[k + 1, i] * (1 - fu) + a[k + 1, j] * fu) * fv
+    return [whole_slope - between(part) for whole_slope, part in zip(exact, seen)]
+
+
 def paint_sleeve(size):
     """Returns the slopes, how open and how bright the cloth is. Rows go up the picture
     from the elbow to the wrist."""
@@ -707,7 +733,7 @@ def paint_sleeve(size):
     h += 0.55 * (G.fold((turn * 15 + 1.6 * np.sin(turn * 4) + 0.02 * (y - BAND)) / (2 * np.pi)) * 2 - 0.8) * gather
     open_ *= 1 - 0.22 * np.clip(-pleat, 0, 1) * gather
     big = folds(turn, y)
-    open_ *= 1 - 0.50 * step(0.6, -2.2, big)
+    open_ *= 1 - 0.30 * step(0.6, -2.2, big)
 
     def seam(off, share, depth=0.45):
         nonlocal h, open_
@@ -743,11 +769,12 @@ def paint_sleeve(size):
     wide = wrap(turn, y, (40, 60), 31, 3)
     shade *= 0.86 + 0.28 * wide
     # Rubbed paler on top of the folds, darker in them.
-    shade *= 1 + 0.16 * step(1.6, 4.6, big) * (0.5 + wide) - 0.16 * (1 - open_)
+    shade *= 1 + 0.12 * step(2.2, 4.8, big) * (0.5 + wide) - 0.10 * (1 - open_)
     around, along = SLEEVE_ROUND / width, (SLEEVE_TOP - SLEEVE_END) / height
     across = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * around)
     up = np.gradient(h, axis=0) / along
-    return across, up, open_, shade
+    more = sharper(turn, y, around, along)
+    return across + more[0], up + more[1], open_, shade
 
 
 def pack_slope(slope):

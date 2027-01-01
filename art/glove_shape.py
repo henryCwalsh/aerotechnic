@@ -74,7 +74,7 @@ def nail(f, c, a, l):
     e = sum(lengths) - c
     half, root = (7.0, 15.5) if f == "thumb" else (r[3] * 0.70, r[3] * 1.62)
     u = np.clip(np.abs(a) / half, 0, 1.6)
-    low, high = 0.3 + 1.3 * u ** 2, root - 2.6 * u ** 2.5
+    low, high = 0.3 + 2.2 * u ** 2.4, root - 3.0 * u ** 2.2
     d = np.maximum(np.maximum(np.abs(a) - half, e - high), low - e)
     return np.where(l > 0, d, 20.0), np.clip((high - e) / (high - low), 0, 1)
 
@@ -114,7 +114,7 @@ def finger_coat(f, c, a, l):
     cloth = cloth + (0.20 + 0.60 * up) * step(-HEM_WIDE - 0.5, -HEM_WIDE + 0.5, t) * (1 - 0.5 * line(t, 0.7))
     # Cloth piles up on the back of the middle joint and is pressed together inside it.
     joint = c - lengths[0]
-    bow = a * a * 0.020 * np.sign(joint)
+    bow = a * a * 0.020 * np.tanh(joint / 2)
     piled = fold((joint - bow) / 4.6 + wave + 0.5) * line(joint, 7.5)
     side = fold((joint + (l - 2) * 0.55) / 5.6 + 0.3) * line(joint + 1, 6.0) * step(0.9, 0.3, np.abs(l) / at)
     cloth = cloth + 0.85 * piled * step(0.45, 0.9, up) + 0.55 * side * step(0.2, 0.7, up)
