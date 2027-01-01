@@ -60,7 +60,7 @@ func _add_lights() -> void:
 	var colors: Array[Color] = []
 	for lane: Array in LANES:
 		for way: int in 2:
-			_fill(lane, way, 38, Vector2(6.0, 3.5), 5.0, Vector2(13, 17), places, moves, colors)
+			_fill(lane, way, 24, Vector2(6.0, 3.5), 5.0, Vector2(13, 17), places, moves, colors)
 	for road: Array in ROADS:
 		for way: int in 2:
 			var long := (road[1] as Vector3).distance_to(road[0])
@@ -140,7 +140,7 @@ func _add_kind(mesh: Mesh, places: Array[Transform3D], moves: Array[Color], colo
 
 func _light_mesh() -> Mesh:
 	var tool := _start()
-	_box(tool, Vector3(0, 0, 0), Vector3(0.55, 0.3, 1.5), Color(1, 1, 1, 0.5))
+	_box(tool, Vector3(0, 0, 0), Vector3(0.34, 0.16, 0.9), Color(1, 1, 1, 0.55))
 	return tool.commit()
 
 

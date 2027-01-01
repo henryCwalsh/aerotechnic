@@ -38,6 +38,9 @@ LANES = [(-66, -420, -66, 420, 66), (100, 420, 100, -420, 78), (-420, -98, 420, 
 HOLOGRAMS = [(150, 72, 40, 70), (-238, 12, 30, 60)]
 NEONS = ("neon_pink", "neon_cyan", "neon_amber", "neon_violet", "neon_green", "neon_white")
 FACADES = ("facade_a", "facade_b", "facade_c")
+# What the near houses are made of: the map's own textures in the light of the street. The
+# materials city_<name>.tres are written by this script, and use world/neon_city.gdshader.
+NEAR = ("wall_tiles", "dark_plaster", "panel_concrete", "dark_concrete", "metal_panels", "corrugated", "painted_steel", "mesh_steel", "shutter", "tarp", "roof_felt", "steel", "rust")
 CELLS = {"sign_wide": (2, 8), "sign_tall": (8, 2), "sign_square": (4, 4), "screen": (2, 2), "posters": (4, 4)}
 
 
@@ -79,6 +82,23 @@ class City(Model):
         if mat.startswith(("neon", "lamp", "sign", "screen", "facade")):
             color = np.multiply(color, calm(mat, self.origin + self.matrix @ (sum(p) / len(p))))
         super().face(p, mat, color, grain, normals, uvs, flip)
+
+
+def near():
+    """For Model.at(swap=...): everything inside stands close to the map."""
+    return {name: "city_" + name for name in NEAR}
+
+
+def materials():
+    for name in NEAR:
+        TILE["city_" + name] = TILE[name]
+        pictures = [(kind, f"res://models/maps/textures/{name}{end}.png") for kind, end in (("albedo", ""), ("normal", "_normal"), ("orm", "_orm"))]
+        lines = ['[gd_resource type="ShaderMaterial" format=3]', "", '[ext_resource type="Shader" path="res://world/neon_city.gdshader" id="shader"]']
+        lines += [f'[ext_resource type="Texture2D" path="{path}" id="{kind}"]' for kind, path in pictures]
+        lines += ["", "[resource]", f'resource_name = "city_{name}"', 'shader = ExtResource("shader")']
+        lines += [f'shader_parameter/{kind}_texture = ExtResource("{kind}")' for kind, _ in pictures]
+        with open(os.path.join(ROOT, "models", "maps", "materials", f"city_{name}.tres"), "w", encoding="utf-8", newline="\n") as file:
+            file.write("\n".join(lines) + "\n")
 
 
 # --- Light ---
@@ -1222,8 +1242,10 @@ def ground(m):
 
 if __name__ == "__main__":
     model = City((170, 170))
+    materials()
     for part in (ground, north, east, south, west, roads, middle, far_away, glow):
         before = model.count()
-        part(model)
+        with model.at(swap=near() if part in (north, east, south, west, roads) else None):
+            part(model)
         print(f"{part.__name__}: {model.count() - before}")
     model.save("neon_skyline")

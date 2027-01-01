@@ -15,7 +15,7 @@ void vertex() {
 	float size = INSTANCE_CUSTOM.w * smoothstep(0.0, 0.015, done) * smoothstep(1.0, 0.985, done);
 	vec3 move = vec3(0.0, 0.0, -done * INSTANCE_CUSTOM.z);
 	float away = distance((MODEL_MATRIX * vec4(move, 1.0)).xyz, CAMERA_POSITION_WORLD);
-	VERTEX = VERTEX * size * (1.0 + grow * away * 0.006) + move;
+	VERTEX = VERTEX * size * (1.0 + grow * away * 0.004) + move;
 	// The hull is a bit brighter on top and dark below: there is no light out here.
 	vec3 own = NORMAL.y > 0.5 ? vec3(0.16) : NORMAL.y < -0.5 ? vec3(0.035) : vec3(0.08);
 	// COLOR holds corner times instance. Hulls have white corners, or dark ones for glass.
