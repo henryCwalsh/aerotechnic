@@ -1,12 +1,12 @@
 extends GameTest
 ## Checks how the hands hold things and how the fingers move. Only looks.
-## Groups: poses fingers trigger reload cost
+## Groups: poses fingers trigger reload magic cost
 
 const FIRE: int = InputCommand.Action.FIRE
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"poses": _poses, "fingers": _fingers, "trigger": _trigger, "reload": _reload, "cost": _cost}
+	return {"poses": _poses, "fingers": _fingers, "trigger": _trigger, "reload": _reload, "magic": _magic, "cost": _cost}
 
 
 func _arms() -> ArmView:
@@ -127,6 +127,43 @@ func _reload() -> void:
 			worst = maxf(worst, motion.open)
 	_check("the hand opens for the magazine and closes around it", opened > 0.9 and worst < 0.15, "%.2f, %.2f" % [opened, worst])
 	_check("open stays between 0 and 1", opened <= 1.001, opened)
+
+
+## The book, the star and the bola say themselves where the hands go.
+func _magic() -> void:
+	await _range(20.0)
+	var arms := _arms()
+	var weapon := _player.get_node(^"PlayerView/Camera3D/WeaponView") as WeaponView
+	for line: Array in [[MagicView.CUPPED, true], [MagicView.THROWN, true], [MagicView.LEFT, false], [ThrownView.STAR_HOLD, true], [ThrownView.BOLA_HOLD, true]]:
+		var pose := line[0] as ArmPose
+		var title := pose.resource_path.get_file()
+		_check("%s: whole, with a loose version" % title, pose.turns.size() >= 15 and pose.loose.size() == pose.turns.size(), pose.turns.size())
+		arms.set_process(false)
+		_hold(arms._right_fingers if line[1] else arms._left_fingers, pose, &"")
+		var off := _off(arms._right if line[1] else arms._left, pose.turns)
+		_check("%s: a tight hand has exactly the solved grip" % title, off < 0.2, off)
+		arms.set_process(true)
+	for kit: int in [WeaponHolder.Kit.GRIMOIRE, WeaponHolder.Kit.SHURIKEN, WeaponHolder.Kit.BOLA]:
+		var build := _player.build.copy()
+		build.kits = [WeaponHolder.Kit.GUN, kit] as Array[int]
+		_player.use_build(build)
+		_player.weapons.data.kit = kit
+		_player.weapons.data.swap_ticks = 0
+		for i: int in 90:
+			_step(NONE)
+			await process_frame
+		var thing: Node3D = weapon.grimoire.book if kit == WeaponHolder.Kit.GRIMOIRE else weapon.thrown.star if kit == WeaponHolder.Kit.SHURIKEN else weapon.thrown.bola
+		var hand := arms._left if kit == WeaponHolder.Kit.GRIMOIRE else arms._right
+		var away := (hand.global_transform * HandsView.PALM).distance_to(thing.global_position)
+		_check("kit %d: in the hand and seen" % kit, thing.is_visible_in_tree() and away < 0.14, "%.3f m" % away)
+		_check("kit %d: no other weapon is seen" % kit, weapon.grimoire.visible == (kit == WeaponHolder.Kit.GRIMOIRE)
+				and weapon.thrown.visible == (kit != WeaponHolder.Kit.GRIMOIRE) and not weapon.pen.visible, "")
+		var from := Time.get_ticks_usec()
+		for i: int in 1000:
+			arms._process(1.0 / 144.0)
+			weapon._process(1.0 / 144.0)
+		var each := (Time.get_ticks_usec() - from) / 1000.0
+		_check("kit %d: hands and weapon take well under a tenth of a frame" % kit, each < 600.0, "%.0f us" % each)
 
 
 func _cost() -> void:

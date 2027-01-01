@@ -25,7 +25,8 @@ func _world_sounds() -> WorldSounds:
 func _files() -> void:
 	for title: String in ["rifle", "shotgun", "sniper", "rifle_far", "shotgun_far", "sniper_far", "launcher", "mark_hit", "mark_head",
 			"mark_kill", "hurt_light", "hurt_heavy", "heart", "empty_click", "low_ammo", "casing", "whiz", "land_light", "land_heavy",
-			"news", "last_minute", "rope", "rush", "hit_concrete", "hit_metal", "hit_wood", "step_concrete", "step_metal", "step_wood"]:
+			"news", "last_minute", "rope", "rush", "hit_concrete", "hit_metal", "hit_wood", "step_concrete", "step_metal", "step_wood",
+			"page_turn", "book_shut", "fire_cast", "fire_land", "burning", "star_throw", "star_stick", "star_hit", "bola_whirl", "bola_throw", "bola_wrap", "bola_free"]:
 		if Sounds.of(title) == null:
 			_check("there is a sound " + title, false, "missing")
 	var loud: Array[String] = []
@@ -62,6 +63,11 @@ func _channels() -> void:
 	var view := _player.get_node(^"PlayerView")
 	_check("the sniper is not the rifle", view.get_node(^"Camera3D/WeaponView/Sniper/Shot").stream == Sounds.of(&"sniper")
 			and view.get_node(^"Camera3D/WeaponView/Shot").stream == Sounds.of(&"rifle"), "same")
+	var weapon := view.get_node(^"Camera3D/WeaponView")
+	var bow: AudioStream = weapon.get_node(^"BowShoot").stream
+	_check("nothing thrown or cast borrows the bow", [^"Grimoire/Cast", ^"Thrown/StarThrow", ^"Thrown/BolaThrow"].all(
+			func(place: NodePath) -> bool: return weapon.get_node(place).stream != bow), "same")
+	_check("fire goes on and on", Sounds.loop(&"burning").loop_mode == AudioStreamWAV.LOOP_FORWARD, "no loop")
 	_check("the wind still goes on", (view.get_node(^"Camera3D/DemolitionView/Wind").stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "no loop")
 
 

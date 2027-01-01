@@ -2,7 +2,7 @@ extends GameTest
 ## Checks how the arms of other players are put together, in every pose of
 ## body_pictures.gd. Works with any hands that keep their bones.
 ## Takes a little over a minute.
-## Groups: arms guns far fallen
+## Groups: arms guns far fallen effects
 
 const Pictures: GDScript = preload("res://tests/body_pictures.gd")
 const SIDES: Array[int] = [1, -1]
@@ -11,7 +11,7 @@ const GUNS: Array[String] = ["rifle", "rifle_run", "rifle_aim", "rifle_up", "rif
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"arms": _arms, "guns": _guns, "far": _far, "fallen": _fallen}
+	return {"arms": _arms, "guns": _guns, "far": _far, "fallen": _fallen, "effects": _effects}
 
 
 ## Someone else, after holding a pose for a while.
@@ -112,7 +112,7 @@ func _far() -> void:
 
 
 func _fallen() -> void:
-	for pose: String in ["dead_rifle", "dead_katana", "dead_pen", "dead_core", "dead_air"]:
+	for pose: String in ["dead_rifle", "dead_katana", "dead_pen", "dead_core", "dead_air", "dead_book", "dead_star", "dead_bola"]:
 		var player := await _show(pose)
 		player.health.current = 0.0
 		player.health.died.emit()
@@ -132,5 +132,86 @@ func _fallen() -> void:
 			highest = maxf(highest, hand.y)
 			stretched = maxf(stretched, absf(points[i].distance_to(hand) - BodyModel.FOREARM))
 		_check("%s: hands lie on the floor, not in it" % pose, lowest > 0.02 and highest < 0.30, "%.2f to %.2f m" % [lowest, highest])
+		if pose in ["dead_book", "dead_star", "dead_bola"]:
+			var dropped := body.get(&"_weapon") as Node3D
+			_check("%s: it lies on the floor" % pose, dropped != null and dropped.global_position.y > 0.0 and dropped.global_position.y < 0.06, dropped)
 		_check("%s: arms are whole" % pose, stretched < 0.06, stretched)
 		body.free()
+
+
+## Fire and cords come and go with the simulation, for everybody who sees them.
+func _effects() -> void:
+	# An onlooker sees somebody else.
+	var other := await _show("rifle")
+	var body := _body(other).get_parent()
+	var fire := body.find_children("*", "BurnView", true, false)[0] as BurnView
+	var cords := body.find_children("*", "WrapView", true, false)[0] as WrapView
+	_check("nothing is there before", not fire.is_lit() and not cords.is_shown(), "")
+	await _hurt(other, 3)
+	_check("others see the fire and the cords", fire.is_lit() and cords.is_shown(), "%s %s" % [fire.is_lit(), cords.is_shown()])
+	_check("their legs are held together", _body(other).tied == 1.0, _body(other).tied)
+	other.health.burn_ticks = 0
+	other.abilities.data.bola_ticks = 0
+	await _wait(60)
+	_check("both end by themselves", not fire.is_lit() and not cords.is_shown() and _body(other).tied == 0.0, "%s %s" % [fire.is_lit(), cords.is_shown()])
+	await _hurt(other, 3)
+	other.health.current = 0.0
+	other.health.died.emit()
+	await _wait(3)
+	_check("and with death", not fire.is_lit() and not cords.is_shown(), "%s %s" % [fire.is_lit(), cords.is_shown()])
+	other.health.reset(5.0)
+	other.health.put_out()
+	other.abilities.reset()
+	await _wait(30)
+	_check("a new life starts without them", not fire.is_lit() and not cords.is_shown(), "%s %s" % [fire.is_lit(), cords.is_shown()])
+	# The one it happens to.
+	await _flat_world()
+	var burn := BurnScreen.new()
+	var sign := TiedSign.new()
+	for one: Control in [burn, sign]:
+		one.set(&"player", _player)
+		one.size = Vector2(1920, 1080)
+		root.add_child(one)
+	_player.health.reset(5.0)
+	await _wait(3)
+	_check("your screen is clear", not burn.visible and not sign.visible, "")
+	await _hurt(_player, 20)
+	_check("you see that you burn and are tied", burn.visible and sign.visible, "%s %s" % [burn.visible, sign.visible])
+	_check("the middle of the screen stays clear", BurnScreen.REACH.x < 0.15 and BurnScreen.REACH.y + BurnScreen.REACH.z < 0.25, BurnScreen.REACH)
+	_player.health.current = 0.0
+	await _wait(2)
+	_check("death clears the screen", not burn.visible and not sign.visible, "%s %s" % [burn.visible, sign.visible])
+	_player.health.reset(5.0)
+	_player.health.put_out()
+	_player.abilities.reset()
+	await _wait(30)
+	_check("and a new life keeps it clear", not burn.visible and not sign.visible, "%s %s" % [burn.visible, sign.visible])
+	await _hurt(_player, 20)
+	_player.health.burn_ticks = 0
+	_player.abilities.data.bola_ticks = 0
+	await _wait(90)
+	_check("both go when it is over", not burn.visible and not sign.visible, "%s %s" % [burn.visible, sign.visible])
+	burn.free()
+	sign.free()
+	# A dummy burns too.
+	var dummy := (load("res://world/target_dummy.tscn") as PackedScene).instantiate() as TargetDummy
+	_world.add_child(dummy)
+	await _wait(3)
+	var flames := dummy.find_children("*", "BurnView", true, false)[0] as BurnView
+	var before := flames.is_lit()
+	dummy.health.burn_ticks = 60
+	await _wait(3)
+	_check("a dummy burns as well", not before and flames.is_lit(), flames.is_lit())
+
+
+## Burning and caught, without moving on in time.
+func _hurt(who: Player, frames: int) -> void:
+	for i: int in frames:
+		who.health.burn_ticks = 100
+		who.abilities.data.bola_ticks = 60
+		await process_frame
+
+
+func _wait(frames: int) -> void:
+	for i: int in frames:
+		await process_frame

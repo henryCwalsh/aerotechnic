@@ -19,6 +19,11 @@ func _everything() -> void:
 	var none: Array[ShotResult] = []
 	weapons.volley_fired.emit(none)
 	weapons.push_fired.emit()
+	weapons.bolt_cast.emit(shot)
+	weapons.projectile_launched.emit(ProjectileData.Kind.SHURIKEN)
+	weapons.projectile_launched.emit(ProjectileData.Kind.BOLA)
+	_player.abilities.legs_wrapped.emit()
+	_player.health.burn_changed.emit(true)
 	weapons.bullet_blocked.emit()
 	weapons.block_broken.emit()
 	_player.health.damaged.emit(5.0)
