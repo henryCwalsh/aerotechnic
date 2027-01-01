@@ -10,6 +10,7 @@ import map_textures
 from concrete import *
 
 m = Concrete((33.0, 29.0))
+m.rich = True
 k = Works("Brutal", m, {"paint_red": "paint_blue", "glow_red": "glow_blue"})
 span, block, thing, look = k.span, k.block, k.thing, k.look
 
