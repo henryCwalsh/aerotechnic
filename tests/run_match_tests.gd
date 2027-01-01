@@ -1414,6 +1414,8 @@ func _fling() -> void:
 	var way := _player.motor.data.velocity
 	_check("mostly up, not forward", way.y > 2.0 * MovementMotor.flatten(way).length(), way)
 	for map: Dictionary in Maps.ALL:
+		if map.plays == [&"bomb"]:
+			continue  # Nobody flies there.
 		await _load_map(map.path, Vector3(0, 60, 0))
 		var low: Array[String] = []
 		var ramps := _world.find_children("*", "LaunchRamp", true, false)

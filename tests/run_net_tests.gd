@@ -1267,8 +1267,10 @@ func _bomb() -> void:
 	await _wait(1.0)
 	_bench.clear_counts.rpc()
 	_bench.order.rpc_id(ann, {"move": Vector2(0, 1)})
-	await _wait(2.6)
-	var fast := MovementMotor.flatten(_who(ann).motor.data.velocity).length()
+	var fast := 0.0  # There may be a wall further on.
+	for i: int in 156:
+		await physics_frame
+		fast = maxf(fast, MovementMotor.flatten(_who(ann).motor.data.velocity).length())
 	var there := await _ask(ann)
 	_check("a client knows the round", there.rules[10 + 1][0] == bomb.stage and bomb.stage == 1, there.rules)
 	_check("and runs at the same slow speed", there.corrections <= 1 and fast > 3.0 and fast < 5.0, [there.corrections, fast])
@@ -1299,6 +1301,8 @@ func _bomb() -> void:
 	await _wait(1.8)
 	there = await _ask(ann)
 	_check("the next round has everyone back", there.shown[ann].health > 0.0 and there.rules[11][1] == 2 and there.rules[4][_net.team_of(ann)] == 1, there.rules)
+	_net.next_mode = 0
+	_net.next_map = 0
 	await _finish()
 
 
@@ -1518,13 +1522,14 @@ func _loading() -> void:
 	_net.add_child(slow)
 	slow.at_once = false
 	_net.loading = slow
-	_net.start_match(Mode.FREE_FOR_ALL, 7)
+	var map: int = range(1, Maps.ALL.size()).filter(func(i: int) -> bool: return Maps.ALL[i].plays.has(&"free"))[0]
+	_net.start_match(Mode.FREE_FOR_ALL, map)
 	await slow.finished
 	_check("the others wait for a host that is still loading", slow.waited_for == 2, slow.waited_for)
 	await _wait(1.0)
 	_check("and are all let in after that", _net.match_.running and _net.match_.players.size() == 3, _net.match_.players.size())
 	var there := await _ask(_client(0))
-	_check("who play there too", there.map == Maps.path_of(7) and there.places.size() == 3, there.map)
+	_check("who play there too", there.map == Maps.path_of(map) and there.places.size() == 3, there.map)
 	_net.loading = usual
 	slow.queue_free()
 	await _finish()
