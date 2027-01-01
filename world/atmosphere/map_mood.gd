@@ -48,6 +48,13 @@ extends Resource
 @export_range(0, 200) var motes: int = 90
 @export var mote_color: Color = Color(1.0, 0.97, 0.9)
 
+@export_group("Weather")
+## 0 is dry and 1 is soaked: floors darken and mirror, and puddles fill. Sets
+## the global shader value "wetness".
+@export_range(0.0, 1.0) var wetness: float = 0.0
+## How much rain falls. Only for show, and never thick enough to hide anyone.
+@export_range(0.0, 1.0) var rain: float = 0.0
+
 @export_group("Lamps")
 @export var lamp_color: Color = Color(1.0, 0.86, 0.68)
 ## 0 is off.

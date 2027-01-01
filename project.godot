@@ -546,6 +546,10 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 
 [shader_globals]
 
+wetness={
+"type": "float",
+"value": 0.0
+}
 cloud_drift={
 "type": "float",
 "value": 0.0
