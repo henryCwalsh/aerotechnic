@@ -5,6 +5,9 @@ class_name Maps
 ## menu, the host and the change to the next map all go by it. The picture in the
 ## menu is ui/maps/<name of the scene>.webp, made by art/map_cards.gd.
 
+## What the open version of a map is for: everything but the modes that need rings or bomb sites.
+const OPEN: Array[StringName] = [&"free", &"teams", &"hill", &"flags", &"zones", &"tags", &"crown", &"arsenal", &"outbreak", &"gungame", &"breach"]
+
 const ALL: Array[Dictionary] = [
 	{"name": "Arena", "path": "res://world/arena.tscn", "about": "The house, the alley and the long lane",
 		"plays": [&"free", &"teams", &"hill", &"flags", &"tags", &"crown", &"arsenal", &"gungame", &"outbreak", &"breach"]},
@@ -19,9 +22,9 @@ const ALL: Array[Dictionary] = [
 	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky",
 		"plays": [&"core", &"bedlam", &"breach"]},
 	{"name": "Thornwick", "path": "res://world/thornwick.tscn", "about": "A castle school with a pitch in its yard",
-		"plays": [&"core", &"bedlam", &"teams", &"flags", &"breach"]},
+		"plays": [&"core", &"bedlam"]},
 	{"name": "Brutal", "path": "res://world/brutal.tscn", "about": "Concrete towers, slopes and a bridge",
-		"plays": [&"core", &"bedlam", &"teams", &"flags", &"zones", &"breach"]},
+		"plays": [&"core", &"bedlam"]},
 	{"name": "Azulejo", "path": "res://world/azulejo.tscn", "about": "A tiled town by the sea with two bomb sites",
 		"plays": [&"bomb"]},
 	{"name": "Monolith", "path": "res://world/monolith.tscn", "about": "Bare concrete, still water and one red line",
@@ -37,7 +40,19 @@ const ALL: Array[Dictionary] = [
 	{"name": "Sunken", "path": "res://world/sunken.tscn", "about": "A drowned temple below the waves",
 		"plays": [&"teams", &"flags", &"zones", &"tags"]},
 	{"name": "Neon Ward", "path": "res://world/neon.tscn", "about": "A city block at night, in the dry or in the rain",
-		"plays": [&"core", &"bedlam", &"teams", &"flags", &"breach"], "weathers": ["Clear", "Rain"]},
+		"plays": [&"core", &"bedlam"], "weathers": ["Clear", "Rain"]},
+	{"name": "Thornwick Open", "path": "res://world/thornwick_open.tscn", "about": "The castle around one wide yard",
+		"plays": OPEN},
+	{"name": "Thornwick Defusal", "path": "res://world/thornwick_bomb.tscn", "about": "The castle and its village, with two bomb sites",
+		"plays": [&"bomb"]},
+	{"name": "Brutal Open", "path": "res://world/brutal_open.tscn", "about": "A wide concrete plaza under the towers",
+		"plays": OPEN},
+	{"name": "Brutal Defusal", "path": "res://world/brutal_bomb.tscn", "about": "Concrete blocks and courts, with two bomb sites",
+		"plays": [&"bomb"]},
+	{"name": "Neon Ward Open", "path": "res://world/neon_open.tscn", "about": "A wide crossing at night, in the dry or in the rain",
+		"plays": OPEN, "weathers": ["Clear", "Rain"]},
+	{"name": "Neon Ward Defusal", "path": "res://world/neon_bomb.tscn", "about": "Streets and alleys at night, with two bomb sites",
+		"plays": [&"bomb"], "weathers": ["Clear", "Rain"]},
 ]
 const CARD: String = "res://ui/maps/%s.webp"
 

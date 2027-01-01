@@ -9,12 +9,9 @@ lanes, a middle that joins both sites, three ways into each site, attackers at
 a site in 15 to 20 seconds, defenders there first, and 10 to 15 seconds to
 change sites.
 """
-import heapq
-import math
 import sys
 
-RUN = 4.4
-SOUTH, NORTH, EAST, WEST = "south", "north", "east", "west"
+from bomb_plan import EAST, NORTH, SOUTH, WEST, BombPlan, inside
 
 # name: x0, x1, z0, z1, floor, and if it slopes, the height at the other end and
 # towards which side it changes.
@@ -144,181 +141,14 @@ LIDS = [
 ]
 
 
-def height_at(floor, x, z):
-    x0, x1, z0, z1, y = floor[:5]
-    if len(floor) == 5:
-        return y
-    end, way = floor[5:]
-    share = {SOUTH: (z - z0) / (z1 - z0), NORTH: (z1 - z) / (z1 - z0), EAST: (x - x0) / (x1 - x0), WEST: (x1 - x) / (x1 - x0)}[way]
-    return y + (end - y) * min(1.0, max(0.0, share))
-
-
-def floor_at(x, z):
-    for floor in FLOORS.values():
-        if floor[0] <= x <= floor[1] and floor[2] <= z <= floor[3]:
-            return height_at(floor, x, z)
-    return None
-
-
-def cover_at(x, z, margin=0.0):
-    """The height of what stands here, above its floor."""
-    top = 0.0
-    for _, cx, cz, w, d, h, turned in COVERS:
-        a = math.radians(turned)
-        dx, dz = x - cx, z - cz
-        u = dx * math.cos(a) - dz * math.sin(a)
-        v = dx * math.sin(a) + dz * math.cos(a)
-        if abs(u) <= w / 2 + margin and abs(v) <= d / 2 + margin:
-            top = max(top, h)
-    return top
-
-
-CELL = 0.5
-SIZE = (-40, 40, -46, 46)
-
-
-class Grid:
-    def __init__(self):
-        self.y, self.top = {}, {}
-        for i in range(int((SIZE[1] - SIZE[0]) / CELL)):
-            for j in range(int((SIZE[3] - SIZE[2]) / CELL)):
-                x, z = SIZE[0] + (i + 0.5) * CELL, SIZE[2] + (j + 0.5) * CELL
-                y = floor_at(x, z)
-                if y is not None:
-                    self.y[i, j] = y
-                    self.top[i, j] = y + cover_at(x, z)
-        self.walk = {c for c, y in self.y.items() if self._free(c)}
-
-    def _free(self, c):
-        x, z = self.place(c)
-        if cover_at(x, z, 0.35) > 0.5:
-            return False
-        return all((c[0] + a, c[1] + b) in self.y for a in (-1, 0, 1) for b in (-1, 0, 1))
-
-    def place(self, c):
-        return SIZE[0] + (c[0] + 0.5) * CELL, SIZE[2] + (c[1] + 0.5) * CELL
-
-    def cell(self, x, z):
-        return int((x - SIZE[0]) / CELL), int((z - SIZE[2]) / CELL)
-
-    def times(self, starts, without=()):
-        """Seconds to everywhere from the nearest start, and the ways back."""
-        shut = {c for c in self.walk for name in without if inside(FLOORS[name], *self.place(c))}
-        best, came, heap = {}, {}, []
-        for x, z in starts:
-            heapq.heappush(heap, (0.0, self.cell(x, z), None))
-        steps = [(a, b) for a in range(-2, 3) for b in range(-2, 3) if math.gcd(a, b) == 1]
-        while heap:
-            t, c, last = heapq.heappop(heap)
-            if c in best:
-                continue
-            best[c], came[c] = t, last
-            for a, b in steps:
-                n = (c[0] + a, c[1] + b)
-                if n in best or n not in self.walk or n in shut:
-                    continue
-                m = [(c[0] + int(math.copysign(1, a)) * (abs(a) > 1), c[1] + int(math.copysign(1, b)) * (abs(b) > 1))] if max(abs(a), abs(b)) > 1 else []
-                if any(k not in self.walk or k in shut for k in m) or self.y[n] - self.y[c] > 0.55:
-                    continue
-                heapq.heappush(heap, (t + math.hypot(a, b) * CELL / RUN, n, c))
-        return best, came
-
-    def sees(self, a, b, eye=1.65, to=1.3):
-        """From one pair of eyes to another's chest."""
-        ca, cb = self.cell(*a), self.cell(*b)
-        if ca not in self.y or cb not in self.y:
-            return False
-        ya, yb = self.y[ca] + eye, self.y[cb] + to
-        n = int(math.dist(a, b) / 0.25) + 1
-        for k in range(n + 1):
-            s = k / n
-            c = self.cell(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s)
-            if c not in self.y or self.top[c] > ya + (yb - ya) * s:
-                return False
-        return True
-
-
-def inside(box, x, z):
-    return box[0] <= x <= box[1] and box[2] <= z <= box[3]
-
-
-def reach(grid, times, box):
-    """When the first one gets there."""
-    return min((t for c, t in times.items() if inside(box, *grid.place(c))), default=math.inf)
-
-
 WAYS = {  # Site: the last stretch of each way in, and what to close to measure it.
     "A": {"long": "long ramp", "short": "short door", "arcade": "arcade east door", "gate": "A gate"},
     "B": {"cellar": "south opening", "alley": "alley east door", "north": "north door"},
 }
 
 
-def report(grid):
-    ok = True
-    t, _ = grid.times(ATTACKERS)
-    d, _ = grid.times(DEFENDERS)
-    for site, ways in WAYS.items():
-        print("Site %s: attackers %.1f s, defenders %.1f s" % (site, reach(grid, t, SITES[site]), reach(grid, d, SITES[site])))
-        for way, last in ways.items():
-            shut = [w for w in ways.values() if w != last]
-            a, b = grid.times(ATTACKERS, shut)[0], grid.times(DEFENDERS, shut)[0]
-            print("   by %-7s attackers %5.1f  defenders %5.1f   at its end %4.1f / %4.1f" % (
-                way, reach(grid, a, SITES[site]), reach(grid, b, SITES[site]), reach(grid, t, FLOORS[last]), reach(grid, d, FLOORS[last])))
-    middle = [((s[0] + s[1]) / 2, (s[2] + s[3]) / 2) for s in SITES.values()]
-    free = [min(grid.walk, key=lambda c: math.dist(grid.place(c), m)) for m in middle]
-    there = grid.times([grid.place(free[0])])[0]
-    print("From site to site: %.1f s" % there[free[1]])
-    blocked = ["arcade", "north landing"]
-    print("   through the square: %.1f s" % grid.times([grid.place(free[0])], blocked + ["defenders"])[0].get(free[1], math.inf))
-    seen = []
-    for name, f in FLOORS.items():
-        a, b = reach(grid, t, f), reach(grid, d, f)
-        if abs(a - b) < 2.6:
-            seen.append("%s (%.1f / %.1f)" % (name, a, b))
-    print("Both sides meet near: " + ", ".join(seen))
-    spots = [grid.place(c) for c in sorted(grid.walk) if c[0] % 4 == 0 and c[1] % 4 == 0]
-    far = sorted(((math.dist(a, b), a, b) for i, a in enumerate(spots) for b in spots[:i] if math.dist(a, b) > 26 and grid.sees(a, b)), reverse=True)
-    print("Longest views: " + ("; ".join("%.0f m %s-%s" % (l, tuple(map(round, a)), tuple(map(round, b))) for l, a, b in far[:60:12]) or "under 26 m"))
-    for (x, z) in ATTACKERS:
-        for (u, v) in DEFENDERS:
-            if grid.sees((x, z), (u, v)):
-                print("!! Spawns see each other", (x, z), (u, v))
-                ok = False
-    return ok
-
-
-def picture(grid, path):
-    from PIL import Image, ImageDraw
-    s = 12
-    image = Image.new("RGB", ((SIZE[1] - SIZE[0]) * s, (SIZE[3] - SIZE[2]) * s), (40, 40, 46))
-    draw = ImageDraw.Draw(image)
-    at = lambda x, z: ((x - SIZE[0]) * s, (z - SIZE[2]) * s)
-    for c, y in grid.y.items():
-        x, z = grid.place(c)
-        shade = int(150 + y * 28)
-        draw.rectangle((*at(x - CELL / 2, z - CELL / 2), *at(x + CELL / 2, z + CELL / 2)), fill=(shade, shade, int(shade * 0.9)))
-    for b in SITES.values():
-        draw.rectangle((*at(b[0], b[2]), *at(b[1], b[3])), outline=(220, 60, 40), width=3)
-    for name, x, z, w, d, h, turned in COVERS:
-        a = math.radians(turned)
-        corners = [(x + u * w / 2 * math.cos(a) + v * d / 2 * math.sin(a), z - u * w / 2 * math.sin(a) + v * d / 2 * math.cos(a)) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        draw.polygon([at(*c) for c in corners], fill=(60, 90, 160) if h > 1.5 else (120, 160, 220))
-    t, d = grid.times(ATTACKERS)[0], grid.times(DEFENDERS)[0]
-    for c in grid.walk:
-        if c in t and c in d and abs(t[c] - d[c]) < 0.12:
-            x, z = grid.place(c)
-            draw.ellipse((*at(x - .2, z - .2), *at(x + .2, z + .2)), fill=(230, 120, 0))
-    for spots, color in ((ATTACKERS, (200, 120, 30)), (DEFENDERS, (40, 110, 200))):
-        for x, z in spots:
-            draw.ellipse((*at(x - .5, z - .5), *at(x + .5, z + .5)), fill=color)
-    for name, f in FLOORS.items():
-        draw.text(at(f[0] + .2, f[2] + .2), name, fill=(20, 20, 20))
-    image.save(path)
-
+PLAN = BombPlan(FLOORS, SITES, ATTACKERS, DEFENDERS, COVERS, WAYS, size=(-40, 40, -46, 46), middle_shut=("arcade", "north landing", "defenders"))
+floor_at = PLAN.floor_at
 
 if __name__ == "__main__":
-    plan = Grid()
-    fine = report(plan)
-    if len(sys.argv) > 1:
-        picture(plan, sys.argv[1])
-    sys.exit(0 if fine else 1)
+    sys.exit(PLAN.main(sys.argv))

@@ -52,6 +52,12 @@ const SHOTS: Dictionary[String, Dictionary] = {
 	"mirage": {from = Vector3(13, 8, 21), at = Vector3(-4, 4.5, 0), pose = "sniper"},
 	"neon": {from = Vector3(5, 7.5, 32), at = Vector3(-4, 7.5, -10), pose = "dash", color = 1, night = true},
 	"sunken": {from = Vector3(11, 5, 24), at = Vector3(-3, 5, 0), pose = "grapple"},
+	"thornwick_open": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "rifle"},
+	"thornwick_bomb": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "aim"},
+	"brutal_open": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "shotgun"},
+	"brutal_bomb": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "sniper"},
+	"neon_open": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "dash", color = 1, night = true},
+	"neon_bomb": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "aim", color = 1, night = true},
 }
 
 
@@ -75,8 +81,7 @@ func _go() -> void:
 		var shot := USUAL.merged(SHOTS[map], true)
 		# Without a graphics card every frame counts, so nothing is drawn yet.
 		RenderingServer.render_loop_enabled = false
-		if map == "neon":
-			net.weather = 1  # Rain.
+		net.weather = 1 if map.begins_with("neon") else 0  # Rain.
 		change_scene_to_file("res://world/%s.tscn" % map)
 		for i: int in 8:
 			await process_frame

@@ -6,7 +6,8 @@ extends SceneTree
 ## and one more for each other weather of the map.
 
 const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstream", "skyring", "thornwick", "brutal", "azulejo",
-	"monolith", "paperwest", "inkwash", "afterglow", "mirage", "sunken", "neon"]
+	"monolith", "paperwest", "inkwash", "afterglow", "mirage", "sunken", "neon",
+	"thornwick_open", "thornwick_bomb", "brutal_open", "brutal_bomb", "neon_open", "neon_bomb"]
 ## Metres between two samples, and rays for each.
 const CELL: float = 0.75
 const RAYS: int = 96
