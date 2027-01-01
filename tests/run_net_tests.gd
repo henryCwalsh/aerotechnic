@@ -19,7 +19,7 @@ const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, GUN_GAME }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, GUN_GAME, BREACH }
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
 const CONTESTED: int = -1
@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netgungame": _gun_game, "netweather": _weather}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netbreach": _breach, "netpass": _passing, "netgungame": _gun_game, "netweather": _weather}
 
 
 func _run() -> void:
@@ -1167,6 +1167,54 @@ func _surf() -> void:
 
 
 ## Core Run over a slow connection: kickoff, catching, throwing and goals.
+func _breach() -> void:
+	await _start(48210, ["Ann", "Bob"])
+	_net.start_match(Mode.BREACH, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3:
+			break
+	var ann := _client(0)
+	var bob := _client(1)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	var rules: Object = _net.match_.rules
+	var breach: Object = rules.breach
+	var tuning: MatchTuning = rules.tuning
+	var team: int = _net.team_of(ann)
+	breach.attackers = team
+	for i: int in 400:
+		await physics_frame
+		if breach.stage == 1:
+			break
+	for id: int in [1, bob]:
+		_put(id, _net.match_.points.home_spawns(_net.team_of(id))[0])
+	_put(ann, breach.place(1))
+	await _wait(1.5)
+	var there := await _ask(ann)
+	var other := await _ask(bob)
+	_check("a client arms it, and both see how far it is", breach.progress[1] > 0 and there.rules[10][5][1] > 0 and other.rules[10][5][1] > 0 and there.rules[10][2] == team, there.rules[10])
+	await _wait(tuning.arm_time - 1.5 + 0.4)
+	there = await _ask(ann)
+	other = await _ask(bob)
+	_check("armed for everyone", breach.stage == 2 and breach.armed_by == ann and there.rules[10][0] == 2 and other.rules[10][3] == 1, other.rules[10])
+	_check("the same clock", absi(there.rules[1] - rules.seconds_left) <= 1, [there.rules[1], rules.seconds_left])
+	_check("points and news for it", other.roster[ann].arms == 1 and other.news.any(func(text: String) -> bool: return text.contains("armed the charge at B")), other.news)
+	# Someone of the other team defuses it.
+	var enemy: int = [1, bob].filter(func(id: int) -> bool: return _net.team_of(id) != team)[0]
+	_put(ann, _net.match_.points.home_spawns(team)[1])
+	_put(enemy, breach.place(1))
+	await _wait(tuning.defuse_time + 0.5)
+	there = await _ask(ann)
+	_check("the other team defuses it", breach.stage == 3 and there.rules[10][7] == 2 and there.rules[10][9] == enemy and there.rules[4][3 - team] == 1, [there.rules[10], there.rules[4]])
+	_check("and that counts", there.roster[enemy].defuses == 1, there.roster[enemy])
+	await _wait(tuning.breach_pause + 0.5)
+	there = await _ask(ann)
+	_check("the next round, with the sides changed", there.rules[10][1] == 2 and there.rules[10][2] == 3 - team and there.rules[10][0] == 0, there.rules[10])
+	_check("she is home again, and in the same place for both", there.places[ann].distance_to(_who(ann).motor.data.position) < 0.05
+			and signf(_who(ann).motor.data.position.z) == signf(_net.match_.points.flag(team).z), there.places)
+	await _finish()
+
+
 func _core() -> void:
 	await _start(48010, ["Ann", "Bob"])
 	_net.start_match(Mode.CORE, 0)

@@ -22,6 +22,8 @@ hills = Array[Vector3]([Vector3(0, 0, 0), Vector3(0, 3.9, 24), Vector3(0, 3.9, -
 flag_1 = Vector3(0, 0, 37)
 flag_2 = Vector3(0, 0, -37)
 core_start = Vector3(0, 0, 0)
+sites_1 = Array[Vector3]([Vector3(-9.8, 0, 8.2), Vector3(25.2, 0, 6.2)])
+sites_2 = Array[Vector3]([Vector3(9.8, 0, -8.2), Vector3(-25.2, 0, -6.2)])
 
 [node name="Shell" type="Node3D" parent="."]
 

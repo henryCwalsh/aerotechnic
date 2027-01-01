@@ -20,6 +20,8 @@ home_spawns_2 = Array[Vector3]([Vector3(-20, 16.05, -46), Vector3(-26, 16.05, -4
 hills = Array[Vector3]([Vector3(0, 5, 0), Vector3(0, 0, 32), Vector3(15, 0, -4), Vector3(0, 0, -32), Vector3(-15, 0, 4)])
 flag_1 = Vector3(23, 0.8, 46.5)
 flag_2 = Vector3(-23, 0.8, -46.5)
+sites_1 = Array[Vector3]([Vector3(-12.8, 0, 12.2), Vector3(20.2, 0, 1.2)])
+sites_2 = Array[Vector3]([Vector3(12.8, 0, -12.2), Vector3(-20.2, 0, -1.2)])
 
 [node name="Shell" type="Node3D" parent="."]
 

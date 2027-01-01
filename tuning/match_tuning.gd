@@ -14,6 +14,8 @@ extends Resource
 @export var flag_captures: int = 3
 ## Core Run: a throw is 1, carrying it in is 2. See CoreTuning.
 @export var core_points: int = 7
+## Breach: rounds won, whether by attacking or by defending.
+@export var breach_rounds: int = 4
 ## Gun Game: the weapon of each step, as WeaponHolder.Kit numbers. A kill with the
 ## last one wins, and if that is the katana only the blade itself counts.
 @export var gun_game: Array[int] = [WeaponHolder.Kit.UZIS, WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN,
@@ -32,6 +34,9 @@ extends Resource
 ## For the last teammate who passed to whoever scored.
 @export var goal_assist_points: int = 100
 @export var steal_points: int = 50
+## Breach: for arming the charge and for defusing it.
+@export var arm_points: int = 200
+@export var defuse_points: int = 300
 ## For each second alone on the hill.
 @export var hill_second_points: int = 10
 ## Gun Game: for each step, and for taking one from somebody with the katana.
@@ -55,3 +60,18 @@ extends Resource
 @export var flag_reach: float = 1.6
 ## Seconds until a dropped flag goes home by itself.
 @export var flag_return_time: float = 20.0
+
+@export_group("Breach")
+## How far from the middle of a point still counts, and how far above its floor.
+@export var breach_radius: float = 2.6
+@export var breach_height: float = 2.6
+## Seconds to get a charge armed.
+@export var breach_attack_time: float = 75.0
+## Seconds on a point to arm the charge, and to defuse it.
+@export var arm_time: float = 4.0
+@export var defuse_time: float = 6.0
+## Seconds from arming it to the blast.
+@export var fuse_time: float = 30.0
+## Seconds everyone waits at home before a round, and looks at the result after.
+@export var breach_countdown: float = 4.0
+@export var breach_pause: float = 4.0

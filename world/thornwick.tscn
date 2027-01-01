@@ -26,6 +26,8 @@ hills = Array[Vector3]([Vector3(0, 0, 0), Vector3(-22, 0, 20.4), Vector3(22, 0, 
 flag_1 = Vector3(0, 0, 37)
 flag_2 = Vector3(0, 0, -37)
 core_start = Vector3(0, 0, 0)
+sites_1 = Array[Vector3]([Vector3(-22, 0, 9), Vector3(22.2, 0, 12.2)])
+sites_2 = Array[Vector3]([Vector3(22, 0, -9), Vector3(-22.2, 0, -12.2)])
 
 [node name="Look" type="Node3D" parent="."]
 script = ExtResource("look")

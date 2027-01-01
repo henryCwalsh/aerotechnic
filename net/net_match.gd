@@ -157,6 +157,7 @@ func _ready() -> void:
 	process_physics_priority = -10
 	process_priority = -10
 	rules.core.kickoff.connect(_kick_off)
+	rules.breach.kickoff.connect(_kick_off)
 
 
 ## Called by the map once it is loaded.
@@ -171,6 +172,8 @@ func begin(own_player: Player) -> void:
 		points.add_child(Objectives.new())
 	elif rules.mode == MatchRules.Mode.CORE:
 		points.add_child(load("res://world/core_view.gd").new())
+	elif rules.mode == MatchRules.Mode.BREACH:
+		points.add_child(BreachView.new())
 	_register(local_id, local)
 	rules.arm(local_id, local)
 	_builds[local_id] = local.build.to_wire()
@@ -291,9 +294,9 @@ func _add_player(id: int) -> void:
 
 func _spawn_point(for_id: int) -> Vector3:
 	var team := Net.team_of(for_id)
-	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE]
+	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE, MatchRules.Mode.BREACH]
 	var spots := points.home_spawns(team) if at_home else points.spawns
-	if rules.mode == MatchRules.Mode.CORE and rules.core.ticks_to_wait() > 0:
+	if rules.ticks_to_wait() > 0:
 		# Everyone starts at once, so each gets a place of their own.
 		var side := players.keys().filter(func(id: int) -> bool: return Net.team_of(id) == team)
 		side.sort()
@@ -326,8 +329,8 @@ func _place_at_spawn(id: int) -> void:
 	rules.arm(id, player)
 	player.respawn_at(_spawn_point(id))
 	player.collision_layer = 2
-	if rules.mode == MatchRules.Mode.CORE:
-		player.motor.data.held_ticks = rules.core.ticks_to_wait()
+	if rules.mode in [MatchRules.Mode.CORE, MatchRules.Mode.BREACH]:
+		player.motor.data.held_ticks = rules.ticks_to_wait()
 	_past[id].clear()
 	_harm.erase(id)
 	# Face the middle of the map.
@@ -661,7 +664,7 @@ func _hear_bullet_kill(victim: int, from: Vector3, to: Vector3, at: Vector3, won
 	bullet_kill.emit(players[victim].get_node(^"Body") as RemoteBody, from, to, at, won)
 
 
-## Core Run: everyone goes home and waits for the core to come down.
+## Core Run and Breach: everyone goes home and waits for the next start.
 func _kick_off() -> void:
 	for id: int in players:
 		if not _clients.has(id) or not _clients[id].away:
