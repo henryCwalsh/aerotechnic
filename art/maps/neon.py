@@ -848,14 +848,14 @@ def market():
             roof_unit(m, 2.6, 1.35, 1.6)
         with m.at(-13.6, FIRST, 30.6, ry=90):
             roof_unit(m, 2.2, 1.25, 1.4)
-        with m.at(-28.3, FIRST, 30.0):
+        with m.at(-27.4, FIRST, 30.0):
             tank(m, .95, 1.7, .8)
         with m.at(-14.5, FIRST, 17.0, ry=90):
             skylight(m, 3.4, 1.6, .35)
         with m.at(-27.4, FIRST, 21.4, ry=90):
             skylight(m, 3.4, 1.6, .35)
-        duct(m, [(-28.9, FIRST + .55, 15), (-28.9, FIRST + .55, 27.8)], .5, .42)
-        with m.at(-26.2, FIRST, 32.9):
+        duct(m, [(-29.5, FIRST + .22, 15), (-29.5, FIRST + .22, 27.8)], .9, .42)
+        with m.at(-25.2, FIRST, 32.9):
             crates(m, "roof", 2)
         for x, z, h in ((-29.3, 28.3, 3.2), (-12.6, 33.2, 2.6)):
             with m.at(x, FIRST, z):

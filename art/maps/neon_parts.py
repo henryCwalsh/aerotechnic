@@ -259,7 +259,7 @@ def shop_hole(a, b, h, seed, light="lamp_warm", look="goods", glow=0.35, y0=0.35
 
 
 def shutter_fill(seed):
-    """A roller door. Use with back="shutter" and depth 0.14."""
+    """A roller door. Use with back="shutter"."""
     def draw(m, w, h, d):
         r = random.Random(seed)
         put(m, w / 2, 0.0, -d + .02, (w - .1, .12, .05), "steel", .75, skip="-z-y")
@@ -275,7 +275,7 @@ def shutter_fill(seed):
 
 
 def shutter_hole(a, b, h, seed):
-    return hole(a, b, 0, h, 0.14, shutter_fill(seed), "shutter")
+    return hole(a, b, 0, h, 0.08, shutter_fill(seed), "shutter")
 
 
 def pane(a, b, y0, y1, seed, lit=None):
@@ -299,7 +299,7 @@ def pane(a, b, y0, y1, seed, lit=None):
                 m.quad((.05, .05, -d + .012), (part, .05, -d + .012), (part, h - .05, -d + .012), (.05, h - .05, -d + .012), "tarp", tinted(r, TARPS, .5, .8))
             else:
                 put(m, w * .7, .05, -d + .05, (.3, h * r.uniform(.3, .6), .08), PAINT, .2, skip="-z")
-    return hole(a, b, y0, y1, 0.16, draw, back)
+    return hole(a, b, y0, y1, 0.09, draw, back)
 
 
 def vents(a, b, y0, y1):
@@ -427,6 +427,7 @@ def awning(m, w, out=1.0, drop=.35, tint=(0.75, 0.32, 0.45), stripes=True):
         for s in (-1, 1):
             m.face([(s * w / 2, -.04, 0), (s * w / 2, -drop - .04, out), (s * w / 2, -drop, out), (s * w / 2, 0, 0)], "tarp", flip=s > 0)
         m.quad((-w / 2, -drop - .04, out), (w / 2, -drop - .04, out), (w / 2, -drop, out), (-w / 2, -drop, out), "tarp")
+    m.core([(x, y - drop * t, out * t) for x in (-w / 2 + .01, w / 2 - .01) for t in (.01, .99) for y in (-.036, -.004)])
     with m.thin():
         for i in range(n):
             x0, x1 = -w / 2 + w * i / n, -w / 2 + w * (i + 1) / n
@@ -625,7 +626,9 @@ def stall(m, seed, w=2.9, d=2.1, h=2.45, lamp="lamp_warm"):
     to +Z. The counter and the roof are solid."""
     r = random.Random(seed)
     tint = tinted(r, TARPS, .9, 1.1)
-    with hard(m, (-w / 2, w / 2, 0, .92, .15, d / 2), (-w / 2, w / 2, 0, 1.3, -d / 2, -d / 2 + .35)):
+    with hard(m, (-w / 2, w / 2, 0, .92, -d / 2 + .3, d / 2), (-w / 2, w / 2, 0, 1.3, -d / 2, -d / 2 + .35)):
+        # Cases fill the room behind the counter: nobody gets caught in there.
+        put(m, 0, 0, -.25, (w - .04, .9, d - 1.0), PAINT, .45, .01, skip="-y")
         put(m, 0, 0, d / 2 - .45, (w, .88, .8), PAINT, tinted(r, GOODS, .45, .65), .015, skip="-y")
         put(m, 0, .88, d / 2 - .45, (w + .06, .04, .88), "planks", .75)
         # A cloth hangs over the front.
