@@ -1,6 +1,6 @@
 class_name AvatarKeys
-## Which key does what. Players can change them on the keybinds page of the
-## abilities screen; the choice is kept in AvatarBuild.FILE on this computer.
+## Which key does what. Players can change them in the keybinds section of
+## the settings; the choice is kept in AvatarBuild.FILE on this computer.
 
 ## Action, label, the keys it starts with and its group on the page. Mouse
 ## buttons are negative.
@@ -28,7 +28,7 @@ const ALL: Array[Array] = [
 	[&"avatar_swap", "Last used weapon", [KEY_QUOTELEFT, -MOUSE_BUTTON_XBUTTON2], "Weapons"],
 	[&"open_menu", "Menu", [KEY_M], "Screens"],
 	[&"open_weapons", "Weapons, scores", [KEY_TAB], "Screens"],
-	[&"avatar_builder", "Abilities", [KEY_B], "Screens"],
+	[&"avatar_builder", "Buy abilities", [KEY_B], "Screens"],
 	[&"toggle_fullscreen", "Full screen", [KEY_F11], "Screens"],
 	[&"respawn", "Respawn, alone only", [KEY_BACKSPACE], "Screens"],
 ]

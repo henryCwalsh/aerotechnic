@@ -40,11 +40,11 @@ var _online: Label
 var _about_online: Label
 var _copy: Button
 var _go_online: Button
-## The two sections of the settings.
 var _settings: Control
-var _general: GeneralPage
-var _visuals: VisualsPage
-var _sections: Array[Button] = []
+## The sections of the settings by title, as [page, tab].
+var _sections: Dictionary[String, Array] = {}
+## The "Unlock all abilities" switches, which all show the same choice.
+var _unlocks: Array[MenuStyle.Toggle] = []
 
 
 func _ready() -> void:
@@ -147,11 +147,10 @@ func show_settings(on: bool) -> void:
 		show_page(&"settings" if on else &"")
 
 
-func show_section(visuals: bool) -> void:
-	_visuals.visible = visuals
-	_general.visible = not visuals
-	for i: int in _sections.size():
-		MenuStyle.mark_tab(_sections[i], (i == 1) == visuals)
+func show_section(title: String) -> void:
+	for section: String in _sections:
+		(_sections[section][0] as Control).visible = section == title
+		MenuStyle.mark_tab(_sections[section][1], section == title)
 
 
 func _aim_next(way: int) -> void:
@@ -293,13 +292,10 @@ func _build_settings(page: Control) -> void:
 	_settings = page
 	page.position.y = 100.0
 	var line := _line(page)
-	for title: String in ["General", "Visuals"]:
-		_sections.append(MenuStyle.tab(line, title, show_section.bind(title == "Visuals")))
-	_general = GeneralPage.new()
-	page.add_child(_general)
-	_visuals = VisualsPage.new()
-	page.add_child(_visuals)
-	show_section(false)
+	for section: Array in [["General", GeneralPage.new()], ["Visuals", VisualsPage.new()], ["Keybinds", KeysPage.new()], ["Dev tools", DevPage.new()]]:
+		page.add_child(section[1])
+		_sections[section[0]] = [section[1], MenuStyle.tab(line, section[0], show_section.bind(section[0]))]
+	show_section("General")
 
 
 ## What is played, and where.
@@ -318,8 +314,23 @@ func _add_pickers(page: Control) -> void:
 	steppers[1].stepped.connect(func(way: int) -> void:
 		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode), way)
 		_show_choice())
-	page.add_child(Control.new())  # A little room before the buttons.
 	_pickers.append(steppers)
+	_add_unlock(page)
+	page.add_child(Control.new())  # A little room before the buttons.
+
+
+## Every ability and wall move for free, and the saved builds, for everyone.
+func _add_unlock(page: Control) -> void:
+	var line := _line(page)
+	line.tooltip_text = "Everyone gets every ability and wall move for free, and can use their saved builds"
+	MenuStyle.text(line, "Unlock all abilities", 17, MenuStyle.QUIET).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var toggle := MenuStyle.Toggle.new()
+	toggle.tooltip_text = line.tooltip_text
+	toggle.pressed.connect(func() -> void:
+		Net.next_unlocked = not Net.next_unlocked
+		_show_choice())
+	line.add_child(toggle)
+	_unlocks.append(toggle)
 
 
 ## Next to each other, as [words, action, filled, what it is for].
@@ -407,6 +418,8 @@ func _show_choice() -> void:
 	for picker: Array in _pickers:
 		(picker[0] as Stepper).show_text(mode.name)
 		(picker[1] as Stepper).show_text(map.name)
+	for toggle: MenuStyle.Toggle in _unlocks:
+		toggle.on = Net.next_unlocked
 
 
 ## For the host: how friends get in.
@@ -439,7 +452,7 @@ func _show_door() -> void:
 ## The line at the top while playing.
 func _show_hint() -> void:
 	var menu := AbilityBar.key_name(&"open_menu")
-	_hint.text = "%s  Menu     %s  Weapons     %s  Abilities" % [menu, AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"avatar_builder")]
+	_hint.text = "%s  Menu     %s  Weapons     %s  Buy" % [menu, AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"avatar_builder")]
 	if Net.is_host():
 		match Net.door.status:
 			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"

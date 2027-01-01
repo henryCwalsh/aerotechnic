@@ -120,6 +120,10 @@ func _shop() -> void:
 	_check("the host allows what the points pay for, and three at most", got == [1, 1, 2, 3, 3], got)
 	var clean := AvatarBuild.from_wire(_net.match_._clean_build(2, wire))
 	_check("and one wall move", clean.switches[&"wall_run"] and clean.switches[&"wall_climb"] and not clean.switches[&"wall_kick"], clean.switches)
+	_net.unlocked = true
+	var all := AvatarBuild.from_wire(_net.match_._clean_build(2, wire))
+	_check("unless everything is unlocked", AbilityShop.owned(all).size() == 4 and all.switches[&"wall_run"] and all.switches[&"wall_kick"], all.switches)
+	_net.unlocked = false
 	_net.roster[2].earned = 0
 	_hit(1, 2)
 	await _wait(3)

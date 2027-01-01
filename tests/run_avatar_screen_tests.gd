@@ -1,6 +1,7 @@
 extends GameTest
-## Checks the screen where an Avatar is put together, and what shows it in play.
-## Groups: shop switches sliders saves keys opening bar
+## Checks the buy phase, the dev tools and keybinds in the settings, and what shows
+## the abilities in play.
+## Groups: shop unlocked switches sliders keys opening bar
 
 const BUILDER: int = KEY_B
 
@@ -9,7 +10,7 @@ var _screen: Variant
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"shop": _shop, "switches": _switches, "sliders": _sliders, "saves": _saves, "keys": _keys, "opening": _opening, "bar": _bar}
+	return {"shop": _shop, "unlocked": _unlocked, "switches": _switches, "sliders": _sliders, "keys": _keys, "opening": _opening, "bar": _bar}
 
 
 ## A map with an Avatar in it, with the screen open.
@@ -19,7 +20,7 @@ func _begin() -> void:
 	_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
 	root.add_child(_world)
 	_player = _world.get_node(^"TestRig/Player")
-	_screen = _world.get_node(^"TestRig/HudLayer/AvatarScreen")
+	_screen = _world.get_node(^"TestRig/HudLayer/BuyScreen")
 	Classes.picked = true
 	await _frames(12)
 	Classes.picked = false
@@ -44,8 +45,28 @@ func _on() -> Array:
 	return AvatarBuild.abilities().filter(func(one: StringName) -> bool: return _player.abilities.mobility.get(one))
 
 
+## One of the sections of the settings, opened.
+func _section(title: String) -> Variant:
+	_screen.put_away()
+	_screen.menu.open()
+	_screen.menu.show_settings(true)
+	_screen.menu.show_section(title)
+	return _screen.menu._sections[title][0]
+
+
+func _wear(build: AvatarBuild) -> void:
+	build.kits = _player.build.kits.duplicate()
+	_player.use_build(build)
+
+
 func _buy(what: StringName) -> void:
-	_screen._shop.cards[what].pressed.emit()
+	for shop: Node in _screen._shops:
+		if shop.cards.has(what):
+			shop.cards[what].pressed.emit()
+
+
+func _offered() -> Array:
+	return _screen._shops[_screen.step].cards.keys().filter(func(one: StringName) -> bool: return _screen._shops[_screen.step].cards[one].is_visible_in_tree())
 
 
 func _shop() -> void:
@@ -53,25 +74,34 @@ func _shop() -> void:
 	var net := root.get_node(^"Net")
 	net.earned_alone = 0
 	_player.use_build(AvatarBuild.starting())
-	_screen.open()
+	_screen.close()
+	_screen._offered = true
+	await _frames(2)
 	var build := _player.build
-	_check("a new player has nothing that is for sale, and every passive", _on().is_empty() and not build.switches[&"wall_run"]
-			and not build.switches[&"wall_climb"] and not build.switches[&"wall_kick"]
-			and _screen._cards.keys().all(func(one: StringName) -> bool: return build.switches[one]), _on())
-	_check("four abilities and two wall moves are for sale", _screen._shop.cards.keys() == [&"satchels", &"grapple", &"updraft", &"dash", &"wall_run", &"wall_kick"], _screen._shop.cards.keys())
-	_buy(&"dash")
-	_check("the first is free and works at once", _on() == [&"dash"] and _player.abilities.mobility.dash and AbilityShop.left(_player.build, 0) == 0, _on())
-	_buy(&"grapple")
-	_check("the second is not", _on() == [&"dash"] and _screen._note.text.contains("200 more"), _screen._note.text)
-	_buy(&"dash")
-	_buy(&"grapple")
-	_check("the first can be changed", _on() == [&"grapple"], _on())
+	_check("a new player has nothing that is for sale, and only the five usual passives", _on().is_empty() and AvatarBuild.passives().size() == 11
+			and not build.switches[&"wall_run"] and not build.switches[&"wall_climb"] and not build.switches[&"wall_kick"]
+			and AvatarBuild.passives().filter(func(one: StringName) -> bool: return build.switches[one])
+			== [&"air_strafe", &"bunny_hop", &"auto_hop", &"power_slide", &"slide_jump"], _on())
+	_check("first the two wall moves, and nothing else", _screen.visible and _offered() == [&"wall_run", &"wall_kick"] and not _screen._back.visible
+			and not _screen._saves.visible, _offered())
 	_buy(&"wall_run")
 	var mobility := _player.abilities.mobility
 	_check("wall run brings the climb", mobility.wall_run and mobility.wall_climb and not mobility.wall_kick, "")
 	_buy(&"wall_kick")
 	mobility = _player.abilities.mobility
 	_check("never both wall moves", mobility.wall_kick and not mobility.wall_run and not mobility.wall_climb, "")
+	await _press(KEY_ENTER)
+	_check("then the four abilities", _offered() == [&"satchels", &"grapple", &"updraft", &"dash"] and _screen._next.text == "Play", _offered())
+	_buy(&"dash")
+	_check("the first is free and works at once", _on() == [&"dash"] and _player.abilities.mobility.dash and AbilityShop.left(_player.build, 0) == 0, _on())
+	_buy(&"grapple")
+	_check("at the start another click changes it", _on() == [&"grapple"] and _screen._note.text.is_empty(), _on())
+	await _press(KEY_ENTER)
+	_check("and then the game begins", not _screen.visible, _screen.visible)
+	_screen.open()
+	_check("later B goes straight to the abilities", _offered().size() == 4 and _screen._next.text == "Done", _offered())
+	_buy(&"dash")
+	_check("the second is not free", _on() == [&"grapple"] and _screen._note.text.contains("200 more"), _screen._note.text)
 	net.earned_alone = 1000
 	for what: StringName in [&"satchels", &"dash", &"updraft"]:
 		_buy(what)
@@ -84,9 +114,6 @@ func _shop() -> void:
 	_buy(&"satchels")
 	_check("giving one back returns the points", AbilityShop.left(_player.build, 1000) == 800 and _on().size() == 2, _on())
 	_screen.close()
-	var next := AvatarBuild.load_saved()
-	_check("the next game starts with nothing, and the same passives", AvatarBuild.has_saved() and next.picked().is_empty()
-			and not next.switches[&"wall_kick"] and next.switches[&"glide"], next.slots)
 	_check("numbers", _player.abilities.blast_tuning.satchel_charges == 2 and _player.abilities.blast_tuning.satchel_recharge == 4.0
 			and is_equal_approx(_player.abilities.sword_tuning.dash_cooldown, 2.25) and _player.abilities.grapple_cooldown() == 5.0
 			and _player.abilities.updraft_tuning.updraft_cooldown == 2.0, _player.abilities.sword_tuning.dash_cooldown)
@@ -102,107 +129,149 @@ func _shop() -> void:
 	net.earned_alone = 0
 
 
+## Everything for free, and the saved builds.
+func _unlocked() -> void:
+	await _begin()
+	var net := root.get_node(^"Net")
+	AvatarBuild._test_settings.clear()
+	var falcon := AvatarPresets.make("Falcon")
+	falcon.switches[&"wall_run"] = true
+	falcon.save_as("slot2")
+	_wear(AvatarBuild.starting())
+	_screen.open()
+	_screen.load_slot(2)
+	_check("saved builds do nothing in a normal game", _on().is_empty() and not _screen._saves.visible, _on())
+	net.unlocked = true
+	_screen.open()
+	_buy(&"wall_run")
+	_buy(&"wall_kick")
+	_check("both wall moves", _player.abilities.mobility.wall_run and _player.abilities.mobility.wall_climb and _player.abilities.mobility.wall_kick, "")
+	_screen.go_on()
+	_check("all six abilities are there", _offered().size() == 6, _offered())
+	for what: StringName in [&"blink", &"dash", &"satchels", &"grapple"]:
+		_buy(what)
+	_check("any four, each with a key", _on().size() == 4 and not _player.build.slots.has(&"") and _player.build.slots[3] == &"dash", _player.build.slots)
+	_buy(&"updraft")
+	_check("but not five", _on().size() == 4 and _screen._note.text.contains("four keys"), _screen._note.text)
+	_buy(&"blink")
+	_buy(&"updraft")
+	_check("one can be changed for another", _on().size() == 4 and _player.abilities.mobility.updraft and not _player.abilities.mobility.blink, _player.build.slots)
+	_screen.save_slot(1)
+	_check("empty builds can't be picked", _screen._saves.visible and not _screen._load_buttons[0].disabled and _screen._load_buttons[2].disabled, "")
+	_screen.load_slot(3)
+	_check("an empty one does nothing", _on().size() == 4, _on())
+	_screen.load_slot(2)
+	_check("a saved build brings its abilities, wall moves and passives", _on() == [&"grapple", &"updraft"] and _player.build.switches[&"wall_run"]
+			and _player.build.switches[&"fast_harpoon"] and _player.build.kits == _screen.build.kits, _player.build.slots)
+	_screen.load_slot(1)
+	_check("so does one saved here", _on().size() == 4 and _player.abilities.mobility.wall_kick, _on())
+	_screen.load_slot(2)
+	_screen.close()
+	var next := AvatarBuild.load_saved()
+	_check("the next game starts as always", next.picked().is_empty() and not next.switches[&"fast_harpoon"] and next.switches[&"air_strafe"], next.switches)
+	var everything := AvatarBuild.new()
+	everything.limit()
+	_check("the host allows everything there", AbilityShop.fit(everything.copy(), net.earned()).is_same(everything), "")
+	net.unlocked = false
+	AvatarBuild._test_settings.clear()
+
+
 func _switches() -> void:
 	await _begin()
+	AvatarBuild._test_settings.clear()
+	_wear(AvatarBuild.starting())
+	var page: Variant = _section("Dev tools")
 	_check("the player is an Avatar", _player.is_avatar(), _player.abilities.mobility.display_name)
-	_screen._cards[&"glide"].pressed.emit()
-	_check("a switch works at once", not _player.abilities.mobility.glide and _player.abilities.mobility.grapple, _player.build.switches[&"glide"])
-	_screen.toggle(&"glide")
-	_check("and goes back on", _player.abilities.mobility.glide, _player.build.switches[&"glide"])
-	for pair: Array in [[&"bunny_hop", &"auto_hop"]]:
-		_screen.toggle(pair[0])
-		var off: bool = _screen._cards[pair[1]].disabled
-		_screen.toggle(pair[0])
-		_check("%s needs %s" % [pair[1], pair[0]], off and not _screen._cards[pair[1]].disabled, off)
-	_check("weapons are not picked here", not _screen._cards.has(&"gun"), "")
-	_screen.switch_passives(false)
-	_check("all passives off keeps the weapons and abilities", _player.weapons.allowed_kits().size() == 6 and _player.abilities.mobility.dash
-			and not _player.abilities.mobility.glide, _player.weapons.allowed_kits())
+	_check("every passive is in the dev tools, and nothing else", page.toggles.keys() == AvatarBuild.passives(), page.toggles.keys())
+	page.toggles[&"glide"].pressed.emit()
+	_check("a switch works at once", _player.abilities.mobility.glide and page.toggles[&"glide"].on, "")
+	_check("and in the next game", AvatarBuild.load_saved().switches[&"glide"], "")
+	page.turn(&"bunny_hop")
+	_check("auto hop needs bunny hop", page.toggles[&"auto_hop"].disabled, "")
+	page.change(func(one: AvatarBuild) -> void: one.reset_passives())
+	_check("reset", not _player.abilities.mobility.glide and _player.abilities.mobility.bunny_hop and not page.toggles[&"auto_hop"].disabled, "")
+	_player.build.switches[&"hover"] = true
+	page.refresh()
+	page.turn(&"air_jump")
+	var kept := AvatarBuild.load_saved()
+	_check("only what was changed here is kept", kept.switches[&"air_jump"] and not kept.switches[&"hover"] and _player.build.switches[&"hover"], "")
+	var old := AvatarBuild.new()
+	old.set_number(AvatarBuild.SLIDERS[0], 2.0)
+	old.save()
+	AvatarBuild._test_settings.set_value("build", AvatarBuild.VERSION_KEY, 1)
+	kept = AvatarBuild.load_saved()
+	_check("who played before gets the new passives and keeps the numbers", not kept.switches[&"glide"] and not kept.switches[&"fast_harpoon"]
+			and kept.switches[&"power_slide"] and kept.numbers[AvatarBuild.key_of(AvatarBuild.SLIDERS[0])] == 2.0, kept.switches)
+	AvatarBuild._test_settings.clear()
+	_screen.menu.close()
 
 
 func _sliders() -> void:
 	await _begin()
+	AvatarBuild._test_settings.clear()
+	_wear(AvatarBuild.starting())
+	var page: Variant = _section("Dev tools")
 	var line: Array = AvatarBuild.SLIDERS.filter(func(one: Array) -> bool: return one[1] == &"run_speed")[0]
-	var row: Dictionary = _screen._rows[AvatarBuild.key_of(line)]
+	var row: Dictionary = page.rows[AvatarBuild.key_of(line)]
 	var changes := [0]
 	_player.build_changed.connect(func() -> void: changes[0] += 1)
 	var slider := row.slider as HSlider
 	for i: int in 20:
 		slider.value = 8.5 + i * 0.25
-	_check("dragging does not apply every step", changes[0] == 0 and _player.motor.tuning.run_speed == 8.0, changes[0])
+	_check("dragging only shows the number", changes[0] == 0 and _player.motor.tuning.run_speed == 8.0 and row.number.text == "13.5", row.number.text)
 	slider.drag_ended.emit(true)
-	_check("letting go does", changes[0] == 1 and is_equal_approx(_player.motor.tuning.run_speed, slider.value), _player.motor.tuning.run_speed)
-	_check("a changed slider can be reset", not (row.reset as Button).disabled, (row.number as Label).text)
-	(row.reset as Button).pressed.emit()
-	_screen.close()
-	_check("closing applies what is left", _player.motor.tuning.run_speed == 8.0 and (row.reset as Button).disabled, _player.motor.tuning.run_speed)
+	_check("letting go applies it", changes[0] == 1 and is_equal_approx(_player.motor.tuning.run_speed, slider.value), _player.motor.tuning.run_speed)
+	_check("and keeps it", AvatarBuild.load_saved().numbers[AvatarBuild.key_of(line)] == slider.value, "")
+	_check("one group at a time", page._groups.values().filter(func(one: Control) -> bool: return one.visible).size() == 1, page._shown)
 	for each: Array in AvatarBuild.SLIDERS:
-		var one: HSlider = _screen._rows[AvatarBuild.key_of(each)].slider
-		if absf(one.value - float(each[7])) > 0.001:
+		var one: HSlider = page.rows[AvatarBuild.key_of(each)].slider
+		if each != line and absf(one.value - float(each[7])) > 0.001:
 			_check("%s can show its start value" % each[3], false, "%s, not %s" % [one.value, each[7]])
-
-
-func _saves() -> void:
-	await _begin()
-	for title: String in AvatarPresets.ALL:
-		var numbers: Dictionary = AvatarPresets.ALL[title].get("numbers", {})
-		var known: bool = numbers.keys().all(func(key: StringName) -> bool: return _screen._rows.has(key))
-		var switches: Array = AvatarPresets.ALL[title].get("on", [])
-		known = known and switches.all(func(property: StringName) -> bool: return AvatarBuild.new().switches.has(property))
-		var kept: bool = numbers.keys().all(func(key: StringName) -> bool:
-			return is_equal_approx(AvatarPresets.make(title).numbers[key], numbers[key]))
-		_screen._use(AvatarPresets.make(title), "")
-		_check("build %s" % title, known and kept and _player.build.is_same(AvatarPresets.make(title)) and not switches.any(func(one: StringName) -> bool: return not _player.build.switches[one]), _player.weapons.allowed_kits())
-	_screen._use(AvatarPresets.make("Falcon"), "")
-	_screen.save_slot(2)
-	_screen._use(AvatarPresets.make("All-rounder"), "")
-	_screen.load_slot(3)
-	_check("an empty slot does nothing", _player.build.is_same(AvatarPresets.make("All-rounder")) and _screen._load_buttons[2].disabled, _screen._load_buttons[2].disabled)
-	var before := _on()
-	_screen.load_slot(2)
-	_check("a slot brings the passives and numbers back, not what costs points", not _player.build.switches[&"glide"]
-			and _player.build.numbers == AvatarPresets.make("Falcon").numbers and _on() == before, _on())
+	AvatarBuild._test_settings.clear()
+	_screen.menu.close()
 
 
 func _keys() -> void:
 	await _begin()
-	_check("every key is on the page", _screen._key_buttons.size() == AvatarKeys.ALL.size(), _screen._key_buttons.size())
-	_screen.wait_for_key(&"avatar_ability_1")
+	var page: Variant = _section("Keybinds")
+	_check("every key is on the page", page._buttons.size() == AvatarKeys.ALL.size(), page._buttons.size())
+	page.wait_for_key(&"avatar_ability_1")
 	await _press(KEY_J)
 	await _press(KEY_J, false)
-	_check("a new key", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_J] and _screen.visible, AvatarKeys.codes_of(&"avatar_ability_1"))
-	var state: Label = _screen._shop.cards[&"satchels"].get_meta(&"state")
+	_check("a new key", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_J] and page.visible, AvatarKeys.codes_of(&"avatar_ability_1"))
+	var state: Label = _screen._shops[1].cards[&"dash"].get_meta(&"state")
+	_screen._fill()
 	_check("the card shows it", state.text == "J", state.text)
-	_screen.wait_for_key(&"avatar_ability_1")
+	page.wait_for_key(&"avatar_ability_1")
 	await _press(KEY_F1)
-	_check("a key of the game itself is refused, and it keeps asking", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_J] and _screen._waiting == &"avatar_ability_1", _screen._note.text)
+	_check("a key of the game itself is refused, and it keeps asking", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_J] and page._waiting == &"avatar_ability_1", page._note.text)
 	await _press(KEY_ESCAPE)
-	_check("Esc only cancels", _screen._waiting == &"" and _screen.visible, _screen._note.text)
-	_screen.wait_for_key(&"avatar_ability_1")
+	_check("Esc only cancels", page._waiting == &"" and _screen.menu.is_open() and page.visible, page._note.text)
+	page.wait_for_key(&"avatar_ability_1")
 	await _press(-MOUSE_BUTTON_WHEEL_UP)
 	_check("the wheel works, and whoever had it gets the old key", AvatarKeys.codes_of(&"avatar_ability_1") == [-MOUSE_BUTTON_WHEEL_UP]
-			and AvatarKeys.codes_of(&"avatar_last_weapon") == [KEY_J] and _screen._note.text.contains("Previous weapon"), _screen._note.text)
-	_screen.wait_for_key(&"avatar_speed_shot")
+			and AvatarKeys.codes_of(&"avatar_last_weapon") == [KEY_J] and page._note.text.contains("Previous weapon"), page._note.text)
+	page.wait_for_key(&"avatar_speed_shot")
 	await _press(KEY_C)
 	_check("one of two keys is just taken away", AvatarKeys.codes_of(&"crouch") == [KEY_CTRL] and AvatarKeys.codes_of(&"avatar_speed_shot") == [KEY_C], AvatarKeys.codes_of(&"crouch"))
-	_screen.wait_for_key(&"move_forward")
+	page.wait_for_key(&"move_forward")
 	await _press(KEY_UP)
 	_check("walking keys can change", AvatarKeys.codes_of(&"move_forward") == [KEY_UP], AvatarKeys.codes_of(&"move_forward"))
 	AvatarKeys.set_up()
 	_check("changed keys are kept", AvatarKeys.codes_of(&"move_forward") == [KEY_UP] and AvatarKeys.codes_of(&"crouch") == [KEY_CTRL], "")
-	_screen.close()
+	_screen.menu.close()
 	Input.action_release(&"move_forward")
 	# What a key press gives the game. The mouse is never caught in tests.
 	for case: Array in [[&"avatar_ability_2", InputCommand.Action.GRAPPLE], [&"avatar_speed_shot", InputCommand.Action.HEAL], [&"avatar_stab", InputCommand.Action.STAB]]:
 		_check("%s does its thing" % case[0], _player.input.bindings[case[0]] == case[1], _player.input.bindings[case[0]])
-	_screen.open()
-	_screen.wait_for_key(&"open_menu")
+	_section("Keybinds")
+	page.wait_for_key(&"open_menu")
 	await _press(KEY_N)
-	_screen.close()
+	_screen.menu.close()
 	await _press(KEY_N)
 	_check("the menu has its new key too", _screen.menu.is_open(), "")
 	_screen.menu.close()
-	_screen.reset_keys()
+	page.reset_keys()
 	_check("reset", AvatarKeys.codes_of(&"avatar_ability_1") == [KEY_Q] and AvatarKeys.codes_of(&"crouch") == [KEY_CTRL, KEY_C] and AvatarKeys.ALL.all(func(line: Array) -> bool:
 		return AvatarKeys.shared_with(line[0]).is_empty()), AvatarKeys.codes_of(&"avatar_ability_1"))
 	_check("the start keys are those of the project", AvatarKeys.codes_of(&"move_forward") == [KEY_W], "")
@@ -238,7 +307,7 @@ func _opening() -> void:
 		_world = (load("res://world/arena.tscn") as PackedScene).instantiate()
 		root.add_child(_world)
 		_player = _world.get_node(^"TestRig/Player")
-		_screen = _world.get_node(^"TestRig/HudLayer/AvatarScreen")
+		_screen = _world.get_node(^"TestRig/HudLayer/BuyScreen")
 		weapons = _screen.loadout_screen
 		root.get_node(^"Net").started = false
 		Classes.picked = true
@@ -266,14 +335,14 @@ func _bar() -> void:
 	_check("only the four abilities are shown", names.call() == ["Dash", "Grapple", "Updraft", "Satchel"], names.call())
 	_check("each has an icon and a key", bar.read().all(func(status: AbilityBar.Status) -> bool:
 		return AbilityBar.ICONS.has(status.name) and AbilityBar.key_name(status.action) != "?"), "")
-	_screen._use(AvatarPresets.make("Falcon"), "")
+	_wear(AvatarPresets.make("Falcon"))
 	_check("only the chosen ones", names.call() == ["Grapple", "Updraft"], names.call())
-	_screen._use(AvatarPresets.make("Junkrat"), "")
+	_wear(AvatarPresets.make("Junkrat"))
 	_player.weapons._change_kit(WeaponHolder.Kit.SHOTGUN)
 	await _frames(25)
 	_check("nothing for the shotgun", names.call() == ["Satchel"] and _player.weapons.holds_shotgun(), names.call())
 	_check("keys have short names", AbilityBar.key_name(&"avatar_next_weapon") == "Wheel down" and AbilityBar.key_name(&"avatar_swap") == "`", AbilityBar.key_name(&"avatar_swap"))
-	_screen._use(AvatarPresets.make("All-rounder"), "")
+	_wear(AvatarPresets.make("All-rounder"))
 	var weapons := _player.weapons
 	weapons._change_kit(WeaponHolder.Kit.GUN)
 	await _frames(25)

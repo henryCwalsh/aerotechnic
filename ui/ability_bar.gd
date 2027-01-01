@@ -265,7 +265,7 @@ func _draw() -> void:
 	_draw_ability(read_heal(), HEAL_TILE, ICON, HealthBar.FULL)
 
 
-## The icon as lines around a point, for the abilities screen too.
+## The icon as lines around a point, for the buy screen too.
 static func draw_icon(on: CanvasItem, icon: String, middle: Vector2, half: float, color: Color, width: float) -> void:
 	for strip: Array in ICONS[icon]:
 		var points := PackedVector2Array()
