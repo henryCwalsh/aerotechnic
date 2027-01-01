@@ -16,15 +16,17 @@ const STAB: int = InputCommand.Action.STAB
 const KITS: Dictionary[String, int] = {
 	"rifle": WeaponHolder.Kit.GUN, "sniper": WeaponHolder.Kit.SNIPER, "shotgun": WeaponHolder.Kit.SHOTGUN,
 	"katana": WeaponHolder.Kit.SWORD, "pen": WeaponHolder.Kit.PEN, "knife": WeaponHolder.Kit.PEN,
-	"deagle": WeaponHolder.Kit.DEAGLE, "golden": WeaponHolder.Kit.GOLDEN, "railgun": WeaponHolder.Kit.RAILGUN, "uzis": WeaponHolder.Kit.UZIS}
+	"deagle": WeaponHolder.Kit.DEAGLE, "golden": WeaponHolder.Kit.GOLDEN, "railgun": WeaponHolder.Kit.RAILGUN, "uzis": WeaponHolder.Kit.UZIS,
+	"grimoire": WeaponHolder.Kit.GRIMOIRE, "shuriken": WeaponHolder.Kit.SHURIKEN, "bola": WeaponHolder.Kit.BOLA}
 const NEW_GUNS: Array[int] = [WeaponHolder.Kit.DEAGLE, WeaponHolder.Kit.GOLDEN, WeaponHolder.Kit.RAILGUN, WeaponHolder.Kit.UZIS]
 const TAKE: Dictionary[int, int] = {
 	WeaponHolder.Kit.GUN: InputCommand.Action.TAKE_GUN, WeaponHolder.Kit.SNIPER: InputCommand.Action.TAKE_SNIPER,
 	WeaponHolder.Kit.SHOTGUN: InputCommand.Action.TAKE_SHOTGUN, WeaponHolder.Kit.SWORD: InputCommand.Action.TAKE_SWORD,
 	WeaponHolder.Kit.PEN: InputCommand.Action.TAKE_PEN,
 	WeaponHolder.Kit.DEAGLE: InputCommand.Action.TAKE_DEAGLE, WeaponHolder.Kit.GOLDEN: InputCommand.Action.TAKE_GOLDEN,
-	WeaponHolder.Kit.RAILGUN: InputCommand.Action.TAKE_RAILGUN, WeaponHolder.Kit.UZIS: InputCommand.Action.TAKE_UZIS}
-## Weapon to moments. A moment is a row of [ticks, buttons, forward].
+	WeaponHolder.Kit.RAILGUN: InputCommand.Action.TAKE_RAILGUN, WeaponHolder.Kit.UZIS: InputCommand.Action.TAKE_UZIS, WeaponHolder.Kit.GRIMOIRE: InputCommand.Action.TAKE_GRIMOIRE,
+	WeaponHolder.Kit.SHURIKEN: InputCommand.Action.TAKE_SHURIKEN, WeaponHolder.Kit.BOLA: InputCommand.Action.TAKE_BOLA}
+## Weapon to moments. A moment is a row of [ticks, buttons, forward, turning].
 const MOMENTS: Dictionary[String, Dictionary] = {
 	"rifle": {"idle": [[40, 0]], "fire": [[30, 0], [5, FIRE]], "aim": [[40, AIM]], "run": [[50, 0, 1]],
 		"magazine": [[1, RELOAD], [0.12, 0]], "out": [[1, RELOAD], [0.26, 0]], "in": [[1, RELOAD], [0.545, 0]], "bolt": [[1, RELOAD], [0.78, 0]],
@@ -46,6 +48,10 @@ const MOMENTS: Dictionary[String, Dictionary] = {
 		"run": [[50, 0, 1]], "grab": [[1, RELOAD], [0.14, 0]], "out": [[1, RELOAD], [0.24, 0]], "in": [[1, RELOAD], [0.52, 0]], "lever": [[1, RELOAD], [0.72, 0]], "locked": [[1, RELOAD], [0.79, 0]]},
 	"uzis": {"idle": [[40, 0]], "fire": [[30, 0], [5, FIRE]], "burst": [[30, 0], [32, FIRE]], "run": [[50, 0, 1]], "swap": [[4, 0]], "tip": [[1, RELOAD], [0.09, 0]], "drop": [[1, RELOAD], [0.16, 0]],
 		"down": [[1, RELOAD], [0.28, 0]], "up": [[1, RELOAD], [0.66, 0]], "shut": [[1, RELOAD], [0.80, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "climb": [], "smoke": [], "core": []},
+	"grimoire": {"idle": [[40, 0]], "cast": [[30, 0], [1, FIRE], [3, 0]], "after": [[30, 0], [1, FIRE], [16, 0]], "gather": [[30, 0], [1, FIRE], [34, 0]],
+		"run": [[50, 0, 1]], "harpoon": [[1, GRAPPLE], [16, 0]], "climb": [], "core": [], "smoke": [], "open": [[-38, 0]]},
+	"shuriken": {"idle": [[40, 0]], "throw": [[30, 0], [1, FIRE], [3, 0]], "draw": [[30, 0], [1, FIRE], [21, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "smoke": []},
+	"bola": {"idle": [[60, 0]], "whirl": [[-32, 0]], "throw": [[30, 0], [1, FIRE], [3, 0]], "empty": [[30, 0], [1, FIRE], [60, 0]], "run": [[70, 0, 1]], "turn": [[60, 0], [7, 0, 0, 0.07]], "smoke": []},
 }
 
 var _out: String = ""
@@ -103,8 +109,11 @@ func _show(weapon: String, moment: String) -> void:
 		await _play(1, InputCommand.Action.TAKE_PEN)
 		await _play(50, 0)
 	await _play(1, TAKE[KITS[weapon]])
+	var early := 0  # Below zero: that long before it is settled.
+	if MOMENTS[weapon][moment] and MOMENTS[weapon][moment][0][0] < 0:
+		early = MOMENTS[weapon][moment][0][0]
 	if moment != "swap":
-		await _play(50, 0)
+		await _play(50 + early, 0)
 	if _player.weapons.gun():
 		_player.weapons.data.ammo = mini(_player.weapons.data.ammo, _player.weapons.gun().tuning.magazine_size)
 		if weapon == "uzis":
@@ -134,10 +143,10 @@ func _show(weapon: String, moment: String) -> void:
 		_world.add_child(dummy)
 		await _play(3, 0)
 	for part: Array in MOMENTS[weapon][moment]:
-		var ticks: float = part[0]
+		var ticks: float = maxf(part[0], 0)
 		if part[0] is float:  # A share of the reload.
 			ticks = roundf(ticks * Ticks.from_seconds(_player.weapons.gun().tuning.reload_time))
-		await _play(int(ticks), part[1], part[2] if part.size() > 2 else 0.0)
+		await _play(int(ticks), part[1], part[2] if part.size() > 2 else 0.0, part[3] if part.size() > 3 else 0.0)
 	Engine.time_scale = 0.0
 	await _take_pictures("%s_%s" % [weapon, moment])
 	Engine.time_scale = 1.0
@@ -149,9 +158,9 @@ func _show(weapon: String, moment: String) -> void:
 		dummy.free()
 
 
-func _play(ticks: int, buttons: int, forward: float = 0.0) -> void:
+func _play(ticks: int, buttons: int, forward: float = 0.0, turning: float = 0.0) -> void:
 	for i: int in ticks:
-		_player.input.yaw = 0.0
+		_player.input.yaw = turning * i
 		_player.input.pitch = -0.6 if _state("Mantle") else 0.0
 		if _player.weapons.data.kit in NEW_GUNS and buttons & RELOAD:
 			_player.weapons.data.ammo = 0

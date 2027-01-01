@@ -39,15 +39,18 @@ vec3 three_way(sampler2D image, float scale) {
 }
 
 void fragment() {
+	// At the rim of tiny triangles they can come out far above 1, which sparkles.
+	float edge = clamp(COLOR.r, 0.0, 1.0);
+	float open = clamp(COLOR.g, 0.0, 1.0);
 	float grime = three_way(surface, detail_scale * 0.35).g;
 	float fine = three_way(surface, detail_scale).g;
-	float worn = smoothstep(1.05 - wear, 1.35 - wear, COLOR.r * 0.75 + (fine + grime) * 0.55 - 0.05) * COLOR.r;
-	ALBEDO = mix(finish_color * (0.75 + 0.6 * grime), worn_color, worn) * mix(0.45, 1.0, COLOR.g);
+	float worn = smoothstep(1.05 - wear, 1.35 - wear, edge * 0.75 + (fine + grime) * 0.55 - 0.05) * edge;
+	ALBEDO = mix(finish_color * (0.75 + 0.6 * grime), worn_color, worn) * mix(0.45, 1.0, open);
 	METALLIC = mix(finish_metallic, worn_metallic, worn);
 	ROUGHNESS = clamp(mix(finish_roughness + (grime - 0.42) * 0.55, worn_roughness, worn), 0.05, 1.0);
 	NORMAL_MAP = three_way(surface_normal, detail_scale);
 	NORMAL_MAP_DEPTH = bump * (1.0 - 0.7 * worn);
-	AO = COLOR.g * COLOR.g;
+	AO = open * open;
 	AO_LIGHT_AFFECT = 0.45;
 	EMISSION = player_light(ALBEDO, NORMAL, VIEW, VERTEX);
 }

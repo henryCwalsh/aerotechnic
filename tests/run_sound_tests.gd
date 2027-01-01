@@ -26,7 +26,8 @@ func _files() -> void:
 	for title: String in ["rifle", "shotgun", "sniper", "rifle_far", "shotgun_far", "sniper_far", "deagle", "golden", "railgun", "uzi",
 			"deagle_far", "golden_far", "railgun_far", "uzi_far", "railgun_charge", "railgun_down", "launcher", "mark_hit", "mark_head",
 			"mark_kill", "hurt_light", "hurt_heavy", "heart", "empty_click", "low_ammo", "casing", "whiz", "land_light", "land_heavy",
-			"news", "last_minute", "rope", "rush", "hit_concrete", "hit_metal", "hit_wood", "step_concrete", "step_metal", "step_wood"]:
+			"news", "last_minute", "rope", "rush", "hit_concrete", "hit_metal", "hit_wood", "step_concrete", "step_metal", "step_wood",
+			"page_turn", "book_shut", "fire_cast", "fire_land", "burning", "star_throw", "star_stick", "star_hit", "bola_whirl", "bola_throw", "bola_wrap", "bola_free"]:
 		if Sounds.of(title) == null:
 			_check("there is a sound " + title, false, "missing")
 	var loud: Array[String] = []
@@ -67,6 +68,11 @@ func _channels() -> void:
 	for gun: Array in [[^"DeagleShot", &"deagle"], [^"GoldenShot", &"golden"], [^"RailgunShot", &"railgun"], [^"UziShot", &"uzi"]]:
 		_check("the %s has its own shot" % gun[1], new_guns.get_node(gun[0]).stream == Sounds.of(gun[1]), new_guns.get_node(gun[0]).stream)
 	_check("fifteen shots a second do not pile up", _pile_up(new_guns.get_node(^"UziShot")) < 1.0, _pile_up(new_guns.get_node(^"UziShot")))
+	var weapon := view.get_node(^"Camera3D/WeaponView")
+	var bow: AudioStream = weapon.get_node(^"BowShoot").stream
+	_check("nothing thrown or cast borrows the bow", [^"Grimoire/Cast", ^"Thrown/StarThrow", ^"Thrown/BolaThrow"].all(
+			func(place: NodePath) -> bool: return weapon.get_node(place).stream != bow), "same")
+	_check("fire goes on and on", Sounds.loop(&"burning").loop_mode == AudioStreamWAV.LOOP_FORWARD, "no loop")
 	_check("the wind still goes on", (view.get_node(^"Camera3D/DemolitionView/Wind").stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "no loop")
 
 

@@ -330,6 +330,8 @@ func _new_model(weapon: Dictionary) -> Node3D:
 	var holder := Node3D.new()
 	_pivot.add_child(holder)
 	holder.add_child(model)
+	if weapon.kit == WeaponHolder.Kit.BOLA:
+		ThrownView.spread(model)
 	var turn := (Basis.from_euler(weapon.turn * PI / 180.0) if weapon.has("turn")
 			else Basis(Vector3.BACK, deg_to_rad(weapon.roll)) * Basis(Vector3.UP, PI / 2))
 	model.basis = turn * model.basis

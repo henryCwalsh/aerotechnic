@@ -9,6 +9,7 @@ resource_name = "shuriken_steel"
 metallic = 1.0
 roughness = 1.0
 normal_scale = 0.6
+albedo_color = Color(0.74, 0.74, 0.76, 1)
 albedo_texture = ExtResource("1")
 metallic_texture = ExtResource("3")
 metallic_texture_channel = 2

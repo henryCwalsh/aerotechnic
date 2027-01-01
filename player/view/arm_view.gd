@@ -106,6 +106,7 @@ var _was_cutting: bool = false
 @onready var _sniper_model: Node3D = $"../WeaponView/Sniper/Model"
 @onready var _new_guns: NewGunsView = $"../WeaponView/NewGuns"
 @onready var _pen: PenView = $"../WeaponView/Pen"
+@onready var _own_hands: Array[HandsView] = [$"../WeaponView/Grimoire", $"../WeaponView/Thrown"]
 @onready var _pump: Node3D = $"../WeaponView/Shotgun/Model/Pump"
 @onready var _triggers: Array[Node3D] = [$"../WeaponView/Gun/Model/Trigger", $"../WeaponView/Shotgun/Model/Trigger",
 		$"../WeaponView/Sniper/Model/Trigger"]
@@ -167,6 +168,11 @@ func _process(delta: float) -> void:
 	elif _pen.visible:
 		grip = &"butterfly" if _player.build.butterfly else &"pen"
 		weapon = _pen
+	else:
+		for one: HandsView in _own_hands:
+			if one.visible:
+				grip = one.name
+				weapon = one
 	visible = weapon != null or _core.active
 	_held_core.visible = _core.has_core
 	_cigarette.follow(_smoke, visible, global_transform)
@@ -174,11 +180,12 @@ func _process(delta: float) -> void:
 		launcher_place = global_transform.translated_local(LAUNCHER_ALONE)
 		return
 	var holds_pen := weapon != null and weapon == _pen
+	var hands := weapon as HandsView
 	if weapon == null:
 		grip = &"rifle"  # Only to have somewhere to start from.
 	var holds_new := grip in NEW_GRIPS
 	var right_grip := &"rifle" if grip == &"sniper" or holds_new else grip
-	var left_grip := &"rifle" if holds_pen else NewGunsView.left_shape(_new_guns.kit) if holds_new else grip
+	var left_grip := &"rifle" if holds_pen or hands else NewGunsView.left_shape(_new_guns.kit) if holds_new else grip
 	var left_pose := NewGunsView.left_pose(_new_guns.kit) if holds_new else left_poses[left_grip]
 	if grip != _grip:
 		_grip = grip
@@ -186,16 +193,19 @@ func _process(delta: float) -> void:
 		_left_fingers.take_hold()
 		_arriving = 1.0 if grip in TWO_HANDED else 0.0
 	_arriving = maxf(0.0, _arriving - delta / ARRIVE_TIME)
-	_right_fingers.start(right_poses[right_grip], right_grip)
-	_left_fingers.start(left_pose, left_grip)
+	if hands:
+		hands.close_fingers(_right_fingers, _left_fingers)
+	else:
+		_right_fingers.start(right_poses[right_grip], right_grip)
+		_left_fingers.start(left_pose, left_grip)
 	# How far the right hand has let go of what it holds.
 	var let_go := 0.0
-	var free := (holds_pen or grip in [&"katana", &"sniper"] or holds_new or _core.active or _player.abilities.moves_with_any_weapon()) and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
+	var free := (holds_pen or hands or grip in [&"katana", &"sniper"] or holds_new or _core.active or _player.abilities.moves_with_any_weapon()) and _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
 	_aiming = lerpf(_aiming, 1.0 if free else 0.0, 1.0 - exp(-(26.0 if free else 11.0) * delta))
 	var aiming := smoothstep(0.0, 1.0, _aiming * (1.0 - _sword.left_arm_busy))
 	if _player.abilities.moves_with_any_weapon():
 		aiming *= 1.0 - _reload.grab  # The hand finishes the reload first.
-	var right := weapon.global_transform * right_poses[right_grip].hand if weapon else Transform3D.IDENTITY
+	var right := weapon.global_transform * (hands.right if hands else right_poses[right_grip].hand) if weapon else Transform3D.IDENTITY
 	var right_from := (_sword.elbows[0] if grip == &"katana" else RIGHT_ELBOW).lerp(RIGHT_ELBOW_AIM, _view.aim)
 	if grip == &"sniper" and _sniper.bolt_grab > 0.0:
 		var on_bolt := _sniper.bolt_grab
@@ -209,6 +219,9 @@ func _process(delta: float) -> void:
 		right = _pen.global_transform * _pen.hand
 		right_from = global_transform.affine_inverse() * _pen.global_transform * _pen.elbow
 		let_go = _pen.fingers
+	elif hands:
+		right_from = global_transform.affine_inverse() * hands.global_transform * hands.right_elbow
+		let_go = hands.let_go
 	if _core.active:
 		var on_core := _hand_with_core()
 		var from_core := _elbow_with_core(on_core)
@@ -223,7 +236,7 @@ func _process(delta: float) -> void:
 	right_elbow = forearm_end(_right, right_bend)
 	var left := Transform3D.IDENTITY
 	if weapon:
-		left = (left_weapon if left_weapon else weapon).global_transform * left_pose.hand
+		left = (left_weapon if left_weapon else weapon).global_transform * (hands.left if hands else left_pose.hand)
 	var fist := 0.0
 	var reload_elbow := 0.0
 	if grip in TWO_HANDED:
@@ -239,6 +252,8 @@ func _process(delta: float) -> void:
 	# The launcher is aimed with a fist.
 	fist = maxf(fist, aiming)
 	var left_rest := _sword.elbows[1] if grip == &"katana" else HANGING_ELBOW if holds_pen else LEFT_ELBOW_PAIR if grip == &"uzi" else LEFT_ELBOW
+	if hands:
+		left_rest = global_transform.affine_inverse() * hands.global_transform * hands.left_elbow
 	if _core.active:
 		var idle := _idle_left()
 		var share := _core.hand if weapon else 1.0
@@ -323,8 +338,12 @@ func _move_right_fingers(grip: StringName, let_go: float, delta: float) -> void:
 		var trigger := _new_guns.trigger() if grip in NEW_GRIPS else _triggers[2 if grip == &"sniper" else 1 if _shotgun.visible else 0]
 		pulled = clampf(trigger.position.z / TRIGGER_TRAVEL, 0.0, 1.0) * (1.0 - _sniper.bolt_grab)
 		tight = maxf(0.7 * _view.aim, 1.0 if pulled > 0.05 else 0.6 if _reload.active else 0.0)
-	else:
+	elif grip in [&"pen", &"butterfly"]:
 		tight = _pen.raised
+	else:
+		for one: HandsView in _own_hands:
+			if one.visible:
+				tight = one.tight
 	if _core.active:
 		tight = 1.0
 	_right_fingers.squeeze = pulled

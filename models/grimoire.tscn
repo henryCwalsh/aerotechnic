@@ -1,15 +1,69 @@
 [gd_scene format=3]
 
-[ext_resource type="Material" path="res://models/materials/gun_steel.tres" id="1"]
+[ext_resource type="PackedScene" path="res://models/grimoire.glb" id="1"]
+[ext_resource type="Script" path="res://models/grimoire.gd" id="2"]
+[ext_resource type="Material" path="res://models/materials/grimoire_leather.tres" id="leather"]
+[ext_resource type="Material" path="res://models/materials/grimoire_metal.tres" id="metal"]
+[ext_resource type="Material" path="res://models/materials/grimoire_page.tres" id="page"]
+[ext_resource type="Material" path="res://models/materials/grimoire_pages.tres" id="pages"]
+[ext_resource type="Material" path="res://models/materials/grimoire_ribbon.tres" id="ribbon"]
+[ext_resource type="Material" path="res://models/materials/grimoire_spine.tres" id="spine"]
 
-[sub_resource type="BoxMesh" id="box"]
-size = Vector3(0.22, 0.05, 0.3)
+[node name="GrimoireModel" instance=ExtResource("1")]
+script = ExtResource("2")
 
-[node name="GrimoireModel" type="Node3D"]
-
-[node name="Body" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.08)
+[node name="CoverLeft" parent="."]
 layers = 2
 cast_shadow = 0
-mesh = SubResource("box")
-surface_material_override/0 = ExtResource("1")
+instance_shader_parameters/side = -1.0
+surface_material_override/0 = ExtResource("leather")
+surface_material_override/1 = ExtResource("metal")
+
+[node name="CoverRight" parent="."]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("leather")
+surface_material_override/1 = ExtResource("metal")
+
+[node name="Clasp" parent="CoverRight"]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("metal")
+
+[node name="Spine" parent="."]
+layers = 2
+cast_shadow = 0
+surface_material_override/0 = ExtResource("spine")
+
+[node name="PagesLeft" parent="."]
+layers = 2
+cast_shadow = 0
+extra_cull_margin = 0.15
+surface_material_override/0 = ExtResource("pages")
+
+[node name="PagesRight" parent="."]
+layers = 2
+cast_shadow = 0
+extra_cull_margin = 0.15
+surface_material_override/0 = ExtResource("pages")
+
+[node name="Page1" parent="."]
+layers = 2
+cast_shadow = 0
+extra_cull_margin = 0.15
+surface_material_override/0 = ExtResource("page")
+
+[node name="Page2" parent="."]
+layers = 2
+cast_shadow = 0
+extra_cull_margin = 0.15
+surface_material_override/0 = ExtResource("page")
+
+[node name="Ribbon" parent="."]
+layers = 2
+cast_shadow = 0
+extra_cull_margin = 0.15
+surface_material_override/0 = ExtResource("ribbon")
+
+[node name="FireFrom" type="Marker3D" parent="."]
+position = Vector3(0, 0.12, -0.01)

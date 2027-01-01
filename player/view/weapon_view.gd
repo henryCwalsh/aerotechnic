@@ -45,6 +45,8 @@ var _draw_shown: float = 0.0
 @onready var sniper: SniperView = $Sniper
 @onready var pen: PenView = $Pen
 @onready var new_guns: NewGunsView = $NewGuns
+@onready var grimoire: MagicView = $Grimoire
+@onready var thrown: ThrownView = $Thrown
 @onready var _magazine: Node3D = $Gun/Model/Magazine
 @onready var _bolt: Node3D = $Gun/Model/Bolt
 @onready var _trigger: Node3D = $Gun/Model/Trigger
@@ -81,7 +83,8 @@ func _process(delta: float) -> void:
 		return
 	var data := _player.weapons.data
 	core.update(_player, delta)
-	var in_hand := not _sword.visible and not core.weapon_hidden
+	var book_shuts := grimoire.is_leaving(data) and not _sword.visible and not core.weapon_hidden
+	var in_hand := not _sword.visible and not core.weapon_hidden and not book_shuts
 	_gun.visible = in_hand and _player.weapons.holds_rifle()
 	_bow.visible = in_hand and data.kit == WeaponHolder.Kit.BOW
 	_launcher.visible = in_hand and data.kit == WeaponHolder.Kit.LAUNCHER
@@ -89,7 +92,7 @@ func _process(delta: float) -> void:
 	_move_parts(data)
 	sniper.pose(delta)
 	_lowered = lerpf(_lowered, 1.0 if data.swap_ticks > 0 else 0.0, 1.0 - exp(-14.0 * delta))
-	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD
+	var leaving := _sword.visible and data.kit != WeaponHolder.Kit.SWORD or book_shuts
 	_hidden = 1.0 if leaving else lerpf(_hidden, 0.0, 1.0 - exp(-16.0 * delta))
 	position = REST + Vector3(0.0, -0.14 * _lowered - (0.0 if leaving else 0.4 * _hidden), 0.07 * _kick)
 	rotation = Vector3(deg_to_rad(3.0 * _kick - 28.0 * _lowered), 0.0, 0.0)
@@ -101,6 +104,8 @@ func _process(delta: float) -> void:
 	motion.climb = climb.away
 	motion.update(_player, _view.tuning, delta)
 	pen.pose(in_hand and data.kit == WeaponHolder.Kit.PEN, delta)
+	grimoire.pose(in_hand and data.kit == WeaponHolder.Kit.GRIMOIRE or book_shuts, book_shuts, delta)
+	thrown.pose(in_hand, data.kit, delta)
 	core.sway(_player, motion, delta)
 	# A cut keeps its exact path, and the pen stays at the mouth.
 	var share := (1.0 - _sword.left_arm_busy) * (1.0 - 0.8 * pen.raised)
@@ -201,6 +206,8 @@ func _pose_bow(data: WeaponData, delta: float) -> void:
 
 
 func _on_projectile_launched(kind: ProjectileData.Kind) -> void:
+	if kind in [ProjectileData.Kind.SHURIKEN, ProjectileData.Kind.BOLA]:
+		return  # ThrownView shows and plays those.
 	_kick = 1.0
 	($LauncherShot if kind == ProjectileData.Kind.GRENADE else $BowShoot).play()
 
@@ -262,7 +269,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		WorldSounds.tell(&"empty_click", -12.0, randf_range(0.97, 1.03), Sounds.WEAPONS)
 
 
-## Only the hit, until the grimoire has a view of its own.
+## Only the hit. The rest is in MagicView.
 func _on_bolt_cast(shot: ShotResult) -> void:
 	if shot.damage > 0.0:
 		play_hit(shot.killed, shot.headshot)

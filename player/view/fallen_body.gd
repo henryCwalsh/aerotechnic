@@ -62,6 +62,11 @@ var _before: PackedVector3Array
 var _shown: PackedVector3Array
 var _lengths: PackedFloat32Array = []
 var _age: float = 0.0
+## This side of the weapon ends up on top, like the pages of a book. Zero: it
+## rolls onto its side.
+var _weapon_top: Vector3 = Vector3.ZERO
+## How high it lies.
+var _weapon_high: float = 0.0
 ## Which way the floor faces under each hand, or zero in the air.
 var _floor: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _body: BodyModel = BodyModel.new()
@@ -139,6 +144,14 @@ func _take_over(body: BodyModel, velocity: Vector3, color: Color, weapons: Array
 	_shown = _at.duplicate()
 	_body.paint(color, 0.0)
 	_draw_now(0.0)
+
+
+## For a weapon that is flat: which side ends on top, and how high it lies.
+## Returns the one that falls.
+func lay_weapon(top: Vector3, high: float) -> Node3D:
+	_weapon_top = top
+	_weapon_high = high
+	return _weapons[0]
 
 
 ## A bullet throws it back, most of all where it hit. The rest is dragged along,
@@ -324,4 +337,12 @@ func _draw_now(share: float) -> void:
 		# Rolls onto its side while it falls.
 		var lying := smoothstep(0.1, 0.7, _age) * 1.45
 		var turned := Basis(way, lying) * Basis(Quaternion(_weapon_way[i], way)) * _weapon_basis[i]
-		_weapons[i].global_transform = Transform3D(turned, points[GRIP + 2 * i])
+		var at := points[GRIP + 2 * i]
+		if _weapon_top and i == 0:
+			turned = Basis(Quaternion(_weapon_way[i], way)) * _weapon_basis[i]
+			var flat := smoothstep(0.1, 0.7, _age)
+			var up := (turned * _weapon_top).normalized()
+			if up.dot(Vector3.UP) > -0.99:
+				turned = Basis(Quaternion.IDENTITY.slerp(Quaternion(up, Vector3.UP), flat)) * turned
+			at += Vector3.DOWN * (THICKNESS[GRIP] - _weapon_high) * flat
+		_weapons[i].global_transform = Transform3D(turned, at)
