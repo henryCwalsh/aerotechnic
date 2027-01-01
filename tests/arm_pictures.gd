@@ -190,15 +190,16 @@ func _studio(words: PackedStringArray) -> void:
 	world.environment.background_color = Color(0.32, 0.33, 0.35)
 	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world.environment.ambient_light_color = Color(0.75, 0.82, 0.95)
-	world.environment.ambient_light_energy = 0.45
+	world.environment.ambient_light_energy = 0.9
 	world.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	scene.add_child(world)
-	for light: Array in [[Vector3(-45, -40, 0), Color(1.0, 0.95, 0.88), 2.2], [Vector3(-10, 130, 0), Color(0.6, 0.75, 1.0), 1.1]]:
+	for light: Array in [[Vector3(-45, -40, 0), Color(1.0, 0.95, 0.88), 3.2], [Vector3(-10, 130, 0), Color(0.75, 0.84, 1.0), 1.6],
+			[Vector3(60, 20, 0), Color(1.0, 0.95, 0.9), 1.8]]:
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = light[0]
 		sun.light_color = light[1]
 		sun.light_energy = light[2]
-		sun.shadow_enabled = light[2] > 2.0
+		sun.shadow_enabled = light[2] > 3.0
 		sun.directional_shadow_max_distance = 3.0
 		scene.add_child(sun)
 	var arms := (load("res://models/arms.tscn") as PackedScene).instantiate() as Node3D
@@ -214,13 +215,12 @@ func _studio(words: PackedStringArray) -> void:
 		var rig := arms.get_node("%sRig/Skeleton3D" % side.capitalize()) as Skeleton3D
 		for other: String in ["Left", "Right"]:
 			(arms.get_node(other + "Rig") as Node3D).visible = other == side.capitalize()
-		for mesh: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
-			for i: int in mesh.get_surface_override_material_count():
-				var material := mesh.get_surface_override_material(i) as ShaderMaterial
-				material.set_shader_parameter(&"z_clip", 1.0)
+		var mesh := rig.get_child(0) as MeshInstance3D  # After it comes the cheap copy for others.
+		for i: int in mesh.get_surface_override_material_count():
+			(mesh.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter(&"z_clip", 1.0)
 		var pose := ArmPose.new()
 		if parts[1] == "open":
-			pose = ClimbMotion.open_hand(load("res://models/arm_poses/rifle_right.tres") as ArmPose)
+			pose = load("res://models/arm_poses/cast_right.tres") as ArmPose
 		elif parts[1] != "rest":
 			pose = load("res://models/arm_poses/%s_%s.tres" % [parts[1], side]) as ArmPose
 		ArmView.close_hand(rig, pose, StringName(parts[1]))

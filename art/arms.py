@@ -17,16 +17,19 @@ from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 import arm_paint as P
+import glove_shape as G
 import grips
 import hand as H
 from common import ROOT, apply, link, material, reset, write_png
 
-CELL = 1.5
+CELL = 0.8
 CUFF = -57.0
 STRAP = -15.0
 # What a part is, for the painter.
-GLOVE, GUARD, PAD, STRAPS, SLEEVE = range(5)
-PICTURE = (4096, 2048)
+GLOVE, GUARD, PAD, STRAPS, SLEEVE, SKIN = range(6)
+PICTURE = (2048, 2048)
+# Skin is drawn larger: it has the finest lines.
+SKIN_SCALE = 1.7
 # For the sniper rifle the right hand is the one on the bolt knob; on the pistol
 # grip it is the rifle's.
 GRIPS = ("katana", "rifle", "sniper")
@@ -47,14 +50,28 @@ def smax(a, b, k):
 
 # --- Parts, each its own closed surface ---
 
-def flare(y):
-    """The cuff widens so that it goes over the sleeve. The strap pulls it in."""
-    hem = 1.0 * np.sqrt(np.clip(1 - ((y - CUFF - 4.0) / 4.0) ** 2, 0, 1))
-    return 6.4 * H.ramp(-20, -46, y) + hem - 0.8 * np.exp(-((y - STRAP) / 9) ** 2)
+def flare(p):
+    """The cuff widens so that it goes over the sleeve. The strap pulls it in. Cloth
+    that hangs free is never quite round."""
+    y = p[:, 1]
+    turn = np.arctan2(p[:, 2], p[:, 0])
+    loose = H.ramp(-24, -44, y)
+    hem = 0.7 * H.ramp(-48.2, -49.2, y) * np.sqrt(np.clip(1 - ((np.minimum(y, CUFF + 2.5) - CUFF - 2.5) / 2.5) ** 2, 0, 1))
+    waves = 0.9 * np.sin(turn * 2 + 0.7) + 0.6 * np.sin(turn * 5 + 2 + y * 0.05) + 1.3 * G.fold(turn * 1.4324 + 0.3 * np.sin(turn) + y * 0.012)
+    squeezed = 0.9 * G.fold(y / 7.5 + 0.45 * np.sin(turn * 2) + 0.2 * np.sin(turn * 5)) * np.exp(-((y + 31) / 5) ** 2)
+    return 5.6 * H.ramp(-20, -46, y) + hem + waves * loose + squeezed - 0.8 * np.exp(-((y - STRAP) / 9) ** 2)
+
+
+def plain(p):
+    """The glove without its folds, for everything that lies on it."""
+    return H.palm(p) - 5.6 * H.ramp(-20, -46, p[:, 1]) + 0.8 * np.exp(-((p[:, 1] - STRAP) / 9) ** 2)
 
 
 def glove(p, rest):
-    return smax(H.hand(p, rest) - flare(p[:, 1]), CUFF - p[:, 1], 1.4)
+    d = H.hand(p, rest)
+    near = np.abs(d) < 5
+    d[near] -= G.coat(p[near])
+    return smax(d - flare(p), CUFF - p[:, 1], 0.9)
 
 
 def box(x, y, half_x, half_y, corner):
@@ -64,67 +81,84 @@ def box(x, y, half_x, half_y, corner):
 
 def tab(p):
     """The end of the strap, a second layer on the back of the wrist."""
-    return np.maximum(box(p[:, 0] - 1.0, p[:, 1] - STRAP, 21, 9.0, 4.5), -p[:, 2])
+    return np.maximum(box(p[:, 0] - 1.0, p[:, 1] - STRAP, 21, 9.0, 3.0), -p[:, 2])
 
 
 def strap(p):
-    d = H.palm(p) - flare(p[:, 1])
+    """Stiff webbing: it lies flat, and its free end lifts a little."""
+    d = plain(p) + 0.25 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 7)
     band = np.abs(p[:, 1] - STRAP) - 9.8
-    return np.minimum(smax(d - 1.9, band, 0.8), smax(d - 3.5, tab(p), 0.8))
+    lifts = 0.9 * H.ramp(12, 22, p[:, 0])
+    return np.minimum(smax(d - 1.9, band, 0.5), smax(d - 3.4 - lifts, tab(p), 0.5))
 
 
 def strap_tip(p):
     """Moulded grip at the end of the strap, to pull it open with gloves on."""
-    d = H.palm(p) - flare(p[:, 1])
-    region = np.maximum(box(p[:, 0] - 18.5, p[:, 1] - STRAP, 5.0, 8.2, 3.0), -p[:, 2])
-    ribs = 0.7 * np.cos((p[:, 0] - 18.5) * 2 * np.pi / 3.3)
-    return smax(d - 4.4 - ribs, region, 0.9)
+    d = plain(p)
+    region = np.maximum(box(p[:, 0] - 19.0, p[:, 1] - STRAP, 5.0, 8.0, 2.0), -p[:, 2])
+    ribs = 0.45 * np.cos((p[:, 0] - 19.0) * 2 * np.pi / 2.5) * H.ramp(-0.6, -1.6, region)
+    return smax(d - 5.0 - ribs, region, 0.6)
 
 
 def pull_loop(p):
     """Webbing sewn into the hem under the wrist, to pull the glove on."""
-    y, away = p[:, 1] + 64, H.forearm(p) - 7.2
-    ring = np.abs(np.hypot(np.maximum(np.abs(y) - 9.0, 0), away) - 2.7) - 0.75
-    return smax(smax(ring, np.abs(p[:, 0] - 3) - 5.0, 0.5), p[:, 2], 0.5)
+    y, away = p[:, 1] + 63, H.forearm(p) - 7.0
+    ring = np.abs(np.hypot(np.maximum(np.abs(y) - 9.0, 0), away) - 2.2) - 0.65
+    return smax(smax(ring, np.abs(p[:, 0] - 3) - 5.5, 0.4), p[:, 2], 0.4)
+
+
+def guard_base(p):
+    """Distance to the outline of the four shells over the knuckles, seen from above."""
+    flat, region = p * (1, 1, 0), None
+    for f in H.FINGERS:
+        base, r = np.array(H.SHAPE[f][0], float), H.SHAPE[f][2][0]
+        near = H.cone(flat, (base[0] * 0.96, base[1] - 19, 0), (base[0], base[1] - 0.5, 0), r * 0.50, r * 0.70)
+        region = near if region is None else H.smin(region, near, 2.2)
+    return region
 
 
 def guard(p, rest):
-    """One moulded shell over the four knuckles, high over each of them."""
-    region, dome = None, 0.0
-    for f in H.FINGERS:
-        base = np.array(H.SHAPE[f][0], float)
-        r = H.SHAPE[f][2][0]
-        near = H.cone(p * (1, 1, 0), (base[0] * 0.96, base[1] - 21, 0), (base[0], base[1] + 1.5, 0), r * 0.62, r * 0.80)
-        region = near if region is None else H.smin(region, near, 5.0)
-        dome = np.maximum(dome, 2.2 * H.ramp(1.0, -5.0, near))
-    # A thinner bridge joins them behind the knuckles.
+    """One moulded piece over the knuckles: a thin flange that is sewn down, and four
+    shells with steep sides and a flatter top standing up from it."""
+    shells = guard_base(p)
+    joined = None
     for f, g in zip(H.FINGERS, H.FINGERS[1:]):
         a, b = np.array(H.SHAPE[f][0], float), np.array(H.SHAPE[g][0], float)
-        region = H.smin(region, H.cone(p * (1, 1, 0), (a[0], a[1] - 10, 0), (b[0], b[1] - 10, 0), 6.5, 6.5), 4.0)
-    region = np.maximum(region, 2 - p[:, 2])
-    return smax(H.palm(p) - 2.3 - dome, region, 1.3)
+        c = H.cone(p * (1, 1, 0), (a[0], a[1] - 11, 0), (b[0], b[1] - 11, 0), 6.5, 6.5)
+        joined = c if joined is None else H.smin(joined, c, 4)
+    region = np.maximum(H.smin(shells - 3.4, joined, 4), 1 - p[:, 2])
+    rise = 1.5 * H.ramp(0.5, -0.9, shells) + 1.5 * H.ramp(-0.5, -6.0, shells)
+    return smax(H.palm(p) - 2.1 - rise, region, 0.5)
 
 
-def finger_pad(p, rest, f, bone):
-    """A small armour plate on the back of a finger bone."""
+def pad_place(p, rest, f):
+    """Place on the plate on the back of the first bone of a finger: (across, along, edge)."""
+    bone = 2 if f == "thumb" else 1
     m = rest[f"{f}_{bone}"]
     q = (p - m[:3, 3]) @ m[:3, :3]
-    r = (H.THUMB_RADII if f == "thumb" else H.SHAPE[f][2])[bone - 1]
-    length = (H.THUMB_LENGTHS if f == "thumb" else H.SHAPE[f][1])[bone - 1]
-    middle, reach = ((0.56, 0.23), (0.52, 0.19))[bone - 1]
-    region = np.maximum(box(q[:, 0], q[:, 1] - length * middle, r * 0.60, length * reach, r * 0.42), 1 - q[:, 2])
-    return smax(H.finger(p, f, rest) - (2.0 if bone == 1 else 1.6), region, 1.1)
+    lengths, r = G.sizes(f)
+    length, r = lengths[bone - 1], r[bone - 1]
+    middle, reach = (0.42, 0.20) if f == "thumb" else (0.57, 0.20)
+    along = q[:, 1] - length * middle
+    # Narrower towards the fingertip.
+    return q[:, 0], along, np.maximum(box(q[:, 0] * (1 + along * 0.010), along, r * 0.62, length * reach, r * 0.30), 1 - q[:, 2])
 
 
-def grid_sleeve():
+def finger_pad(p, rest, f):
+    """A small armour plate, moulded like the guard."""
+    _, _, edge = pad_place(p, rest, f)
+    return smax(H.finger(p, f, rest) - 1.35 - 1.0 * H.ramp(-1.2, -2.3, edge), edge, 0.5)
+
+
+def grid_sleeve(left=False):
     """Rings of points around the arm, from the elbow to the wrist, and a lid."""
-    around = 56
-    rows = np.concatenate([np.linspace(P.SLEEVE_END, -190, 38), np.linspace(-184, P.BAND - 5, 19), np.array([-3.0, -1.6, 0.2, 2.0, 10.0]) + P.BAND, np.linspace(P.BAND + 22, P.SLEEVE_TOP - 4, 4)])
+    around = 92
+    rows = np.concatenate([np.linspace(P.SLEEVE_END, -330, 26), np.linspace(-325, P.BAND - 4, 53), np.array([-1.6, 0.2, 2.0, 10.0]) + P.BAND, np.linspace(P.BAND + 22, P.SLEEVE_TOP - 4, 4)])
     turn, y = np.meshgrid(np.arange(around) / around * 2 * np.pi, rows)
     at = (-300, -230, -180, -130, -80, -40, -10, 20)
     rx, rz = np.interp(y, at, (43, 45, 43.5, 39, 33, 29.5, 28.5, 28)), np.interp(y, at, (42, 41, 37.5, 32, 25.5, 21, 19.5, 19))
     # Rounded off at the elbow, where the upper arm of a body goes over it.
-    out = P.sleeve_offset(turn, y) - 30 * (1 - np.sqrt(np.clip(1 - (np.clip(-452 - y, 0, 32) / 34) ** 2, 0, 1)))
+    out = P.sleeve_offset(turn, y, left) - 30 * (1 - np.sqrt(np.clip(1 - (np.clip(-452 - y, 0, 32) / 34) ** 2, 0, 1)))
     x = (rx + out) * np.cos(turn) - 3 * np.exp(-((y + 175) / 60) ** 2)
     verts = np.stack([x, y, (rz + out) * np.sin(turn)], -1).reshape(-1, 3)
     faces, places = [], []
@@ -162,9 +196,7 @@ def thin_out(verts, faces, field, wanted):
     v = np.array([p.co for p in done.data.vertices])
     f = np.array([t.vertices for t in done.data.loop_triangles])
     bpy.data.objects.remove(done)
-    for _ in range(2):
-        v = v - H.gradient(field, v) * np.clip(field(v), -0.4, 0.4)[:, None] * 0.8
-    return v, f[:, [0, 1, 2, 2]]
+    return H.settle(field, v, 2, 0.4), f[:, [0, 1, 2, 2]]
 
 
 class Parts:
@@ -176,41 +208,46 @@ def build_parts():
     rest = H.bones(H.rest_pose())
     shell = lambda p: glove(p, rest)
     fields = [
-        ("arm_glove", GLOVE, "", shell, (-90, CUFF - 6, -80), (82, 208, 46), CELL, 25200),
-        ("arm_strap", STRAPS, "", strap, (-48, -30, -40), (48, 1, 40), 1.2, 3000),
-        ("arm_strap", STRAPS, "wrist", pull_loop, (-6, -80, -46), (12, -46, -18), 0.8, 800),
-        ("arm_guard", GUARD, "", strap_tip, (10, -26, 12), (28, -4, 34), 0.7, 700),
-        ("arm_guard", GUARD, "hand", lambda p: guard(p, rest), (-42, 50, 0), (46, 108, 34), 0.9, 4400),
+        ("arm_glove", GLOVE, "", shell, (-90, CUFF - 6, -80), (82, 208, 46), CELL, 24000),
+        ("arm_strap", STRAPS, "", strap, (-48, -30, -40), (48, 1, 40), 0.8, 2400),
+        ("arm_strap", STRAPS, "wrist", pull_loop, (-6, -80, -46), (12, -46, -18), 0.6, 600),
+        ("arm_guard", GUARD, "", strap_tip, (10, -26, 12), (28, -4, 36), 0.5, 600),
+        ("arm_guard", GUARD, "hand", lambda p: guard(p, rest), (-46, 48, 0), (50, 112, 36), 0.6, 3400),
     ]
-    for f in H.FINGERS + ("thumb",):
-        for bone in ((2,) if f == "thumb" else (1, 2)):
-            name = f"{f}_{bone}"
-            c = (rest[name] @ np.array([0, 16 if bone == 2 else 25, 8, 1]))[:3]
-            fields.append(("arm_guard", PAD, name, lambda p, f=f, bone=bone: finger_pad(p, rest, f, bone), c - 22, c + 22, 0.8, 340 if bone == 1 else 220))
+    for f in G.NAMES:
+        name = f"{f}_{2 if f == 'thumb' else 1}"
+        c = (rest[name] @ np.array([0, 16 if f == "thumb" else 25, 8, 1]))[:3]
+        fields.append(("arm_guard", PAD, name, lambda p, f=f: finger_pad(p, rest, f), c - 22, c + 22, 0.6, 320))
+    fields = {(kind, bone): (name, field, lo, hi, cell, wanted) for name, kind, bone, field, lo, hi, cell, wanted in fields}
     verts, faces, names, kinds, normals, rigid = [], [], [], [], [], []
     count = 0
     sleeve_v, sleeve_f, sleeve_n, sleeve_places = grid_sleeve()
-    for name, kind, bone, field, lo, hi, cell, wanted in fields:
+    for (kind, bone), (name, field, lo, hi, cell, wanted) in fields.items():
         v, f = H.surface(field, lo, hi, cell)
-        # Nobody sees what is under the glove, or the lid of the cuff inside the sleeve.
-        hidden = shell(v) < -0.9 if kind != GLOVE else (v[:, 1] < CUFF + 1.5) & (H.forearm(v) < 0.5)
+        # Nobody sees what is under the glove, what the strap and the guard hide for
+        # good, or the lid of the cuff inside the sleeve.
+        if kind != GLOVE:
+            hidden = shell(v) < -0.9
+        else:
+            hidden = (v[:, 1] < CUFF + 1.5) & (H.forearm(v) < 0.5) | (strap(v) < -0.9) | (np.maximum(guard(v, rest), guard(v + (0, 9, 0), rest)) < -0.9)
         f = f[~hidden[f].all(1)]
         used = np.unique(f)
         at = np.full(len(v), -1)
         at[used] = np.arange(len(used))
         v, f = thin_out(v[used], at[f], field, wanted)
-        n = H.gradient(field, v)
+        n = H.slope(field, v)
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
         verts.append(v)
         faces.append(f + count)
         normals.append(n)
         names += [name] * len(f)
-        kinds += [kind] * len(f)
+        kinds += list(np.where(past_hem(v[f].mean(1)) > 0.1, SKIN, kind)) if kind == GLOVE else [kind] * len(f)
         rigid += [bone] * len(v)
         count += len(v)
         print("SURFACE", name, bone, len(f), "triangles")
     print("SURFACE arm_sleeve", len(sleeve_f) * 2, "triangles")
     out = Parts()
-    out.rest = rest
+    out.rest, out.fields = rest, {key: made[1] for key, made in fields.items()}
     out.verts = np.concatenate(verts + [sleeve_v])
     out.faces = np.concatenate(faces + [sleeve_f + count])
     out.normals = np.concatenate(normals + [sleeve_n])
@@ -219,7 +256,29 @@ def build_parts():
     out.rigid = np.array(rigid + ["wrist"] * len(sleeve_v))
     out.places = np.zeros((len(out.faces), 4, 2))
     out.places[len(names):] = sleeve_places
+    # The left sleeve is held down by the launcher's straps.
+    out.left = out.verts.copy()
+    out.left[count:] = grid_sleeve(True)[0]
     return out
+
+
+def past_hem(p):
+    """Millimetres past the cut edge of the nearest finger of the resting glove."""
+    near = np.stack([H.finger(p, f, G.REST, False) for f in G.NAMES], 1).argmin(1)
+    out = np.zeros(len(p))
+    for k, f in enumerate(G.NAMES):
+        out[near == k] = G.past_hem(f, *H.finger_place(p[near == k], f, G.REST))
+    return out
+
+
+def shaded_normals(verts, faces):
+    """The normals the game will see, before any picture is added."""
+    mesh = bpy.data.meshes.new("Shaded")
+    mesh.from_pydata(verts.tolist(), [], [list(dict.fromkeys(f)) for f in faces.tolist()])
+    out = np.zeros(len(verts) * 3, np.float32)
+    mesh.vertex_normals.foreach_get("vector", out)
+    bpy.data.meshes.remove(mesh)
+    return out.reshape(-1, 3)
 
 
 # --- Skin, grips and the shape fix for each grip ---
@@ -252,10 +311,11 @@ def soften(values, links, rounds):
     return values
 
 
-def corrected(posed, mixed, w, m, bones, solids, is_glove, links):
+def corrected(posed, mixed, w, m, bones, solids, is_glove, links, above):
     """Rest-space offsets that give bent fingers their full shape back and
     press the glove flat against the weapon instead of into it. Also returns where
-    the points end up, in the space of the hand."""
+    the points end up, in the space of the hand. above is how far each point is off
+    the plain hand at rest: folds, hems and nails stay as high as they were."""
     inv = np.linalg.inv(m)
     local = posed @ inv[:3, :3].T + inv[:3, 3]
     owner = w.argmax(1)
@@ -268,7 +328,7 @@ def corrected(posed, mixed, w, m, bones, solids, is_glove, links):
         field = lambda p: H.bent(p, part, int(number or 0), bones)
         q = local[chosen]
         for _ in range(6):
-            q = q - H.gradient(field, q) * np.clip(field(q), -1.5, 1.5)[:, None] * 0.8
+            q = q - H.gradient(field, q) * np.clip(field(q) - above[chosen], -1.5, 1.5)[:, None] * 0.8
         wanted[chosen] = q
     offset = wanted - local
     size = np.linalg.norm(offset, axis=1, keepdims=True)
@@ -335,7 +395,8 @@ def write_pose(name, side, m, rest, bones, variations):
 
 
 def make_arm(side, parts, w, side_value, light, shapes):
-    rest, verts, faces, names, normals = parts.rest, parts.verts, parts.faces, parts.names, parts.normals
+    rest, faces, names, normals = parts.rest, parts.faces, parts.names, parts.normals
+    verts = parts.left if side == "left" else parts.verts
     flip = np.array([-1.0, 1, 1]) if side == "left" else np.ones(3)
     title = side.capitalize()
     mesh = bpy.data.meshes.new(title + "Arm")
@@ -420,51 +481,107 @@ def paint(parts, w, side_value, size, draw=True):
     for bone in set(first) - {"", "hand", "wrist"}:
         owner[first == bone] = fixed[bone]
     group = kinds * 2 + (first == "wrist")
-    places, chart, names, scale = P.lay_out(verts, parts.normals, faces[mine], owner, group, rest, size)
+    # Folds would tear the charts apart, so those go by the hand without them.
+    smooth = parts.normals.copy()
+    glove_points = np.unique(faces[mine[np.isin(kinds, (GLOVE, SKIN))]])
+    smooth[glove_points] = H.gradient(lambda p: H.hand(p, rest), verts[glove_points], 1.0)
+    steep = (smooth * parts.normals).sum(1) < 0.55
+    smooth[steep] = parts.normals[steep]
+    places, chart, names, scale = P.lay_out(verts, smooth, faces[mine], owner, group, rest, size, {SKIN * 2: SKIN_SCALE})
     parts.places[mine] = places
     if not draw:
         return
-    values = np.column_stack([verts, parts.normals, side_value])
+    shaded = np.zeros_like(verts)
+    used = np.unique(faces[mine])
+    at = np.full(len(verts), -1)
+    at[used] = np.arange(len(used))
+    shaded[used] = shaded_normals(verts[used], at[faces[mine]])
+    values = np.column_stack([verts, parts.normals, side_value, shaded])
     index, at, clash = P.rasterise(places, chart, faces[mine], values, size)
     covered = index >= 0
     print("PAINT", len(names), "charts, %.1f texels per mm, %.0f%% used, %d texels twice" % (1 / scale, covered.mean() * 100, clash))
     charts, at = index[covered], at[covered]
-    p, n, level = at[:, :3], at[:, 3:6], at[:, 6]
+    p, n, level, seen = at[:, :3].astype(float), at[:, 3:6], at[:, 6], at[:, 7:10]
     group, bone = np.array(names)[charts, 0], np.array(names)[charts, 1]
+    way, grown = np.array(names)[charts, 2], np.where(group == SKIN * 2, SKIN_SCALE, 1.0)
     finger = np.where(bone < 2, -1, (bone - 2) // 3)
     chain, across = np.zeros(len(p), np.float32), np.zeros(len(p), np.float32)
-    for b in np.unique(bone[bone >= 2]):
-        here, name = bone == b, H.BONES[b]
-        stem, number = name.split("_")
-        lengths = H.THUMB_LENGTHS if stem == "thumb" else H.SHAPE[stem][1]
-        q = (p[here] - rest[name][:3, 3]) @ rest[name][:3, :3]
-        chain[here], across[here] = q[:, 1] + sum(lengths[:int(number) - 1]), q[:, 0]
+    for k, f in enumerate(G.NAMES):
+        here = finger == k
+        chain[here], across[here], high = H.finger_place(p[here], f, rest)
+        level[here] = high
     whole = P.Paint(len(p))
-    for kind in (GLOVE, GUARD, PAD, STRAPS):
+    # What the triangles are too coarse for: the real shape against how it is shaded.
+    bumps, hollow = np.zeros((len(p), 2), np.float32), np.ones(len(p), np.float32)
+    for key in np.unique(group):
+        for b in np.unique(bone[group == key]):
+            here = np.flatnonzero((group == key) & (bone == b))
+            kind = key // 2
+            field = parts.fields.get((GLOVE if kind == SKIN else kind, H.BONES[b] if kind == PAD else "wrist" if key % 2 else ""))
+            if kind == GUARD:
+                knuckles = p[here, 1] > 20
+                for some, name in ((here[knuckles], "hand"), (here[~knuckles], "")):
+                    _bumps(parts.fields[kind, name], some, p, seen, way, np.eye(3), bumps, hollow)
+            else:
+                _bumps(field, here, p, seen, way, rest[H.BONES[b]][:3, :3] if b > 1 else np.eye(3), bumps, hollow)
+    for kind in (GLOVE, GUARD, PAD, STRAPS, SKIN):
         here = group // 2 == kind
         if kind == GLOVE:
-            made = P.paint_glove(p[here], n[here], level[here], chain[here], across[here], finger[here])
+            made = P.paint_glove(p[here], n[here], level[here], chain[here], across[here], finger[here], guard_base(p[here]))
             # Dark along the edge of whatever lies on it.
-            for field, reach in ((strap, 2.6), (lambda q: guard(q, rest), 2.6)):
+            for field, reach in ((strap, 2.6), (lambda q: guard(q, rest), 2.2)):
                 made.open *= 0.45 + 0.55 * P.step(-0.3, reach, field(p[here]))
+        elif kind == SKIN:
+            made = P.paint_skin(p[here], n[here], level[here], chain[here], across[here], finger[here])
         elif kind == STRAPS:
             made = P.paint_strap(p[here], n[here], tab(p[here]), group[here] % 2 == 1)
+        elif kind == PAD:
+            sides, along, edge = (np.zeros(here.sum()) for _ in range(3))
+            for k, f in enumerate(G.NAMES):
+                some = finger[here] == k
+                sides[some], along[some], edge[some] = pad_place(p[here][some], rest, f)
+            made = P.paint_pad(p[here], n[here], sides, along, edge)
         else:
-            made = P.paint_guard(p[here], n[here], chain[here], across[here], finger[here])
+            made = P.paint_guard(p[here], n[here], guard_base(p[here]))
         for layer, value in vars(made).items():
             getattr(whole, layer)[here] = value
+    whole.open *= 0.45 + 0.55 * hollow
+    whole.color *= (0.80 + 0.20 * hollow)[:, None]
     height = np.zeros(index.shape, np.float32)
     height[covered] = whole.height
     slope = P.slopes(height, index, scale)
+    slope[covered] += bumps / grown[:, None]
     fill = lambda values: P.spread(values, covered)
     write_png("arm_glove_shape", np.dstack([P.pack_slope(fill(slope)), np.ones(index.shape)]))
-    color = np.zeros((*index.shape, 3), np.float32)
-    color[covered] = whole.color
+    color = np.zeros((*index.shape, 4), np.float32)
+    color[covered] = np.column_stack([whole.color, whole.skin])
     write_png("arm_glove_color", fill(color))
     marks = np.zeros((*index.shape, 4), np.float32)
     marks[covered] = np.stack([whole.open, whole.rough, whole.cloth, whole.fold], -1)
     write_png("arm_glove_marks", fill(marks))
     print("SLOPE", np.percentile(np.abs(slope[covered]), (50, 95, 99.5)).round(2))
+
+
+def _bumps(field, here, p, seen, way, axes, bumps, hollow):
+    """Writes the slopes along both sides of each chart that turn the normals of the
+    triangles into those of the field, and how closed in each point is."""
+    if not len(here):
+        return
+    true = H.slope(field, p[here], 0.12)
+    true /= np.maximum(np.linalg.norm(true, axis=1, keepdims=True), 1e-6)
+    m = seen[here] / np.maximum(np.linalg.norm(seen[here], axis=1, keepdims=True), 1e-6)
+    facing = np.maximum((true * m).sum(1), 0.35)[:, None]
+    rise = m - true / facing
+    for k, (u, v, out) in enumerate(((2, 1, 0), (0, 1, 2), (0, 2, 1))):
+        some = way[here] // 2 == k
+        if not some.any():
+            continue
+        depth = m[some] @ axes[:, out]
+        depth = np.where(depth < 0, -1, 1) * np.maximum(np.abs(depth), 0.4)
+        for i, side in enumerate((u, v)):
+            step = axes[:, side] - axes[:, out] * ((m[some] @ axes[:, side]) / depth)[:, None]
+            bumps[here[some], i] = (rise[some] * step).sum(1)
+    hollow[here] = np.clip(H.in_parts(field, p[here] + true * 1.5) / 1.5, 0, 1)
 
 
 def ripples(n, size, spread=0.6, stretch=1.0, seed=1):
@@ -533,12 +650,13 @@ def main():
     parts = build_parts()
     rest, verts, faces, rigid = parts.rest, parts.verts, parts.faces, parts.rigid
     w = skin_weights(verts, rigid, rest)
+    above = H.in_parts(lambda p: H.hand(p, rest), verts)
     full_rest = {"wrist": np.eye(4), "hand": np.eye(4), **rest}
     # How far each point is towards the back of its own finger, for the seams.
     side_value = sum(w[:, i] * ((verts - full_rest[b][:3, 3]) @ full_rest[b][:3, 2] + (4 if i < 2 else 0))
                      for i, b in enumerate(H.BONES))
     is_glove = np.zeros(len(verts), bool)
-    is_glove[np.unique(faces[parts.kinds == GLOVE])] = True
+    is_glove[np.unique(faces[np.isin(parts.kinds, (GLOVE, SKIN))])] = True
     if "--no-textures" in sys.argv:  # The layout is the same as last time.
         paint(parts, w, side_value, PICTURE, False)
     else:
@@ -560,7 +678,7 @@ def main():
             bones = H.bones(pose)
             write_pose(name, side, m, rest, bones, grips.variations(name, side, m, pose, solids, weapons[name]))
             posed, mixed = H.deform(verts, w, full_rest, {"wrist": m, "hand": m, **{b: m @ x for b, x in bones.items()}})
-            offsets, ends = corrected(posed, mixed, w, m, bones, solids, is_glove, links)
+            offsets, ends = corrected(posed, mixed, w, m, bones, solids, is_glove, links, above)
             shapes[name] = carried(verts, offsets, is_glove, rigid)
             turned = np.einsum("vij,vj->vi", np.linalg.inv(m)[:3, :3] @ mixed[:, :3, :3], parts.normals)
             held.append(probe(ends, turned, bones, 5.0))
