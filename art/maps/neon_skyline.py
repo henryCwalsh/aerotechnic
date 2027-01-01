@@ -33,9 +33,9 @@ RAIL_X, RAIL_Y = 50.0, 24.0
 ROAD_X, ROAD_X_Y = -84.0, 42.0
 ROAD_Z, ROAD_Z_Y = -118.0, 33.0
 # Where traffic flies: x, z to x, z, and its height. No tower may reach into one.
-LANES = [(-66, -420, -66, 420, 66), (100, 420, 100, -420, 78), (-420, -98, 420, -98, 88), (420, 112, -420, 112, 72), (-300, 330, 330, -250, 128)]
+LANES = [(-76, -420, -76, 420, 66), (100, 420, 100, -420, 78), (-420, -98, 420, -98, 88), (420, 112, -420, 112, 72), (-300, 330, 330, -250, 128)]
 # Where the holograms float: x, z, how wide, and how low they reach.
-HOLOGRAMS = [(150, 72, 40, 70), (-238, 12, 30, 60)]
+HOLOGRAMS = [(150, 72, 40, 70), (-238, 8, 30, 60)]
 NEONS = ("neon_pink", "neon_cyan", "neon_amber", "neon_violet", "neon_green", "neon_white")
 FACADES = ("facade_a", "facade_b", "facade_c")
 # What the near houses are made of: the map's own textures in the light of the street. The
@@ -462,7 +462,7 @@ def offices(m, w, h, mat, tint, lit, foot=4.2, fins=True):
     if fins:
         for i in range(0, n + 1, 2):
             with m.at(min(max(-a + 2 * a * i / n, -a), a), foot, 0.02):
-                m.box((0.22, top - foot, 0.9), "painted_steel", 0.75, skip="-y-z")
+                m.box((0.22, top - foot, 0.9), "steel", 0.75, skip="-y-z")
     else:
         for i in range(1, n):
             m.quad((-a + 2 * a * i / n - 0.06, foot, -deep + 0.04), (-a + 2 * a * i / n + 0.06, foot, -deep + 0.04), (-a + 2 * a * i / n + 0.06, top, -deep + 0.04), (-a + 2 * a * i / n - 0.06, top, -deep + 0.04), "painted_steel", 0.6)
@@ -542,12 +542,12 @@ def pool(m, w, far, tone):
 def van(m, x, z, ry, tone):
     with m.at(x, STREET, z, ry=ry):
         with m.at(0, 0.45, 0):
-            m.box((1.95, 1.75, 3.3), "painted_steel", tone, skip="-y")
+            m.box((1.95, 1.75, 3.3), "metal_panels", tone, skip="-y")
         with m.at(0, 0.45, 2.3):
-            m.box((1.9, 0.75, 1.4), "painted_steel", tone, skip="-y-z")
+            m.box((1.9, 0.75, 1.4), "metal_panels", tone, skip="-y-z")
         m.quad((-0.9, 1.2, 2.95), (0.9, 1.2, 2.95), (0.85, 2.1, 1.75), (-0.85, 2.1, 1.75), "window_dark")
         for s in (-1, 1):
-            m.face([(s * 0.95, 1.2, 1.65), (s * 0.95, 1.2, 2.95), (s * 0.85, 2.1, 1.75)], "painted_steel", tone, flip=s > 0)
+            m.face([(s * 0.95, 1.2, 1.65), (s * 0.95, 1.2, 2.95), (s * 0.85, 2.1, 1.75)], "metal_panels", tone, flip=s > 0)
             with m.at(s * 0.68, 0.72, 3.02):
                 m.box((0.4, 0.2, 0.05), "lamp_cold", 0.5)
             with m.at(s * 0.75, 0.8, -1.67):
@@ -665,10 +665,10 @@ def west(m):
         return pick(1.4, 2.6) if i % 3 == 2 else 0.0
     row(m, 90, -104, 104, 43.5, make)
     for z in range(-96, 97, 24):  # Posts that the cables hang on.
-        m.beam((-35.6, STREET, z), (-35.6, 11.5, z), 0.24, 0.24, "painted_steel", 0.7, skip="-y")
+        m.beam((-35.6, STREET, z), (-35.6, 11.5, z), 0.24, 0.24, "steel", 0.7, skip="-y")
         m.beam((-35.6, 10.6, z), (-35.6, 10.6, z + 24), 0.10, 0.10, "void", skip="-y+y")
     along(m, 90, 43.5, -100, 100, 0.55)
-    hive(m, -240, 12)
+    hive(m, -240, 8)
 
 
 def hive(m, x, z):
@@ -697,8 +697,8 @@ def hive(m, x, z):
                 m.quad((-d / 2, 0, 0), (d / 2, 0, 0), (d / 2, h, 0), (-d / 2, h, 0), "facade_c", 0.85)
         # Steps beside it, and houses piled on its roof.
         for s in (-1, 1):
-            for k in range(4):
-                high, wide = h * (0.74 - 0.17 * k), 20.0
+            for k, high in enumerate((150.0, 60.0)):  # Low enough for the lanes over them.
+                wide = 16.0
                 with m.at(s * (w / 2 + wide * (k + 0.5)), 0, 2.0 * (k % 2)):
                     skin(m, wide, high, d * 0.9, one_of(FACADES), (0.88, 1.0, 0.92))
                     band(m, wide, d * 0.9, high - 1.4, 0.8, "neon_green", 0.6)
@@ -720,14 +720,18 @@ def hive(m, x, z):
 def east(m):
     x0, x1 = DROP_X
     z0, z1 = DROP_Z
-    # The bottom and the two ends of the chasm. Its near wall can never be seen.
+    # The bottom, the two ends and the far side of the chasm, a little behind the fronts of
+    # the houses, for the alleys between them. Its near side can never be seen.
+    x1 += 4
     for z in np.arange(z0, z1, 40):
         m.quad((x0, DEEP, z + 40), (x1, DEEP, z + 40), (x1, DEEP, z), (x0, DEEP, z), "asphalt", 0.8)
+        m.quad((x1, DEEP, z), (x1, DEEP, z + 40), (x1, STREET, z + 40), (x1, STREET, z), "facade_c", 0.8)
     for z, way in ((z0, 0), (z1, 180)):
         with m.at((x0 + x1) / 2, DEEP, z, ry=way):
             a = (x1 - x0) / 2
             m.quad((-a, 0, 0), (a, 0, 0), (a, -DEEP + STREET, 0), (-a, -DEEP + STREET, 0), "facade_a", 0.9)
             picture(m, 0, 34, 20, 5, "sign_wide", 0.3)
+    x1 = DROP_X[1]
     # Lanes of light on its floor, and air that glows.
     for x in (43.0, 46.5, 53.0, 56.5):
         strip(m, (x, DEEP + 0.5, z0 + 2), (x, DEEP + 0.5, z1 - 2), "neon_amber" if x < 50 else "neon_white", 0.5, 0.75)
@@ -872,8 +876,8 @@ def avenue(m, z0, z1, mat):
 def crown(m, x, z):
     """The highest tower: steps, lines of light and a crown."""
     with m.at(x, 0, z):
-        y, w = 0.0, 104.0
-        for k, (high, next_w) in enumerate(((34, 84), (40, 66), (48, 50), (52, 37), (48, 26), (34, 18))):
+        y, w = 0.0, 90.0
+        for k, (high, next_w) in enumerate(((34, 78), (40, 64), (48, 50), (52, 37), (48, 26), (34, 18))):
             with m.at(0, y, 0):
                 skin(m, w, high, w, "facade_b" if k % 2 else "facade_a", (0.86, 0.95, 1.0))
                 band(m, w, w, high - 1.6, 1.3, "neon_cyan", 0.9 if k > 1 else 0.4, 0.3)
@@ -990,6 +994,10 @@ def gate(m, x, z):
                 with m.at(0, 242, 0):
                     mast(m, 34)
                 picture(m, -s * 1, 112, 14, 56, "sign_tall", 18.2)
+        with m.at(-RAIL_X, RAIL_Y - 2.2, 20.9):  # The train goes in here.
+            m.quad((-4.5, 0, 0), (4.5, 0, 0), (4.5, 7.6, 0), (-4.5, 7.6, 0), "void")
+            for a, b in (((-4.7, 0), (-4.7, 7.8)), ((4.7, 0), (4.7, 7.8)), ((-4.9, 7.8), (4.9, 7.8))):
+                strip(m, (*a, 0.2), (*b, 0.2), "neon_amber", 0.5, 1.0)
         for y, high in ((66, 9), (128, 7)):  # Bridges between them.
             with m.at(0, y, 0):
                 skin(m, 58, high, 13, "facade_b", (1.0, 0.95, 0.88), under=True)
@@ -1164,7 +1172,7 @@ def highest(x, z, r):
     for hx, hz, wide, low in HOLOGRAMS:  # Keep what is between them and the map low.
         if distance_to(x, z, (0, 0, hx * 1.25, hz * 1.25)) < r + wide * 0.8:
             most = min(most, math.hypot(x, z) / math.hypot(hx, hz) * low * 0.75)
-    for lx, lz, wide in ((0, -236, 34), (0, 236, 60), (226, -22, 26), (-240, 12, 84)):
+    for lx, lz, wide in ((0, -236, 34), (0, 236, 60), (226, -22, 26), (-240, 8, 84)):
         far = math.hypot(x, z) / math.hypot(lx, lz)
         if far < 1.1 and distance_to(x, z, (0, 0, lx, lz)) < r + wide * far:
             most = min(most, 20 + 34 * far)
@@ -1173,7 +1181,7 @@ def highest(x, z, r):
 
 def middle(m):
     """Towers from 90 to 270 m away, clear of the roads, the chasm and each other."""
-    taken = [(0, -236, 76), (0, 236, 74), (226, -22, 36)] + [(-240, 12 + 30 * k, 40) for k in range(-6, 7)]
+    taken = [(0, -236, 76), (0, 236, 74), (226, -22, 36)] + [(-240, 8 + 30 * k, 40) for k in range(-4, 5)]
     taken += [(-26, 104, 11), (-46, 102, 10), (28, 106, 10), (20, 129, 9), (-62, 124, 5), (-20, 92, 4), (40, 96, 4)]
     clear = [(-64, 86, -104, 102), (DROP_X[0] - 2, DROP_X[1] + 24, DROP_Z[0] - 2, DROP_Z[1] + 2), (ROAD_X - 11, ROAD_X + 11, -440, 440), (RAIL_X - 7, RAIL_X + 7, -440, 440),
              (-440, 440, ROAD_Z - 11, ROAD_Z + 11), (-15, 15, -180, 180)]
@@ -1264,7 +1272,7 @@ def far_away(m):
     n = 72
     for i in range(n):  # The closed row at the end.
         a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-        r, h = 418 + 5 * (i % 2), 3.0 * round((60 + 20 * math.sin(i * 1.7) * math.sin(i * 0.6) + pick(-8, 14)) / 3)
+        r, h = 418 + 5 * (i % 2), 3.0 * round(max(66, 62 + 20 * math.sin(i * 1.7) * math.sin(i * 0.6) + pick(-8, 14)) / 3)
         p, q = vec(math.sin(a - 0.004) * r, -2, math.cos(a - 0.004) * r), vec(math.sin(b + 0.004) * r, -2, math.cos(b + 0.004) * r)
         m.quad(q, p, p + UP * h, q + UP * h, FACADES[i % 3], np.array((0.9, 0.86, 1.0)) * pick(0.5, 0.62))
 
@@ -1282,7 +1290,7 @@ def glow(m):
     sheet((36, 116), (-140, 116), 52, (0.50, 0.26, 0.15))
     sheet((20, -146), (130, -146), 56, (0.26, 0.22, 0.52))
     sheet((130, 146), (20, 146), 56, (0.44, 0.20, 0.30))
-    for r, high, tone in ((283, 130, (0.34, 0.16, 0.42)), (374, 170, (0.36, 0.17, 0.46))):
+    for r, high, tone in ((283, 140, (0.50, 0.24, 0.62)), (374, 190, (0.52, 0.25, 0.66))):
         n = 32
         for i in range(n):
             a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n

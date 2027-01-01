@@ -16,7 +16,7 @@ const ADVERT: String = "res://models/maps/materials/hologram.tres"
 
 ## Where the flying lanes start and end.
 const LANES: Array[Array] = [
-	[Vector3(-66, 66, -420), Vector3(-66, 66, 420)],
+	[Vector3(-76, 66, -420), Vector3(-76, 66, 420)],
 	[Vector3(100, 78, 420), Vector3(100, 78, -420)],
 	[Vector3(-420, 88, -98), Vector3(420, 88, -98)],
 	[Vector3(420, 72, 112), Vector3(-420, 72, 112)],
@@ -49,7 +49,7 @@ func _ready() -> void:
 	_add_craft()
 	_add_trains()
 	_add_advert(Vector3(150, 88, 72), 64.0, 2)
-	_add_globe(Vector3(-211, 122, 12), 21.0)
+	_add_globe(Vector3(-211, 122, 8), 21.0)
 
 
 # --- What flies and drives ---
