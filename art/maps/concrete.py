@@ -448,7 +448,7 @@ def _window(m, w, h, d, step, mat):
             tone = r.uniform(.62, .95)
             for q in range(slats):
                 a, b = y1 - (y1 - low) * (q + 1) / slats, y1 - (y1 - low) * q / slats
-                m.face([(x0, a, -d + .02), (x1, a, -d + .02), (x1, b - .008, -d + .006), (x0, b - .008, -d + .006)], "raw_concrete", tone, normals=[(0, .5, 1), (0, .5, 1), (0, -.5, 1), (0, -.5, 1)])
+                m.face([(x0, a, -d + .02), (x1, a, -d + .02), (x1, b - .008, -d + .006), (x0, b - .008, -d + .006)], "raw_concrete", [np.full(3, tone * c) for c in (1, 1, .42, .42)], normals=[(0, .5, 1), (0, .5, 1), (0, -.5, 1), (0, -.5, 1)])
         elif lot < .44 and x1 - x0 > .5 and d > .28:
             low = cross + .05 if cross else f
             tall = y1 - low

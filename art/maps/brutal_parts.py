@@ -28,8 +28,11 @@ def spall(m, x, y, w, h, bars=1, lying=False, z=.004):
     at its lower rim light, with the steel rods that burst it."""
     r = dice(m, f"spall{x:.2f}{y:.2f}")
     with m.small():
-        rim = blob(r, 13, .22)
-        rings = [(1.0, 1.0, .2), (.9, .8, 1.0), (.72, .82, .45), (.0, .92, 0)]
+        # Large bays and small teeth.
+        bays = [r.uniform(.68, 1.15) for _ in range(7)]
+        sizes = np.interp(np.arange(26) * 7 / 26, range(8), bays + bays[:1])
+        rim = [(a * q, b * q) for (a, b), q in zip(blob(r, 26, .1), sizes)]
+        rings = [(1.0, 1.0, .1), (.93, .72, .7), (.8, .86, .3), (.0, .95, 0)]
         for (s0, c0, t0), (s1, c1, t1) in zip(rings, rings[1:]):
             for (ax, ay), (bx, by) in zip(rim, rim[1:] + rim[:1]):
                 pts = [(ax * s0, ay * s0), (bx * s0, by * s0), (bx * s1, by * s1), (ax * s1, ay * s1)]
@@ -262,18 +265,6 @@ def blade(m, w, h, lean, tone, mat="grass"):
                    normals=[(0, .8, .5)] * 4, flip=flip)
 
 
-def moss(m, x, z, w, d, y=.004):
-    """A flat cushion of moss, ragged at its rim."""
-    r = dice(m, f"moss{x:.2f}{z:.2f}")
-    with m.small():
-        for _ in range(5):
-            cx, cz, s = x + r.uniform(-.5, .5) * w, z + r.uniform(-.5, .5) * d, r.uniform(.25, .6)
-            rim = [(cx + a * w * s / 2, cz + b * d * s / 2) for a, b in blob(r, 9, .45)]
-            tone = r.uniform(.45, .8)
-            for a, b in zip(rim, rim[1:] + rim[:1]):
-                m.face([(cx, y + .007, cz), (a[0], y, a[1]), (b[0], y, b[1])], "leaves", [np.full(3, tone), np.full(3, tone * .6), np.full(3, tone * .6)], flip=True)
-
-
 def litter(m, x, z, spread, count, y=.005):
     """Dry leaves that the wind left."""
     r = dice(m, f"litter{x:.2f}{z:.2f}")
@@ -308,9 +299,10 @@ def shrub(m, x, y, z, rx, h, rz, count=120):
             b = unit(np.cross(n, t) + n * r.uniform(-.5, .5))
             long, wide = r.uniform(.05, .085), r.uniform(.022, .036)
             tone = max(.35, (.8 + .3 * up) * r.uniform(.8, 1.2) * (.5 + .5 * (deep - .68) / .37))
+            mat = "grass" if r.random() < .6 else "leaves"
             pts = [p - b * long, p + t * wide, p + b * long, p - t * wide]
             for flip in (False, True):
-                m.face(pts, "leaves", min(1, tone), normals=[n] * 4, flip=flip)
+                m.face(pts, mat, min(1, tone), normals=[n] * 4, flip=flip)
 
 
 def ivy(m, x, y, long, seed=0):
@@ -319,15 +311,15 @@ def ivy(m, x, y, long, seed=0):
     with m.small():
         p, t = vec(x, y), 0.0
         while p[1] > y - long:
-            q = p + vec(math.sin(t) * .07, -.07)
+            q = p + vec(math.sin(t), -1) * r.uniform(.035, .075)
             m.beam((*p, .012), (*q, .012), .006, .006, "grass", .4)
             for s in (-1, 1):
-                if r.random() < .95:
-                    size, turn_ = r.uniform(.03, .055), r.uniform(-.5, .5)
+                if r.random() < .7:
+                    size, turn_ = r.uniform(.018, .055), r.uniform(-.9, .9)
                     c, d = vec(s * math.cos(turn_), math.sin(turn_) - .5), vec(.5, s * .9) * .5
                     a = q + c * .008
                     z = r.uniform(.016, .035)
-                    m.face([(*a, z), (*(a + c * size - d * size), z + .006), (*(a + c * size * 2.1), z), (*(a + c * size + d * size), z + .006)], "leaves", r.uniform(.7, 1), normals=[(c[0] * .4, .5, 1)] * 4, flip=np.cross(c, d) < 0)
+                    m.face([(*a, z), (*(a + c * size - d * size), z + .006), (*(a + c * size * 2.1), z), (*(a + c * size + d * size), z + .006)], "grass", r.uniform(.7, 1), normals=[(c[0] * .4, .5, 1)] * 4, flip=np.cross(c, d) < 0)
             p, t = q, t * .8 + r.uniform(-.5, .5)
 
 

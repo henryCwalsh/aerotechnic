@@ -27,4 +27,4 @@ shadow_tint = Color(0.47, 0.5, 0.54, 1)
 bright_tint = Color(0.505, 0.5, 0.495, 1)
 ambience = &"high_wind"
 ambience_volume = -20.0
-room_haze = 0.007
+room_haze = 0.0025
