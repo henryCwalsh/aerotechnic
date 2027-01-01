@@ -483,8 +483,14 @@ def draw_bend():
 
 def big_column(q, r, h):
     """A round pier that is as thick as its solid all the way up."""
-    joints = [(r - deep, y + up) for y in np.arange(0.85, h - 0.75, 0.62) for up, deep in ((-0.014, 0), (0, 0.014), (0.014, 0))]  # It is built of drums
-    q.lathe([(r * 1.12, 0), (r * 1.12, 0.18), (r, 0.26), *joints, (r, h - 0.42), (r * 1.1, h - 0.36), (r * 1.02, h - 0.28), (r * 1.2, h - 0.08), (r * 1.2, h)], "stone_trim", shade(0.86), 8, False, caps=False)
+    tone = shade(0.86)
+    joints = [float(y) for y in np.arange(0.85, h - 0.75, 0.62)]  # It is built of drums
+    parts = [(r * 1.12, 0), (r * 1.12, 0.18), (r, 0.26)]
+    for y in joints:
+        q.lathe([*parts, (r, y - 0.012)], "stone_trim", tone * float(D.uniform(0.9, 1)), 8, False, caps=False)
+        q.lathe([(r, y - 0.012), (r - 0.014, y), (r, y + 0.012)], "stone_trim", tone * 0.5, 8, False, caps=False)
+        parts = [(r, y + 0.012)]
+    q.lathe([*parts, (r, h - 0.42), (r * 1.1, h - 0.36), (r * 1.02, h - 0.28), (r * 1.2, h - 0.08), (r * 1.2, h)], "stone_trim", tone, 8, False, caps=False)
 
 
 def draw_links():

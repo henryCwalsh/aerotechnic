@@ -1263,7 +1263,7 @@ def litter(m, a, b, seed=0, thick=1.0, green=1.0, pebbles=1.0):
         for _ in range(int(long * 2.6 * thick * green)):
             p, s = spot(0.08), float(r.uniform(0.04, 0.13))
             with m.at(*p, ry=float(r.uniform(0, 360)), basis=np.diag((1.0, 1.0, float(r.uniform(0.6, 1.0))))):
-                m.lathe([(s, 0), (s * 0.8, s * 0.22), (s * 0.4, s * 0.36), (0, s * 0.4)], "leaves", (1.0, 0.95, 0.55), 7, caps=False)
+                m.lathe([(s, 0), (s * 0.8, s * 0.22), (s * 0.4, s * 0.36), (0, s * 0.4)], "leaves", np.array((0.75, 0.72, 0.42)) * float(r.uniform(0.6, 1)), 7, caps=False)
         for _ in range(int(long * 7 * thick * pebbles)):
             p, s = spot(0.2), float(r.uniform(0.008, 0.03))
             with m.at(*p, ry=float(r.uniform(0, 360))):
