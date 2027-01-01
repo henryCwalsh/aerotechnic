@@ -17,6 +17,9 @@ const SWORD: int = WeaponHolder.Kit.SWORD
 const SNIPER: int = WeaponHolder.Kit.SNIPER
 const SHOTGUN: int = WeaponHolder.Kit.SHOTGUN
 const PEN: int = WeaponHolder.Kit.PEN
+const BOOK: int = WeaponHolder.Kit.GRIMOIRE
+const STAR: int = WeaponHolder.Kit.SHURIKEN
+const BOLA: int = WeaponHolder.Kit.BOLA
 const RUN: Vector3 = Vector3(0, 0, -7.5)
 
 ## Per pose: kit, and what differs from standing still.
@@ -44,7 +47,14 @@ const POSES: Dictionary[String, Dictionary] = {
 	"smoke": {kit = SWORD, smoke = 0.5}, "smoke_rifle": {kit = GUN, smoke = 0.5},
 	"dead_rifle": {kit = GUN, dead = true}, "dead_katana": {kit = SWORD, dead = true, pace = RUN}, "dead_pen": {kit = PEN, dead = true},
 	"dead_core": {kit = GUN, core = true, dead = true, pace = RUN}, "dead_air": {kit = SNIPER, dead = true, state = MovementMotor.StateId.AIR, pace = RUN},
-	"dummy": {}, "dummy_shooting": {scene = "res://world/shooting_dummy.tscn"}, "dummy_dead": {dead = true},
+	"book": {kit = BOOK}, "book_run": {kit = BOOK, pace = RUN}, "book_cast": {kit = BOOK, cast = true}, "book_up": {kit = BOOK, pitch = 0.9}, "book_down": {kit = BOOK, pitch = -0.9},
+	"star": {kit = STAR}, "star_run": {kit = STAR, pace = RUN}, "star_throw": {kit = STAR, throw = ProjectileData.Kind.SHURIKEN}, "star_down": {kit = STAR, pitch = -0.9},
+	"bola": {kit = BOLA}, "bola_run": {kit = BOLA, pace = RUN}, "bola_throw": {kit = BOLA, throw = ProjectileData.Kind.BOLA},
+	"burning": {kit = GUN, burn = true}, "burning_run": {kit = SWORD, burn = true, pace = RUN},
+	"tied": {kit = SWORD, tied = true}, "tied_rifle": {kit = GUN, tied = true}, "tied_walk": {kit = SWORD, tied = true, pace = RUN * 0.35},
+	"tied_rifle_walk": {kit = GUN, tied = true, pace = RUN * 0.35}, "tied_crouch": {kit = SWORD, tied = true, low = true}, "tied_air": {kit = GUN, tied = true, state = MovementMotor.StateId.AIR, pace = Vector3(0, -3, 0)},
+	"dead_book": {kit = BOOK, dead = true}, "dead_star": {kit = STAR, dead = true}, "dead_bola": {kit = BOLA, dead = true, pace = RUN},
+	"dummy": {}, "dummy_burning": {burn = true}, "dummy_shooting": {scene = "res://world/shooting_dummy.tscn"}, "dummy_dead": {dead = true},
 }
 
 var _camera: Camera3D = Camera3D.new()
@@ -72,6 +82,8 @@ func _go() -> void:
 		for k: int in names.size():
 			if POSES[names[k]].has("kit"):
 				hold(_people[k], POSES[names[k]], i)
+			elif POSES[names[k]].get("burn"):
+				(_people[k].get(&"health") as HealthComponent).burn_ticks = 100
 		await physics_frame
 		await process_frame
 	var fell := false
@@ -227,6 +239,17 @@ static func hold(player: Player, pose: Dictionary, tick: int) -> void:
 		player.abilities.mobility = player.abilities.mobility.duplicate() as MobilityClass
 		player.abilities.mobility.free_moves = true
 		ability.smoke_ticks = clampi(tick, 0, roundi(Ticks.from_seconds(player.abilities.heal_tuning.smoke_time) * float(pose.smoke)))
+	if pose.has("cast") and tick == 47:
+		var shot := ShotResult.new()
+		shot.from = player.motor.eye_position()
+		shot.to = shot.from + Vector3(0, 0, -12)
+		player.weapons.bolt_cast.emit(shot)
+	if pose.has("throw") and tick == 46:
+		player.weapons.projectile_launched.emit(pose.throw)
+	if pose.get("burn"):
+		player.health.burn_ticks = 100
+	if pose.get("tied"):
+		ability.bola_ticks = 60
 	if pose.get("core"):
 		weapon.carry_ticks = mini(tick + 1, 60)
 	if move.state == MovementMotor.StateId.DASH:

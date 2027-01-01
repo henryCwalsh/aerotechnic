@@ -19,6 +19,8 @@
 [ext_resource type="Script" path="res://world/atmosphere/atmosphere.gd" id="atmosphere"]
 [ext_resource type="Script" path="res://sound/world_sounds.gd" id="world_sounds"]
 [ext_resource type="Script" path="res://ui/fps_counter.gd" id="fps_counter"]
+[ext_resource type="Script" path="res://ui/burn_screen.gd" id="burn_screen"]
+[ext_resource type="Script" path="res://ui/tied_sign.gd" id="tied_sign"]
 
 [sub_resource type="Environment" id="env"]
 resource_local_to_scene = true
@@ -82,6 +84,22 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("low_health")
+player = NodePath("../../Player")
+
+[node name="BurnScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("burn_screen")
+player = NodePath("../../Player")
+
+[node name="TiedSign" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("tied_sign")
 player = NodePath("../../Player")
 
 [node name="DamageNumbers" type="Control" parent="HudLayer" node_paths=PackedStringArray("player")]

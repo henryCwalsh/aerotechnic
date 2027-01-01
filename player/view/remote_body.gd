@@ -4,6 +4,11 @@ extends Node3D
 ## Only reads the simulation and never changes it.
 
 const FLASH_TIME: float = 0.15
+## The long way of a weapon that falls, if it is not straight ahead.
+const ALONG: Dictionary[int, Vector3] = {
+	WeaponHolder.Kit.SWORD: Vector3.UP, WeaponHolder.Kit.PEN: Vector3.UP, WeaponHolder.Kit.BOLA: Vector3.DOWN}
+## The left hand has nothing to do with these.
+const ONE_HANDED: Array[int] = [WeaponHolder.Kit.PEN, WeaponHolder.Kit.SHURIKEN, WeaponHolder.Kit.BOLA]
 
 var color: Color = Color.WHITE
 var id: int = 0
@@ -17,6 +22,9 @@ var _shift: Vector3 = Vector3.ZERO
 ## 0 to 1: the left hand is on the weapon.
 var _left_on: float = 1.0
 var _body: BodyModel = BodyModel.new()
+## Both only do something while they burn or are caught.
+var _burning: BurnView = BurnView.new()
+var _wrapped: WrapView = WrapView.new()
 
 @onready var _player: Player = get_parent()
 @onready var _view: PlayerView = _player.get_node(^"PlayerView")
@@ -39,7 +47,13 @@ func _ready() -> void:
 	_label.font_size = 56
 	_label.outline_size = 14
 	add_child(_label)
+	add_child(_burning)
+	_body.add_child(_wrapped)
 	await _player.ready
+	_burning.health = _player.health
+	_wrapped.body = _body
+	_wrapped.abilities = _player.abilities
+	_wrapped.health = _player.health
 	_player.health.damaged.connect(func(_amount: float) -> void:
 		_flash = FLASH_TIME
 		_body.jolt())
@@ -58,12 +72,19 @@ func _fall() -> void:
 
 func _drop(velocity: Vector3) -> void:
 	var weapon: Node3D = null
-	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model", ^"Pen/Model/Plain", ^"Pen/Model/Butterfly"]:
+	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model", ^"Pen/Model/Plain", ^"Pen/Model/Butterfly", ^"Grimoire/Model", ^"Thrown/Star", ^"Thrown/Bola"]:
 		var one := _player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(place) as Node3D
 		if one.is_visible_in_tree():
 			weapon = one
 	_fallen = FallenBody.drop(_body, velocity, Net.color_of(id), weapon,
-			Vector3.UP if _player.weapons.data.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] else Vector3.FORWARD)
+			ALONG.get(_player.weapons.data.kit, Vector3.FORWARD))
+	if weapon == null:
+		return
+	match _player.weapons.data.kit:
+		WeaponHolder.Kit.GRIMOIRE, WeaponHolder.Kit.SHURIKEN:
+			_fallen.lay_weapon(Vector3.UP, 0.004)
+		WeaponHolder.Kit.BOLA:
+			ThrownView.spread(_fallen.lay_weapon(Vector3.BACK, 0.024))
 
 
 ## For the final kill: stands where the bullet found them, until release().
@@ -118,9 +139,13 @@ func _process(delta: float) -> void:
 	_body.climbing = state == MovementMotor.StateId.WALL_CLIMB
 	_body.stance = 1.0 if _has_gun() else 0.0
 	_body.aiming = _view.aim if _has_gun() else 0.0
+	_burning.velocity = move.velocity
+	_burning.height = move.body_height
+	_wrapped.follow(delta)
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
 			move.state == MovementMotor.StateId.SLIDE, _player.input.pitch)
+	_wrapped.place()
 	_body.show_upper_arms(_arms.is_visible_in_tree())
 	var joints := _body.joints()
 	_arms.shoulders = [joints[2] - _arms.global_position, joints[3] - _arms.global_position]
@@ -147,9 +172,9 @@ func _hold_weapon(delta: float) -> void:
 	var own_left := maxf(_weapon.climb.hand, _weapon.smoke.hand)
 	if _weapon.core.active:
 		own_left = maxf(own_left, _weapon.core.hand)
-	var pen := _player.weapons.data.kit == WeaponHolder.Kit.PEN
+	var one_handed := _player.weapons.data.kit in ONE_HANDED
 	var aims_launcher := _player.abilities.data.harpoon != AbilityData.Harpoon.STOWED
-	_left_on = lerpf(_left_on, 0.0 if aims_launcher or pen else 1.0, 1.0 - exp(-20.0 * delta))
+	_left_on = lerpf(_left_on, 0.0 if aims_launcher or one_handed else 1.0, 1.0 - exp(-20.0 * delta))
 	var left_on := _left_on * (1.0 - own_left)
 	var right_on := 1.0 - (_weapon.core.hand if _weapon.core.active else 0.0)
 	var move := _to_shoulder() if _has_gun() else Vector3.ZERO
@@ -160,7 +185,7 @@ func _hold_weapon(delta: float) -> void:
 	right.origin += move * right_on
 	left.origin += move * left_on
 	var out := 0.45 - 0.35 * left_on * _body.stance
-	var idle := 1.0 if pen else _weapon.core.hand if _weapon.core.active else 0.0
+	var idle := 1.0 if one_handed else _weapon.core.hand if _weapon.core.active else 0.0
 	if idle > 0.0 and not aims_launcher:
 		idle *= 1.0 - maxf(_weapon.climb.hand, _weapon.smoke.hand)
 		left = left.interpolate_with(_body.idle_hand(-1), idle)

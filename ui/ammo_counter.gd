@@ -24,7 +24,7 @@ func _draw() -> void:
 		return
 	if player.weapons.data.kit == WeaponHolder.Kit.BOLA:
 		draw_set_transform(size, 0.0, Vector2.ONE * size.y / 900.0)
-		_draw_wait(player.weapons.cooling(WeaponHolder.Kit.BOLA), player.weapons.bola.tuning.cooldown)
+		_draw_bola()
 	if not player.weapons.holds_gun():
 		return
 	var data := player.weapons.data
@@ -43,6 +43,17 @@ func _draw() -> void:
 			var corner := Vector2(-34 - (tuning.magazine_size - i) * (SHELL_SIZE.x + 6.0) + 6.0, -116)
 			_draw_shell(corner, i < data.ammo)
 	_draw_wait(data.reload_ticks, tuning.reload_time)
+
+
+## The bola, or the seconds until there is another one.
+func _draw_bola() -> void:
+	var waits := player.weapons.cooling(WeaponHolder.Kit.BOLA)
+	var middle := Vector2(-60.0, -66.0)
+	TiedSign.draw_bola(self, middle + Vector2(1.0, 1.5), 19.0, OUTLINE if waits == 0 else Color(OUTLINE, 0.3), OUTLINE if waits == 0 else Color(OUTLINE, 0.3))
+	TiedSign.draw_bola(self, middle, 19.0, SPENT if waits else Color.WHITE, SPENT if waits else TiedSign.LEATHER)
+	if waits:
+		_text(str(ceili(waits * Ticks.DELTA)), Vector2(-100.0, -50.0), 42, Color.WHITE)
+	_draw_wait(waits, player.weapons.bola.tuning.cooldown)
 
 
 ## A bar that fills until it is ready.
