@@ -747,7 +747,8 @@ func _shotgun() -> void:
 	_bench.order({"aim": id})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("the client sees the host's blast", there.seen.get("1:volley_fired", 0) == 1 and there.shown[1].shotgun and there.hurt > 0, there.seen)
+	_check("the client sees the host's blast", there.seen.get("1:volley_fired", 0) == 1 and there.shown[1].shotgun
+			and (there.hurt > 0 or there.seen.has("%d:died" % id)), there.seen)  # A full blast kills.
 
 	# Push shot, looking down.
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
