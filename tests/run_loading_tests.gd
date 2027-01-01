@@ -5,7 +5,7 @@ var _net: Node
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"loading": _loading, "loadchange": _change_of_mind}
+	return {"loading": _loading, "loadchange": _change_of_mind, "stills": _stills}
 
 
 func _run() -> void:
@@ -42,8 +42,17 @@ func _loading() -> void:
 	_check("the bar moves while it loads", frames > 5 and fullest > 0.1 and falls == 0, [frames, fullest, falls])
 	_check("the map opens behind it", _path() == Maps.path_of(6) and screen.visible and screen._board.cover == 1.0, _path())
 	_check("it names the map", screen._board.title == "THORNWICK" and screen._board.above == "", screen._board.title)
+	_check("with a still of it", screen._board.still and screen._board.still.resource_path == LoadingScreen.STILL % "thornwick", screen._board.still)
 	await screen.finished
 	_check("it goes away by itself", not screen.visible and screen._board.filled > 0.99, screen._board.filled)
+
+
+## Every map has a still, large enough for a whole screen.
+func _stills() -> void:
+	for i: int in Maps.ALL.size():
+		var path := LoadingScreen.STILL % Maps.path_of(i).get_file().get_basename()
+		var still: Texture2D = load(path) if ResourceLoader.exists(path) else null
+		_check("%s has a still" % Maps.ALL[i].name, still != null and still.get_width() >= 1600, path)
 
 
 ## Another map is asked for before the first one is there.
