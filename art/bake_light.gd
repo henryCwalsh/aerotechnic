@@ -28,6 +28,10 @@ const LEAST_DRIP: float = 1.6
 ## Share of the light that comes back from the solids of a map with its own model.
 const MODEL_PAINT: Vector3 = Vector3(0.32, 0.30, 0.28)
 
+## Radius of the door of a washing machine, and its light by the material it has.
+const DRUM: float = 0.16
+const DRUMS: Dictionary[String, Color] = {"neon_cyan": Color(0.35, 0.85, 1.0), "neon_violet": Color(0.66, 0.45, 1.0), "window_dark": Color(0.22, 0.26, 0.32)}
+
 var _space: PhysicsDirectSpaceState3D
 var _mood: MapMood
 var _sun: Vector3
@@ -111,6 +115,7 @@ func _bake(map_title: String, title: String, fast: bool) -> void:
 	if _mood.rain > 0.0:
 		_find_heights(made)
 	made.lamps = _lamps
+	_find_drums(map, made)
 	ResourceSaver.save(made, "res://world/moods/%s_light.res" % title, ResourceSaver.FLAG_COMPRESS)
 	print("%s: %s cells, %d lamps, %d rooms, %.0f s" % [title, _count, made.lamps.size(), made.rooms.size(), (Time.get_ticks_msec() - began) / 1000.0])
 	map.queue_free()
@@ -313,6 +318,38 @@ func _write(made: MapLight) -> void:
 				side.set_pixel(x, y, Color(lean.x, lean.y, lean.z, _open[index]))
 		made.color.append_array(color.get_data())
 		made.side.append_array(side.get_data())
+
+
+# --- Washing machines ---
+
+## Their doors are flat discs of this radius, made by shop() in art/maps/neon_parts.py.
+## The circle through any three corners of a disc tells where its middle is.
+func _find_drums(map: Node, made: MapLight) -> void:
+	for part: MeshInstance3D in map.find_children("*", "MeshInstance3D", true, false):
+		for i: int in part.mesh.get_surface_count():
+			var material := part.mesh.surface_get_material(i)
+			var color: Variant = DRUMS.get(material.resource_name) if material else null
+			if color == null:
+				continue
+			var arrays := part.mesh.surface_get_arrays(i)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for k: int in range(0, order.size(), 3):
+				var a := part.global_transform * points[order[k]]
+				var b := part.global_transform * points[order[k + 1]] - a
+				var c := part.global_transform * points[order[k + 2]] - a
+				var across := b.cross(c)
+				if across.length_squared() < 1e-12:
+					continue
+				var to := (c.length_squared() * across.cross(b) + b.length_squared() * c.cross(across)) / (2.0 * across.length_squared())
+				if absf(to.length() - DRUM) > 0.002 or absf(across.normalized().y) > 0.01:
+					continue
+				var middle := a + to
+				if made.drums.any(func(one: Transform3D) -> bool: return one.origin.distance_to(middle) < DRUM):
+					continue
+				var out := (part.global_basis * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[order[k]]).normalized()
+				made.drums.append(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), middle + out * 0.014))
+				made.drum_colors.append(color)
 
 
 # --- Rain ---

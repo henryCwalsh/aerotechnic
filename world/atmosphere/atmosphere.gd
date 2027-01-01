@@ -50,6 +50,9 @@ func _ready() -> void:
 	_add_lamps()
 	_add_glows(MapGlows.of(map))
 	_add_haze()
+	if light and mood.beams > 0.0:
+		add_child(Beams.make(mood, light, MapGlows.of(map)))
+	_add_drums()
 	_add_ramp_lights()
 	_motes = Motes.new()
 	_motes.set_up(mood)
@@ -195,7 +198,6 @@ func _add_lamps() -> void:
 		lamp.global_position = spot + Vector3.DOWN * 0.12
 		lamp.global_rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 		_lamp_lights.append(lamp)
-		_add_sign_haze(spot + Vector3.DOWN * 0.85, mood.lamp_color, Vector3(2.6, 1.7, 2.6), RenderingServer.FOG_VOLUME_SHAPE_CONE)
 
 
 ## The light of the signs on the walls is in the light volume too. These only
@@ -228,7 +230,6 @@ func _add_glows(glows: MapGlows) -> void:
 		add_child(lamp)
 		lamp.global_position = spot
 		_glow_lights.append(lamp)
-		_add_sign_haze(spot, color, Vector3(6.0, 5.0, 6.0) * sqrt(color.a), RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID)
 
 
 func _bars(spots: PackedVector3Array, size: Vector3, move: Vector3, material: Material) -> void:
@@ -273,21 +274,6 @@ func _add_haze() -> void:
 		_add_fog(ground, mood.mist, 0.9)
 
 
-func _add_sign_haze(spot: Vector3, color: Color, size: Vector3, shape: RenderingServer.FogVolumeShape) -> void:
-	if mood.sign_haze <= 0.0:
-		return
-	_add_fog(AABB(spot - size * 0.5, size), mood.sign_haze, 0.0)
-	var fog: FogVolume = _fogs.back()
-	fog.shape = shape
-	var air := fog.material as FogMaterial
-	# Lit by itself: the lights here fade out with distance and would reach other air too.
-	air.albedo = Color.BLACK
-	# Stronger over the roofs, where hardly anyone is ever in front of it or behind.
-	var strong := mood.sign_haze_light * lerpf(1.0, 4.0, smoothstep(9.5, 11.0, spot.y))
-	air.emission = Color(color, 1.0) * (strong / (1.0 + color.srgb_to_linear().get_luminance()))
-	air.edge_fade = 1.0
-
-
 func _add_fog(space: AABB, density: float, falloff: float) -> void:
 	var air := FogMaterial.new()
 	air.density = density
@@ -302,6 +288,34 @@ func _add_fog(space: AABB, density: float, falloff: float) -> void:
 	add_child(fog)
 	fog.global_position = space.get_center()
 	_fogs.append(fog)
+
+
+## Washing machines in the shops, in front of the flat ones of the map's model.
+func _add_drums() -> void:
+	if light == null or light.drums.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.64, 0.74)
+	quad.center_offset = Vector3(0.0, 0.10, 0.0)
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://world/neon_drum.gdshader")
+	quad.material = look
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.use_custom_data = true
+	many.mesh = quad
+	many.instance_count = light.drums.size()
+	for i: int in light.drums.size():
+		many.set_instance_transform(i, light.drums[i])
+		many.set_instance_color(i, light.drum_colors[i].srgb_to_linear())
+		many.set_instance_custom_data(i, Color(fposmod(i * 0.618034, 1.0), 0.0, 0.0))
+	var shown := MultiMeshInstance3D.new()
+	shown.multimesh = many
+	shown.layers = GrayboxBlock.LAYER
+	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shown.top_level = true
+	add_child(shown)
 
 
 func _add_ramp_lights() -> void:

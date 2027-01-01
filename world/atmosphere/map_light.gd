@@ -21,6 +21,10 @@ extends Resource
 ## Edges that water drips from, and how far it falls there.
 @export var drips: PackedVector3Array
 @export var drip_falls: PackedFloat32Array
+## The doors of washing machines in the map's model, looking out along Z, and the
+## colour of the light in them.
+@export var drums: Array[Transform3D]
+@export var drum_colors: PackedColorArray
 ## Of the map and the mood it was made from. See fingerprint().
 @export var made_from: int
 
