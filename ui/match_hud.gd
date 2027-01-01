@@ -145,6 +145,8 @@ func _draw_points() -> void:
 	var player := get_tree().get_first_node_in_group(&"local_player") as Player
 	if player == null or not Net.started or not player.is_avatar() or not shows_markers:
 		return
+	if Net.unlocked:
+		return  # Everything is free.
 	var at := Vector2(POINTS.x, 900.0 - POINTS.y)
 	_write(at, str(AbilityShop.left(player.build, Net.earned())), 26, Color.WHITE, MenuStyle.BOLD)
 	_write(at + Vector2(0.0, 15.0), "points", 13, Color(1, 1, 1, 0.7))

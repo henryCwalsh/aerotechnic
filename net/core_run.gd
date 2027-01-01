@@ -58,11 +58,18 @@ var lock_angle: float = 0.0
 var curve: float = 0.0
 var can_grapple: bool = false
 
+## The places it flies to by itself, and the route after that one. Empty while it
+## does not. The others get these with the rules.
+var route: PackedVector3Array = []
+var next_route: PackedVector3Array = []
+
 ## Where it was a tick ago, for a smooth picture.
 var previous_position: Vector3 = Vector3.ZERO
 
 # Host only.
 var _ball: CoreBall = CoreBall.new()
+var _flight: BallFlight = null
+var _idle_ticks: int = 0
 var _touched_by: int = 0
 var _waits: Dictionary[int, int] = {}  # Peer id to ticks until they may catch it.
 var _alone_ticks: int = 0
@@ -100,8 +107,11 @@ func start(new_points: MatchPoints) -> void:
 	_hauler = null
 	_error = Vector3.ZERO
 	_waits.clear()
+	_flight = null
 	if Net.is_host():
 		read_help()
+		_flight = BallFlight.new(FlightMap.new(points.core_start), tuning.radius,
+				tuning.fly_slowest, tuning.fly_fastest, tuning.fly_turn, randi())
 	_send_down(tuning.kickoff_time, true)
 
 
@@ -143,6 +153,20 @@ func follow_help(sent: Array) -> void:
 	lock_angle = sent[1]
 	curve = sent[2]
 	can_grapple = sent[3]
+
+
+func pack_route() -> Array:
+	return [route.duplicate(), next_route.duplicate()]
+
+
+func follow_route(sent: Array) -> void:
+	route = sent[0]
+	next_route = sent[1]
+
+
+## True while it flies around by itself.
+func is_flying() -> bool:
+	return stage == Stage.LOOSE and not route.is_empty()
 
 
 ## INF if the grapple can't take it now.
@@ -277,6 +301,8 @@ func tick_guess(own_id: int) -> void:
 func host_tick(players: Dictionary[int, Player]) -> void:
 	previous_position = position
 	read_help()
+	if not _flight.map.ready:
+		_flight.map.build(points.get_world_3d().direct_space_state)
 	for id: int in _waits.keys():
 		_waits[id] -= 1
 		if _waits[id] <= 0:
@@ -322,6 +348,11 @@ func on_gone(id: int, at: Vector3) -> void:
 
 
 func _forget_throw() -> void:
+	_idle_ticks = 0
+	if _flight:
+		_flight.stop()
+	route = PackedVector3Array()
+	next_route = PackedVector3Array()
 	_pass_ticks = 0
 	_receiver = 0
 	_hooked_by = 0
@@ -368,22 +399,48 @@ func _let_loose(from: Vector3, velocity: Vector3, straight: float, wait: float) 
 func _fly(players: Dictionary[int, Player]) -> void:
 	var before := _ball.position
 	_pass_ticks = maxi(0, _pass_ticks - 1)
+	var space := points.get_world_3d().direct_space_state
 	if not _haul(players.get(_hooked_by)):
-		_bend(_ball, _receiver)
-		_ball.tick(points.get_world_3d().direct_space_state, tuning)
+		_take_off_if_idle()
+		if _flight.flying:
+			_fly_by_itself(space)
+		else:
+			_bend(_ball, _receiver)
+			_ball.tick(space, tuning)
 	position = _ball.position
 	for team: int in hoops:
-		if hoops[team].is_passed(before, position):
+		# Nobody scores by leaving it alone.
+		if not _flight.flying and hoops[team].is_passed(before, position):
 			_goal(3 - team, tuning.throw_points)
 			return
 	_alone_ticks += 1
-	if position.y < LOST_BELOW or _alone_ticks > Ticks.from_seconds(tuning.lost_time):
+	var lost := _flight.is_lost if _flight.flying else position.y < LOST_BELOW or _alone_ticks > Ticks.from_seconds(tuning.lost_time)
+	if lost:
 		news.emit("The core is back in the middle")
 		_send_down(tuning.kickoff_time * 0.5, false)
 		return
 	var catcher := _nearest(players, before, position)
 	if catcher:
 		_catch(catcher, players[catcher])
+
+
+func _take_off_if_idle() -> void:
+	if _flight.flying or not _flight.map.ready:
+		return
+	_idle_ticks = _idle_ticks + 1 if _ball.velocity.length() < tuning.idle_speed else 0
+	if _idle_ticks <= Ticks.from_seconds(tuning.idle_time) and _alone_ticks <= Ticks.from_seconds(tuning.idle_time + tuning.restless_time):
+		return
+	_forget_throw()
+	_touched_by = 0  # Whoever takes it now did not intercept a pass.
+	_flight.start(_ball.position, _ball.velocity)
+
+
+func _fly_by_itself(space: PhysicsDirectSpaceState3D) -> void:
+	_flight.tick(space)
+	_ball.position = _flight.position
+	_ball.velocity = _flight.velocity
+	route = _flight.route
+	next_route = _flight.next_route
 
 
 ## Moves the core along with the harpoon. False if it is not on one.

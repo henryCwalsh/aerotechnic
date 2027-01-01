@@ -33,7 +33,8 @@ static var cause: StringName = &""
 ## WeaponHolder.Kit in small letters. Empty for a fall.
 var killed_with: StringName = &""
 var killed_by_head: bool = false
-## Where the bullet that killed came from and where it hit. Empty for anything else.
+## Where the bullet that killed came from and where it hit, for the KillCamera.
+## Empty for anything else, and for weapons whose kills it does not show.
 var killed_by_bullet: PackedVector3Array = []
 var died_at: Vector3
 ## The bullet that is being worked out right now, the same way. See Hitscan.
@@ -162,7 +163,8 @@ func _note_death(headshot: bool) -> void:
 	var killer := returning if returning else acting
 	killed_by_head = headshot
 	killed_with = cause
-	killed_by_bullet = bullet.duplicate()
+	var shooter := _attacker()
+	killed_by_bullet = bullet.duplicate() if shooter and shooter.guard and shooter.guard.data.kit in WeaponHolder.WITH_KILL_CAMERA else PackedVector3Array()
 	died_at = (get_parent() as Node3D).global_position
 	if killed_with.is_empty() and killer and killer != self and killer.guard:
 		killed_with = StringName((WeaponHolder.Kit.find_key(killer.guard.data.kit) as String).to_lower())
@@ -179,13 +181,19 @@ static func take_deaths() -> Array[Array]:
 
 ## Whoever did this gets some health back.
 func _reward() -> void:
-	var killer := returning if returning else acting
-	if killer == null and guard == null:
-		# Alone nobody is named, but only the player goes after dummies.
-		var player := get_tree().get_first_node_in_group(&"players")
-		killer = of(player) if player else null
+	var killer := _attacker()
 	if killer and killer != self and killer.is_alive():
 		killer.current = maxf(killer.current, killer.maximum * killer.siphon_share)
+
+
+## Whoever does this, or null.
+func _attacker() -> HealthComponent:
+	var found := returning if returning else acting
+	if found == null and guard == null:
+		# Alone nobody is named, but only the player goes after dummies.
+		var player := get_tree().get_first_node_in_group(&"players")
+		found = of(player) if player else null
+	return found
 
 
 func _remember(amount: float, headshot: bool) -> void:

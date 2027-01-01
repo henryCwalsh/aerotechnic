@@ -8,10 +8,15 @@ class_name AbilityShop
 const KILL: int = 100
 const GOAL: int = 200
 const PRICE: int = 200
+## What someone "earned" where the host unlocked everything: nothing costs
+## anything, and only the keys limit how much they have.
+const UNLOCKED: int = -1
 ## How many abilities someone can have at a time. The wall move is not one.
 const MOST: int = 3
 ## Each has a key of its own: the place in this list is its slot.
 const ABILITIES: Array[StringName] = [&"satchels", &"grapple", &"updraft", &"dash"]
+## Only where everything is unlocked. They take any key that is free.
+const EXTRAS: Array[StringName] = [&"blink", &"ground_pound"]
 ## The wall moves. Nobody has both, and they are not on the ability bar.
 const WALLS: Array[StringName] = [&"wall_run", &"wall_kick"]
 ## Name, one line about it, and its icon in AbilityBar.
@@ -20,6 +25,8 @@ const ABOUT: Dictionary[StringName, Array] = {
 	&"grapple": ["Grapple", "Pulls you to what it hits", "Grapple"],
 	&"updraft": ["Updraft", "Launches you up, once more in the air", "Updraft"],
 	&"dash": ["Dash", "A quick burst any way, through people", "Dash"],
+	&"blink": ["Blink", "Teleport a short way", "Blink"],
+	&"ground_pound": ["Ground pound", "Slam down, then jump to bounce", "Pound"],
 	&"wall_run": ["Wall run", "Run along walls and up them", "Wall run"],
 	&"wall_kick": ["Wall kick", "Hit a wall fast to kick off it", "Wall kick"],
 }
@@ -42,15 +49,17 @@ static func left(build: AvatarBuild, earned: int) -> int:
 
 
 ## What it costs right now.
-static func price(build: AvatarBuild, what: StringName) -> int:
-	return 0 if what in WALLS or owned(build).is_empty() else PRICE
+static func price(build: AvatarBuild, what: StringName, earned: int) -> int:
+	return 0 if earned == UNLOCKED or what in WALLS or owned(build).is_empty() else PRICE
 
 
 ## Why this can't be bought now, or "" if it can.
 static func refusal(build: AvatarBuild, what: StringName, earned: int) -> String:
+	if earned == UNLOCKED:
+		return "You have four keys for abilities. Give one back first." if what not in WALLS and build.picked().size() >= AvatarBuild.SLOTS else ""
 	if what in ABILITIES and owned(build).size() >= MOST:
 		return "Three is the most. Give one back first."
-	var missing := price(build, what) - left(build, earned)
+	var missing := price(build, what, earned) - left(build, earned)
 	return "You need %d more points." % missing if missing > 0 else ""
 
 
@@ -63,6 +72,8 @@ static func can_buy(build: AvatarBuild, earned: int) -> bool:
 
 ## Buys it, or gives it back if they have it. Returns why not, or "".
 static func trade(build: AvatarBuild, what: StringName, earned: int) -> String:
+	if earned == UNLOCKED:
+		return _trade_unlocked(build, what)
 	if has(build, what):
 		_put(build, what, false)
 		return ""
@@ -72,6 +83,21 @@ static func trade(build: AvatarBuild, what: StringName, earned: int) -> String:
 			for other: StringName in WALLS:
 				_put(build, other, false)
 		_put(build, what, true)
+	return why
+
+
+static func _trade_unlocked(build: AvatarBuild, what: StringName) -> String:
+	var on := not has(build, what)
+	var why := refusal(build, what, UNLOCKED) if on else ""
+	if what in WALLS:
+		build.switches[what] = on
+		if what == &"wall_run":
+			build.switches[&"wall_climb"] = on
+	elif not on:
+		build.pick(build.slots.find(what), what)  # Takes it out again.
+	elif why.is_empty():
+		var own := ABILITIES.find(what)
+		build.pick(own if own >= 0 and build.slots[own] == &"" else build.slots.find(&""), what)
 	return why
 
 
@@ -98,15 +124,10 @@ static func clear(build: AvatarBuild) -> void:
 	build.set_slots([])
 
 
-## Gives a build what another one has bought.
-static func copy_bought(from: AvatarBuild, to: AvatarBuild) -> void:
-	for one: StringName in ABILITIES + WALLS + [&"wall_climb"]:
-		to.switches[one] = from.switches[one]
-	_place(to)
-
-
 ## Takes away what this player can't have.
 static func fit(build: AvatarBuild, earned: int) -> AvatarBuild:
+	if earned == UNLOCKED:
+		return build
 	var most := mini(MOST, 1 + maxi(0, earned) / PRICE)
 	var have := owned(build)
 	for i: int in range(most, have.size()):

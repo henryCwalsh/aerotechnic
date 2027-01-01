@@ -1,7 +1,7 @@
 class_name AvatarBuild
 extends RefCounted
-## What one player put together on the Avatar screen: which weapons and moves
-## they have, and their own numbers for them. Everything the screen shows comes
+## What one player put together: which weapons and moves
+## they have, and their own numbers for them. Everything the buy screen and the dev tools show comes
 ## from the two lists below, so a new switch or slider is one more line here.
 ## The order is sent over the network; raise Net.PROTOCOL when changing it.
 
@@ -15,8 +15,15 @@ const SLOTS_KEY: String = "abilities"
 ## Saved with each build. Numbers from before this version that are in RENEWED
 ## are not taken over, because the game changed what they start with.
 const VERSION_KEY: String = "version"
-const VERSION: int = 1
+const VERSION: int = 2
+## The version that renewed those, and the one that changed which passive moves
+## are on. The second only counts for what was used last, not for saved builds.
+const RENEWED_IN: int = 1
+const PASSIVES_IN: int = 2
 const RENEWED: Array[StringName] = [&"updraft_cooldown", &"dash_cooldown", &"grapple_cooldown", &"satchel_charges", &"satchel_recharge"]
+
+## The passive moves that are on for a new player. The rest is in the dev tools.
+const USUAL: Array[StringName] = [&"air_strafe", &"power_slide", &"slide_jump", &"bunny_hop", &"auto_hop"]
 
 ## MobilityClass property, group, label and what it does.
 const SWITCHES: Array[Array] = [
@@ -178,11 +185,26 @@ static func key_of(line: Array) -> StringName:
 	return StringName("%s/%s" % [line[0], line[1]])
 
 
-## What a new player begins with: the passive moves, and nothing that is for sale.
+## What a new player begins with: the usual passive moves, and nothing that is for sale.
 static func starting() -> AvatarBuild:
 	var build := AvatarBuild.new()
+	build.reset_passives()
 	AbilityShop.clear(build)
 	return build
+
+
+## The moves that are not weapons and not for sale.
+static func passives() -> Array[StringName]:
+	var list: Array[StringName] = []
+	for line: Array in SWITCHES:
+		if line[1] not in ["Weapons", ABILITY, "Walls"]:
+			list.append(line[0])
+	return list
+
+
+func reset_passives() -> void:
+	for one: StringName in passives():
+		switches[one] = one in USUAL
 
 
 func copy() -> AvatarBuild:
@@ -352,7 +374,7 @@ func save_to(config: ConfigFile, section: String) -> void:
 
 
 static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
-	var build := AvatarBuild.new()
+	var build := starting()
 	for line: Array in SWITCHES:
 		var usual: bool = build.switches[line[0]]
 		if line[0] == &"shotgun":
@@ -361,8 +383,7 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 		var saved: Variant = config.get_value(section, line[0], usual)
 		if saved is bool:
 			build.switches[line[0]] = saved
-	var version: Variant = config.get_value(section, VERSION_KEY, 0)
-	var is_old: bool = not version is int or version < VERSION
+	var is_old := _version(config, section) < RENEWED_IN
 	for line: Array in SLIDERS:
 		if is_old and line[1] in RENEWED:
 			continue
@@ -378,10 +399,17 @@ static func load_from(config: ConfigFile, section: String) -> AvatarBuild:
 	return build
 
 
+static func _version(config: ConfigFile, section: String) -> int:
+	var version: Variant = config.get_value(section, VERSION_KEY, 0)
+	return version if version is int else 0
+
+
 ## What this computer's player used last, but without anything that is for sale:
 ## that is bought anew every game.
 static func load_saved() -> AvatarBuild:
 	var build := load_from(settings(), "build")
+	if _version(settings(), "build") < PASSIVES_IN:
+		build.reset_passives()
 	AbilityShop.clear(build)
 	return build
 
@@ -390,7 +418,7 @@ func save() -> void:
 	save_as("build")
 
 
-## Also used for the saved slots of the Avatar screen.
+## Also used for the saved builds of the buy screen.
 func save_as(section: String) -> void:
 	var config := settings()  # Keeps the other builds and the keys.
 	save_to(config, section)

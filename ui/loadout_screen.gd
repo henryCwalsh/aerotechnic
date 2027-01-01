@@ -20,7 +20,7 @@ const CAMERA_VIEW: float = 20.0
 
 @export var player: Player
 @export var menu: MultiplayerMenu
-@export var abilities: AvatarScreen
+@export var buy_screen: BuyScreen
 
 var picks: Array[int] = []
 ## Which of the two is being chosen now.
@@ -72,8 +72,8 @@ func open_before(action: Callable) -> void:
 
 func open() -> void:
 	menu.hide_panel()
-	if abilities.visible:
-		abilities.put_away()
+	if buy_screen.visible:
+		buy_screen.put_away()
 	picks = Loadouts.saved()
 	slot = 0
 	_back.text = "Cancel" if Net.started else "Back"
@@ -109,9 +109,9 @@ func go_back() -> void:
 		menu.open()  # Back to the start screen without choosing.
 
 
-func show_abilities() -> void:
+func show_shop() -> void:
 	confirm()
-	abilities.open()
+	buy_screen.open()
 
 
 ## To the next weapon or the one before. The one in the other slot is taken.
@@ -165,7 +165,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave()  # The menu opens instead.
 			return
 		if key.is_action_pressed(&"avatar_builder"):
-			show_abilities()
+			show_shop()
 			get_viewport().set_input_as_handled()
 			return
 		if key.is_action_pressed(&"open_weapons"):

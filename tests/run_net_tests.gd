@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netreplay": _replay}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netreplay": _replay, "netunlock": _unlock}
 
 
 func _run() -> void:
@@ -88,6 +88,7 @@ func _start(port: int, names: Array[String], finding: bool = false) -> void:
 	_net.announce = finding
 	NetFinder.port = FIND_PORT
 	_net.match_.rules.tuning.replay_time = 0.0  # See _replay().
+	_net.match_.rules.core.tuning.idle_time = 1000.0  # See _flying().
 	_net.host(port)
 	for player_name: String in names:
 		var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_%s.log" % [_net.port, player_name])
@@ -1253,6 +1254,43 @@ func _core() -> void:
 
 
 ## Changing sides, a pass to a friend and the grapple, over a slow connection.
+## The core flies by itself, and a client sees the same place and the same way.
+func _flying() -> void:
+	await _start(48040, ["Ann"])
+	_net.start_match(Mode.CORE, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 2:
+			break
+	var ann := _client(0)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	var core: Object = _net.match_.rules.core
+	core.tuning.idle_time = 0.5
+	for i: int in 900:
+		await physics_frame
+		if core.is_flying():
+			break
+	await _wait(2.0)
+	var been: PackedVector3Array = []
+	for i: int in 90:
+		await physics_frame
+		been.append(core.position)
+	var there := await _ask(ann)
+	for i: int in 30:
+		been.append(core.position)
+		await physics_frame
+	var closest := INF
+	for i: int in been.size() - 1:
+		closest = minf(closest, Geometry3D.get_closest_point_to_segment(there.core[2], been[i], been[i + 1]).distance_to(there.core[2]))
+	_check("a client sees it fly the same way", core.is_flying() and closest < 0.5, [closest, there.core[2], core.position])
+	_check("and knows the route", there.rules[10][0].size() > 0 and there.rules[10][1].size() > 0, there.rules[10])
+	_put(ann, core.position + core._ball.velocity * 0.05 - Vector3.UP)
+	await _wait(0.5)
+	there = await _ask(ann)
+	_check("a client can catch it", core.holder == ann and there.core[1] == ann and there.rules[10][0].is_empty(), [core.holder, there.core])
+	_stop_children()
+
+
 func _passing() -> void:
 	await _start(48030, ["Ann", "Bob"])
 	_net.start_match(Mode.CORE, 0)
@@ -1515,3 +1553,25 @@ func _many() -> void:
 			total / 900000.0, slowest / 1000.0, kills])
 	_check("packets fit in one piece", _net.match_.largest_packet < 1390, "%d bytes" % _net.match_.largest_packet)
 	await _finish()
+
+
+## The host unlocks everything for the next match, and then not for the one after.
+func _unlock() -> void:
+	await _start(47990, ["Ann"])
+	for unlocked: bool in [true, false]:
+		_net.next_unlocked = unlocked
+		_net.start_match(Mode.FREE_FOR_ALL, 0)
+		for i: int in 900:
+			await physics_frame
+			if _net.match_.running and _net.match_.players.size() == 2:
+				break
+		await _wait(1.0)
+		var id := _client()
+		_bench.change_build.rpc_id(id, {&"dash": true, &"wall_run": true, &"wall_climb": true})
+		await _set_up({1: _lane + Vector3(16, 0, 0), id: _lane}, {1: AVATAR, id: AVATAR})
+		await _wait(0.5)
+		var there := await _ask(id)
+		var build := _who(id).build
+		var got := [build.picked().size(), build.switches[&"wall_run"] and build.switches[&"wall_kick"]]
+		_check("a client has %s" % ("everything" if unlocked else "one ability and one wall move"), got == ([4, true] if unlocked else [1, false])
+				and there.shown[id].moves == _bench.fingerprint(_who(id)), got)
