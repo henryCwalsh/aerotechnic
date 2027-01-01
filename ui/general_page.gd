@@ -27,6 +27,11 @@ func _fill_general(column: Node) -> void:
 	_choice(column, GameSettings.PEN_STYLE, "Everyone carries it. You run faster with it out.")
 	_switch(column, GameSettings.SHOW_FPS)
 	_switch(column, GameSettings.DEBUG_MENU)
+	_toggle(column, "Speed", "Your speed in the top left corner", func() -> bool: return Hud.speedometer, func() -> void:
+		Hud.speedometer = not Hud.speedometer
+		var saved := AvatarBuild.settings()
+		saved.set_value("hud", "speedometer", Hud.speedometer)
+		AvatarBuild.write_settings(saved))
 	_title(column, "Volume")
 	for setting: StringName in [GameSettings.VOLUME, GameSettings.EFFECTS_VOLUME, GameSettings.AMBIENCE_VOLUME]:
 		_slider(column, setting)

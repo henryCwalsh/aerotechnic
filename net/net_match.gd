@@ -105,6 +105,8 @@ var tick: int = 0
 
 ## Peer id to that player's AvatarBuild as sent. Clients hear them from the host.
 var _builds: Dictionary[int, PackedFloat32Array] = {}
+## Host only. Peer id to build, for those who had the map before this computer.
+var _early: Dictionary[int, Variant] = {}
 ## The local build changed since the last tick.
 var _build_due: bool = false
 
@@ -113,7 +115,7 @@ var _build_due: bool = false
 var _untold: Array[int] = []
 var _clients: Dictionary[int, ClientInput] = {}
 var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, yaw]}.
-var _core_past: Dictionary[int, Vector3] = {}  # Tick to where the grapple could take it, or INF.
+var _core_past: Dictionary[int, PackedVector3Array] = {}  # Tick to where the grapple could take each ball.
 var _fallen: Array[int] = []  # Died this tick.
 ## Peer id to ticks until they come back, for everyone who was killed.
 var _down: Dictionary[int, int] = {}
@@ -167,6 +169,7 @@ func _ready() -> void:
 
 ## Called by the map once it is loaded.
 func begin(own_player: Player) -> void:
+	var early := _early.duplicate()
 	end()
 	running = true
 	local = own_player
@@ -177,11 +180,16 @@ func begin(own_player: Player) -> void:
 		points.add_child(Objectives.new())
 	elif rules.mode == MatchRules.Mode.CORE:
 		points.add_child(load("res://world/core_view.gd").new())
+	elif rules.mode == MatchRules.Mode.BEDLAM:
+		for ball: CoreRun in rules.balls():
+			points.add_child(load("res://world/core_view.gd").of(ball, ball == rules.balls()[0]))
 	_register(local_id, local)
 	_builds[local_id] = local.build.to_wire()
 	local.build_changed.connect(func() -> void: _build_due = true)
 	if Net.is_host():
 		_place_at_spawn(local_id)
+		for id: int in early:
+			_let_in(id, early[id])
 	else:
 		_ready_to_play.rpc_id(1, _builds[local_id])
 
@@ -193,7 +201,7 @@ func end() -> void:
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _down]:
+			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _down, _early]:
 		store.clear()
 	record.clear()
 	HealthComponent.acting = null
@@ -219,7 +227,7 @@ func remove_player(id: int) -> void:
 	if player and Net.is_host():
 		rules.on_gone(id, player.motor.data.position)
 	players.erase(id)
-	for store: Dictionary in [_clients, _past, _looks, _builds, _down]:
+	for store: Dictionary in [_clients, _past, _looks, _builds, _down, _early]:
 		store.erase(id)
 	_untold.erase(id)
 	if player and player != local:
@@ -265,15 +273,15 @@ func _register(id: int, player: Player) -> void:
 	if Net.is_host():
 		_past[id] = {}
 		player.health.died.connect(_on_died.bind(id))
-		player.weapons.core_thrown.connect(rules.core.on_thrown.bind(id))
-		player.abilities.core_hooked.connect(rules.core.on_hooked.bind(id))
+		player.weapons.core_thrown.connect(rules.on_thrown.bind(id))
+		player.abilities.core_hooked.connect(func() -> void: rules.on_hooked(id, player.abilities.data.harpoon_position))
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
 			sender.connect(EVENTS[i][1], func(a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> void:
 				_on_event(id, i, _given([a, b, c, d])))
 	elif id == local_id:
-		player.weapons.core_thrown.connect(rules.core.guess_throw)
-		player.abilities.core_hooked.connect(rules.core.guess_haul.bind(player))
+		player.weapons.core_thrown.connect(rules.guess_throw.bind(id))
+		player.abilities.core_hooked.connect(rules.guess_haul.bind(player))
 		# The host does not send your own actions back.
 		for i: int in EVENTS.size():
 			var sender: Object = player.get(EVENTS[i][0])
@@ -301,9 +309,9 @@ func _add_player(id: int) -> void:
 
 func _spawn_point(for_id: int) -> Vector3:
 	var team := Net.team_of(for_id)
-	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE]
+	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE, MatchRules.Mode.BEDLAM]
 	var spots := points.home_spawns(team) if at_home else points.spawns
-	if rules.mode == MatchRules.Mode.CORE and rules.core.ticks_to_wait() > 0:
+	if rules.ticks_to_wait() > 0:
 		# Everyone starts at once, so each gets a place of their own.
 		var side := players.keys().filter(func(id: int) -> bool: return Net.team_of(id) == team)
 		side.sort()
@@ -336,8 +344,8 @@ func _place_at_spawn(id: int) -> void:
 	_down.erase(id)
 	player.respawn_at(_spawn_point(id))
 	player.collision_layer = 2
-	if rules.mode == MatchRules.Mode.CORE:
-		player.motor.data.held_ticks = rules.core.ticks_to_wait()
+	if rules.balls():
+		player.motor.data.held_ticks = rules.ticks_to_wait()
 	_past[id].clear()
 	# Face the middle of the map.
 	var to_middle := -player.global_position
@@ -362,7 +370,16 @@ func _face(yaw: float) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _ready_to_play(build: Variant = null) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if running and Net.is_host() and Net.roster.has(id) and not players.has(id):
+	if not Net.is_host():
+		return
+	if running:
+		_let_in(id, build)
+	elif Net.roster.has(id):
+		_early[id] = build  # This computer is still loading.
+
+
+func _let_in(id: int, build: Variant) -> void:
+	if Net.roster.has(id) and not players.has(id):
 		# Before their first command, so an Avatar never starts with the wrong moves.
 		_builds[id] = _clean_build(id, build)
 		_add_player(id)
@@ -457,7 +474,7 @@ func _host_tick() -> void:
 	_set_acting(0)
 	_tell_damage()
 	rules.host_tick(players)
-	_core_past[tick] = _core_to_grapple()
+	_core_past[tick] = rules.places_to_grapple()
 	_core_past.erase(tick - MOST_REWIND - 2)
 	_tell_rules()
 	for id: int in players:
@@ -483,7 +500,7 @@ func _set_acting(id: int) -> void:
 	_acting = id
 	HealthComponent.acting = players[id].health if id else null
 	if id:
-		players[id].abilities.core_at = _core_to_grapple()
+		players[id].abilities.core_at = _core_to_grapple(players[id], rules.places_to_grapple(), players[id].input.yaw, players[id].input.pitch)
 
 
 ## Only sent when it changed, which is about once a second.
@@ -549,7 +566,7 @@ func _run_client(id: int, client: ClientInput) -> void:
 		_acting_view = sent[1]
 		_use_build_for(id, client, number)
 		_rewind(id, sent[1])
-		player.abilities.core_at = _core_seen_at(sent[1])
+		player.abilities.core_at = _core_to_grapple(player, _core_seen_at(sent[1]), command.yaw, command.pitch)
 		player.simulate_tick(command)
 		_undo_rewind(id)
 		look[1] = Vector2(command.yaw, command.pitch)
@@ -577,17 +594,39 @@ func _rewind(shooter: int, view_tick: float) -> void:
 					lerp_angle(a[2], b[2], at - early))
 
 
-func _core_to_grapple() -> Vector3:
-	return rules.core.place_to_grapple() if rules.mode == MatchRules.Mode.CORE else Vector3.INF
+## The ball that the grapple of this player would take: the one closest to where
+## they look, or to where their harpoon flies.
+static func _core_to_grapple(player: Player, places: PackedVector3Array, yaw: float, pitch: float) -> Vector3:
+	if places.size() < 2:
+		return places[0] if places else Vector3.INF
+	var from := player.motor.eye_position()
+	var way := Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
+	if player.abilities.data.harpoon == AbilityData.Harpoon.FLYING:
+		from = player.abilities.data.harpoon_position
+		way = player.abilities.data.harpoon_direction
+	var best := Vector3.INF
+	var closest := INF
+	for place: Vector3 in places:
+		if not place.is_finite():
+			continue
+		var off := place.distance_to(from + way * maxf(0.0, (place - from).dot(way)))
+		if off < closest:
+			closest = off
+			best = place
+	return best
 
 
-## Where a client saw the core, worked out as CoreRun.follow() does.
-func _core_seen_at(view_tick: float) -> Vector3:
+## Where a client saw the balls, worked out as CoreRun.follow() does.
+func _core_seen_at(view_tick: float) -> PackedVector3Array:
 	var at := clampf(view_tick, tick - MOST_REWIND, tick - 1)
 	var early := floori(at)
-	var a: Vector3 = _core_past.get(early, Vector3.INF)
-	var b: Vector3 = _core_past.get(early + 1, a)
-	return a.lerp(b, at - early) if a.is_finite() and b.is_finite() and a.distance_to(b) < CoreRun.JUMP else a
+	var before: PackedVector3Array = _core_past.get(early, PackedVector3Array())
+	var after: PackedVector3Array = _core_past.get(early + 1, before)
+	var seen := before.duplicate()
+	for i: int in mini(before.size(), after.size()):
+		if before[i].is_finite() and after[i].is_finite() and before[i].distance_to(after[i]) < CoreRun.JUMP:
+			seen[i] = before[i].lerp(after[i], at - early)
+	return seen
 
 
 func _undo_rewind(shooter: int) -> void:
@@ -725,7 +764,7 @@ func _send_snapshots() -> void:
 		_outbox.clear()
 		return
 	# The same for everybody, so it is only packed once.
-	var snapshot := _squeeze([tick, everyone, Net.round_number, rules.core.pack() if rules.mode == MatchRules.Mode.CORE else []])
+	var snapshot := _squeeze([tick, everyone, Net.round_number, rules.pack_balls()])
 	for id: int in _clients:
 		var player := players[id]
 		_send(id, &"_receive_snapshot", snapshot)
@@ -870,7 +909,7 @@ func _client_tick() -> void:
 		_build_due = false
 		_change_build.rpc_id(1, local.current_tick, local.build.to_wire())
 	var command := NetState.as_sent(local.input.sample(local.current_tick))
-	local.abilities.core_at = _core_to_grapple()
+	local.abilities.core_at = _core_to_grapple(local, rules.places_to_grapple(), command.yaw, command.pitch)
 	_commands.append([command, _view_tick, local.abilities.core_at])
 	if _commands.size() > MOST_UNANSWERED:
 		_commands.pop_front()
@@ -949,8 +988,7 @@ func _show_others() -> void:
 			_add_player(id)
 		_show(id, early.players[id], (late.players as Dictionary).get(id, early.players[id]), share)
 	if early.core:
-		rules.core.follow(early.core, late.core, share)
-		rules.core.tick_guess(local_id)
+		rules.follow_balls(early.core, late.core, share, local_id)
 
 
 func _show(id: int, a: Array, b: Array, share: float) -> void:

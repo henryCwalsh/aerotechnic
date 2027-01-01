@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://ui/avatar_screen.gd" id="avatar_screen"]
+[ext_resource type="Script" path="res://ui/buy_screen.gd" id="buy_screen"]
 [ext_resource type="Script" path="res://ui/loadout_screen.gd" id="loadout_screen"]
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
 [ext_resource type="Script" path="res://ui/match_hud.gd" id="match_hud"]
@@ -136,23 +136,23 @@ mouse_filter = 2
 script = ExtResource("mp_menu")
 loadout_screen = NodePath("../LoadoutScreen")
 
-[node name="AvatarScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "loadout_screen")]
+[node name="BuyScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "loadout_screen")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-script = ExtResource("avatar_screen")
+script = ExtResource("buy_screen")
 player = NodePath("../../Player")
 menu = NodePath("../MultiplayerMenu")
 loadout_screen = NodePath("../LoadoutScreen")
 
-[node name="LoadoutScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "abilities")]
+[node name="LoadoutScreen" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "menu", "buy_screen")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("loadout_screen")
 player = NodePath("../../Player")
 menu = NodePath("../MultiplayerMenu")
-abilities = NodePath("../AvatarScreen")
+buy_screen = NodePath("../BuyScreen")
 
 [node name="FpsCounter" type="Control" parent="HudLayer"]
 anchors_preset = 15

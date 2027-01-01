@@ -19,7 +19,7 @@ const DASH: int = InputCommand.Action.DASH
 const GRAPPLE: int = InputCommand.Action.GRAPPLE
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM }
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
 const CONTESTED: int = -1
@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netreplay": _replay}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netreplay": _replay, "netunlock": _unlock, "netload": _loading, "netbedlam": _bedlam}
 
 
 func _run() -> void:
@@ -88,6 +88,7 @@ func _start(port: int, names: Array[String], finding: bool = false) -> void:
 	_net.announce = finding
 	NetFinder.port = FIND_PORT
 	_net.match_.rules.tuning.replay_time = 0.0  # See _replay().
+	_net.match_.rules.core.tuning.idle_time = 1000.0  # See _flying().
 	_net.host(port)
 	for player_name: String in names:
 		var log_path := OS.get_cache_dir().path_join("aerotechnic_test_%d_%s.log" % [_net.port, player_name])
@@ -1174,6 +1175,74 @@ func _surf() -> void:
 
 
 ## Core Run over a slow connection: kickoff, catching, throwing and goals.
+## Bedlam: several balls in the air at once, and the snitch ends it.
+func _bedlam() -> void:
+	await _start(48070, ["Ann", "Bob"])
+	_net.start_match(Mode.BEDLAM, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 3:
+			break
+	var ann := _client(0)
+	var bob := _client(1)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	var rules: Object = _net.match_.rules
+	var balls: Array = rules.bedlam.bludgers
+	var snitch: Object = rules.bedlam.snitch
+	for i: int in 600:
+		await physics_frame
+		if balls.all(func(ball: Object) -> bool: return ball._flight.flying and ball._flight.velocity.length() > 5.0):
+			break
+	for id: int in [1, ann, bob]:
+		_put(id, _net.match_.points.home_spawns(_net.team_of(id))[0])
+	await _wait(1.0)
+	var there := await _ask(ann)
+	# Shown a little late, so a fast one is a few metres further on already.
+	var off: float = range(balls.size()).map(func(i: int) -> float: return there.balls[i][2].distance_to(balls[i].position) if balls[i].stage == Stage.LOOSE else 0.0).max()
+	_check("a client sees every ball fly", there.balls.size() == balls.size() + 1 and off < 8.0 and there.balls[-1][0] == Stage.LOOSE, "%.1f m" % off)
+	_bench.clear_counts.rpc()
+	await _wait(0.2)
+	if _who(ann).weapons.has_core():  # One flew into their arms.
+		rules.on_gone(ann, Vector3(0, 5, 0))
+		_who(ann).weapons.lose_core()
+		await _wait(0.5)
+	var free: Object = balls.filter(func(ball: Object) -> bool: return ball.stage == Stage.LOOSE)[0]
+	var which := balls.find(free)
+	free._catch(ann, _who(ann))
+	await _wait(0.8)
+	there = await _ask(ann)
+	var other := await _ask(bob)
+	_check("ann has one, and everyone knows which", there.core[3] > 0 and there.balls[which][1] == ann and other.balls[which][1] == ann, [there.balls[which], other.balls[which]])
+	_bench.order.rpc_id(ann, {"tap": FIRE, "yaw": 0.4, "pitch": 0.3})
+	await _wait(0.5)
+	there = await _ask(ann)
+	_check("throws it", free.holder != ann and there.core[3] <= 0 and there.seen.get("%d:core_thrown" % ann, 0) == 1, [free.holder, there.core])
+	_bench.order.rpc_id(ann, {})
+	var ring: Node3D = free.hoop_to_score_in(_net.team_of(bob))
+	if _who(bob).weapons.has_core():
+		rules.on_gone(bob, Vector3(0, 5, 0))
+		_who(bob).weapons.lose_core()
+	var ball: Object = balls.filter(func(one: Object) -> bool: return one.stage == Stage.LOOSE)[0]
+	ball._catch(bob, _who(bob))
+	var out := Vector3(0, 0, signf(ring.global_position.z))
+	rules.on_thrown(ring.global_position - out * 6.0, out * 36.0, bob)
+	_who(bob).weapons.lose_core()
+	await _wait(0.7)
+	there = await _ask(ann)
+	_check("a goal is seen by all, and nobody is sent home", there.rules[4][_net.team_of(bob)] == 1 and there.roster[bob].score == 1 and there.balls[balls.find(ball)][0] == Stage.SCORED, there.rules[4])
+	_check("packets with all of it fit in one piece", _net.match_.largest_packet < 1390, "%d bytes" % _net.match_.largest_packet)
+	snitch._dart_wait = 1000
+	for i: int in 60:
+		if rules.over:
+			break
+		_put(ann, snitch.position - Vector3.UP)
+		await physics_frame
+	await _wait(0.6)
+	other = await _ask(bob)
+	_check("whoever has the snitch wins for their side, on every screen", other.rules[0] and other.rules[3] == _net.team_of(ann) and other.balls[-1][1] == ann, other.rules.slice(0, 5))
+	_net.next_mode = 0
+
+
 func _core() -> void:
 	await _start(48010, ["Ann", "Bob"])
 	_net.start_match(Mode.CORE, 0)
@@ -1253,6 +1322,43 @@ func _core() -> void:
 
 
 ## Changing sides, a pass to a friend and the grapple, over a slow connection.
+## The core flies by itself, and a client sees the same place and the same way.
+func _flying() -> void:
+	await _start(48040, ["Ann"])
+	_net.start_match(Mode.CORE, 0)
+	for i: int in 900:
+		await physics_frame
+		if _net.match_.running and _net.match_.players.size() == 2:
+			break
+	var ann := _client(0)
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	var core: Object = _net.match_.rules.core
+	core.tuning.idle_time = 0.5
+	for i: int in 900:
+		await physics_frame
+		if core.is_flying():
+			break
+	await _wait(2.0)
+	var been: PackedVector3Array = []
+	for i: int in 90:
+		await physics_frame
+		been.append(core.position)
+	var there := await _ask(ann)
+	for i: int in 30:
+		been.append(core.position)
+		await physics_frame
+	var closest := INF
+	for i: int in been.size() - 1:
+		closest = minf(closest, Geometry3D.get_closest_point_to_segment(there.core[2], been[i], been[i + 1]).distance_to(there.core[2]))
+	_check("a client sees it fly the same way", core.is_flying() and closest < 0.5, [closest, there.core[2], core.position])
+	_check("and knows the route", there.rules[10][0].size() > 0 and there.rules[10][1].size() > 0, there.rules[10])
+	_put(ann, core.position + core._ball.velocity * 0.05 - Vector3.UP)
+	await _wait(0.5)
+	there = await _ask(ann)
+	_check("a client can catch it", core.holder == ann and there.core[1] == ann and there.rules[10][0].is_empty(), [core.holder, there.core])
+	_stop_children()
+
+
 func _passing() -> void:
 	await _start(48030, ["Ann", "Bob"])
 	_net.start_match(Mode.CORE, 0)
@@ -1324,6 +1430,43 @@ func _passing() -> void:
 	GameSettings._config = null
 	_net.next_mode = 0
 	_net.next_map = 0
+	await _finish()
+
+
+## Holds the host up until the others have the map.
+class SlowScreen:
+	extends LoadingScreen
+
+	var match_: Node
+	var waited_for: int = 0
+
+	func _load(path: String, mine: int) -> PackedScene:
+		for i: int in 900:
+			waited_for = match_._early.size()
+			if waited_for == 2:
+				break
+			await get_tree().process_frame
+		return await super(path, mine)
+
+
+## The others can have the next map before the host does.
+func _loading() -> void:
+	await _start(47990, ["Ann", "Bob"])
+	var usual: Node = _net.loading
+	var slow := SlowScreen.new()
+	slow.match_ = _net.match_
+	_net.add_child(slow)
+	slow.at_once = false
+	_net.loading = slow
+	_net.start_match(Mode.FREE_FOR_ALL, 7)
+	await slow.finished
+	_check("the others wait for a host that is still loading", slow.waited_for == 2, slow.waited_for)
+	await _wait(1.0)
+	_check("and are all let in after that", _net.match_.running and _net.match_.players.size() == 3, _net.match_.players.size())
+	var there := await _ask(_client(0))
+	_check("who play there too", there.map == Maps.path_of(7) and there.places.size() == 3, there.map)
+	_net.loading = usual
+	slow.queue_free()
 	await _finish()
 
 
@@ -1515,3 +1658,25 @@ func _many() -> void:
 			total / 900000.0, slowest / 1000.0, kills])
 	_check("packets fit in one piece", _net.match_.largest_packet < 1390, "%d bytes" % _net.match_.largest_packet)
 	await _finish()
+
+
+## The host unlocks everything for the next match, and then not for the one after.
+func _unlock() -> void:
+	await _start(47990, ["Ann"])
+	for unlocked: bool in [true, false]:
+		_net.next_unlocked = unlocked
+		_net.start_match(Mode.FREE_FOR_ALL, 0)
+		for i: int in 900:
+			await physics_frame
+			if _net.match_.running and _net.match_.players.size() == 2:
+				break
+		await _wait(1.0)
+		var id := _client()
+		_bench.change_build.rpc_id(id, {&"dash": true, &"wall_run": true, &"wall_climb": true})
+		await _set_up({1: _lane + Vector3(16, 0, 0), id: _lane}, {1: AVATAR, id: AVATAR})
+		await _wait(0.5)
+		var there := await _ask(id)
+		var build := _who(id).build
+		var got := [build.picked().size(), build.switches[&"wall_run"] and build.switches[&"wall_kick"]]
+		_check("a client has %s" % ("everything" if unlocked else "one ability and one wall move"), got == ([4, true] if unlocked else [1, false])
+				and there.shown[id].moves == _bench.fingerprint(_who(id)), got)

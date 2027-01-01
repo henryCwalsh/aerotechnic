@@ -4,7 +4,7 @@ extends GameTest
 
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM }
 ## The same for CoreRun.
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
@@ -18,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -34,6 +34,7 @@ func _run() -> void:
 func _host(mode: int, map: int, others: int) -> void:
 	_net.announce = false
 	_net.match_.rules.tuning.replay_time = 0.0  # See _replay().
+	_net.match_.rules.core.tuning.idle_time = 1000.0  # See _core_fly().
 	_net.next_mode = mode
 	_net.next_map = map
 	_net.host(48000 + randi() % 900)
@@ -119,6 +120,10 @@ func _shop() -> void:
 	_check("the host allows what the points pay for, and three at most", got == [1, 1, 2, 3, 3], got)
 	var clean := AvatarBuild.from_wire(_net.match_._clean_build(2, wire))
 	_check("and one wall move", clean.switches[&"wall_run"] and clean.switches[&"wall_climb"] and not clean.switches[&"wall_kick"], clean.switches)
+	_net.unlocked = true
+	var all := AvatarBuild.from_wire(_net.match_._clean_build(2, wire))
+	_check("unless everything is unlocked", AbilityShop.owned(all).size() == 4 and all.switches[&"wall_run"] and all.switches[&"wall_kick"], all.switches)
+	_net.unlocked = false
 	_net.roster[2].earned = 0
 	_hit(1, 2)
 	await _wait(3)
@@ -139,18 +144,20 @@ func _shop() -> void:
 	await _stop()
 
 
-## Killed by player 2, with a bullet and without.
+## Killed by player 2, with a bullet and without. A shotgun has no quick final kill.
 func _replay() -> void:
-	for bullet: bool in [true, false]:
+	for weapon: int in [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SWORD]:
+		var bullet := weapon == WeaponHolder.Kit.GUN
 		await _host(Mode.FREE_FOR_ALL, 0, 2)
 		_rules.tuning.replay_time = 5.0
 		var replay: Node = _net.match_.local.get_node(^"../DeathReplay")
-		var name := "a bullet" if bullet else "a blade"
+		var name := "a " + (WeaponHolder.Kit.find_key(weapon) as String).to_lower()
 		_put(1, _who(2).global_position + Vector3(0, 0, -6.0 * signf(_who(2).global_position.z)))
 		await _wait(300)
 		var own := root.get_camera_3d()
 		var died: Vector3 = _who(1).global_position
-		if bullet:
+		_who(2).weapons.data.kit = weapon
+		if weapon != WeaponHolder.Kit.SWORD:
 			_shoot(2, 1)
 		else:
 			_hit(2, 1)
@@ -217,6 +224,16 @@ func _final_kill() -> void:
 		await _wait(235)
 		_check("then everything is back", not _camera().is_playing() and hud.visible and root.get_camera_3d() != _camera()._camera
 				and not _who(1).input.is_still and body.process_mode == Node.PROCESS_MODE_INHERIT and not body._held, "")
+		await _stop()
+	for kit: int in [WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.SNIPER]:
+		await _host(Mode.FREE_FOR_ALL, 0, 2)
+		_net.roster[1].kills = 24
+		_net.roster[1].score = 24
+		_who(1).weapons.data.kit = kit
+		_shoot(1, 3)
+		await _wait(3)
+		_check("a win with weapon %d has %s" % [kit, "the camera" if kit == WeaponHolder.Kit.SNIPER else "no camera"],
+				_rules.over and _camera().is_playing() == (kit == WeaponHolder.Kit.SNIPER), _rules.over)
 		await _stop()
 
 
@@ -707,6 +724,199 @@ func _core_hook() -> void:
 		else:
 			_check("turned off, it pulls the player as before", not hauled and moved > 3.0, "%.2f m" % moved)
 	GameSettings._config = null
+	await _stop()
+
+
+## Waits until the bludgers and the snitch fly.
+func _bedlam_up() -> void:
+	for i: int in 600:
+		await physics_frame
+		if _rules.bedlam.balls.all(func(ball: Object) -> bool: return ball._flight.flying and ball._flight.velocity.length() > 5.0):
+			return
+
+
+func _everyone_away() -> void:
+	for id: int in _net.match_.players:
+		_who(id).collision_layer = 0  # As if they were not there.
+
+
+func _bedlam() -> void:
+	await _host(Mode.BEDLAM, 0, 3)
+	var bedlam: Object = _rules.bedlam
+	var balls: Array = bedlam.bludgers
+	_check("bedlam needs rings too", Maps.plays(_net.map, &"bedlam"), _net.map)
+	_check("everyone waits at home first", _who(2).motor.data.held_ticks > 0 and balls.all(func(ball: Object) -> bool: return ball.stage == Stage.WAITING), balls.size())
+	_everyone_away()
+	await _bedlam_up()
+	var apart := 0.0
+	for i: int in 300:
+		await physics_frame
+	for ball: Object in balls:
+		for other: Object in balls:
+			apart = maxf(apart, ball.position.distance_to(other.position))
+	_check("several bludgers fly, each its own way", balls.size() > 2 and balls.all(func(ball: Object) -> bool: return ball._flight.flying) and apart > 8.0, "%.1f m" % apart)
+	var mine: int = _net.team_of(1)
+	var ring: CoreHoop = balls[0].hoops[3 - mine]
+	var inwards := Vector3(0, 0, -signf(ring.global_position.z))
+	# Flying through a ring by itself.
+	balls[0]._flight.start(ring.global_position + inwards * 2.0, -inwards * 19.0)
+	balls[0]._flight.route = PackedVector3Array([ring.global_position - inwards * 8.0])
+	var passed := false
+	for i: int in 30:
+		var was: Vector3 = balls[0].position
+		await physics_frame
+		passed = passed or ring.is_passed(was, balls[0].position)
+	_check("one that flies through a ring by itself is no goal", passed and _rules.team_scores == [0, 0, 0] and balls[0].stage == Stage.LOOSE, [passed, _rules.team_scores])
+	# Two at once in one pair of hands.
+	_who(1).collision_layer = 2
+	balls[0]._catch(1, _who(1))
+	_check("caught out of the air", _who(1).weapons.has_core() and balls[0].holder == 1 and not balls[0]._flight.flying, balls[0].stage)
+	_check("nobody takes a second one", balls[1]._nearest(_net.match_.players, _who(1).global_position + Vector3.UP, _who(1).global_position + Vector3.UP) == 0, "")
+	var earned: int = _net.roster[1].earned
+	_rules.on_thrown(ring.global_position + inwards * 6.0, -inwards * 36.0, 1)
+	_who(1).weapons.lose_core()
+	_who(1).collision_layer = 0
+	_check("thrown, only that one", balls[0].stage == Stage.LOOSE and not balls[0]._flight.flying, balls[0].stage)
+	await _wait(20)
+	_check("through the ring is 1", _rules.team_scores[mine] == 1 and _net.roster[1].score == 1 and _net.roster[1].earned > earned, _rules.team_scores)
+	_check("and the others play on", not _rules.is_peaceful() and balls[1].stage == Stage.LOOSE and _who(1).motor.data.held_ticks == 0, [balls[1].stage, _who(1).motor.data.held_ticks])
+	var back := false
+	for i: int in 600:
+		await physics_frame
+		back = back or balls[0].stage == Stage.WAITING
+		if back and balls[0]._flight.flying:
+			break
+	_check("it comes back in the middle and flies again", back and balls[0]._flight.flying, balls[0].stage)
+	# A throw at nothing.
+	balls[1]._catch(1, _who(1))
+	_rules.on_thrown(bedlam.bludgers[1].points.core_start + Vector3.UP * 2.0, Vector3(0, 8, 0), 1)
+	_who(1).weapons.lose_core()
+	await _wait(roundi(60 * bedlam.tuning.bludger_rest) - 10)
+	_check("a throw is a throw at first", not balls[1]._flight.flying, "")
+	await _wait(20)
+	_check("then it takes off", balls[1]._flight.flying and balls[1]._touched_by == 0, "")
+	# The grapple takes the one you look at.
+	GameSettings.turn(GameSettings.GRAPPLE_SNITCH, true)
+	var me := _who(2)
+	var field := Vector3(0, 60, 0)
+	current_scene.add_child(_box(Vector3(0, 59, 0), Vector3(120, 1, 120)))
+	me.collision_layer = 2
+	me.set_class(AvatarBuild.new().mobility())
+	_put(2, field)
+	await _wait(2)
+	balls[2]._let_loose(field + Vector3(0, 0.3, -12), Vector3.ZERO, 0.0, 0.0)
+	balls[3]._let_loose(field + Vector3(-5, 0.3, -9), Vector3.ZERO, 0.0, 0.0)
+	await _wait(3)
+	var way: Vector3 = balls[2].position - me.motor.eye_position()
+	var pitch := asin(way.normalized().y)
+	me.abilities.data.grapple_cooldown_ticks = 0
+	_look(2, 0.0, pitch)
+	_press(2, InputCommand.Action.GRAPPLE, 0.0, pitch)
+	for i: int in 60:
+		await physics_frame
+		_look(2, 0.0, pitch)
+		_press(2, 0, 0.0, pitch)
+		if me.weapons.has_core():
+			break
+	_check("the grapple brings the one you look at", balls[2].holder == 2 and balls[3].holder == 0, balls.map(func(ball: Object) -> int: return ball.holder))
+	GameSettings._config = null
+	_rules.team_scores[mine] = _rules.goal() - 1
+	balls[4]._catch(1, _who(1))
+	_rules.on_thrown(ring.global_position + inwards * 6.0, -inwards * 36.0, 1)
+	_who(1).weapons.lose_core()
+	await _wait(20)
+	_check("enough points win", _rules.over and _rules.winner_team == mine, _rules.team_scores)
+	await _stop()
+
+
+func _look(id: int, yaw: float, pitch: float) -> void:
+	_who(id).input.yaw = yaw
+	_who(id).input.pitch = pitch
+
+
+func _snitch() -> void:
+	await _host(Mode.BEDLAM, 0, 3)
+	var snitch: Object = _rules.bedlam.snitch
+	_everyone_away()
+	await _bedlam_up()
+	var fastest := 0.0
+	var far := 0.0
+	var inside := 0
+	for i: int in 900:
+		var was: Vector3 = snitch.position
+		await physics_frame
+		fastest = maxf(fastest, was.distance_to(snitch.position) * 60.0)
+		far = maxf(far, snitch.position.distance_to(snitch.points.core_start))
+		inside += int(not snitch._sees(was, snitch.position))
+	_check("the snitch is fast and goes all over the map", fastest > 24.0 and far > 15.0, "%.0f m/s, %.0f m" % [fastest, far])
+	_check("never through a wall", inside == 0, inside)
+	_check("it is smaller than a bludger", snitch.tuning.radius < _rules.bedlam.bludgers[0].tuning.radius * 0.5, snitch.tuning.radius)
+	_check("no grapple takes it", not snitch.place_to_grapple().is_finite(), "")
+	# It sees someone coming.
+	snitch._dart_wait = 0
+	_who(2).collision_layer = 2
+	_who(2).motor.teleport(snitch.position + Vector3(0, -1, 0) + (Vector3.UP if snitch.position.y < snitch.points.core_start.y + 2.0 else Vector3.ZERO) + Vector3(4, 0, 0))
+	snitch._fly({2: _who(2)} as Dictionary[int, Player])
+	var saw: bool = snitch._sees(snitch._middle(_who(2)), snitch.position)
+	_check("it darts away from people", snitch._dart_ticks > 0 or not saw, [snitch._dart_ticks, saw])
+	_who(2).collision_layer = 0
+	# The losing side catches it.
+	var loser: int = _net.team_of(2)
+	_rules.team_scores[3 - loser] = 9
+	_who(2).collision_layer = 2
+	snitch._dart_wait = 1000
+	_put(2, snitch.position - Vector3.UP)
+	for i: int in 30:
+		if _rules.over:
+			break
+		_put(2, snitch.position - Vector3.UP)
+		await physics_frame
+	_check("one catch wins the match, whatever the score", _rules.over and _rules.winner_team == loser and snitch.holder == 2, [_rules.team_scores, _rules.winner])
+	_rules._ticks_left = 2
+	for i: int in 200:
+		await physics_frame
+		if not _rules.over and _net.match_.running:
+			break
+	_check("the next match has a new snitch", _rules.mode == Mode.BEDLAM and snitch.holder == 0 and snitch.stage == Stage.WAITING, snitch.stage)
+	await _stop()
+
+
+## Left alone it flies around by itself. In the other groups it stays down.
+func _core_fly() -> void:
+	await _host(Mode.CORE, 0, 3)
+	var core: Object = _rules.core
+	core.tuning.idle_time = 2.5
+	for id: int in 4:
+		_who(id + 1).collision_layer = 0  # Nobody catches it.
+	var middle: Vector3 = _net.match_.points.core_start
+	await _core_down()
+	await _wait(120)
+	_check("for two seconds it lies in the middle", core.position.distance_to(middle) < 0.4 and not core.is_flying(), core.position)
+	await _wait(120)
+	_check("then it flies off", core.is_flying() and core.position.distance_to(middle) > 5.0 and core.stage == Stage.LOOSE, core.position)
+	_check("everyone can know where to", core.route.size() > 0 and core.next_route.size() > 0 and _rules.pack()[10] == [core.route, core.next_route], _rules.pack()[10])
+	var ring: CoreHoop = core.hoops[1]
+	core._flight.start(ring.global_position - Vector3(0, 0, 2), Vector3(0, 0, 19))
+	core._flight.route = PackedVector3Array([ring.global_position + Vector3(0, 0, 8)])
+	var passed := false
+	for i: int in 30:
+		var was: Vector3 = core.position
+		await physics_frame
+		passed = passed or ring.is_passed(was, core.position)
+	_check("through a ring it is no goal", passed and core.stage == Stage.LOOSE and _rules.team_scores == [0, 0, 0], [core.stage, core.position])
+	await _wait(60 * 35)
+	_check("it does not go back to the middle while it flies", core.is_flying(), core.stage)
+	_who(2).collision_layer = 2
+	_put(2, core.position + core._ball.velocity * 0.05 - Vector3.UP)
+	await _wait(4)
+	_check("whoever touches it has it", core.stage == Stage.CARRIED and core.holder == 2 and not core.is_flying() and core.route.is_empty(), [core.stage, core.holder])
+	_who(2).weapons.lose_core()
+	core.on_thrown(middle + Vector3.UP * 3.0, Vector3(20, 0, 0), 2)
+	_who(2).collision_layer = 0
+	await _wait(20)
+	_check("a throw goes where it is thrown", not core.is_flying() and core.position.x > middle.x + 4.0, core.position)
+	await _wait(60 * 7)
+	_check("and then it flies again", core.is_flying(), core.position)
 	await _stop()
 
 

@@ -1,12 +1,18 @@
 class_name CoreView
 extends Node3D
 ## Shows the core of Core Run while nobody holds it, the kickoff and the goals.
+## In Bedlam there is one for each bludger and one for the snitch, see of().
 ## Only reads the rules. Clients hear of a goal or a kickoff only by a new
 ## stage, so this looks for changes by itself.
 
 ## The golden ball with wings, for now. models/core.tscn is the ball in a steel
 ## cage: put it here instead and everything else still fits.
 const MODEL: PackedScene = preload("res://models/snitch.tscn")
+## The ball in a steel cage, glowing in a colour of no team.
+const BLUDGER: PackedScene = preload("res://models/core.tscn")
+const BLUDGER_COLOR: Color = Color(0.45, 1.0, 0.62)
+## The snitch of Bedlam flies on top of its route, so its trail is longer.
+const SNITCH_TRAIL_TIME: float = 0.3
 const GOLD: Color = Color(1.0, 0.72, 0.34)
 ## The trail: seconds it lasts, metres wide, and from which speed on.
 const TRAIL_TIME: float = 0.17
@@ -44,13 +50,23 @@ static var _wave_material: ShaderMaterial = _material(preload("res://models/core
 static var _spark_material: ShaderMaterial = _material(preload("res://models/core_sparks.gdshader"))
 static var _flash_material: ShaderMaterial = _flash_halo()
 
-var _core: CoreRun
+## Null for the core of Core Run.
+var _core: CoreRun = null
+var _scene: PackedScene = MODEL
+## Of the model as it was made.
+var _size: float = 1.0
+## Its own colour, when it is in no team's hands.
+var _rest: Color = GOLD
+## Only one of several beeps and has the big beam.
+var _leads: bool = true
+var _trail_time: float = TRAIL_TIME
 var _model: Node3D
 var _parts: Array[GeometryInstance3D] = []
 ## Null if the model has none.
 var _wings: GeometryInstance3D
 var _flap: float = 1.0
 var _light: OmniLight3D
+var _path_ahead: FlightPath = FlightPath.new()
 var _trail: MeshInstance3D
 var _ribbon: ImmediateMesh = ImmediateMesh.new()
 var _beam: MeshInstance3D
@@ -92,11 +108,17 @@ var _quiet: float = 0.0
 
 func _ready() -> void:
 	process_priority = 30  # After the players have been moved.
-	_core = Net.match_.rules.core
-	_model = MODEL.instantiate() as Node3D
+	if _core == null:
+		_core = Net.match_.rules.core
+	_tint = _rest
+	_thrown_tint = _rest
+	var model := _scene.instantiate() as Node3D
+	model.scale = Vector3.ONE * _size
+	_model = Node3D.new()  # Turned every frame, which would undo a size.
+	_model.add_child(model)
 	add_child(_model)
 	_parts.assign(_model.find_children("*", "GeometryInstance3D", true, false))
-	_wings = _model.get_node_or_null(^"Wings") as GeometryInstance3D
+	_wings = model.get_node_or_null(^"Wings") as GeometryInstance3D
 	_model.visible = false
 	_light = OmniLight3D.new()
 	_light.omni_range = LIGHT_RANGE
@@ -108,6 +130,7 @@ func _ready() -> void:
 	_beam.custom_aabb = AABB(Vector3(-3.0, 0.0, -3.0), Vector3(6.0, KICKOFF_BEAM.y, 6.0))
 	_floor = _add(_square(FLOOR_SIZE), _floor_material, self)
 	_floor.rotation.x = -PI * 0.5
+	add_child(_path_ahead)
 	_add_burst()
 	_add_sounds()
 
@@ -129,14 +152,29 @@ func _process(delta: float) -> void:
 		_spin(place, delta)
 	_draw_trail(place, loose, delta)
 	_draw_floor(place, loose, delta)
+	_draw_path_ahead(place, loose)
 	_draw_burst(delta)
 	_draw_light(place, loose)
+
+
+## For one of several balls.
+static func of(ball: CoreRun, leads: bool) -> CoreView:
+	var view := CoreView.new()
+	view._core = ball
+	view._leads = leads
+	if ball is Snitch:
+		view._size = ball.tuning.radius / CoreRun.new().tuning.radius
+		view._trail_time = SNITCH_TRAIL_TIME
+	else:
+		view._scene = BLUDGER
+		view._rest = BLUDGER_COLOR
+	return view
 
 
 ## The picture is smoothed, but a bounce has to be found in the real steps.
 func _physics_process(delta: float) -> void:
 	_quiet -= delta
-	if _core.stage != CoreRun.Stage.LOOSE:
+	if _core.stage != CoreRun.Stage.LOOSE or _core.is_flying():  # Its turns are no bounces.
 		_loose_ticks = 0
 		return
 	var speed := (_core.position - _core.previous_position) / Ticks.DELTA
@@ -155,7 +193,7 @@ func _physics_process(delta: float) -> void:
 
 ## A fresh core to put in someone's hand, shining in this colour.
 static func carried(tint: Color) -> Node3D:
-	var model := MODEL.instantiate() as Node3D
+	var model := (BLUDGER if Net.match_.rules.mode == MatchRules.Mode.BEDLAM else MODEL).instantiate() as Node3D
 	for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
 		part.set_instance_shader_parameter(&"tint", vivid(tint))
 	var wings := model.get_node_or_null(^"Wings") as GeometryInstance3D
@@ -174,13 +212,13 @@ static func vivid(color: Color) -> Color:
 func _on_stage(before: int, now: int) -> void:
 	if now == CoreRun.Stage.WAITING:
 		_seconds = 0
-		_thrown_tint = GOLD
+		_thrown_tint = _rest
 	if before < 0:
 		return  # Just joined, and whatever it was is over.
 	if now == CoreRun.Stage.SCORED:
 		_show_goal()
-	elif before == CoreRun.Stage.WAITING:
-		_start_burst(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), _ground() + Vector3.UP * 0.08), GOLD, 4.2, 0.8, 0.35, 5.0, 8.0, 0.3)
+	elif before == CoreRun.Stage.WAITING and _leads:
+		_start_burst(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), _ground() + Vector3.UP * 0.08), _rest, 4.2, 0.8, 0.35, 5.0, 8.0, 0.3)
 		if _core.is_kickoff:
 			_play(&"go")
 
@@ -201,7 +239,7 @@ func _show_goal() -> void:
 
 ## One beep for each second everybody waits.
 func _count_down() -> void:
-	if _stage != CoreRun.Stage.WAITING or not _core.is_kickoff:
+	if _stage != CoreRun.Stage.WAITING or not _core.is_kickoff or not _leads:
 		return
 	var seconds := ceili(_core.ticks_left * Ticks.DELTA)
 	if seconds > 0 and seconds != _seconds:
@@ -229,13 +267,13 @@ func _follow(place: Vector3, loose: bool, delta: float) -> void:
 
 func _color(loose: bool, delta: float) -> void:
 	if _core.stage == CoreRun.Stage.CARRIED:
-		_thrown_tint = vivid(MatchRules.TEAM_COLORS[Net.team_of(_core.holder)]) if Net.roster.has(_core.holder) else GOLD
+		_thrown_tint = vivid(MatchRules.TEAM_COLORS[Net.team_of(_core.holder)]) if Net.roster.has(_core.holder) else _rest
 		_since_held = 0.0
 	else:
 		_since_held += delta
 	if not loose:
 		return
-	_tint = _thrown_tint.lerp(GOLD, smoothstep(TINT_TIME * 0.6, TINT_TIME * 1.6, _since_held))
+	_tint = _thrown_tint.lerp(_rest, smoothstep(TINT_TIME * 0.6, TINT_TIME * 1.6, _since_held))
 	for part: GeometryInstance3D in _parts:
 		part.set_instance_shader_parameter(&"tint", _tint)
 	_trail.set_instance_shader_parameter(&"tint", _tint)
@@ -273,7 +311,7 @@ func _draw_trail(place: Vector3, loose: bool, delta: float) -> void:
 	for i: int in _ages.size():
 		_ages[i] += delta
 	# One point beyond the end stays, so that it does not end in steps.
-	while _ages.size() > 1 and _ages[1] > TRAIL_TIME:
+	while _ages.size() > 1 and _ages[1] > _trail_time:
 		_ages.remove_at(0)
 		_path.remove_at(0)
 	var bright := smoothstep(TRAIL_FROM, TRAIL_FULL, _velocity.length())
@@ -296,11 +334,11 @@ func _draw_trail(place: Vector3, loose: bool, delta: float) -> void:
 		var at := _path[i] if i < count else place
 		var before := _path[maxi(i - 1, 0)]
 		var after := _path[i + 1] if i + 1 < count else place
-		var age := clampf(_ages[i] / TRAIL_TIME, 0.0, 1.0) if i < count else 0.0
+		var age := clampf(_ages[i] / _trail_time, 0.0, 1.0) if i < count else 0.0
 		var way := after - before
 		var side := way.cross(eye - at)
 		side = side.normalized() if side.length() > 0.0001 else camera.global_basis.x
-		side *= TRAIL_WIDTH * 0.5 * (1.0 - 0.65 * age)
+		side *= TRAIL_WIDTH * _size * 0.5 * (1.0 - 0.65 * age)
 		_ribbon.surface_set_uv(Vector2(age, 0.0))
 		_ribbon.surface_add_vertex(at + side)
 		_ribbon.surface_set_uv(Vector2(age, 1.0))
@@ -308,17 +346,25 @@ func _draw_trail(place: Vector3, loose: bool, delta: float) -> void:
 	_ribbon.surface_end()
 
 
+func _draw_path_ahead(place: Vector3, loose: bool) -> void:
+	# There is one path to show. The many of Bedlam would only be a tangle.
+	if loose and _core == Net.match_.rules.core and _core.is_flying() and GameSettings.is_on(GameSettings.SNITCH_PATH):
+		_path_ahead.draw(place, _core.route, _core.next_route)
+	else:
+		_path_ahead.visible = false
+
+
 ## At a kickoff a beam from the sky and a ring that closes in. Later a small
 ## beam wherever the core lies still.
 func _draw_floor(place: Vector3, loose: bool, delta: float) -> void:
 	var still := loose and _core.stage == CoreRun.Stage.LOOSE and _velocity.length() < STILL_SPEED
 	_lying = move_toward(_lying, 1.0, delta * 2.5) if still else move_toward(_lying, -0.5, delta * 8.0)
-	if _core.stage == CoreRun.Stage.WAITING:
+	if _core.stage == CoreRun.Stage.WAITING and (_leads or not _core.is_kickoff) and not _core is Snitch:
 		var total := _core.tuning.kickoff_time * (1.0 if _core.is_kickoff else 0.5)
 		var left := clampf(_core.ticks_left * Ticks.DELTA / total, 0.0, 1.0)
 		var bright := smoothstep(1.0, 0.9, left)
 		_place_floor(_ground(), KICKOFF_BEAM, bright, lerpf(RING_TO, RING_FROM, left), 1.0)
-	elif _lying > 0.0 and loose:
+	elif _lying > 0.0 and loose and not _core is Snitch:
 		var run := fposmod(Time.get_ticks_msec() * 0.0006, 1.0)
 		_place_floor(place + Vector3.DOWN * _core.tuning.radius, LYING_BEAM, _lying, 0.55 + 1.3 * run, 0.8 * (1.0 - run) * minf(run * 6.0, 1.0))
 	else:
@@ -395,8 +441,8 @@ func _draw_light(place: Vector3, loose: bool) -> void:
 		_light.omni_range = _burst_reach * 2.2
 		_light.global_position = _burst.global_position + _burst.global_basis.z * (1.0 if _burst_reach < 5.0 else 0.0)
 	else:
-		_light.light_energy = LIGHT
-		_light.omni_range = LIGHT_RANGE
+		_light.light_energy = LIGHT * _size
+		_light.omni_range = LIGHT_RANGE * _size
 		_light.light_color = _tint
 		_light.global_position = place + Vector3.UP * 0.35
 	_light.visible = _light.light_energy > 0.01

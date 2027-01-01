@@ -190,7 +190,7 @@ func describe() -> Dictionary:
 				"aim": player.weapons.data.aim, "pen_tick": player.weapons.data.pen_tick}
 	var core: Object = game.rules.core
 	var replay := game.local.get_node(^"../DeathReplay")
-	return {"replay": [replay.playing, get_viewport().get_camera_3d().global_position, -get_viewport().get_camera_3d().global_basis.z], "acted": acted, "core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
+	return {"replay": [replay.playing, get_viewport().get_camera_3d().global_position, -get_viewport().get_camera_3d().global_basis.z], "acted": acted, "balls": game.rules.balls().map(func(ball: Object) -> Array: return [ball.stage, ball.holder, ball.shown_place(), ball.is_loose()]), "core": [core.stage, core.holder, core.shown_place() if core.points else Vector3.ZERO, own_carry(), core.is_loose()], "map": get_tree().current_scene.scene_file_path, "rules": game.rules.pack(), "team": net.team_of(game.local_id), "news": news,
 			"places": places, "shown": shown, "hits": hits, "kills": kills, "hurt": hurt, "heads": heads, "numbers": numbers, "final": game.local.get_node(^"../KillCamera").is_playing(), "seen": seen,
 			"corrections": game.corrections, "roster": net.roster, "worst_step": worst_step,
 			"names": net.roster.values().map(func(entry: Dictionary) -> String: return entry.name),
