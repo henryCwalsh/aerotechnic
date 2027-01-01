@@ -290,7 +290,9 @@ func _length() -> float:
 func _leave_gun(eye: Vector3) -> void:
 	_aside = Vector3.ZERO
 	var weapons := player.get_node(^"PlayerView/Camera3D/WeaponView")
-	for one: Array in [["Gun", &"rifle", WeaponHolder.Kit.GUN], ["Shotgun", &"rifle", WeaponHolder.Kit.SHOTGUN], ["Sniper", &"sniper", WeaponHolder.Kit.SNIPER]]:
+	for one: Array in [["Gun", &"rifle", WeaponHolder.Kit.GUN], ["Shotgun", &"rifle", WeaponHolder.Kit.SHOTGUN], ["Sniper", &"sniper", WeaponHolder.Kit.SNIPER],
+			["NewGuns/Deagle", &"rifle", WeaponHolder.Kit.DEAGLE], ["NewGuns/Golden", &"rifle", WeaponHolder.Kit.GOLDEN],
+			["NewGuns/Railgun", &"sniper", WeaponHolder.Kit.RAILGUN], ["NewGuns/Uzi", &"rifle", WeaponHolder.Kit.UZIS]]:
 		var gun := weapons.get_node(one[0] as String) as Node3D
 		if not gun.visible:
 			continue
@@ -299,7 +301,7 @@ func _leave_gun(eye: Vector3) -> void:
 			_from = eye + _way * clampf((muzzle - eye).dot(_way), 0.2, eye.distance_to(_to) * 0.4)
 			_aside = (muzzle - _from).limit_length(0.5)
 		if absf(_way.y) < 0.95:
-			_shooter = ShooterFigure.stand(self, player, _way, gun.get_node(^"Model") as Node3D, one[1], BodyModel.STOCKS[one[2]])
+			_shooter = ShooterFigure.stand(self, player, _way, gun.get_node(^"Model") as Node3D, one[1], one[2])
 			_shooter.hide()
 	_puff(_from + _aside + _way * 0.25, 0.7, Color(1.0, 0.86, 0.62), Color(0.80, 0.80, 0.82), 0.5)
 

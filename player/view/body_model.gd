@@ -36,7 +36,12 @@ const STANCE: float = deg_to_rad(34.0)
 const STOCKS: Dictionary[int, Vector3] = {
 	WeaponHolder.Kit.GUN: Vector3(0.0, 0.030, 0.270),
 	WeaponHolder.Kit.SHOTGUN: Vector3(0.0, 0.020, 0.2825),
-	WeaponHolder.Kit.SNIPER: Vector3(0.0, 0.030, 0.304)}
+	WeaponHolder.Kit.SNIPER: Vector3(0.0, 0.030, 0.304),
+	# These have none. The place behind them that brings them in front of the chest.
+	WeaponHolder.Kit.DEAGLE: Vector3(0.085, 0.030, 0.300), WeaponHolder.Kit.GOLDEN: Vector3(0.085, 0.030, 0.300),
+	WeaponHolder.Kit.UZIS: Vector3(-0.060, 0.110, 0.300), WeaponHolder.Kit.RAILGUN: Vector3(0.0, 0.030, 0.304)}
+## Pistols come up in front of the eyes by this much while you aim.
+const PISTOL_RISE: float = 0.13
 ## Where the end of the stock rests on the chest, from the hip and down the sight.
 const POCKET: Vector3 = Vector3(0.150, 0.385, -0.150)
 const POCKET_AIM: Vector3 = Vector3(0.135, 0.445, -0.135)
@@ -261,8 +266,9 @@ func too_far(side: int, hand: Vector3) -> Vector3:
 
 ## Bends one arm so its hand is there, in the world. No part of it ever gets
 ## longer. pole is the way the elbow likes to point; how the wrist feels about it
-## counts too. Call after animate(). Works with any arms that have the same bones.
-func hold(arm: Skeleton3D, side: int, hand: Transform3D, pole: Vector3) -> void:
+## counts too, but with low the elbow stays down even then. Call after animate().
+## Works with any arms that have the same bones.
+func hold(arm: Skeleton3D, side: int, hand: Transform3D, pole: Vector3, low: bool = false) -> void:
 	hand.origin += too_far(side, hand.origin)
 	var from := shoulder(side)
 	var way := hand.origin - from
@@ -283,6 +289,8 @@ func hold(arm: Skeleton3D, side: int, hand: Transform3D, pole: Vector3) -> void:
 		var easy := hand.origin + back * FOREARM - middle
 		easy.y = minf(easy.y, 0.0)
 		easy -= along * along.dot(easy)
+		if low:
+			easy *= clampf(1.0 - 3.0 * easy.normalized().y, 0.0, 1.0)
 		elbow = middle + (pole + easy.normalized() * 1.4 * pain).normalized() * out
 	lay_arm(arm, side, from, elbow, hand)
 
@@ -457,3 +465,9 @@ static func _own_material(root: Node, title: StringName) -> ShaderMaterial:
 
 static func _ease(from: float, to: float, speed: float, delta: float) -> float:
 	return lerpf(from, to, 1.0 - exp(-speed * delta))
+
+
+## The place on the model of this weapon that belongs at the shoulder.
+static func stock_of(kit: int, aim: float) -> Vector3:
+	var rise := PISTOL_RISE * aim if kit in [WeaponHolder.Kit.DEAGLE, WeaponHolder.Kit.GOLDEN] else 0.0
+	return STOCKS[kit] + Vector3.DOWN * rise

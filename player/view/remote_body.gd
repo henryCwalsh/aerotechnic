@@ -58,12 +58,17 @@ func _fall() -> void:
 
 func _drop(velocity: Vector3) -> void:
 	var weapon: Node3D = null
+	var second: Node3D = null
 	for place: NodePath in [^"Sword/Model", ^"Gun/Model", ^"Shotgun/Model", ^"Sniper/Model", ^"Pen/Model/Plain", ^"Pen/Model/Butterfly"]:
 		var one := _player.get_node(^"PlayerView/Camera3D/WeaponView").get_node(place) as Node3D
 		if one.is_visible_in_tree():
 			weapon = one
+	var new_guns := _weapon.new_guns.held()
+	if new_guns and _weapon.new_guns.is_visible_in_tree():
+		weapon = new_guns[0]
+		second = new_guns[1] if new_guns.size() > 1 else null
 	_fallen = FallenBody.drop(_body, velocity, Net.color_of(id), weapon,
-			Vector3.UP if _player.weapons.data.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] else Vector3.FORWARD)
+			Vector3.UP if _player.weapons.data.kit in [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] else Vector3.FORWARD, second)
 
 
 ## For the final kill: stands where the bullet found them, until release().
@@ -116,7 +121,8 @@ func _process(delta: float) -> void:
 	_body.gliding = state == MovementMotor.StateId.GLIDE
 	_body.pounding = state == MovementMotor.StateId.POUND
 	_body.climbing = state == MovementMotor.StateId.WALL_CLIMB
-	_body.stance = 1.0 if _has_gun() else 0.0
+	# With one in each hand the chest faces forward.
+	_body.stance = 1.0 if _has_gun() and _player.weapons.data.kit != WeaponHolder.Kit.UZIS else 0.0
 	_body.aiming = _view.aim if _has_gun() else 0.0
 	_body.animate(delta, MovementMotor.flatten(move.velocity) * global_basis, move.body_height,
 			move.grounded or move.state == MovementMotor.StateId.WALL_RUN,
@@ -166,7 +172,7 @@ func _hold_weapon(delta: float) -> void:
 		left = left.interpolate_with(_body.idle_hand(-1), idle)
 		out = lerpf(out, 0.12, idle)
 	_body.hold(_right, 1, right, _body.elbow_way(1))
-	_body.hold(_left, -1, left, _body.elbow_way(-1, out))
+	_body.hold(_left, -1, left, _body.elbow_way(-1, out), _weapon.new_guns.shown)
 	var points := _body.arms()
 	_arms.right_elbow = points[0]
 	_arms.left_elbow = points[1]
@@ -187,5 +193,6 @@ func _to_shoulder() -> Vector3:
 			aimed = SniperView.AT_EYE
 		WeaponHolder.Kit.SHOTGUN:
 			aimed = Vector3(0.0, 0.0, -WeaponView.SHOTGUN_RELIEF) - WeaponView.SHOTGUN_SIGHT
-	var stock: Vector3 = BodyModel.STOCKS[_player.weapons.data.kit]
+	aimed = NewGunsView.AT_EYE.get(_player.weapons.data.kit, aimed)
+	var stock := BodyModel.stock_of(_player.weapons.data.kit, _view.aim)
 	return _body.pocket() - _arms.global_transform * (at.lerp(aimed, _view.aim) + stock)

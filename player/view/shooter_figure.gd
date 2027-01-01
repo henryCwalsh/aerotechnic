@@ -11,15 +11,15 @@ var _arms: Node3D = ARMS.instantiate() as Node3D
 
 ## weapon is what you see in your hands. A copy of it is held here, with the end
 ## of its stock at the shoulder.
-static func stand(parent: Node3D, player: Player, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> ShooterFigure:
+static func stand(parent: Node3D, player: Player, way: Vector3, weapon: Node3D, grip: StringName, kit: int) -> ShooterFigure:
 	var figure := ShooterFigure.new()
 	figure.top_level = true
 	parent.add_child(figure)
-	figure._pose(player, way, weapon, grip, stock)
+	figure._pose(player, way, weapon, grip, kit)
 	return figure
 
 
-func _pose(player: Player, way: Vector3, weapon: Node3D, grip: StringName, stock: Vector3) -> void:
+func _pose(player: Player, way: Vector3, weapon: Node3D, grip: StringName, kit: int) -> void:
 	add_child(_body)
 	add_child(_arms)
 	WorldLook.apply(_arms)
@@ -27,7 +27,7 @@ func _pose(player: Player, way: Vector3, weapon: Node3D, grip: StringName, stock
 	var move := player.motor.data
 	global_position = move.position
 	rotation.y = atan2(-way.x, -way.z)
-	_body.stance = 1.0
+	_body.stance = 0.0 if kit == WeaponHolder.Kit.UZIS else 1.0
 	_body.aiming = 1.0
 	# Long enough for every part to be where it belongs.
 	for i: int in 30:
@@ -40,13 +40,22 @@ func _pose(player: Player, way: Vector3, weapon: Node3D, grip: StringName, stock
 	held.global_transform = Transform3D(Basis.looking_at(way, flat), _body.pocket())
 	held.show()
 	# The stock at the shoulder, and close enough for both arms.
-	held.global_position += _body.pocket() - held.to_global(stock)
+	held.global_position += _body.pocket() - held.to_global(BodyModel.stock_of(kit, 1.0))
 	var poses: Array[ArmPose] = []
 	for side: String in ["right", "left"]:
 		poses.append(load("res://models/arm_poses/%s_%s.tres" % [grip, side]) as ArmPose)
+	var grips: Array[StringName] = [grip, grip]
+	if NewGunsView.has(kit):
+		poses[1] = NewGunsView.left_pose(kit)
+		grips[1] = NewGunsView.left_shape(kit)
+	var left := held
+	if kit == WeaponHolder.Kit.UZIS:
+		left = held.duplicate() as Node3D
+		held.add_child(left)
+		left.transform = Transform3D(Basis.IDENTITY, Vector3.LEFT * NewGunsView.PAIR_APART_REMOTE)
 	for i: int in 2:
-		held.global_position += _body.too_far(1 - 2 * i, held.global_transform * poses[i].hand.origin)
+		held.global_position += _body.too_far(1 - 2 * i, (held if i == 0 else left).global_transform * poses[i].hand.origin)
 	for i: int in 2:
 		var arm := _arms.get_node(^"RightRig/Skeleton3D" if i == 0 else ^"LeftRig/Skeleton3D") as Skeleton3D
-		ArmView.close_hand(arm, poses[i], grip)
-		_body.hold(arm, 1 - 2 * i, held.global_transform * poses[i].hand, _body.elbow_way(1 - 2 * i, 0.45 if i == 0 else 0.1))
+		ArmView.close_hand(arm, poses[i], grips[i])
+		_body.hold(arm, 1 - 2 * i, (held if i == 0 else left).global_transform * poses[i].hand, _body.elbow_way(1 - 2 * i, 0.45 if i == 0 else 0.1))

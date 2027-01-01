@@ -44,6 +44,7 @@ var _draw_shown: float = 0.0
 @onready var _sword: SwordView = $Sword
 @onready var sniper: SniperView = $Sniper
 @onready var pen: PenView = $Pen
+@onready var new_guns: NewGunsView = $NewGuns
 @onready var _magazine: Node3D = $Gun/Model/Magazine
 @onready var _bolt: Node3D = $Gun/Model/Bolt
 @onready var _trigger: Node3D = $Gun/Model/Trigger
@@ -92,8 +93,9 @@ func _process(delta: float) -> void:
 	_hidden = 1.0 if leaving else lerpf(_hidden, 0.0, 1.0 - exp(-16.0 * delta))
 	position = REST + Vector3(0.0, -0.14 * _lowered - (0.0 if leaving else 0.4 * _hidden), 0.07 * _kick)
 	rotation = Vector3(deg_to_rad(3.0 * _kick - 28.0 * _lowered), 0.0, 0.0)
-	position += RELOAD_PLACE * reload.tilt + Vector3(0.0, 0.010, 0.004) * reload.jolt
-	rotation += (RELOAD_TURN * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
+	var is_new := new_guns.shown
+	position += (NewGunsView.RELOAD_PLACE[data.kit] if is_new else RELOAD_PLACE) * reload.tilt + Vector3(0.0, 0.010, 0.004) * reload.jolt
+	rotation += ((NewGunsView.RELOAD_TURN[data.kit] if is_new else RELOAD_TURN) * reload.tilt + Vector3(1.6, 0.0, 1.0) * reload.jolt) * (PI / 180.0)
 	climb.update(_player, delta)
 	smoke.update(_player, delta)
 	motion.climb = climb.away
@@ -108,6 +110,7 @@ func _process(delta: float) -> void:
 	rotation.x += CoreMotion.DOWN_TURN * core.away
 	if _view.aim > 0.0:
 		_look_through_sight(_view.aim)
+	new_guns.pose(delta)
 	if _bow.visible:
 		_pose_bow(data, delta)
 
@@ -129,6 +132,8 @@ func _look_through_sight(share: float) -> void:
 		at = SniperView.AT_EYE
 	elif holds_shotgun():
 		at = Vector3(0.0, 0.0, -SHOTGUN_RELIEF) - SHOTGUN_SIGHT
+	elif new_guns.shown:
+		at = NewGunsView.AT_EYE.get(_player.weapons.data.kit, at)
 	at += motion.offset * Vector3(0.12, 0.12, 0.3) + Vector3(0.0, 0.0015, 0.022) * _kick
 	# A little sideways and tilted on the way up, like a shoulder coming in.
 	var between := sin(share * PI)
@@ -143,6 +148,11 @@ func _move_parts(data: WeaponData) -> void:
 	if data.reload_ticks > 0 and _player.weapons.holds_gun():
 		var total := maxf(1.0, Ticks.from_seconds(_player.weapons.gun().tuning.reload_time))
 		share = clampf(1.0 - (data.reload_ticks - Engine.get_physics_interpolation_fraction()) / total, 0.0, 1.0)
+	var is_new := NewGunsView.has(data.kit)
+	new_guns.follow(data, not _sword.visible and not core.weapon_hidden, share if is_new else -1.0)
+	if is_new:
+		_clicks = 0
+		return
 	var way := ReloadMotion.Way.MAGAZINE
 	if is_sniper:
 		way = ReloadMotion.Way.BOLT_ACTION
@@ -205,6 +215,11 @@ func _on_projectile_hit(hit: ProjectileHit) -> void:
 func _on_fired(shot: ShotResult) -> void:
 	if _player.weapons.data.kit == WeaponHolder.Kit.SNIPER:
 		sniper.fire(shot)
+		if shot.damage > 0.0:
+			play_hit(shot.killed, shot.headshot)
+		return
+	if NewGunsView.has(_player.weapons.data.kit):
+		new_guns.fire(shot)
 		if shot.damage > 0.0:
 			play_hit(shot.killed, shot.headshot)
 		return

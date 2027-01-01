@@ -1,0 +1,154 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://player/view/new_guns_view.gd" id="view"]
+[ext_resource type="PackedScene" path="res://models/deagle.tscn" id="deagle"]
+[ext_resource type="PackedScene" path="res://models/golden_gun.tscn" id="golden_gun"]
+[ext_resource type="PackedScene" path="res://models/railgun.tscn" id="railgun"]
+[ext_resource type="PackedScene" path="res://models/uzi.tscn" id="uzi"]
+[ext_resource type="AudioStream" path="res://audio/deagle_1.wav" id="deagle_1"]
+[ext_resource type="AudioStream" path="res://audio/golden_1.wav" id="golden_1"]
+[ext_resource type="AudioStream" path="res://audio/railgun_1.wav" id="railgun_1"]
+[ext_resource type="AudioStream" path="res://audio/uzi_1.wav" id="uzi_1"]
+[ext_resource type="AudioStream" path="res://audio/railgun_charge.wav" id="railgun_charge"]
+[ext_resource type="AudioStream" path="res://audio/railgun_down.wav" id="railgun_down"]
+[ext_resource type="AudioStream" path="res://audio/pistol_out.wav" id="pistol_out"]
+[ext_resource type="AudioStream" path="res://audio/pistol_in.wav" id="pistol_in"]
+[ext_resource type="AudioStream" path="res://audio/pistol_slide.wav" id="pistol_slide"]
+[ext_resource type="AudioStream" path="res://audio/uzi_out.wav" id="uzi_out"]
+[ext_resource type="AudioStream" path="res://audio/uzi_in.wav" id="uzi_in"]
+[ext_resource type="AudioStream" path="res://audio/uzi_bolt.wav" id="uzi_bolt"]
+[ext_resource type="AudioStream" path="res://audio/cell_out.wav" id="cell_out"]
+[ext_resource type="AudioStream" path="res://audio/cell_in.wav" id="cell_in"]
+[ext_resource type="AudioStream" path="res://audio/cell_lever.wav" id="cell_lever"]
+[ext_resource type="AudioStream" path="res://audio/golden_open.wav" id="golden_open"]
+[ext_resource type="AudioStream" path="res://audio/golden_load.wav" id="golden_load"]
+[ext_resource type="AudioStream" path="res://audio/golden_close.wav" id="golden_close"]
+
+[node name="NewGuns" type="Node3D"]
+visible = false
+script = ExtResource("view")
+
+[node name="Deagle" type="Node3D" parent="."]
+
+[node name="Model" parent="Deagle" instance=ExtResource("deagle")]
+
+[node name="Muzzle" type="Marker3D" parent="Deagle"]
+position = Vector3(0, 0.0465, -0.232)
+
+[node name="Golden" type="Node3D" parent="."]
+
+[node name="Model" parent="Golden" instance=ExtResource("golden_gun")]
+
+[node name="Muzzle" type="Marker3D" parent="Golden"]
+position = Vector3(0, 0.036, -0.25)
+
+[node name="Railgun" type="Node3D" parent="."]
+
+[node name="Model" parent="Railgun" instance=ExtResource("railgun")]
+
+[node name="Muzzle" type="Marker3D" parent="Railgun"]
+position = Vector3(0, 0.082, -0.77)
+
+[node name="Uzi" type="Node3D" parent="."]
+
+[node name="Model" parent="Uzi" instance=ExtResource("uzi")]
+
+[node name="Muzzle" type="Marker3D" parent="Uzi"]
+position = Vector3(0, 0.048, -0.214)
+
+[node name="UziLeft" type="Node3D" parent="."]
+
+[node name="Model" parent="UziLeft" instance=ExtResource("uzi")]
+
+[node name="Muzzle" type="Marker3D" parent="UziLeft"]
+position = Vector3(0, 0.048, -0.214)
+
+[node name="DeagleShot" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("deagle_1")
+volume_db = -5.0
+max_polyphony = 2
+
+[node name="GoldenShot" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("golden_1")
+volume_db = -4.0
+max_polyphony = 2
+
+[node name="RailgunShot" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("railgun_1")
+volume_db = -2.0
+max_polyphony = 2
+
+[node name="UziShot" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("uzi_1")
+volume_db = -12.0
+max_polyphony = 4
+
+[node name="Hum" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("railgun_charge")
+volume_db = -11.0
+max_polyphony = 1
+
+[node name="HumDown" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("railgun_down")
+volume_db = -14.0
+max_polyphony = 1
+
+[node name="PistolOut" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("pistol_out")
+volume_db = -11.0
+max_polyphony = 1
+
+[node name="PistolIn" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("pistol_in")
+volume_db = -9.0
+max_polyphony = 1
+
+[node name="PistolSlide" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("pistol_slide")
+volume_db = -8.0
+max_polyphony = 1
+
+[node name="UziOut" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("uzi_out")
+volume_db = -11.0
+max_polyphony = 1
+
+[node name="UziIn" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("uzi_in")
+volume_db = -10.0
+max_polyphony = 2
+
+[node name="UziBolt" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("uzi_bolt")
+volume_db = -10.0
+max_polyphony = 2
+
+[node name="CellOut" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("cell_out")
+volume_db = -9.0
+max_polyphony = 1
+
+[node name="CellIn" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("cell_in")
+volume_db = -8.0
+max_polyphony = 1
+
+[node name="CellLever" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("cell_lever")
+volume_db = -9.0
+max_polyphony = 1
+
+[node name="GoldenOpen" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("golden_open")
+volume_db = -10.0
+max_polyphony = 1
+
+[node name="GoldenLoad" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("golden_load")
+volume_db = -10.0
+max_polyphony = 1
+
+[node name="GoldenClose" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("golden_close")
+volume_db = -8.0
+max_polyphony = 1

@@ -71,11 +71,12 @@ def support(gun, other):
 
 
 def magazine(solid, forearm):
-    """The lower end of a pistol's magazine, in its own space."""
+    """Around the lower end of a pistol's magazine."""
     best = None
     lean = np.array([0, 0.36, 0.93])
+    foot = np.array([0, -47.0, -112.0])
     for along in (60, 68, 76, 84):
-        m = G.press_palm(solid, G.aim(lean, forearm, lean * 14.0, 24, along, slants=(0, 30)), 1.4)
+        m = G.press_palm(solid, G.aim(lean, forearm, foot + lean * 30, 24, along, slants=(0, 30)), 1.4)
         pose = H.rest_pose()
         left = sum(G.fit(solid, m, pose, f, splay, seeds=((40, 65, 40), (60, 70, 30)))
                    for f, splay in zip(H.FINGERS, (2, 0.5, -1.5, -4)))
@@ -84,8 +85,8 @@ def magazine(solid, forearm):
     print("FIT", [round(float(v), 1) for v in (best[0], best[3])])
     _, m, pose, _ = best
     side = -m[:3, 2]
-    guess = lean * 42 + side * 12 - m[:3, 1] * 9
-    G.close_thumb(solid, m, pose, [(guess, -side), (lean * 46 + np.array([4, -17, 0]), (0, 1, 0))] + G.over_fingers(m, pose))
+    guess = foot + lean * 58 + side * 12 - m[:3, 1] * 9
+    G.close_thumb(solid, m, pose, [(guess, -side), (foot + lean * 60 + np.array([4, -17, 0]), (0, 1, 0))] + G.over_fingers(m, pose))
     return m, pose
 
 
@@ -119,7 +120,7 @@ def main():
         write("pistol", "left", sm, spose, both)
     if not only or "load" in only:
         solid = G.Weapon([o for o in weapon_parts("deagle") if o.name.split(".")[0] == "Magazine"], True)
-        write("pistol_magazine", "left", *magazine(solid, G.forearm_direction("rifle", "left", (0, 20, -140))), solid)
+        write("pistol_magazine", "left", *magazine(solid, G.forearm_direction("rifle", "left", (0, -40, -90))), solid)
         round_ = cylinder(BULLET_RADIUS, BULLET_LENGTH)
         write("bullet", "left", *G.pinch(round_, G.forearm_direction("rifle", "left", (0, -20, 20)), BULLET_RADIUS), round_)
 
