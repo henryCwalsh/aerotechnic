@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/map_surface.gdshader" id="shader"]
+
+[resource]
+resource_name = "neon_white"
+shader = ExtResource("shader")
+shader_parameter/tint = Color(0.9, 0.95, 1, 1)
+shader_parameter/roughness = 0.4
+shader_parameter/metallic = 0.0
+shader_parameter/shine = Color(0.9, 0.95, 1, 1)
+shader_parameter/shine_strength = 1.6
