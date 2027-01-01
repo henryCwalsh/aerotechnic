@@ -4,11 +4,20 @@
 [ext_resource type="Texture2D" path="res://models/maps/textures/paving.png" id="albedo"]
 [ext_resource type="Texture2D" path="res://models/maps/textures/paving_normal.png" id="normal"]
 [ext_resource type="Texture2D" path="res://models/maps/textures/paving_orm.png" id="orm"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/wear.png" id="wear"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/detail_mineral.png" id="detail"]
 
 [resource]
 resource_name = "paving"
 shader = ExtResource("shader")
 shader_parameter/metallic = 0.0
+shader_parameter/detail = 1.0
+shader_parameter/detail_repeats = 4.0
+shader_parameter/stains = 0.9
+shader_parameter/moss = 0.35
+shader_parameter/rows = Vector2(3, 2)
 shader_parameter/albedo_texture = ExtResource("albedo")
 shader_parameter/normal_texture = ExtResource("normal")
 shader_parameter/orm_texture = ExtResource("orm")
+shader_parameter/wear_texture = ExtResource("wear")
+shader_parameter/detail_texture = ExtResource("detail")

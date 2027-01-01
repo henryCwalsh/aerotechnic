@@ -4,11 +4,26 @@
 [ext_resource type="Texture2D" path="res://models/maps/textures/raw_concrete.png" id="albedo"]
 [ext_resource type="Texture2D" path="res://models/maps/textures/raw_concrete_normal.png" id="normal"]
 [ext_resource type="Texture2D" path="res://models/maps/textures/raw_concrete_orm.png" id="orm"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/wear.png" id="wear"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/detail_mineral.png" id="detail"]
 
 [resource]
 resource_name = "raw_concrete"
 shader = ExtResource("shader")
 shader_parameter/metallic = 0.0
+shader_parameter/detail = 1.0
+shader_parameter/detail_repeats = 4.0
+shader_parameter/shuffle = Vector2(1024, 1024)
+shader_parameter/stains = 0.8
+shader_parameter/streaks = 0.6
+shader_parameter/damp = 0.5
+shader_parameter/lime = 0.5
+shader_parameter/chips = 0.012
+shader_parameter/edges = 0.45
+shader_parameter/rust = 0.0
+shader_parameter/below = Color(0.46, 0.43, 0.39, 1)
 shader_parameter/albedo_texture = ExtResource("albedo")
 shader_parameter/normal_texture = ExtResource("normal")
 shader_parameter/orm_texture = ExtResource("orm")
+shader_parameter/wear_texture = ExtResource("wear")
+shader_parameter/detail_texture = ExtResource("detail")

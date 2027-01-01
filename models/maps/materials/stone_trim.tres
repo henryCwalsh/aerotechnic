@@ -4,11 +4,27 @@
 [ext_resource type="Texture2D" path="res://models/maps/textures/stone_trim.png" id="albedo"]
 [ext_resource type="Texture2D" path="res://models/maps/textures/stone_trim_normal.png" id="normal"]
 [ext_resource type="Texture2D" path="res://models/maps/textures/stone_trim_orm.png" id="orm"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/wear.png" id="wear"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/detail_mineral.png" id="detail"]
 
 [resource]
 resource_name = "stone_trim"
 shader = ExtResource("shader")
 shader_parameter/metallic = 0.0
+shader_parameter/detail = 0.65
+shader_parameter/detail_repeats = 2.0
+shader_parameter/edges = 0.3
+shader_parameter/rust = 0.0
+shader_parameter/below = Color(0.62, 0.57, 0.48, 1)
+shader_parameter/shuffle = Vector2(1024, 1024)
+shader_parameter/stains = 0.8
+shader_parameter/streaks = 0.5
+shader_parameter/damp = 0.5
+shader_parameter/moss = 0.8
+shader_parameter/soot = 0.35
+shader_parameter/soot_tops = Vector2(4, 8)
 shader_parameter/albedo_texture = ExtResource("albedo")
 shader_parameter/normal_texture = ExtResource("normal")
 shader_parameter/orm_texture = ExtResource("orm")
+shader_parameter/wear_texture = ExtResource("wear")
+shader_parameter/detail_texture = ExtResource("detail")
