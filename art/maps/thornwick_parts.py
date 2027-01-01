@@ -248,11 +248,11 @@ def window(m, w, h, glass="window_warm", lights=2, depth=0.09, sill=True, mat="s
     wide = w / columns
     for i in range(columns):  # No two panes are alike, and some are stained
         for j in range(int(spring / 0.34)):
-            chance = R.random()
-            if chance < 0.3:
-                x, y = -w / 2 + i * wide, j * 0.34
-                what = glass if chance < 0.2 else "window_dark" if glass == "window_warm" else STAINED[int(R.integers(5))]
-                sheet(m, [(x, y), (x + wide, y), (x + wide, y + 0.34), (x, y + 0.34)], what, shade(0.0, 1.0) if what == glass else shade(0.5, 0.9), FLUSH + 0.0015)
+            chance, x, y = R.random(), -w / 2 + i * wide, j * 0.34
+            what = glass if chance < 0.86 else "window_dark" if glass == "window_warm" else STAINED[int(R.integers(5))]
+            tone = shade(0.25, 0.85) if what == glass else shade(0.5, 0.9)
+            m.face([(x, y, FLUSH + 0.0015), (x + wide, y, FLUSH + 0.0015), (x + wide, y + 0.34, FLUSH + 0.0015), (x, y + 0.34, FLUSH + 0.0015)], what,
+                   [np.ones(3) * tone * k for k in (0.72, 0.78, 1.0, 0.94)], normals=[(*R.normal(0, 0.05, 2), 1)] * 4)
     with m.only("Clutter"):  # From further away the lead is thinner than a pixel
         y = 0.34
         while y < h - 0.5 * w:
@@ -1180,7 +1180,7 @@ def ivy(m, w, h, count=320, seed=0, spread=0.0):
             x, y = stem[-1]
             stem.append((min(w / 2, max(-w / 2, x + lean * 0.3)), y + 0.28))
         m.tube([(x, y, 0.015) for x, y in stem], 0.014, "timber", 0.9, 4)
-    for tier, many, big in (("Clutter", count * 4, 1.0), ("Far", count // 2, 2.1)):
+    for tier, many, big in (("Clutter", count * 5, 1.0), ("Far", count, 1.9)):
         with m.only(tier):
             for _ in range(many):
                 stem = stems[int(r.integers(7))]
@@ -1189,7 +1189,7 @@ def ivy(m, w, h, count=320, seed=0, spread=0.0):
                 out = abs(float(r.normal(0, 1)))  # Thick along the stem, thin beside it
                 x, y = x + loose_ * out * (1 if r.random() < 0.5 else -1), max(0.04, y + float(r.normal(0, 0.18)))
                 deep = float(r.uniform(0.02, 0.02 + 0.09 * math.exp(-0.5 * out)))
-                leaf(m, vec(x, y, deep), float(r.uniform(0.05, 0.1)) * big, r, 0.55 + 4.5 * deep)
+                leaf(m, vec(x, y, deep), float(r.uniform(0.07, 0.12)) * big, r, 0.6 + 4.5 * deep)
 
 
 def leaf(m, at, s, r, light=1.0):
@@ -1214,7 +1214,7 @@ def hedge(m, size, seed=0):
         """Where that point of the block lies, which way it looks, and how deep it is."""
         inner = np.minimum(np.maximum(p, (-half[0] + soft, 0, -half[2] + soft)), (half[0] - soft, h - soft, half[2] - soft))
         way, k = unit(p - inner), bump(p)
-        return inner + way * (soft - 0.02 + 0.035 * k), way, 0.62 + 0.3 * k
+        return inner + way * (soft - 0.02 + 0.035 * k), way, 0.8 + 0.25 * k
 
     def side(at, wide, high):
         nx, ny = round(wide / 0.17), round(high / 0.17)
@@ -1280,9 +1280,9 @@ def grass(m, count, r, spot, tall=1.0, blades=6):
         x, z = spot(r)
         size = tall * float(r.uniform(0.6, 1.1))
         for _ in range(blades):
-            t, h, lean = float(r.uniform(0, 6.28)), float(r.uniform(0.06, 0.15)) * size, float(r.uniform(0.02, 0.08)) * size
-            a, side = vec(x + r.normal(0, 0.03), 0, z + r.normal(0, 0.03)), vec(math.cos(t), 0, math.sin(t)) * 0.007
+            t, h, lean = float(r.uniform(0, 6.28)), float(r.uniform(0.07, 0.17)) * size, float(r.uniform(0.02, 0.08)) * size
+            a, side = vec(x + r.normal(0, 0.03), 0, z + r.normal(0, 0.03)), vec(math.cos(t), 0, math.sin(t)) * 0.009
             tip = a + vec(-math.sin(t) * lean, h, math.cos(t) * lean)
             tone = np.ones(3) * float(r.uniform(0.75, 1))
-            m.face([a - side, a + side, tip], "grass", [tone * 0.55, tone * 0.55, tone], normals=[UP] * 3)
-            m.face([a + side, a - side, tip], "grass", [tone * 0.55, tone * 0.55, tone], normals=[UP] * 3)
+            m.face([a - side, a + side, tip], "grass", [tone * 0.65, tone * 0.65, tone], normals=[UP] * 3)
+            m.face([a + side, a - side, tip], "grass", [tone * 0.65, tone * 0.65, tone], normals=[UP] * 3)

@@ -43,6 +43,18 @@ class Yard(Map):
         """The solid of a roof with its ridge along X."""
         self.hull(group, name, [(x, y, z) for x in (x0, x1) for z in (z0 - over, z1 + over)] + [(x, y + h, (z0 + z1) / 2) for x in (x0, x1)])
 
+    def _sounds(self, text):
+        """Shared parts are walked on like any other, at both ends."""
+        faces = self.model.faces
+        here = {(*key[:3], ""): [] for key in faces if key[3] in ("", "Shared")}
+        for key, some in faces.items():
+            if key[3] in ("", "Shared"):
+                here[(*key[:3], "")] += some + ([(p * (-1, 1, -1), *rest) for p, *rest in some] if key[3] else [])
+        self.model.faces = here
+        text = super()._sounds(text)
+        self.model.faces = faces
+        return text
+
     def save(self, *args, **more):
         super().save(*args, **more)
         path = os.path.join(ROOT, "world", self.name.lower() + ".tscn")
@@ -53,10 +65,18 @@ class Yard(Map):
 class Sandstone(Model):
     """The kit's stone is grey. Thornwick is built of a warmer one."""
 
-    WARM = {"stone": (1.0, 0.92, 0.80), "stone_trim": (0.94, 0.86, 0.73), "stone_dark": (1.0, 0.93, 0.85), "flagstone": (1.0, 0.92, 0.80), "cobble": (1.0, 0.94, 0.84)}
+    WARM = {"stone": (1.0, 0.95, 0.87), "stone_trim": (1.0, 0.94, 0.85), "stone_dark": (1.0, 0.95, 0.89), "flagstone": (1.0, 0.95, 0.87), "cobble": (1.0, 0.96, 0.89)}
+    TEAM = {*BLUE_SWAP, *BLUE_SWAP.values()}
 
     def face(self, points, mat, color=1.0, **more):
-        warm = self.WARM.get(self.swap.get(mat, mat))
+        mat = self.swap.get(mat, mat)
+        if not self.tier and mat not in self.TEAM:
+            # Both ends show the same mesh, which halves the file.
+            with self.only("Shared"):
+                return self.face(points, mat, color, **more)
+        if self.tier and self.other_end:
+            return
+        warm = self.WARM.get(mat)
         if warm:
             color = np.multiply(color, warm)
         super().face(points, mat, color, **more)
