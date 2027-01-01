@@ -9,9 +9,6 @@ extends Node3D
 ## camera space. The knuckles always face away from the elbow, so the wrist
 ## never breaks to the side.
 const REST: Array[Vector3] = [Vector3(0.165, -0.185, -0.41), Vector3(-0.20, 0.97, -0.06), Vector3(0.30, -0.44, -0.04)]
-const KNIFE_REST: Array[Vector3] = [Vector3(0.165, -0.200, -0.41), Vector3(-0.16, 0.98, -0.06), Vector3(0.30, -0.45, -0.04)]
-## Held up to the eyes for a twirl.
-const KNIFE_SHOW: Array[Vector3] = [Vector3(0.125, -0.150, -0.41), Vector3(-0.10, 0.99, -0.02), Vector3(0.32, -0.39, -0.05)]
 ## The way it points at the mouth, and the elbow then. Where the fist is follows from how long it is.
 const AT_MOUTH: Array[Vector3] = [Vector3(-0.30, 0.25, 0.92), Vector3(0.40, -0.41, -0.32)]
 const MOUTH: Vector3 = Vector3(0.005, -0.082, -0.085)
@@ -29,7 +26,11 @@ const TOP: float = 0.048
 const BUTTON_TURN: float = deg_to_rad(-125.0)
 ## At the mouth it is on top.
 const BUTTON_UP: float = deg_to_rad(-235.0)
-const DRAW_TIME: float = 0.42
+## The knife turns around here over the open palm, and that far in front of it.
+const SPIN_AT: Vector3 = Vector3(0.0, 0.050, 0.0)
+const SPIN_OFF: Vector3 = Vector3(-0.050, 0.008, -0.026)
+## A trick that is cut short goes back to the fist in this time.
+const CUT_SHORT: float = 0.16
 
 ## The smoke leaves the mouth this long after breathing in.
 const EXHALE_AFTER: float = 0.22
@@ -44,6 +45,8 @@ const MOST_PUFFS: int = 64
 var raised: float = 0.0
 ## 0 to 1: the fingers have let go.
 var fingers: float = 0.0
+## The same for each finger alone, in the order of HandFingers.Finger.
+var lifted: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0, 0.0]
 ## Where the right hand goes and where its arm comes from. In the space of this
 ## node, so they stay with the pen wherever the body's movement takes it.
 var hand: Transform3D
@@ -54,8 +57,12 @@ var _pen_hand: Transform3D
 var _knife_hand: Transform3D
 var _was_tick: int = 0
 var _was_flip: int = 0
+var _motion: KnifeMotion = KnifeMotion.new()
+## Where it was when the trick was cut short, and seconds since then.
+var _before: KnifeMotion = KnifeMotion.new()
+var _since_cut: float = CUT_SHORT
 ## Counts up from taking it out.
-var _drawn: float = DRAW_TIME
+var _drawn: float = 10.0
 ## Seconds since the health came. Goes on when it is put away.
 var _since_hit: float = 100.0
 var _next_puff: float = 0.0
@@ -95,8 +102,9 @@ func pose(in_hand: bool, delta: float) -> void:
 	var data := _player.weapons.data
 	if in_hand and not visible:
 		_drawn = 0.0
+		_since_cut = CUT_SHORT
 		if _player.build.butterfly:
-			_play($Open)
+			$Open.play()
 	visible = in_hand
 	_follow_hit(data, delta)
 	_blow(delta)
@@ -118,28 +126,39 @@ func pose(in_hand: bool, delta: float) -> void:
 	var lit := time > tuning.raise_time * 0.75 and time < full
 	for one: Node3D in [_plain, _knife]:
 		(one.get_node(^"Light") as Node3D).visible = lit
-	var flip := (data.flip_tick - 1 + fraction) / Ticks.from_seconds(tuning.flip_time) if data.flip_tick > 0 else -1.0
+	var flip := (data.flip_tick - 1 + fraction) / tuning.flip_ticks(butterfly) if data.flip_tick > 0 else -1.0
 	if data.flip_tick > 0 and (_was_flip == 0 or data.flip_tick < _was_flip):
-		_play($Flip if butterfly else $Toss)
+		if butterfly:
+			$Flip.play()  # Always as fast as the trick.
+		else:
+			_play($Toss)
+	var cut := data.flip_tick == 0 and _was_flip > 0 and _was_flip < tuning.flip_ticks(butterfly) - 2
+	if cut or data.flip_tick > 0 and _was_flip == 0 and _drawn < KnifeMotion.length(KnifeMotion.OPENING):
+		_before = _motion.copy()
+		_since_cut = 0.0
+		$Open.stop()
+	if cut:
+		$Flip.stop()
 	_was_flip = data.flip_tick
-	_place(butterfly, flip)
+	_place(butterfly, flip, delta)
 	# Breathing in, the hand is not quite still.
 	if lit:
 		_model.position += Vector3(sin(time * 23.0), cos(time * 19.0), 0.0) * 0.0006
 
 
-func _place(butterfly: bool, flip: float) -> void:
-	var now := _between(KNIFE_REST if butterfly else REST, CLIMB, _weapon.climb.away)
+func _place(butterfly: bool, flip: float, delta: float) -> void:
+	var now := REST
 	if butterfly:
-		now = _between(now, KNIFE_SHOW, _swing(flip))
+		_swing(flip, delta)
+		now = [_motion.fist, _motion.along, _motion.elbow]
+	now = _between(now, CLIMB, _weapon.climb.away)
 	var way := AT_MOUTH[0].normalized()
 	now = _between(now, [MOUTH - way * (KNIFE_REACH if butterfly else PEN_REACH), way, AT_MOUTH[1]], raised)
 	# A little outwards on the way, or it would go through the picture.
 	now[0] += Vector3(0.05, -0.03, -0.03) * sin(raised * PI)
 	_plain.rotation.y = lerpf(BUTTON_TURN, BUTTON_UP, raised)
 	var apart := Transform3D.IDENTITY
-	if not butterfly:
-		fingers = 0.0
+	fingers = 0.0
 	if not butterfly and flip >= 0.0:
 		# Up in the air, once around, and caught.
 		var air := clampf(inverse_lerp(0.18, 0.78, flip), 0.0, 1.0)
@@ -153,32 +172,37 @@ func _place(butterfly: bool, flip: float) -> void:
 	place.origin -= WeaponView.REST
 	elbow = now[2] - WeaponView.REST
 	hand = place * (_knife_hand if butterfly else _pen_hand)
-	_model.transform = place
+	_model.transform = place * _in_hand() if butterfly else place
 	if apart != Transform3D.IDENTITY:
 		_model.transform = Transform3D(place.basis, Vector3.ZERO) * Transform3D(apart.basis, Vector3.ZERO)
 		_model.position = place.origin + apart.origin
 
 
-## The butterfly knife opens when it is taken out, and closes and opens again
-## for a twirl. Returns how far it is held up, from 0 to 1.
-func _swing(flip: float) -> float:
-	var closed := 0.0
-	var moving := 0.0
+## The butterfly knife opens when it is taken out, and does its trick.
+func _swing(flip: float, delta: float) -> void:
+	_since_cut += delta
 	if flip >= 0.0:
-		closed = smoothstep(0.02, 0.44, flip) * (1.0 - smoothstep(0.50, 0.94, flip))
-		moving = sin(flip * PI)
-	elif _drawn < DRAW_TIME:
-		closed = 1.0 - smoothstep(0.12, 1.0, _drawn / DRAW_TIME)
-		moving = 1.0 - smoothstep(0.6, 1.0, _drawn / DRAW_TIME)
-	# The free handle goes first and all the way around, the blade follows.
-	var blade := -PI * smoothstep(0.40, 1.0, closed)
-	var handle := -TAU * smoothstep(0.0, 1.0, closed)
-	fingers = 0.75 * smoothstep(0.0, 0.10, closed) * (1.0 - smoothstep(0.35, 0.6, closed))
-	var hinge := Transform3D(Basis(Vector3.RIGHT, blade), Vector3(0.0, TOP, -PIVOT))
+		_motion.follow(KnifeMotion.TRICK, flip)
+	elif _drawn < KnifeMotion.length(KnifeMotion.OPENING):
+		_motion.follow(KnifeMotion.OPENING, _drawn / KnifeMotion.length(KnifeMotion.OPENING))
+	else:
+		_motion.rest()
+	if _since_cut < CUT_SHORT:
+		_motion.come_from(_before, smoothstep(0.0, CUT_SHORT, _since_cut))
+	lifted = _motion.fingers
+	var hinge := Transform3D(Basis(Vector3.RIGHT, _motion.blade), Vector3(0.0, TOP, -PIVOT))
 	for part: NodePath in [^"Blade", ^"Oil", ^"Glass"]:
 		(_knife.get_node(part) as Node3D).transform = hinge
-	(_knife.get_node(^"Swinging") as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, handle), hinge * Vector3(0.0, 0.0, 2.0 * PIVOT))
-	return smoothstep(0.0, 0.45, moving)
+	(_knife.get_node(^"Swinging") as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, _motion.handle), hinge * Vector3(0.0, 0.0, 2.0 * PIVOT))
+
+
+## Where the knife is in the fist. Closed, both handles are where they are when
+## it is open, so the fist closes around it just the same.
+func _in_hand() -> Transform3D:
+	var closed := smoothstep(0.0, 1.0, -_motion.blade / PI)
+	var turning := sin(clampf(-_motion.spin / TAU, 0.0, 1.0) * PI)
+	var place := SPIN_AT + SPIN_OFF * sqrt(turning) + Vector3(0.0, 0.0, 2.0 * PIVOT) * closed
+	return Transform3D(Basis(Vector3.RIGHT, _motion.spin), place) * Transform3D(Basis.IDENTITY, -SPIN_AT)
 
 
 ## The moments when something is heard, and when the smoke starts.
@@ -254,8 +278,9 @@ func _play(sound: Node) -> void:
 
 
 func _stop_sounds() -> void:
-	if $Inhale.playing:
-		$Inhale.stop()
+	for sound: Node in [$Inhale, $Open, $Flip]:
+		if sound.get(&"playing"):
+			sound.call(&"stop")
 
 
 static func _between(from: Array[Vector3], to: Array[Vector3], share: float) -> Array[Vector3]:

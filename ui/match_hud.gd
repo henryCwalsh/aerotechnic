@@ -1,7 +1,7 @@
 class_name MatchHud
 extends Control
 ## The match on screen, in the look of the health bar: score and clock on slanted
-## pieces, markers for the hill, the flags and the core, who got you, and the
+## pieces, markers for the hill, the flags, the core and the points of Breach, who got you, and the
 ## result. Your own side is black on white. KillFeed shows everyone else, and
 ## Scoreboard has the full table and takes the place of this while it is up.
 ## Playing alone it only draws the points for the ability shop. Everything is measured on a screen 900 high
@@ -55,6 +55,8 @@ var shows_markers: bool = true
 var _earned_before: int = 0
 var _earned_new: int = 0
 var _earned_left: float = 0.0
+## Breach: the bar at the point you stand on.
+var _work_shown: float = 0.0
 ## Pixels for each unit.
 var _zoom: float = 1.0
 
@@ -92,6 +94,7 @@ func _count_times(delta: float) -> void:
 	_carrying = _carrying + delta if _carries(rules) else 0.0
 	var goal := rules.mode == MatchRules.Mode.CORE and rules.core.stage == CoreRun.Stage.SCORED
 	var round_over := rules.mode == MatchRules.Mode.BOMB and rules.bomb.stage == BombRun.Stage.OVER
+	goal = goal or rules.mode == MatchRules.Mode.BREACH and rules.breach.is_peaceful()
 	_banner = _banner + delta if rules.over or goal or round_over else 0.0
 
 
@@ -109,9 +112,10 @@ func _carries(rules: MatchRules) -> bool:
 
 
 func _ring_last_minute() -> void:
-	var left := Net.match_.rules.seconds_left if Net.is_online() and Net.match_.running and not Net.match_.rules.over else 0
-	if Net.match_.rules.mode == MatchRules.Mode.BOMB:
-		left = 0  # Its rounds have sounds of their own.
+	var rules := Net.match_.rules
+	# The rounds of these are short, and have sounds of their own.
+	var counts := Net.is_online() and Net.match_.running and not rules.over and rules.mode not in [MatchRules.Mode.BREACH, MatchRules.Mode.BOMB]
+	var left := rules.seconds_left if counts else 0
 	if _seconds_before > 60 and left == 60:
 		WorldSounds.tell(&"last_minute", -10.0, 1.0, Sounds.INTERFACE)
 	_seconds_before = left
@@ -147,6 +151,8 @@ func _draw() -> void:
 		_draw_outbreak(rules.extra, middle)
 	elif rules.extra is ZonesRules:
 		_draw_zones(rules.extra, middle)
+	elif rules.mode == MatchRules.Mode.BREACH:
+		_draw_breach(rules.breach, middle)
 	if _carrying > 0.0 and rules.mode != MatchRules.Mode.BOMB:
 		var hint := "Run it in  +2     Throw it in  +1"
 		if rules.mode == MatchRules.Mode.FLAGS:
@@ -200,6 +206,9 @@ func _draw_score(rules: MatchRules, middle: float) -> void:
 	var clock := Rect2(middle - CLOCK.x * 0.5, TOP, CLOCK.x, CLOCK.y)
 	_plate(clock, HealthBar.BACK)
 	var last := not waiting and not rules.over and rules.seconds_left <= 60
+	if rules.mode == MatchRules.Mode.BREACH:
+		waiting = waiting and rules.breach.stage == Breach.Stage.ATTACK
+		last = rules.breach.stage == Breach.Stage.ARMED or rules.breach.stage == Breach.Stage.ATTACK and rules.seconds_left <= 10 and not waiting
 	if bomb:
 		last = not waiting and bomb.stage == BombRun.Stage.LIVE and rules.seconds_left <= 20
 	if bomb and bomb.stage == BombRun.Stage.PLANTED:
@@ -243,7 +252,10 @@ func _draw_score(rules: MatchRules, middle: float) -> void:
 		if not rules.over:
 			_draw_steps(rules, middle, intro)
 		return
-	if intro > 0.0 and not rules.over:
+	if rules.mode == MatchRules.Mode.BREACH and not rules.over:
+		var job := "Attack" if own == rules.breach.attackers else "Defend"
+		_write(Vector2(middle, TOP + 62.0), "%s   Round %d" % [job, rules.breach.number], 16, Color(1, 1, 1, 0.9), MenuStyle.BOLD)
+	elif intro > 0.0 and not rules.over:
 		var aim := rules.extra.aim() if rules.extra else "%d to win" % rules.goal() + (", or catch the snitch" if rules.mode == MatchRules.Mode.BEDLAM else "")
 		_write(Vector2(middle, INTRO_LOW if rules.extra else TOP + 62.0), "%s   %s" % [MatchRules.MODES[rules.mode].name, aim], 16, Color(1, 1, 1, 0.85 * intro))
 
@@ -387,6 +399,8 @@ func _draw_markers(rules: MatchRules) -> void:
 			_mark(Objectives.flag_place(rules, team) + Vector3.UP * 2.9, Glyph.FLAG, text, MatchRules.TEAM_COLORS[team].lightened(0.3))
 	elif rules.mode == MatchRules.Mode.CORE:
 		_mark_core(rules.core)
+	elif rules.mode == MatchRules.Mode.BREACH:
+		_mark_sites(rules.breach)
 	elif rules.mode == MatchRules.Mode.BEDLAM:
 		_mark_bludgers(rules.bedlam)
 	elif rules.extra is ZonesRules:
@@ -463,6 +477,23 @@ func _mark_bludgers(bedlam: Bedlam) -> void:
 	loose.sort_custom(func(a: CoreRun, b: CoreRun) -> bool: return a.position.distance_to(eye) < b.position.distance_to(eye))
 	for ball: CoreRun in loose.slice(0, MOST_LOOSE_MARKS):
 		_mark(ball.shown_place() + Vector3.UP * 0.8, Glyph.BALL, "", CoreView.BLUDGER_COLOR)
+
+
+## What your team has to do at A and B.
+func _mark_sites(breach: Breach) -> void:
+	var attacks := Net.team_of(Net.match_.local_id) == breach.attackers
+	if breach.stage == Breach.Stage.DONE:
+		return
+	for index: int in 2:
+		var armed := breach.stage == Breach.Stage.ARMED
+		if armed and index != breach.site:
+			continue
+		var text := ("Guard" if attacks else "Defuse") if armed else "Arm" if attacks else "Defend"
+		var color := BreachView.color_of(breach, index).lightened(0.3)
+		if breach.progress[index] > 0 and not attacks and not armed:
+			text = "They are on it"
+			color = Objectives.CONTESTED
+		_mark(breach.place(index) + Vector3.UP * 2.2, Glyph.HILL, "%s   %s" % [Breach.SITE_NAMES[index], text], color)
 
 
 ## Who has the core, and which ring is whose.
@@ -646,6 +677,43 @@ func _draw_progress(bomb: BombRun, middle: float) -> void:
 	var planting := bomb.stage == BombRun.Stage.LIVE
 	_write(Vector2(middle, 628.0), "Planting" if planting else "Defusing", 18, Color.WHITE, MenuStyle.BOLD)
 	_write(Vector2(middle, 676.0), "%.1f" % maxf(0.0, bomb.use_time() * (1.0 - share)), 16, Color(1, 1, 1, 0.8))
+
+
+func _draw_breach(breach: Breach, middle: float) -> void:
+	var own := Net.team_of(Net.match_.local_id)
+	var attacks := own == breach.attackers
+	if breach.stage == Breach.Stage.WAITING:
+		_write(Vector2(middle, 320.0), str(breach.seconds), 84, Color(1, 1, 1, 0.9), MenuStyle.title_font())
+		_chip(Vector2(middle, 365.0), "Stand on A or B to arm the charge" if attacks else "Keep them off A and B", 1.0)
+		return
+	if breach.stage == Breach.Stage.DONE:
+		var winner := breach.winner()
+		var why := "The time is up"
+		if breach.how == Breach.How.BLOWN:
+			why = "%s is gone" % Breach.SITE_NAMES[breach.site]
+		elif breach.how == Breach.How.DEFUSED:
+			why = "%s defused it" % Net.name_of(breach.defused_by)
+		_draw_banner(middle, "%s takes the round" % MatchRules.TEAM_NAMES[winner], why, MatchRules.TEAM_COLORS[winner], winner == own)
+		return
+	var you := Net.match_.local
+	for index: int in 2:
+		if not you or not you.health.is_alive() or not breach.is_on(index, you.motor.data.position):
+			continue
+		if breach.has_work(index, own):
+			var doing := "Blocked, they are here too" if breach.contested[index] else "Arming" if attacks else "Defusing"
+			_draw_work(middle, doing, breach.share(index), Objectives.CONTESTED if breach.contested[index] else WHITE)
+			return
+	_work_shown = 0.0
+
+
+## A bar that fills while you stand there.
+func _draw_work(middle: float, text: String, share: float, color: Color) -> void:
+	_work_shown = move_toward(_work_shown, share, 0.6 * get_process_delta_time()) if share >= _work_shown else share
+	var box := Rect2(middle - 130.0, 620.0, 260.0, 10.0)
+	_write(Vector2(middle, 608.0), text, 18, Color.WHITE, MenuStyle.BOLD)
+	_plate(box.grow(2.0), HealthBar.BACK)
+	if _work_shown > 0.01:
+		draw_colored_polygon(AbilityBar.slanted(box, 0.0, _work_shown), color)
 
 
 ## A small sign over a place, with a word and how far it is. Outside of the

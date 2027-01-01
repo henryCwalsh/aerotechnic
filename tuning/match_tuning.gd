@@ -31,6 +31,8 @@ extends Resource
 @export var zone_points: int = 200
 @export var tags: int = 30
 @export var crown_seconds: int = 60
+## Breach: rounds won, whether by attacking or by defending.
+@export var breach_rounds: int = 4
 
 @export var bomb_rounds: int = 7
 
@@ -69,6 +71,9 @@ extends Resource
 ## For the last teammate who passed to whoever scored.
 @export var goal_assist_points: int = 100
 @export var steal_points: int = 50
+## Breach: for arming the charge and for defusing it.
+@export var arm_points: int = 200
+@export var defuse_points: int = 300
 ## For each second alone on the hill.
 @export var hill_second_points: int = 10
 ## Gun Game: for each step, and for taking one from somebody with the katana.
@@ -118,3 +123,18 @@ extends Resource
 ## Seconds until someone is infected, and how long the survivors have to last.
 @export var outbreak_wait: float = 10.0
 @export var outbreak_time: float = 180.0
+
+@export_group("Breach")
+## How far from the middle of a point still counts, and how far above its floor.
+@export var breach_radius: float = 2.6
+@export var breach_height: float = 2.6
+## Seconds to get a charge armed.
+@export var breach_attack_time: float = 75.0
+## Seconds on a point to arm the charge, and to defuse it.
+@export var arm_time: float = 4.0
+@export var defuse_time: float = 6.0
+## Seconds from arming it to the blast.
+@export var fuse_time: float = 30.0
+## Seconds everyone waits at home before a round, and looks at the result after.
+@export var breach_countdown: float = 4.0
+@export var breach_pause: float = 4.0

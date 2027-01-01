@@ -20,6 +20,8 @@ hills = Array[Vector3]([Vector3(0, 0, 0), Vector3(-14, 4, -3.5), Vector3(0, 0, 1
 zones = Array[Vector3]([Vector3(0, 0, 14), Vector3(0, 0, 0), Vector3(0, 0, -14)])
 flag_1 = Vector3(0, 0, 18.5)
 flag_2 = Vector3(0, 0, -18.5)
+sites_1 = Array[Vector3]([Vector3(-10.8, 0, 3.2), Vector3(16.2, 0, 4.2)])
+sites_2 = Array[Vector3]([Vector3(10.8, 0, -3.2), Vector3(-16.2, 0, -4.2)])
 
 [node name="Shell" type="Node3D" parent="."]
 

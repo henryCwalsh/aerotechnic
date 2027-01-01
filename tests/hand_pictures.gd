@@ -38,7 +38,7 @@ const MOMENTS: Dictionary[String, Dictionary] = {
 	"katana": {"idle": [[40, 0]], "swing": [[30, 0], [1, FIRE], [6, 0]], "back": [[30, 0], [1, FIRE], [28, 0], [1, FIRE], [7, 0]],
 		"block": [[40, AIM]], "stab": [[30, 0], [1, STAB], [9, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "smoke": [], "climb": [], "core": []},
 	"pen": {"pull": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "toss": [[30, 0], [1, AIM], [12, 0]]},
-	"knife": {"idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "flip": [[30, 0], [1, AIM], [12, 0]]},
+	"knife": {"idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "flip": [[30, 0], [1, AIM], [12, 0]], "open": [[-40, 0]], "spin": [[30, 0], [1, AIM], [69, 0]], "show": [[30, 0], [1, AIM], [95, 0]]},
 	"deagle": {"idle": [[40, 0]], "fire": [[30, 0], [1, FIRE], [1, 0]], "kick": [[30, 0], [1, FIRE], [4, 0]], "aim": [[40, AIM]], "aimfire": [[40, AIM], [1, AIM | FIRE], [2, AIM]],
 		"run": [[50, 0, 1]], "jump": [[30, 0], [12, JUMP, 1]], "swap": [[4, 0]], "drop": [[1, RELOAD], [0.16, 0]], "bring": [[1, RELOAD], [0.38, 0]], "in": [[1, RELOAD], [0.48, 0]],
 		"push": [[1, RELOAD], [0.55, 0]], "back": [[1, RELOAD], [0.68, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "climb": [], "core": [], "smoke": []},

@@ -7,21 +7,21 @@ class_name Maps
 
 const ALL: Array[Dictionary] = [
 	{"name": "Arena", "path": "res://world/arena.tscn", "about": "The house, the alley and the long lane",
-		"plays": [&"free", &"teams", &"hill", &"flags", &"tags", &"crown", &"arsenal", &"gungame", &"outbreak"]},
+		"plays": [&"free", &"teams", &"hill", &"flags", &"tags", &"crown", &"arsenal", &"gungame", &"outbreak", &"breach"]},
 	{"name": "Twin Keeps", "path": "res://world/twin_keeps.tscn", "about": "Two forts with a bridge between them",
-		"plays": [&"teams", &"flags", &"zones", &"tags"]},
+		"plays": [&"teams", &"flags", &"zones", &"tags", &"breach"]},
 	{"name": "Spire", "path": "res://world/spire.tscn", "about": "One tall tower and a lot of sky",
-		"plays": [&"free", &"hill", &"crown", &"arsenal", &"gungame"]},
+		"plays": [&"free", &"hill", &"crown", &"arsenal", &"gungame", &"breach"]},
 	{"name": "Foundry", "path": "res://world/foundry.tscn", "about": "Small, two floors, close fights",
-		"plays": [&"free", &"teams", &"hill", &"zones", &"tags", &"arsenal", &"gungame", &"outbreak"]},
+		"plays": [&"free", &"teams", &"hill", &"zones", &"tags", &"arsenal", &"gungame", &"outbreak", &"breach"]},
 	{"name": "Slipstream", "path": "res://world/slipstream.tscn", "about": "Long ramps to surf and wide floors to bunny hop",
-		"plays": [&"free", &"teams", &"flags"]},
+		"plays": [&"free", &"teams", &"flags", &"breach"]},
 	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky",
-		"plays": [&"core", &"bedlam"]},
+		"plays": [&"core", &"bedlam", &"breach"]},
 	{"name": "Thornwick", "path": "res://world/thornwick.tscn", "about": "A castle school with a pitch in its yard",
-		"plays": [&"core", &"bedlam", &"teams", &"flags"]},
+		"plays": [&"core", &"bedlam", &"teams", &"flags", &"breach"]},
 	{"name": "Brutal", "path": "res://world/brutal.tscn", "about": "Concrete towers, slopes and a bridge",
-		"plays": [&"core", &"bedlam", &"teams", &"flags", &"zones"]},
+		"plays": [&"core", &"bedlam", &"teams", &"flags", &"zones", &"breach"]},
 	{"name": "Azulejo", "path": "res://world/azulejo.tscn", "about": "A tiled town by the sea with two bomb sites",
 		"plays": [&"bomb"]},
 	{"name": "Monolith", "path": "res://world/monolith.tscn", "about": "Bare concrete, still water and one red line",
@@ -37,7 +37,7 @@ const ALL: Array[Dictionary] = [
 	{"name": "Sunken", "path": "res://world/sunken.tscn", "about": "A drowned temple below the waves",
 		"plays": [&"teams", &"flags", &"zones", &"tags"]},
 	{"name": "Neon Ward", "path": "res://world/neon.tscn", "about": "A city block at night, in the dry or in the rain",
-		"plays": [&"core", &"bedlam", &"teams", &"flags"], "weathers": ["Clear", "Rain"]},
+		"plays": [&"core", &"bedlam", &"teams", &"flags", &"breach"], "weathers": ["Clear", "Rain"]},
 ]
 const CARD: String = "res://ui/maps/%s.webp"
 

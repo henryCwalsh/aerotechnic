@@ -14,11 +14,17 @@ extends Resource
 @export_group("Only for show")
 ## Twirling it with a right click.
 @export var flip_time: float = 1.0
+## The same with the butterfly knife, which does a longer trick.
+@export var knife_flip_time: float = 2.2
 
 
 ## When the smoke comes out, in ticks after the click.
 func breathes_out_at() -> int:
 	return maxi(1, Ticks.from_seconds(raise_time + inhale_time))
+
+
+func flip_ticks(butterfly: bool) -> int:
+	return Ticks.from_seconds(knife_flip_time if butterfly else flip_time)
 
 
 func hit_ticks() -> int:

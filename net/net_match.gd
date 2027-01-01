@@ -175,6 +175,7 @@ func _ready() -> void:
 	rules.core.kickoff.connect(_kick_off)
 	rules.bomb.new_round.connect(_kick_off)
 	rules.bomb.blast.connect(_blow_up)
+	rules.breach.kickoff.connect(_kick_off)
 
 
 ## Called by the map once it is loaded.
@@ -198,6 +199,8 @@ func begin(own_player: Player) -> void:
 		points.add_child(load("res://world/spectator.gd").new())
 	elif rules.extra:
 		points.add_child(load("res://world/mode_props.gd").new())
+	elif rules.mode == MatchRules.Mode.BREACH:
+		points.add_child(BreachView.new())
 	_register(local_id, local)
 	rules.arm(local_id, local)
 	_builds[local_id] = local.build.to_wire()
@@ -336,7 +339,7 @@ func _add_player(id: int) -> void:
 
 func _spawn_point(for_id: int) -> Vector3:
 	var team := Net.team_of(for_id)
-	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE, MatchRules.Mode.BEDLAM]
+	var at_home := rules.mode in [MatchRules.Mode.FLAGS, MatchRules.Mode.CORE, MatchRules.Mode.BEDLAM, MatchRules.Mode.BREACH]
 	var spots := points.home_spawns(team) if at_home else points.spawns
 	if rules.mode == MatchRules.Mode.BOMB:
 		spots = points.home_spawns(1 if rules.bomb.is_attacker(for_id) else 2)
@@ -383,7 +386,7 @@ func _place_at_spawn(id: int) -> void:
 	rules.arm(id, player)
 	player.respawn_at(_spawn_point(id))
 	player.collision_layer = 2
-	if rules.balls() or rules.mode == MatchRules.Mode.BOMB:
+	if rules.balls() or rules.mode in [MatchRules.Mode.BOMB, MatchRules.Mode.BREACH]:
 		player.motor.data.held_ticks = rules.ticks_to_wait()
 	_past[id].clear()
 	_harm.erase(id)
@@ -801,7 +804,7 @@ func _blow_up(at: Vector3) -> void:
 	HealthComponent.cause = &""
 
 
-## Core Run and Bomb defusal: everyone goes home and waits for the start.
+## Core Run, Bomb defusal and Breach: everyone goes home and waits for the start.
 func _kick_off() -> void:
 	for id: int in players:
 		if not _clients.has(id) or not _clients[id].away:

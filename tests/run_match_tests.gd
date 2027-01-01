@@ -4,13 +4,16 @@ extends GameTest
 
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK, GUN_GAME }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK, GUN_GAME, BREACH }
 ## The same for BombRun.
 enum Round { FREEZE, LIVE, PLANTED, OVER }
 enum Bomb { WAITING, CARRIED, DROPPED, PLANTED, EXPLODED, DEFUSED }
 ## The same for CoreRun.
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
+## The same for Breach.
+enum BreachRound { WAITING, ATTACK, ARMED, DONE }
+enum How { HELD, BLOWN, DEFUSED }
 const CONTESTED: int = -1
 ## Maps with a cellar.
 const LOWEST: Dictionary[String, float] = {"Azulejo": -1.5}
@@ -23,7 +26,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"bomb": _bomb, "bombends": _bomb_ends, "bombalone": _bomb_alone, "slow": _slow, "free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "zones": _zones, "tags": _tags, "crown": _crown, "arsenal": _arsenal, "outbreak": _outbreak, "next": _next, "choice": _choice, "options": _options, "optionsfly": _options_fly, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay, "replaytime": _replay_time,
+	var all: Dictionary[String, Callable] = {"bomb": _bomb, "bombends": _bomb_ends, "bombalone": _bomb_alone, "slow": _slow, "free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "breach": _breach, "breachscreen": _breach_screen, "zones": _zones, "tags": _tags, "crown": _crown, "arsenal": _arsenal, "outbreak": _outbreak, "next": _next, "choice": _choice, "options": _options, "optionsfly": _options_fly, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay, "replaytime": _replay_time,
 		"assists": _assists, "tally": _tally, "goaltally": _goal_tally, "board": _board, "cameraboard": _camera_board, "alone": _alone,
 		"weather": _weather, "gunclimb": _gun_climb, "gunblade": _gun_blade, "gunknock": _gun_knock, "gunkits": _gun_kits}
 	for i: int in Maps.ALL.size():
@@ -657,6 +660,132 @@ func _flags() -> void:
 	await _wait(3)
 	_check("someone who leaves drops it", _rules.flags[mine][0] == FlagState.DROPPED, _rules.flags[mine])
 	await _stop()
+
+
+## Two players, on teams of their own. Player 1 attacks first if asked.
+func _breach_host(attacks: bool) -> Object:
+	await _host(Mode.BREACH, 0, 1)
+	var breach: Object = _rules.breach
+	breach.attackers = _net.team_of(1) if attacks else 3 - _net.team_of(1)
+	return breach
+
+
+func _breach_go(breach: Object) -> void:
+	for i: int in 400:
+		if breach.stage == BreachRound.ATTACK:
+			return
+		await physics_frame
+
+
+func _breach() -> void:
+	var tuning: MatchTuning = _rules_tuning()
+	var breach: Object = await _breach_host(true)
+	var mine: int = _net.team_of(1)
+	var points: MatchPoints = _net.match_.points
+	_check("the first round waits for everyone", breach.stage == BreachRound.WAITING and _who(1).motor.data.held_ticks > 0, breach.stage)
+	_check("both start at home", signf(_who(1).global_position.z) == signf(points.flag(mine).z) and signf(_who(2).global_position.z) != signf(points.flag(mine).z), _who(1).global_position)
+	_check("the points are near the defenders", signf(breach.place(0).z) == signf(points.flag(3 - mine).z), breach.place(0))
+	await _breach_go(breach)
+	_check("then the attack runs", breach.stage == BreachRound.ATTACK and _rules.seconds_left == ceili(tuning.breach_attack_time), _rules.seconds_left)
+	# Arming, and what stops it.
+	_put(2, breach.place(0))
+	await _wait(60)
+	_check("defenders cannot arm it", breach.progress == [0, 0], breach.progress)
+	_put(1, breach.place(0) + Vector3(1.0, 0, 0))
+	await _wait(60)
+	_check("with both there nothing happens", breach.progress[0] == 0 and breach.contested[0], [breach.progress, breach.contested])
+	_put(2, points.flag(3 - mine))
+	await _wait(120)
+	var half: float = breach.share(0)
+	_check("alone it goes on", half > 0.4 and half < 0.6 and not breach.contested[0], half)
+	_put(1, points.flag(mine))
+	await _wait(70)
+	_check("and comes undone without anyone", breach.progress == [0, 0], breach.progress)
+	_put(1, breach.place(1))
+	await _wait(Ticks.from_seconds(tuning.arm_time) + 3)
+	_check("four seconds arm it", breach.stage == BreachRound.ARMED and breach.site == 1 and breach.armed_by == 1, [breach.stage, breach.site])
+	_check("whoever armed it gets that", _net.roster[1].arms == 1 and _net.roster[1].score == 1 and _net.roster[1].points == tuning.arm_points, _net.roster[1])
+	_check("the charge burns down", _rules.seconds_left in [ceili(tuning.fuse_time) - 1, ceili(tuning.fuse_time)], _rules.seconds_left)
+	# It goes off.
+	_put(1, points.flag(mine))
+	await _wait(Ticks.from_seconds(tuning.fuse_time) + 3)
+	_check("and blows up", breach.stage == BreachRound.DONE and breach.how == How.BLOWN and _rules.team_scores[mine] == 1 and _rules.team_scores[3 - mine] == 0, _rules.team_scores)
+	_check("nobody gets hurt after it", _hit(1, 2) == 0.0, "")
+	await _wait(Ticks.from_seconds(tuning.breach_pause) + 3)
+	_check("then the sides change over", breach.number == 2 and breach.attackers == 3 - mine and breach.stage == BreachRound.WAITING and breach.site == -1, [breach.number, breach.attackers])
+	_check("and everyone is home and waits", signf(_who(1).global_position.z) == signf(points.flag(mine).z) and _who(1).motor.data.held_ticks > 0, _who(1).global_position)
+	# Defusing.
+	await _breach_go(breach)
+	_put(2, breach.place(0))
+	await _wait(Ticks.from_seconds(tuning.arm_time) + 3)
+	_check("now the others arm it", breach.stage == BreachRound.ARMED and breach.armed_by == 2, breach.armed_by)
+	_put(1, breach.place(0) + Vector3(1.0, 0, 0))
+	await _wait(60)
+	_check("not defused while they stand there", breach.progress[0] == 0 and breach.contested[0], breach.progress)
+	_hit(1, 2)
+	await _wait(3)
+	_check("whoever dies is back at home", _who(2).health.is_alive() and not breach.is_on(0, _who(2).global_position), _who(2).global_position)
+	await _wait(Ticks.from_seconds(tuning.defuse_time) + 3)
+	_check("six seconds defuse it", breach.stage == BreachRound.DONE and breach.how == How.DEFUSED and _rules.team_scores[mine] == 2 and _net.roster[1].defuses == 1, [breach.stage, _rules.team_scores])
+	# The time runs out.
+	await _wait(Ticks.from_seconds(tuning.breach_pause) + 3)
+	await _breach_go(breach)
+	breach._ticks_left = 5
+	await _wait(10)
+	_check("without a charge the defenders win", breach.how == How.HELD and _rules.team_scores[3 - mine] == 1 and _rules.winner_team == 0, _rules.team_scores)
+	await _wait(Ticks.from_seconds(tuning.breach_pause) + 3)
+	await _breach_go(breach)
+	_put(2, breach.place(1))
+	await _wait(30)
+	breach._ticks_left = 2
+	await _wait(60)
+	_check("whoever is at it may finish", breach.stage == BreachRound.ATTACK and _rules.seconds_left == 0, breach.stage)
+	_put(2, points.flag(3 - mine))
+	await _wait(60)
+	_check("but not come back to it", breach.stage == BreachRound.DONE and breach.how == How.HELD and _rules.team_scores[mine] == 3, [breach.stage, _rules.team_scores])
+	# The last round.
+	await _wait(Ticks.from_seconds(tuning.breach_pause) + 3)
+	await _breach_go(breach)
+	_rules.team_scores[mine] = tuning.breach_rounds - 1
+	_put(1, breach.place(0))
+	await _wait(Ticks.from_seconds(tuning.arm_time) + 3)
+	breach._ticks_left = 2
+	await _wait(4)
+	_check("enough rounds win the match", _rules.over and _rules.winner_team == mine and breach.how == How.BLOWN, [_rules.over, _rules.winner_team])
+	await _stop()
+
+
+func _rules_tuning() -> MatchTuning:
+	return load("res://tuning/match.tres")
+
+
+## What is drawn and packed, on both sides and at every stage.
+func _breach_screen() -> void:
+	for attacks: bool in [true, false]:
+		var breach: Object = await _breach_host(attacks)
+		var view: Node = _net.match_.points.find_children("*", "", true, false).filter(func(one: Node) -> bool: return one.get_script() and one.get_script().resource_path.ends_with("breach_view.gd")).front()
+		await process_frame
+		await process_frame
+		_check("rings on both points", view._rings.all(func(ring: MeshInstance3D) -> bool: return ring.visible) and view._rings[0].global_position.distance_to(breach.place(0)) < 1.0, "")
+		_check("no charge yet", not view._charge.visible, "")
+		await _breach_go(breach)
+		var worker := 1 if attacks else 2
+		_put(worker, breach.place(0))
+		await _wait(30)
+		await process_frame
+		var copy: Object = (breach.get_script() as GDScript).new()
+		copy.follow(bytes_to_var(var_to_bytes(breach.pack())))
+		_check("the others get all of it", copy.pack() == breach.pack() and copy.progress[0] > 0, copy.pack())
+		await _wait(Ticks.from_seconds(_rules_tuning().arm_time))
+		await process_frame
+		await process_frame
+		_check("the charge lies there", view._charge.visible and view._charge.global_position.distance_to(breach.place(0)) < 0.1 and not view._rings[1].visible, view._charge.global_position)
+		breach._ticks_left = 2
+		await _wait(5)
+		await process_frame
+		await process_frame
+		_check("and is gone after the blast", breach.stage == BreachRound.DONE and not view._charge.visible, breach.stage)
+		await _stop()
 
 
 ## Skips the kickoff and leaves the core lying in the middle.
@@ -2636,7 +2765,7 @@ func _points() -> void:
 		await _load_map(map.path, Vector3(0, 60, 0))
 		var points: MatchPoints = _world.get_node(^"MatchPoints")
 		var places: Dictionary[String, Vector3] = {"flag 1": points.flag_1, "flag 2": points.flag_2}
-		for list: Array in [["spawn", points.spawns], ["home 1", points.home_spawns_1], ["home 2", points.home_spawns_2], ["hill", points.hills], ["zone", points.zones]]:
+		for list: Array in [["spawn", points.spawns], ["home 1", points.home_spawns_1], ["home 2", points.home_spawns_2], ["hill", points.hills], ["zone", points.zones], ["site 1", points.sites_1], ["site 2", points.sites_2]]:
 			for i: int in list[1].size():
 				places["%s %d" % [list[0], i]] = list[1][i]
 		var blocked := places.keys().filter(func(title: String) -> bool:
@@ -2645,6 +2774,15 @@ func _points() -> void:
 		var reached := _walk_from(points.spawns[0])
 		var cut_off := places.keys().filter(func(title: String) -> bool: return not _was_reached(reached, places[title]))
 		_check("%s: everything can be reached" % map.name, cut_off.is_empty(), "%d places, not: %s" % [reached.size(), cut_off])
+		for team: int in ([1, 2] if map.plays.has(&"breach") else []):
+			var sites := points.sites(team)
+			_check("%s: two points for team %d, apart and on its side" % [map.name, team], sites.size() == 2 and sites[0].distance_to(sites[1]) > 14.0
+					and sites.all(func(site: Vector3) -> bool: return signf(site.z) == signf(points.flag(team).z)), sites)
+			var narrow := sites.filter(func(site: Vector3) -> bool:
+				return range(8).any(func(i: int) -> bool:
+					var at := site + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8) * 2.0
+					return not _has_floor(at) or not _player.motor.has_room(at + Vector3.UP * 0.08, 1.8)))
+			_check("%s: room to stand all over them" % map.name, narrow.is_empty(), narrow)
 		var mean := INF
 		for i: int in points.spawns.size():
 			for j: int in i:

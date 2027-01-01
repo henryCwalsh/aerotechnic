@@ -350,6 +350,9 @@ func _move_right_fingers(grip: StringName, let_go: float, delta: float) -> void:
 		tight = 1.0
 	_right_fingers.squeeze = pulled
 	_right_fingers.settle(tight, let_go, not _view.is_remote, delta)
+	if grip == &"butterfly":
+		for i: int in 5:
+			_right_fingers.open[i] = maxf(_right_fingers.open[i], _pen.lifted[i])
 	_right_fingers.finish()
 
 

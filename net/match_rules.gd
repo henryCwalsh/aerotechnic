@@ -1,7 +1,7 @@
 class_name MatchRules
 extends RefCounted
 ## The game modes: scores, the clock, hills and flags. CoreRun has the core, and
-## Bedlam the bludgers and the snitch. The modes after that are in net/modes. The host decides all of
+## Bedlam the bludgers and the snitch. Breach has its rounds. The modes in between are in net/modes. The host decides all of
 ## it. Everybody else gets pack() whenever something changed and only shows it.
 
 ## Something worth telling everyone, such as a flag that was taken.
@@ -9,7 +9,7 @@ signal news(text: String)
 ## The result has been shown long enough.
 signal finished
 
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK, GUN_GAME }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, BOMB, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK, GUN_GAME, BREACH }
 enum FlagState { HOME, CARRIED, DROPPED }
 
 ## The number in this list is sent to the others, and is the same as in Mode. New ones go to the
@@ -46,11 +46,13 @@ const MODES: Array[Dictionary] = [
 		"to_win": "Last until the clock runs out", "wins": "score", "columns": []},
 	{"key": &"gungame", "name": "Gun Game", "teams": false, "about": "Every kill brings the next weapon. The katana wins",
 		"to_win": "First through all %d weapons", "wins": "score", "columns": [["Step", "score", &"step"], ["Weapon", "score", &"weapon"]]},
+	{"key": &"breach", "name": "Breach", "teams": true, "about": "Take turns arming a charge at A or B, or defusing it",
+		"to_win": "First to %d rounds", "wins": "score", "columns": [["Score", "score"], ["Armed", "arms"], ["Defused", "defuses"]]},
 ]
 ## Everything that is counted for each player, in Net.roster. All of it starts at
 ## 0 in every match. "score" decides who wins, "points" only shows who did how much, and "earned"
 ## buys abilities.
-const COUNTED: Array[String] = ["score", "kills", "deaths", "assists", "points", "captures", "returns", "goals", "goal_assists", "steals", "earned"]
+const COUNTED: Array[String] = ["score", "kills", "deaths", "assists", "points", "captures", "returns", "goals", "goal_assists", "steals", "arms", "defuses", "earned"]
 const TEAM_NAMES: Array[String] = ["", "Red", "Blue"]
 const TEAM_COLORS: Array[Color] = [Color(0.62, 0.64, 0.68), Color(0.84, 0.30, 0.24), Color(0.26, 0.50, 0.86)]
 const CONTESTED: int = -1
@@ -65,6 +67,7 @@ var bedlam: Bedlam = Bedlam.new()
 var bomb: BombRun = BombRun.new()
 ## The rules of the modes in net/modes, or nothing.
 var extra: ModeRules
+var breach: Breach = Breach.new()
 
 # Everything below is sent to the others.
 var over: bool = false
@@ -100,6 +103,10 @@ func _init() -> void:
 	bomb.credit.connect(add_score)
 	bomb.restarted.connect(func() -> void: team_scores = [0, 0, 0])
 	core.stolen.connect(func(id: int) -> void: reward(id, tuning.steal_points, "steals"))
+	breach.news.connect(func(text: String) -> void: news.emit(text))
+	breach.armed.connect(_on_charge.bind(tuning.arm_points, "arms"))
+	breach.defused.connect(_on_charge.bind(tuning.defuse_points, "defuses"))
+	breach.won.connect(func(team: int) -> void: add_team_score(team))
 
 
 ## The name that Maps knows a mode by.
@@ -132,6 +139,8 @@ func follow_balls(a: Array, b: Array, share: float, own_id: int) -> void:
 func ticks_to_wait() -> int:
 	if mode == Mode.BOMB:
 		return bomb.ticks_to_wait()
+	if mode == Mode.BREACH:
+		return breach.ticks_to_wait()
 	return balls()[0].ticks_to_wait() if balls() else 0
 
 
@@ -180,9 +189,9 @@ func _nearest_loose(to: Vector3) -> CoreRun:
 	return best
 
 
-## Nobody gets hurt after the match, or while a goal is celebrated.
+## Nobody gets hurt after the match, while a goal is celebrated or between rounds.
 func is_peaceful() -> bool:
-	return over or (mode == Mode.CORE and core.is_peaceful())
+	return over or (mode == Mode.CORE and core.is_peaceful()) or (mode == Mode.BREACH and breach.is_peaceful())
 
 
 func has_teams() -> bool:
@@ -202,6 +211,7 @@ func goal() -> int:
 		Mode.BEDLAM: return tuning.bedlam_points
 		Mode.BOMB: return tuning.bomb_rounds
 		Mode.GUN_GAME: return tuning.gun_game.size()
+		Mode.BREACH: return tuning.breach_rounds
 	if extra:
 		return extra.goal()
 	return tuning.free_for_all_kills
@@ -244,10 +254,13 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 	elif mode == Mode.BOMB:
 		bomb.start(points, tuning)
 		seconds_left = bomb.seconds_left()
+	elif mode == Mode.BREACH:
+		breach.start(points, tuning)
+		seconds_left = breach.seconds
 
 
 func pack() -> Array:
-	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else [], core.pack_route() if mode == Mode.CORE else [], extra.pack() if extra else bomb.pack() if mode == Mode.BOMB else []]
+	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else [], core.pack_route() if mode == Mode.CORE else [], extra.pack() if extra else breach.pack() if mode == Mode.BREACH else bomb.pack() if mode == Mode.BOMB else []]
 
 
 func follow(sent: Array) -> void:
@@ -267,6 +280,8 @@ func follow(sent: Array) -> void:
 		core.follow_route(sent[10])
 	if extra and sent[11]:
 		extra.follow(sent[11])
+	elif mode == Mode.BREACH and sent[11]:
+		breach.follow(sent[11])
 	elif sent[11]:
 		bomb.follow(sent[11], tuning)
 
@@ -285,6 +300,11 @@ func host_tick(players: Dictionary[int, Player]) -> void:
 	if over:
 		if _ticks_left == 0:
 			finished.emit()
+		return
+	if mode == Mode.BREACH:  # Each round has a clock of its own.
+		breach.host_tick(players, Net.roster.size() > 1)
+		if not over:
+			seconds_left = breach.seconds
 		return
 	if mode == Mode.HILL:
 		_run_hill(players)
@@ -407,6 +427,13 @@ func _on_core_goal(by: int, team: int, worth: int, own_goal: bool, helper: int) 
 		reward(by, tuning.carried_goal_points if worth > core.tuning.throw_points else tuning.thrown_goal_points, "goals")
 		reward(helper, tuning.goal_assist_points, "goal_assists")
 	add_team_score(team, worth)
+
+
+func _on_charge(by: int, amount: int, what: String) -> void:
+	if Net.roster.has(by):
+		Net.roster[by].earned += AbilityShop.GOAL
+		reward(by, amount, what)
+		add_score(by, 1)
 
 
 ## Whatever the score is.
