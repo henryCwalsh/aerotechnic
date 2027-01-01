@@ -7,6 +7,12 @@ extends Node3D
 const MATERIALS: String = "res://models/maps/materials/%s.tres"
 ## Wet floors mirror at most this many signs, the strongest. Each costs a little.
 const MOST_MIRRORED: int = 40
+## Parts named Clutter: goods, clips, hinges. They show up to this far from the middle of
+## a part, throw no shadow, and are on visual layer 11, so that a mirror can leave them
+## out. From there on the part named Far takes over, with a few plain boxes. What is
+## named Beyond is out of reach, on the roofs around, and throws no shadow either.
+const CLUTTER_LAYER: int = 1 << 10
+const CLUTTER_RANGE: float = 34.0
 
 ## Off for what is far away.
 @export var shadows: bool = true
@@ -19,14 +25,30 @@ func _ready() -> void:
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		# The lamps skip this layer: their light on the map is worked out ahead of time.
 		part.layers = GrayboxBlock.LAYER
-		if not shadows:
+		if not shadows or part.name.begins_with("Beyond"):
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i: int in part.mesh.get_surface_count():
 			var name_of := part.mesh.surface_get_material(i).resource_name
 			part.set_surface_override_material(i, load(MATERIALS % name_of) as Material)
+		if part.name.begins_with("Clutter"):
+			_show_near(part, part.get_parent().get_node_or_null(NodePath(part.name.replace("Clutter", "Far"))) as MeshInstance3D)
 	var glows := get_parent().get_node_or_null(^"Glows") as MapGlows
 	if glows:
 		_mirror(glows)
+
+
+static func _show_near(near: MeshInstance3D, far: MeshInstance3D) -> void:
+	near.layers = CLUTTER_LAYER
+	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	near.visibility_range_end = CLUTTER_RANGE
+	if far == null:
+		return
+	# The range counts from the middle of the bounds. With the same bounds both change
+	# at the same moment.
+	near.custom_aabb = near.mesh.get_aabb().merge(far.mesh.get_aabb())
+	far.custom_aabb = near.custom_aabb
+	far.visibility_range_begin = CLUTTER_RANGE
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Tells wet.gdshaderinc where the signs are: place and strength in the first row of
