@@ -115,7 +115,7 @@ const float STREET = 0.0;
 // by this much.
 const float MIRRORED_AT = 7.0;
 // How far the soft one is spread over the ground, as a tilt of the water.
-const float SPREAD = 0.05;
+const float SPREAD = 0.04;
 
 // Small waves that the wind makes on a puddle.
 vec2 wind_waves(vec2 place) {
@@ -143,7 +143,7 @@ vec4 wet_picture(vec3 place, vec3 look, vec3 water, float blur, vec3 eye, mat4 t
 			seen = mirrored_at(floor_mirror, place, look, water, to_screen);
 			seen.rgb = with_glare(seen.rgb);
 		}
-		float rough = max(blur, 0.25);  // A puddle glows a little around the lights in it.
+		float rough = max(blur, 0.2);  // A puddle glows a little around the lights in it.
 		vec4 soft = mirrored_at(floor_mirror_soft, place, look, normalize(water - ahead), to_screen) * 0.3
 			+ mirrored_at(floor_mirror_soft, place, look, water, to_screen) * 0.4
 			+ mirrored_at(floor_mirror_soft, place, look, normalize(water + ahead), to_screen) * 0.3;
