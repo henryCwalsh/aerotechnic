@@ -295,7 +295,7 @@ func _build_settings(page: Control) -> void:
 	_settings = page
 	page.position.y = 100.0
 	var line := _line(page)
-	for section: Array in [["General", GeneralPage.new()], ["Visuals", VisualsPage.new()], ["Keybinds", KeysPage.new()], ["Dev tools", DevPage.new()]]:
+	for section: Array in [["General", GeneralPage.new()], ["Visuals", VisualsPage.new()], ["Minimap", MinimapPage.new()], ["Keybinds", KeysPage.new()], ["Dev tools", DevPage.new()]]:
 		page.add_child(section[1])
 		_sections[section[0]] = [section[1], MenuStyle.tab(line, section[0], show_section.bind(section[0]))]
 	show_section("General")

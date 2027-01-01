@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netbreach": _breach, "netreplay": _replay, "netunlock": _unlock, "netoptions": _options, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes, "netgungame": _gun_game, "netnoscope": _no_scope, "netweather": _weather}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netbreach": _breach, "netreplay": _replay, "netunlock": _unlock, "netoptions": _options, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes, "netgungame": _gun_game, "netnoscope": _no_scope, "netweather": _weather, "netminimap": _minimap}
 
 
 func _run() -> void:
@@ -1416,6 +1416,41 @@ func _bomb() -> void:
 
 
 ## Breach over a slow connection: arming and defusing.
+## Teammates are where they really are, and enemies only there after they fired.
+func _minimap() -> void:
+	await _start(48230, ["Ann", "Bob"])
+	await _play(Mode.TEAM_FIGHT, 0)
+	var ids: Array = _net.match_.players.keys()
+	# Someone who has both a teammate and an enemy, seen from another game than the host's.
+	var me: int = ids.filter(func(id: int) -> bool: return id != 1 and ids.any(func(other: int) -> bool: return other != id and _net.team_of(other) == _net.team_of(id)))[0]
+	var mate: int = ids.filter(func(id: int) -> bool: return id != me and _net.team_of(id) == _net.team_of(me))[0]
+	var enemy: int = ids.filter(func(id: int) -> bool: return _net.team_of(id) != _net.team_of(me))[0]
+	_find_lane()
+	await _set_up({me: _lane, mate: _lane + Vector3(6, 0, 2), enemy: _lane + Vector3(14, 0, -2)},
+			{me: InputCommand.Action.TAKE_GUN, mate: InputCommand.Action.TAKE_GUN, enemy: InputCommand.Action.TAKE_GUN})
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	_bench.order.rpc_id(mate, {"yaw": 1.2})
+	await _wait(1.2)
+	var signs: Array = (await _ask(me)).minimap
+	var mates := signs.filter(func(one: Array) -> bool: return one[0] == 1)
+	var at: Vector3 = _who(mate).global_position
+	_check("the teammate is in the right place", mates.size() == 1 and mates[0][1].distance_to(at) < 0.1, [mates, at])
+	_check("looks the right way, and has a name", mates.size() == 1 and absf(angle_difference(mates[0][2], 1.2)) < 0.05 and mates[0][3] == _net.name_of(mate), mates)
+	_check("the enemy is not there", not signs.any(func(one: Array) -> bool: return one[0] == 2), signs)
+	_bench.order.rpc_id(mate, {"yaw": 1.2, "hold": FIRE})
+	_bench.order.rpc_id(enemy, {"yaw": PI, "hold": FIRE})
+	await _wait(0.5)
+	signs = (await _ask(me)).minimap
+	var enemies := signs.filter(func(one: Array) -> bool: return one[0] == 2)
+	_check("the enemy is, once it fires", enemies.size() == 1 and enemies[0][1].distance_to(_who(enemy).global_position) < 0.1, [enemies, _who(enemy).global_position])
+	_bench.order.rpc_id(mate, {})
+	_bench.order.rpc_id(enemy, {})
+	await _wait(1.6)
+	signs = (await _ask(me)).minimap
+	_check("and gone a second later", signs.filter(func(one: Array) -> bool: return one[0] != 0).size() == 1, signs)
+	await _finish()
+
+
 func _breach() -> void:
 	await _start(48210, ["Ann", "Bob"])
 	_net.start_match(Mode.BREACH, 0)

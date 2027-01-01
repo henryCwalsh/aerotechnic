@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MinimapTuning" format=3]
+
+[ext_resource type="Script" path="res://tuning/minimap_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+fired_time = 1.0
+fired_fade = 0.3
+other_floor = 2.5
+fast_from = 10.0
+fast_full = 22.0
+fast_zoom = 1.6
+fast_follow = 2.5

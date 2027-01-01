@@ -134,7 +134,7 @@ func _draw() -> void:
 	if not GameSettings.is_on(GameSettings.KILL_FEED):
 		return
 	var zoom := size.y / 900.0 if player else 1.0
-	var margin := MARGIN if player else Vector2(14, 10)
+	var margin := Vector2(MARGIN.x, maxf(MARGIN.y, Minimap.feed_from)) if player else Vector2(14, 10)
 	draw_set_transform(Vector2(size.x, 0.0), 0.0, Vector2.ONE * zoom)
 	for i: int in _rows.size():
 		_draw_row(_rows[i], Vector2(-margin.x, margin.y + i * (ROW.y + GAP)))

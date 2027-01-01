@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://ui/fps_counter.gd" id="fps_counter"]
 [ext_resource type="Script" path="res://ui/burn_screen.gd" id="burn_screen"]
 [ext_resource type="Script" path="res://ui/tied_sign.gd" id="tied_sign"]
+[ext_resource type="Script" path="res://ui/minimap.gd" id="minimap"]
 
 [sub_resource type="Environment" id="env"]
 resource_local_to_scene = true
@@ -168,6 +169,20 @@ match_hud = NodePath("../MatchHud")
 menu = NodePath("../MultiplayerMenu")
 abilities = NodePath("../BuyScreen")
 loadout_screen = NodePath("../LoadoutScreen")
+
+[node name="Minimap" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "match_hud", "scoreboard", "menu", "abilities", "loadout_screen", "debug")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("minimap")
+player = NodePath("../../Player")
+match_hud = NodePath("../MatchHud")
+scoreboard = NodePath("../Scoreboard")
+menu = NodePath("../MultiplayerMenu")
+abilities = NodePath("../BuyScreen")
+loadout_screen = NodePath("../LoadoutScreen")
+debug = NodePath("../../DebugOverlay")
 
 [node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("loadout_screen")]
 anchors_preset = 15
