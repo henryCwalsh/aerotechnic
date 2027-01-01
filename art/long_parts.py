@@ -5,6 +5,8 @@ Every gun is written twice: in full for your own hands, and as <name>_light.glb 
 everybody who sees it in the world, see WorldLook.
 Vertex colour: red = worn edge, green = open to light, blue = rubbed by hands.
 """
+import re
+
 from pistol_parts import *
 
 UP, AHEAD = Vector((0, 0, 1)), Vector((0, 1, 0))
@@ -15,7 +17,7 @@ TINY = 0.0062
 def soft(points, steps=0):
     """Corners rounded with few steps, the more the wider they are."""
     wide = max((p[2] for p in points if len(p) > 2), default=0.0)
-    return fillet(points, steps or (1 if wide < 0.0012 else 2 if wide < 0.0034 else 3))
+    return fillet(points, steps or (1 if wide < 0.0012 else 2 if wide < 0.0030 else 3))
 
 
 def slab(mat, outline, x0, x1=None, name="Slab"):
@@ -140,6 +142,8 @@ def shape(obj, bevel=0.0012, tools=(), small=0.0004, segments=2, grid=0.0, sharp
                 at, way = Vector(), Vector()
                 at[axis], way[axis] = low + (high - low) * i / count, 1
                 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=0.00002, plane_co=at, plane_no=way)
+    if any(e.is_boundary for e in bm.edges):
+        print("HOLE in", obj.name, [tuple(round(c * 1000) for c in e.verts[0].co) for e in bm.edges if e.is_boundary][:6])
     bm.to_mesh(obj.data)
     bm.free()
     mesh = obj.data
@@ -416,6 +420,12 @@ def sling_cup(at, way, r=0.0052, mat="steel"):
     return put(part, at, way), sink(at, way, r - 0.0002, 0.0062, 24)
 
 
+def butt_pad(outline, half, back, low, count):
+    """Soft pad with grooves across. back is how deep they go at each height."""
+    tools = [box(-0.03, 0.03, -0.35, back(z), z, z + 0.0014) for z in (low + i * 0.0068 for i in range(count))]
+    return shape(slab("rubber", outline, half), 0.0045, tools, 0.0004, 3)
+
+
 def rounds(mat_case, mat_tip, rows, tip, x, y, z, sides=12):
     """A cartridge that lies along the barrel."""
     place = lambda part: [(y + p, r) for p, r in part]
@@ -568,20 +578,29 @@ def triangles(obj):
     return len(obj.data.loop_triangles)
 
 
-def save_long(name, objects, alone=(), spots=(), light=15000):
-    """alone are parts that are also seen out of the gun: nothing else shades them."""
+def save_long(name, objects, alone=(), spots=(), light=15000, unused=()):
+    """alone are parts that are also seen out of the gun: nothing else shades them.
+    unused are parts the game keeps hidden."""
     for obj in objects:
         drop_hidden(obj)
     objects = [even_normals(obj) for obj in objects]
-    bake_openness([o for o in objects if o.name not in alone], rays=40)
+    bake_openness([o for o in objects if o.name not in (*alone, *unused)], rays=40)
     for obj in objects:
-        if obj.name in alone:
+        if obj.name in alone or obj.name in unused:
             bake_openness([obj], rays=40)
     rub(objects, spots)
     for obj in objects:
         obj.data.color_attributes.active_color = obj.data.color_attributes["Wear"]
     save(name, objects)
     write_scene(name, objects)
+    path = os.path.join(ROOT, "models", name + ".tscn")
+    with open(path) as file:
+        text = file.read()
+    for title in unused:
+        text = re.sub(f'(name="{title}" parent="." index=.*)', r"\1\nvisible = false", text)
+    with open(path, "w", newline="\n") as file:
+        file.write(text)
+    objects = [o for o in objects if o.name not in unused]
     share = light / sum(triangles(o) for o in objects)
     names = [o.name for o in objects]
     copies = [lighter(o, share) for o in objects]
