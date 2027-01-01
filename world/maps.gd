@@ -1,29 +1,62 @@
 class_name Maps
-## The maps a match can be on. The number in this list is sent to the others.
+## The maps a match can be on, and which modes each one is for.
+## To add a map, put a line at the end: the number in this list is sent to the
+## others. "plays" has the keys of MatchRules.MODES that it can be picked for. The
+## menu, the host and the change to the next map all go by it. The picture in the
+## menu is ui/maps/<name of the scene>.webp, made by art/map_cards.gd.
 
 const ALL: Array[Dictionary] = [
-	{"name": "Arena", "path": "res://world/arena.tscn", "about": "The house, the alley and the long lane"},
-	{"name": "Twin Keeps", "path": "res://world/twin_keeps.tscn", "about": "Two forts with a bridge between them. Made for flags"},
-	{"name": "Spire", "path": "res://world/spire.tscn", "about": "One tall tower and a lot of sky. Made for the hill"},
-	{"name": "Foundry", "path": "res://world/foundry.tscn", "about": "Small, two floors, close fights. Made for teams"},
-	{"name": "Slipstream", "path": "res://world/slipstream.tscn", "about": "Long ramps to surf and wide floors to bunny hop"},
-	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky. Made for the core", "hoops": true},
-	{"name": "Thornwick", "path": "res://world/thornwick.tscn", "about": "A castle school with a pitch in its yard. Made for the core", "hoops": true},
-	{"name": "Brutal", "path": "res://world/brutal.tscn", "about": "Concrete towers, slopes and a bridge. Made for the core", "hoops": true},
+	{"name": "Arena", "path": "res://world/arena.tscn", "about": "The house, the alley and the long lane",
+		"plays": [&"free", &"teams", &"hill", &"flags"]},
+	{"name": "Twin Keeps", "path": "res://world/twin_keeps.tscn", "about": "Two forts with a bridge between them",
+		"plays": [&"teams", &"flags"]},
+	{"name": "Spire", "path": "res://world/spire.tscn", "about": "One tall tower and a lot of sky",
+		"plays": [&"free", &"hill"]},
+	{"name": "Foundry", "path": "res://world/foundry.tscn", "about": "Small, two floors, close fights",
+		"plays": [&"free", &"teams", &"hill"]},
+	{"name": "Slipstream", "path": "res://world/slipstream.tscn", "about": "Long ramps to surf and wide floors to bunny hop",
+		"plays": [&"free", &"teams", &"flags"]},
+	{"name": "Skyring", "path": "res://world/skyring.tscn", "about": "Two rings in the sky",
+		"plays": [&"core"]},
+	{"name": "Thornwick", "path": "res://world/thornwick.tscn", "about": "A castle school with a pitch in its yard",
+		"plays": [&"core", &"teams", &"flags"]},
+	{"name": "Brutal", "path": "res://world/brutal.tscn", "about": "Concrete towers, slopes and a bridge",
+		"plays": [&"core", &"teams", &"flags"]},
 ]
+const CARD: String = "res://ui/maps/%s.webp"
 
 
 static func path_of(index: int) -> String:
 	return ALL[index].path
 
 
-## The map after this one, or before it. Some modes need a map with hoops.
-static func after(index: int, needs_hoops: bool = false, way: int = 1) -> int:
-	return fitting(posmod(index + way, ALL.size()), needs_hoops, way)
+## The name of the scene, which its light, its mood and its picture share.
+static func title_of(index: int) -> String:
+	return path_of(index).get_file().get_basename()
 
 
-## This map, or the next one that has what the mode needs.
-static func fitting(index: int, needs_hoops: bool, way: int = 1) -> int:
-	while needs_hoops and not ALL[index].has("hoops"):
-		index = posmod(index + way, ALL.size())
+static func plays(index: int, mode: StringName) -> bool:
+	return mode in ALL[index].plays
+
+
+## Every map that can be picked for a mode. Without one, all of them.
+static func for_mode(mode: StringName = &"") -> Array[int]:
+	var found: Array[int] = []
+	for i: int in ALL.size():
+		if mode.is_empty() or plays(i, mode):
+			found.append(i)
+	return found
+
+
+## The map after this one that the mode can be played on.
+static func after(index: int, mode: StringName) -> int:
+	return fitting(posmod(index + 1, ALL.size()), mode)
+
+
+## This map, or the next one that the mode can be played on.
+static func fitting(index: int, mode: StringName) -> int:
+	for i: int in ALL.size():
+		var one := posmod(index + i, ALL.size())
+		if plays(one, mode):
+			return one
 	return index

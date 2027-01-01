@@ -10,7 +10,9 @@ const LEFT: float = 110.0
 const PAGE: float = 660.0
 const WIDTH: float = 460.0
 const LIST_TOP: float = 300.0
-const PICKER_LETTERS: int = 22
+const FACT_LETTERS: int = 22
+## The pages with the maps need more room.
+const PICKER_TOP: float = 104.0
 
 @export var loadout_screen: LoadoutScreen
 
@@ -33,8 +35,8 @@ var _aim: StringName = &""
 
 var _games: VBoxContainer
 var _address: LineEdit
-## Every pair of pickers shows the same choice, as [mode, map, words].
-var _pickers: Array[Array] = []
+## They all show the same choice.
+var _pickers: Array[MatchPicker] = []
 var _wifi: Label
 var _online: Label
 var _about_online: Label
@@ -199,9 +201,7 @@ func _build() -> void:
 
 	var list := _column(4)
 	list.position = Vector2(LEFT, LIST_TOP)
-	_add_entry(list, &"play", "Play", func() -> void:
-		_save_name()
-		_begin(_play_alone))
+	_add_entry(list, &"play", "Play")
 	_add_entry(list, &"resume", "Resume", close)
 	_add_entry(list, &"match", "Match")
 	_add_entry(list, &"invite", "Invite")
@@ -221,6 +221,11 @@ func _build() -> void:
 		_save_name()
 		_name.release_focus())
 
+	var alone := _new_page(&"play")
+	_add_pickers(alone, false)
+	_buttons(alone, [["Start", func() -> void:
+		_save_name()
+		_begin(_play_alone), true, "Alone, to try things out"]])
 	_build_host(_new_page(&"host"))
 	_build_join(_new_page(&"join"))
 	var now := _new_page(&"match")
@@ -302,24 +307,13 @@ func _build_settings(page: Control) -> void:
 	show_section(false)
 
 
-## What is played, and where.
-func _add_pickers(page: Control) -> void:
-	var steppers: Array[Stepper] = []
-	for title: String in ["Mode", "Map"]:
-		var line := _line(page)
-		MenuStyle.text(line, title, 17, MenuStyle.QUIET).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var stepper := Stepper.new(330.0, PICKER_LETTERS)
-		line.add_child(stepper)
-		steppers.append(stepper)
-	steppers[0].stepped.connect(func(way: int) -> void:
-		Net.next_mode = posmod(Net.next_mode + way, MatchRules.MODES.size())
-		Net.next_map = Maps.fitting(Net.next_map, MatchRules.needs_hoops(Net.next_mode))
-		_show_choice())
-	steppers[1].stepped.connect(func(way: int) -> void:
-		Net.next_map = Maps.after(Net.next_map, MatchRules.needs_hoops(Net.next_mode), way)
-		_show_choice())
-	page.add_child(Control.new())  # A little room before the buttons.
-	_pickers.append(steppers)
+## What is played, and where. Alone there is only the map.
+func _add_pickers(page: Control, modes: bool = true) -> void:
+	page.position.y = PICKER_TOP
+	var picker := MatchPicker.new(modes)
+	page.add_child(picker)
+	picker.changed.connect(_show_choice)
+	_pickers.append(picker)
 
 
 ## Next to each other, as [words, action, filled, what it is for].
@@ -338,7 +332,7 @@ func _buttons(page: Control, lines: Array) -> Array[Button]:
 func _fact(page: Control, title: String) -> Label:
 	var line := _line(page)
 	MenuStyle.text(line, title, 17, MenuStyle.QUIET).custom_minimum_size.x = 90.0
-	return MenuStyle.text(line, "", PICKER_LETTERS)
+	return MenuStyle.text(line, "", FACT_LETTERS)
 
 
 func _column(gap: int) -> VBoxContainer:
@@ -402,11 +396,8 @@ func _refresh() -> void:
 
 
 func _show_choice() -> void:
-	var mode := MatchRules.MODES[Net.next_mode]
-	var map := Maps.ALL[Net.next_map]
-	for picker: Array in _pickers:
-		(picker[0] as Stepper).show_text(mode.name)
-		(picker[1] as Stepper).show_text(map.name)
+	for picker: MatchPicker in _pickers:
+		picker.show_choice()
 
 
 ## For the host: how friends get in.

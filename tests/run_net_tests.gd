@@ -1387,11 +1387,11 @@ func _match() -> void:
 	_check("they see the result", there.rules[0] and there.rules[2] == rules.winner, there.rules)
 	for i: int in 900:
 		await physics_frame
-		if _net.map == 2 and _net.match_.running and _net.match_.players.size() == 3:
+		if _net.map == 4 and _net.match_.running and _net.match_.players.size() == 3:
 			break
 	await _wait(1.0)
 	there = await _ask(bob)
-	_check("then the next map starts by itself", there.map == Maps.path_of(2) and not there.rules[0] and there.places.size() == 3 and there.roster[ann].score == 0, there.map)
+	_check("then the next map starts by itself", there.map == Maps.path_of(4) and not there.rules[0] and there.places.size() == 3 and there.roster[ann].score == 0, there.map)
 	# Builds still arrive after the change of map.
 	_bench.change_build.rpc_id(ann, {&"glide": false, &"movement/jump_height": 2.5})
 	_bench.order.rpc_id(ann, {"tap": AVATAR})
