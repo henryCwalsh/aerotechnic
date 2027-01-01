@@ -33,7 +33,7 @@ func _fill_general(column: Node) -> void:
 		saved.set_value("hud", "speedometer", Hud.speedometer)
 		AvatarBuild.write_settings(saved))
 	_title(column, "Volume")
-	for setting: StringName in [GameSettings.VOLUME, GameSettings.EFFECTS_VOLUME, GameSettings.AMBIENCE_VOLUME]:
+	for setting: StringName in [GameSettings.VOLUME, GameSettings.EFFECTS_VOLUME, GameSettings.AMBIENCE_VOLUME, GameSettings.MUSIC_VOLUME]:
 		_slider(column, setting)
 	_title(column, "Recoil")
 	for setting: StringName in GameSettings.RECOIL:

@@ -139,7 +139,9 @@ static func state() -> Array[String]:
 		if rules.winner:
 			won = "You win" if not rules.winner_team and rules.winner == Net.name_of(Net.match_.local_id) else "%s wins" % rules.winner
 		return [won, "Next match in %d" % rules.seconds_left]
-	var goal: String = MatchRules.MODES[Net.game_mode].to_win % rules.goal()
+	var goal: String = MatchRules.MODES[Net.game_mode].to_win
+	if "%d" in goal:
+		goal = goal % rules.goal()
 	return ["Waiting for players" if Net.roster.size() < 2 else "%d:%02d" % [rules.seconds_left / 60, rules.seconds_left % 60], goal]
 
 

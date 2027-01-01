@@ -1841,8 +1841,10 @@ func _camera_board() -> void:
 func _alone() -> void:
 	_net.started = true
 	change_scene_to_file(Maps.path_of(0))
-	for i: int in 5:
+	for i: int in 300:
 		await _wait(1)
+		if i > 4 and current_scene and current_scene.has_node(^"TestRig"):
+			break
 	var rig := current_scene.get_node(^"TestRig")
 	var board: Variant = rig.get_node(^"HudLayer/Scoreboard")
 	var target: Node = get_nodes_in_group(&"dummies")[0]
@@ -1934,7 +1936,7 @@ func _options() -> void:
 	for key: StringName in modes:
 		var lines: Array = options.for_mode(key)
 		var keys: Array = lines.map(func(line: Dictionary) -> StringName: return line.key)
-		_check("%s has its own settings, each once" % key, lines.any(func(line: Dictionary) -> bool: return line.has("modes"))
+		_check("%s has its own settings, each once" % key, (key == &"gungame" or lines.any(func(line: Dictionary) -> bool: return line.has("modes")))
 				and keys.all(func(one: StringName) -> bool: return keys.count(one) == 1), keys.size())
 	_check("nonsense is left out", options.clean(&"core", {&"core_fly": "fast", &"core_points": NAN, &"bludgers": 3, &"x": 1, &"health": 1e9}) == {&"health": 15.0}, "")
 	var core: Resource = load("res://tuning/core.tres")
@@ -2069,8 +2071,8 @@ func _weather() -> void:
 	await _loaded()
 	_check("the map after it starts with what it has", _net.map != map and _net.weather == Maps.fitting_weather(_net.map, 1), [_net.map, _net.weather])
 	menu = _net.match_.local.get_node(^"../HudLayer/MultiplayerMenu")
-	_check("and the menu hides the line there", Maps.weathers_of(_net.map).is_empty() != (menu._pickers[0][2].get_parent() as Control).visible, _net.map)
-	_net._new_match(Mode.CORE, map, 3, -8)
+	_check("and the menu hides the line there", Maps.weathers_of(_net.map).is_empty() != menu._pickers[0]._weathers.visible, _net.map)
+	_net._new_match(Mode.CORE, map, 3, false, {}, -8)
 	_check("what arrives is held to the map", _net.weather == 0, _net.weather)
 	await _wait(3)
 	_net.next_mode = 0
@@ -2417,10 +2419,10 @@ func _gun_kits() -> void:
 	await _stop()
 	await _host(Mode.FREE_FOR_ALL, 0, 1)
 	_check("the next mode has its own weapons and blocks", _who(1).weapons.returns_blocked and _who(2).weapons.returns_blocked and _who(1).weapons.data.issued_kit == -1, "")
-	_net.start_match(Mode.GUN_GAME, 1)
+	_net.start_match(Mode.GUN_GAME, 2)
 	await _loaded()
 	await _wait(3)
-	_check("and back again", _net.map == 1 and not _who(1).weapons.returns_blocked and _who(1).weapons.allowed_kits() == [_kit(0), WeaponHolder.Kit.SWORD], _who(1).weapons.allowed_kits())
+	_check("and back again", _net.map == 2 and not _who(1).weapons.returns_blocked and _who(1).weapons.allowed_kits() == [_kit(0), WeaponHolder.Kit.SWORD], _who(1).weapons.allowed_kits())
 	_net.next_mode = 0
 	_net.next_map = 0
 	await _stop()

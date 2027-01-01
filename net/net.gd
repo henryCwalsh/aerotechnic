@@ -99,6 +99,8 @@ func _ready() -> void:
 	loading = LoadingScreen.new()
 	loading.name = "Loading"
 	add_child(loading)
+	if not AvatarBuild.is_test():
+		add_child(MenuMusic.new())
 	var saved := ConfigFile.new()
 	saved.load(SETTINGS)
 	player_name = clean_name(saved.get_value("player", "name", "Player %d" % randi_range(10, 99)))

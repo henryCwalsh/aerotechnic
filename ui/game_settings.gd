@@ -40,6 +40,7 @@ const HEAD_BOB: StringName = &"head_bob"
 const VOLUME: StringName = &"volume"
 const EFFECTS_VOLUME: StringName = &"effects_volume"
 const AMBIENCE_VOLUME: StringName = &"ambience_volume"
+const MUSIC_VOLUME: StringName = &"music_volume"
 ## Help with passing in Core Run. The host's count for everyone, see CoreRun.
 const AUTO_CATCH: StringName = &"auto_catch"
 const CATCH_REACH: StringName = &"catch_reach"
@@ -96,6 +97,7 @@ const SLIDERS: Dictionary[StringName, Array] = {
 	VOLUME: ["Master", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
 	EFFECTS_VOLUME: ["Effects", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
 	AMBIENCE_VOLUME: ["Ambience", 0.0, 100.0, 5.0, 100.0, "%.0f%%"],
+	MUSIC_VOLUME: ["Menu music", 0.0, 100.0, 5.0, 70.0, "%.0f%%"],
 	CATCH_REACH: ["Catch distance", 1.5, 10.0, 0.5, 3.0, "%.1f m"],
 	LOCK_ANGLE: ["Lock-on angle", 2.0, 30.0, 1.0, 12.0, "%.0f°"],
 	PASS_CURVE: ["Curve strength", 0.0, 100.0, 5.0, 40.0, "%.0f%%"],
