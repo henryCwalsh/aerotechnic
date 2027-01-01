@@ -40,7 +40,7 @@ NEONS = ("neon_pink", "neon_cyan", "neon_amber", "neon_violet", "neon_green", "n
 FACADES = ("facade_a", "facade_b", "facade_c")
 # What the near houses are made of: the map's own textures in the light of the street. The
 # materials city_<name>.tres are written by this script, and use world/neon_city.gdshader.
-NEAR = ("wall_tiles", "dark_plaster", "panel_concrete", "dark_concrete", "metal_panels", "corrugated", "painted_steel", "mesh_steel", "shutter", "tarp", "roof_felt", "steel", "rust")
+NEAR = ("wall_tiles", "dark_plaster", "panel_concrete", "dark_concrete", "metal_panels", "corrugated", "painted_steel", "mesh_steel", "shutter", "tarp", "roof_felt", "steel", "rust", "asphalt")
 CELLS = {"sign_wide": (2, 8), "sign_tall": (8, 2), "sign_square": (4, 4), "screen": (2, 2), "posters": (4, 4)}
 
 
@@ -195,7 +195,7 @@ def cooler(m, x, y, z=0.0, w=0.95):
 
 
 def drain(m, x, h, z=0.0, r=0.09, y=0.0, mat=None):
-    m.tube([(x, y, z + r + 0.06), (x, h, z + r + 0.06)], r, mat or ("rust" if chance(0.3) else "painted_steel"), pick(0.7, 1.0), 6, caps=False)
+    m.tube([(x, y, z + r + 0.06), (x, h, z + r + 0.06)], r, mat or ("rust" if chance(0.3) else "steel"), pick(0.7, 1.0), 6, caps=False)
 
 
 def cable(m, a, b, drop=1.2, r=0.05, n=7, lamps=0):
@@ -402,7 +402,9 @@ def homes(m, w, h, mat, tint, lit, foot=4.2, sparse=False):
         last = kind
         front, tone = one_of(fronts), pick(0.7, 1.0)
         if kind == "stair":  # One lit staircase through all floors.
-            m.quad((x - 0.8, foot, 0.05), (x + 0.8, foot, 0.05), (x + 0.8, foot + floors * 3 - 0.5, 0.05), (x - 0.8, foot + floors * 3 - 0.5, 0.05), "lamp_cold", 0.42)
+            tone = "lamp_warm" if chance(0.5) else "lamp_cold"
+            for k in range(floors):
+                glass(m, x - 0.8, x + 0.8, foot + 3 * k, foot + 3 * k + 2.9, 0.05, 0.85, tone)
             for k in range(floors * 2):
                 with m.at(x, foot + 1.5 * k, 0.1):
                     m.box((1.8, 0.35, 0.16), "dark_concrete", 0.8, skip="-z")
@@ -414,7 +416,7 @@ def homes(m, w, h, mat, tint, lit, foot=4.2, sparse=False):
             q = x - bay * 0.35
             while q < x + bay * 0.3:
                 r = pick(0.06, 0.2)
-                drain(m, q, h - pick(0, 5), 0.0, r)
+                drain(m, q, h - pick(0, 5), 0.0, r, foot)
                 q += 2 * r + pick(0.08, 0.5)
         for k in range(floors):
             y = foot + 3 * k
@@ -429,7 +431,7 @@ def homes(m, w, h, mat, tint, lit, foot=4.2, sparse=False):
             elif chance(0.1):
                 cooler(m, x + bay * 0.2, y + 1.4)
         if kind != "pipes" and chance(0.5):
-            drain(m, x + bay * 0.5, h, 0.0, pick(0.05, 0.1))
+            drain(m, x + bay * 0.5, h, 0.0, pick(0.05, 0.1), foot)
 
 
 def offices(m, w, h, mat, tint, lit, foot=4.2, fins=True):
@@ -505,7 +507,7 @@ def works(m, w, h, mat, tint, lit, foot=4.2):
             a = x + 0.5
             while a < x + wide - 0.6:
                 r = pick(0.12, 0.34)
-                drain(m, a + r, h - pick(0, h * 0.3), 0.1, r)
+                drain(m, a + r, h - pick(0, h * 0.3), 0.1, r, foot)
                 a += 2 * r + pick(0.1, 0.4)
         else:
             for y in np.arange(foot, h - 3.2, 4.2):
@@ -532,6 +534,65 @@ def shops(m, w, foot=4.2):
         m.quad((a, 2.35, 1.5), (b, 2.35, 1.5), (b, 2.78, 0.06), (a, 2.78, 0.06), "tarp", one_of([(0.95, 0.4, 0.5), (0.4, 0.75, 0.85), (0.95, 0.75, 0.35), (0.8, 0.8, 0.8)]))
 
 
+def pool(m, w, far, tone):
+    """Light from the shops that lies on the street in front of them."""
+    m.face([(-w / 2, 0.06, 0.1), (-w / 2, 0.06, far), (w / 2, 0.06, far), (w / 2, 0.06, 0.1)], "street_glow", tone, uvs=[(0.02, 0.86), (0.02, 0), (0.98, 0), (0.98, 0.86)])
+
+
+def van(m, x, z, ry, tone):
+    with m.at(x, STREET, z, ry=ry):
+        with m.at(0, 0.45, 0):
+            m.box((1.95, 1.75, 3.3), "painted_steel", tone, skip="-y")
+        with m.at(0, 0.45, 2.3):
+            m.box((1.9, 0.75, 1.4), "painted_steel", tone, skip="-y-z")
+        m.quad((-0.9, 1.2, 2.95), (0.9, 1.2, 2.95), (0.85, 2.1, 1.75), (-0.85, 2.1, 1.75), "window_dark")
+        for s in (-1, 1):
+            m.face([(s * 0.95, 1.2, 1.65), (s * 0.95, 1.2, 2.95), (s * 0.85, 2.1, 1.75)], "painted_steel", tone, flip=s > 0)
+            with m.at(s * 0.68, 0.72, 3.02):
+                m.box((0.4, 0.2, 0.05), "lamp_cold", 0.5)
+            with m.at(s * 0.75, 0.8, -1.67):
+                m.box((0.3, 0.3, 0.05), "neon_pink", 0.6)
+            for q in (-1.1, 2.1):
+                with m.at(s * 0.85, 0.36, q):
+                    m.beam((-0.14, 0, 0), (0.14, 0, 0), 0.68, 0.68, "void", bevel=0.18)
+
+
+def stall(m, x, z, ry):
+    """A kitchen or a shop on the street: a counter, a roof of cloth and a lamp."""
+    w, tone = pick(2.4, 3.6), one_of([(0.95, 0.4, 0.5), (0.4, 0.75, 0.85), (0.95, 0.75, 0.35), (0.6, 0.85, 0.6)])
+    with m.at(x, STREET, z, ry=ry):
+        m.box((w, 1.0, 1.1), one_of(("corrugated", "painted_steel")), 0.9, skip="-y")
+        for s in (-1, 1):
+            for q in (-0.9, 0.7):
+                m.beam((s * w / 2, 0, q), (s * w / 2, 2.4, q), 0.07, 0.07, "steel", 0.7, skip="-y+y")
+        m.quad((-w / 2 - 0.2, 2.2, 1.2), (w / 2 + 0.2, 2.2, 1.2), (w / 2 + 0.2, 2.7, 0), (-w / 2 - 0.2, 2.7, 0), "tarp", tone)
+        m.quad((-w / 2 - 0.2, 2.7, 0), (w / 2 + 0.2, 2.7, 0), (w / 2 + 0.2, 2.25, -1.2), (-w / 2 - 0.2, 2.25, -1.2), "tarp", np.multiply(tone, 0.8))
+        m.quad((-w / 2, 1.02, 0.5), (w / 2, 1.02, 0.5), (w / 2, 1.02, -0.5), (-w / 2, 1.02, -0.5), one_of(("lamp_warm", "lamp_warm", "neon_green")), 0.4)
+        picture(m, 0, 0.55, min(w - 0.3, 2.6), 0.65, "sign_wide", 0.57, 0.8)
+        with m.at(0, 0.06, 0):
+            m.face([(-2.6, 0, -2.6), (-2.6, 0, 2.6), (2.6, 0, 2.6), (2.6, 0, -2.6)], "street_glow", (0.7, 0.4, 0.2), uvs=[(0, 0.6), (0, 0.6), (1, 0.6), (1, 0.6)])
+
+
+def along(m, ry, front, start, end, stalls):
+    """What stands on a street: vans and stalls by the houses, lamps, and stripes on the road."""
+    with m.at(ry=ry), m.at(0, 0, -front):
+        x = start + 3
+        while x < end - 4:
+            if chance(stalls):
+                stall(m, x, pick(2.6, 3.4), pick(-8, 8))
+                x += pick(4.5, 8)
+            elif chance(0.6):
+                van(m, x, pick(3.4, 4.0), 90 + one_of((0, 180)) + pick(-3, 3), one_of([(0.85, 0.85, 0.9), (0.9, 0.5, 0.45), (0.45, 0.65, 0.75), (0.85, 0.7, 0.35), (0.35, 0.36, 0.42)]))
+                x += pick(6, 11)
+            else:
+                for _ in range(3):
+                    with m.at(x + pick(-1, 1), STREET, pick(1.8, 3), ry=pick(0, 90)):
+                        m.box((pick(0.6, 1.1), pick(0.5, 1.2), pick(0.6, 1)), one_of(("corrugated", "painted_steel", "tarp")), pick(0.6, 0.95), skip="-y")
+                x += pick(4, 7)
+        for x in np.arange(start + 2, end - 2, 5.0):
+            m.quad((x, STREET + 0.02, 6.9), (x + 2.4, STREET + 0.02, 6.9), (x + 2.4, STREET + 0.02, 6.7), (x, STREET + 0.02, 6.7), "panel_concrete", 1.0)
+
+
 STYLES = {"homes": (homes, ("wall_tiles", "dark_plaster", "panel_concrete", "dark_concrete")), "offices": (offices, ("metal_panels", "panel_concrete", "metal_panels")),
           "works": (works, ("corrugated", "dark_plaster", "metal_panels", "dark_concrete"))}
 TONES = [(1.0, 0.92, 0.95), (0.85, 0.95, 1.0), (1.0, 0.95, 0.82), (0.82, 0.88, 0.92), (0.95, 0.85, 0.9), (0.85, 0.95, 0.88)]
@@ -550,6 +611,7 @@ def house(m, w, h, d, style, lit=0.3, foot=0.0, top=True):
                 make(m, wide, h, mat, tint, lit)
                 if foot == 0:
                     shops(m, wide)
+                    pool(m, wide + 1, 8.0, one_of([(0.9, 0.3, 0.55), (0.9, 0.5, 0.25), (0.25, 0.6, 0.8), (0.85, 0.55, 0.35)]))
             elif style == "offices":
                 offices(m, wide, h, mat, tint, lit, fins=False)
             else:
@@ -605,6 +667,7 @@ def west(m):
     for z in range(-96, 97, 24):  # Posts that the cables hang on.
         m.beam((-35.6, STREET, z), (-35.6, 11.5, z), 0.24, 0.24, "painted_steel", 0.7, skip="-y")
         m.beam((-35.6, 10.6, z), (-35.6, 10.6, z + 24), 0.10, 0.10, "void", skip="-y+y")
+    along(m, 90, 43.5, -100, 100, 0.55)
     hive(m, -240, 12)
 
 
@@ -790,6 +853,8 @@ def north(m):
     for start, end, heights in ((-46, -11, [24, 33, 21]), (11, 36, [30, 22])):
         count = [0]
         row(m, 0, start, end, 72.0, make)
+    along(m, 0, 72.0, -42, -12, 0.25)
+    along(m, 0, 72.0, 12, 34, 0.25)
     avenue(m, -72, -172, "neon_cyan")
     crown(m, 0, -236)
 
@@ -851,6 +916,8 @@ def south(m):
     for start, end, heights in ((-36, -10, [21, 27]), (10, 47, [19, 31, 23])):
         count = [0]
         row(m, 180, start, end, 74.0, make)
+    along(m, 180, 74.0, -34, -12, 0.3)
+    along(m, 180, 74.0, 12, 44, 0.3)
     avenue(m, 74, 176, "neon_amber")
     # Gas tanks and chimneys behind, and cranes that look over the roofs.
     for x, z, r, h in ((-26, 104, 9, 30), (-46, 102, 8, 24), (28, 106, 8.5, 34)):
@@ -1211,8 +1278,10 @@ def glow(m):
     # Behind the near houses, from left to right as you look at them.
     sheet((-72, 150), (-72, -150), 62, (0.52, 0.15, 0.36))
     sheet((90, -150), (90, 150), 60, (0.34, 0.17, 0.52))
-    sheet((-130, -104), (130, -104), 52, (0.12, 0.28, 0.46))
-    sheet((130, 116), (-130, 116), 52, (0.46, 0.24, 0.14))
+    sheet((-140, -104), (36, -104), 52, (0.14, 0.30, 0.50))
+    sheet((36, 116), (-140, 116), 52, (0.50, 0.26, 0.15))
+    sheet((20, -146), (130, -146), 56, (0.26, 0.22, 0.52))
+    sheet((130, 146), (20, 146), 56, (0.44, 0.20, 0.30))
     for r, high, tone in ((283, 130, (0.34, 0.16, 0.42)), (374, 170, (0.36, 0.17, 0.46))):
         n = 32
         for i in range(n):
@@ -1245,7 +1314,7 @@ if __name__ == "__main__":
     materials()
     for part in (ground, north, east, south, west, roads, middle, far_away, glow):
         before = model.count()
-        with model.at(swap=near() if part in (north, east, south, west, roads) else None):
+        with model.at(swap=near() if part in (ground, north, east, south, west, roads) else None):
             part(model)
         print(f"{part.__name__}: {model.count() - before}")
     model.save("neon_skyline")

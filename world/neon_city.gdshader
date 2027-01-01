@@ -50,5 +50,7 @@ void fragment() {
 	float patch_ = smoothstep(0.25, 0.95, wave.x * wave.y * 0.5 + wave.z * 0.5) * (1.0 - 0.7 * abs(way.y));
 	vec3 hue = 0.55 + 0.45 * cos(vec3(0.0, 2.1, 4.2) + dot(place, vec3(0.043, 0.031, 0.037)));
 	light += hue * patch_ * 0.75;
+	// Streets take the light from all sides, and more of it when they are wet.
+	light += street * max(way.y, 0.0) * low * (0.35 + 0.4 * wetness);
 	EMISSION = paint * light * strength * orm.r;
 }

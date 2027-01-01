@@ -140,19 +140,21 @@ func _add_kind(mesh: Mesh, places: Array[Transform3D], moves: Array[Color], colo
 
 func _light_mesh() -> Mesh:
 	var tool := _start()
-	_box(tool, Vector3(0, 0, 0), Vector3(0.34, 0.16, 0.9), Color(1, 1, 1, 0.55))
+	_box(tool, Vector3(0, 0, 0), Vector3(0.26, 0.12, 0.34), Color(1, 1, 1, 0.9))
+	_box(tool, Vector3(0, 0, 0.75), Vector3(0.14, 0.07, 1.2), Color(1, 1, 1, 0.22))
 	return tool.commit()
 
 
 func _craft_mesh() -> Mesh:
 	var tool := _start()
 	var hull := Color(1, 1, 1, 0)
-	_box(tool, Vector3(0, 0, 0), Vector3(2.6, 0.9, 6.4), hull)
-	_box(tool, Vector3(0, 0.75, 0.3), Vector3(2.0, 0.8, 3.2), Color(0.25, 0.28, 0.35, 0))
+	_box(tool, Vector3(0, 0, 0), Vector3(2.6, 0.9, 6.4), hull, 0.62)
+	_box(tool, Vector3(0, 0.8, 0.5), Vector3(2.0, 0.8, 3.4), Color(0.25, 0.28, 0.35, 0), 0.5)
+	_box(tool, Vector3(0, 0.95, 2.9), Vector3(4.2, 0.12, 0.7), hull)
 	for side: float in [-1.0, 1.0]:
 		_box(tool, Vector3(side * 1.7, -0.2, 1.9), Vector3(1.0, 0.7, 2.2), hull)
 		_box(tool, Vector3(side * 1.7, -0.62, 1.9), Vector3(0.7, 0.14, 1.7), Color(0.35, 0.85, 1.0, 1))
-		_box(tool, Vector3(side * 0.9, 0.05, -3.25), Vector3(0.5, 0.25, 0.14), Color(1.0, 0.95, 0.85, 1))
+		_box(tool, Vector3(side * 0.55, 0.0, -3.25), Vector3(0.4, 0.2, 0.14), Color(1.0, 0.95, 0.85, 1))
 		_box(tool, Vector3(side * 0.9, 0.1, 3.25), Vector3(0.7, 0.2, 0.14), Color(1.0, 0.25, 0.12, 1))
 	return tool.commit()
 
@@ -175,7 +177,8 @@ func _start() -> SurfaceTool:
 	return tool
 
 
-func _box(tool: SurfaceTool, middle: Vector3, size: Vector3, color: Color) -> void:
+## nose: how much of its width and height is left at the front.
+func _box(tool: SurfaceTool, middle: Vector3, size: Vector3, color: Color, nose: float = 1.0) -> void:
 	tool.set_color(color)
 	for axis: int in 3:
 		for side: float in [-1.0, 1.0]:
@@ -187,7 +190,10 @@ func _box(tool: SurfaceTool, middle: Vector3, size: Vector3, color: Color) -> vo
 			two[(axis + 2) % 3] = 1.0
 			tool.set_normal(out)
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-				tool.add_vertex(middle + (out + one * corner.x + two * corner.y) * size * 0.5)
+				var spot := (out + one * corner.x + two * corner.y) * size * 0.5
+				if spot.z < 0.0:
+					spot *= Vector3(nose, nose, 1.0)
+				tool.add_vertex(middle + spot)
 
 
 # --- Holograms ---

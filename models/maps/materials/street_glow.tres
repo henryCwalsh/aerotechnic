@@ -5,4 +5,4 @@
 [resource]
 resource_name = "street_glow"
 shader = ExtResource("shader")
-shader_parameter/strength = 0.16
+shader_parameter/strength = 0.2
