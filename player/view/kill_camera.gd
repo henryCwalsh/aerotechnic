@@ -1,7 +1,8 @@
 class_name KillCamera
 extends Node3D
 ## Rides along with the bullet that wins a match, on the screen of whoever
-## fired it. The settings can also show it for every kill or every shot. The view
+## fired it. The settings can also show it for every kill or every shot, but only
+## with the rifle and the sniper, see WeaponHolder.WITH_KILL_CAMERA. The view
 ## glides out of your eyes to the side and shows you firing, while the bullet
 ## creeps out of the gun. Then it follows the bullet, turns around it on the way,
 ## and looks back at you when it hits. Everything you see stands still meanwhile. Only the
@@ -129,7 +130,6 @@ func _ready() -> void:
 	Net.match_.bullet_kill.connect(_on_bullet_kill)
 	feed.target_fell.connect(_on_target_fell)
 	player.weapons.fired.connect(_on_shot)
-	player.weapons.volley_fired.connect(_on_volley)
 
 
 func _exit_tree() -> void:
@@ -158,19 +158,9 @@ func _on_target_fell(target: HealthComponent) -> void:
 		_on_bullet_kill(target.get_parent() as Node3D, target.killed_by_bullet[0], target.killed_by_bullet[1], target.died_at, false)
 
 
-func _on_volley(shots: Array[ShotResult]) -> void:
-	if shots.is_empty():
-		return
-	var best := shots[0]
-	for shot: ShotResult in shots:
-		if shot.killed or (shot.victim and not best.victim):
-			best = shot
-	_on_shot(best)
-
-
 ## Waits for the flash and the sound of the shot, which start in the same tick.
 func _on_shot(shot: ShotResult) -> void:
-	if GameSettings.choice(GameSettings.BULLET_CAMERA) == GameSettings.BulletCamera.EVERY_SHOT:
+	if GameSettings.choice(GameSettings.BULLET_CAMERA) == GameSettings.BulletCamera.EVERY_SHOT and player.weapons.data.kit in WeaponHolder.WITH_KILL_CAMERA:
 		_follow.call_deferred(shot)
 
 
@@ -353,7 +343,7 @@ func _leave_gun(eye: Vector3) -> void:
 	_aside = Vector3.ZERO
 	_shooter = null
 	var weapons := _gunner.get_node(^"PlayerView/Camera3D/WeaponView")
-	for one: Array in [["Gun", &"rifle", WeaponHolder.Kit.GUN], ["Shotgun", &"rifle", WeaponHolder.Kit.SHOTGUN], ["Sniper", &"sniper", WeaponHolder.Kit.SNIPER]]:
+	for one: Array in [["Gun", &"rifle", WeaponHolder.Kit.GUN], ["Sniper", &"sniper", WeaponHolder.Kit.SNIPER]]:
 		# Not by what is drawn: a scope hides the gun behind it.
 		if _gunner.weapons.data.kit != one[2]:
 			continue

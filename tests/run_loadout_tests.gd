@@ -480,6 +480,20 @@ func _camera() -> void:
 		_check("%s: all goes on after" % title, waited < 2000 and target.process_mode == Node.PROCESS_MODE_INHERIT and target.visible == target.health.is_alive()
 				and _player.process_mode == Node.PROCESS_MODE_INHERIT and not _player.input.is_still, waited)
 		_player.set_physics_process(true)
+	# The same spot with a shotgun, which has no camera at any setting.
+	_player.set_physics_process(false)
+	_play(FALCON, [WeaponHolder.Kit.SHOTGUN, WeaponHolder.Kit.GUN])
+	for setting: int in [1, 2]:
+		GameSettings.choose(GameSettings.BULLET_CAMERA, setting)
+		target._respawn()
+		target.health.current = 0.5
+		_player.motor.teleport(target.global_position + Vector3(0, 0.02, 4))
+		_step(NONE, 0, 0.0, -0.1)
+		_steps(60, NONE)
+		_step(NONE, FIRE, 0.0, -0.1)
+		for i: int in 6:
+			await process_frame
+		_check("setting %d: nothing for a shotgun" % setting, _data().kit == WeaponHolder.Kit.SHOTGUN and not target.health.is_alive() and not camera.is_playing(), [_data().kit, target.health.current])
 	GameSettings.choose(GameSettings.BULLET_CAMERA, 0)
 
 

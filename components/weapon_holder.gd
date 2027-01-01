@@ -36,6 +36,8 @@ enum Kit { GUN, SWORD, BOW, LAUNCHER, SNIPER, SHOTGUN, PEN }
 
 ## Every gun with ammo of its own. See WeaponData.stored_ammo.
 const GUNS: Array[int] = [Kit.GUN, Kit.SNIPER, Kit.SHOTGUN]
+## The KillCamera follows only the bullets of these, the rifle and the sniper.
+const WITH_KILL_CAMERA: Array[int] = [Kit.GUN, Kit.SNIPER]
 
 ## Counting further would only fill the network.
 const MOST_CARRY_TICKS: int = 60
