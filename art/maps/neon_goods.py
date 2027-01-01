@@ -341,15 +341,16 @@ def shelf(m, r, w, high, deep=.2):
 
 def bag(m, r, size, color):
     """A full rubbish bag, tied at the top: round below, with creases that run to the knot."""
-    sides, phase = 20, [r.uniform(0, 6.28) for _ in range(6)]
-    profile = [(.55, 0), (.90, .06), (1.0, .34), (.98, .7), (.84, 1.02), (.58, 1.3), (.28, 1.5), (.13, 1.62), (.15, 1.72), (.30, 1.86), (.26, 1.94)]
+    sides, phase = 18, [r.uniform(0, 6.28) for _ in range(3)]
+    profile = [(.62, 0), (.96, .07), (1.06, .3), (1.02, .55), (.92, .8), (.72, 1.0), (.42, 1.16), (.16, 1.26), (.13, 1.32), (.34, 1.46), (.44, 1.6)]
+    crumple = [[r.uniform(-1, 1) for _ in range(sides)] for _ in profile]
 
     def bend(t, i):
         up = i / (len(profile) - 1)
-        lumps = .07 * math.sin(2 * t + phase[0] + i * .5) + .05 * math.sin(3 * t + phase[1] - i * .9) + .035 * math.sin(5 * t + phase[2] + i * 1.7)
-        creases = math.sin(10 * t + phase[3] + .6 * math.sin(i * 1.3 + phase[4]))
-        return 1 + lumps * (1 - up * .5) + creases * (.012 + .09 * up * up)
-    round_sheet(m, [(size * a, size * b) for a, b in profile], sides, SHINY, color, bend, back=.5)
+        lumps = .09 * math.sin(2 * t + phase[0] + i * .5) + .06 * math.sin(3 * t + phase[1] - i * .9)
+        creases = math.sin(9 * t + phase[2])
+        return 1 + lumps + .055 * crumple[i][round(t / 2 / math.pi * sides) % sides] + creases * .11 * up * up
+    round_sheet(m, [(size * a, size * b) for a, b in profile], sides, "rubber", color, bend, back=.5)
 
 
 def hanging(m, w, long, color, mat="tarp", folds=6.0, deep=.02, r=None, tone=None, parts=18, ragged=.03, back=.6):
