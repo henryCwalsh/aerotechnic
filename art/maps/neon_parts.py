@@ -10,7 +10,7 @@ import map_textures
 from concrete import *
 
 import neon_textures
-mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel", "galvanised"), "Color(0.45, 0.6, 0.7, 1)"))
+mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel", "galvanised", "enamel"), "Color(0.45, 0.6, 0.7, 1)"))
 
 PAINT, TILES, PLATES, PLASTER, DARK, PANEL, RAW = "painted_steel", "wall_tiles", "metal_panels", "dark_plaster", "dark_concrete", "panel_concrete", "raw_concrete"
 NEON = {"neon_pink": (1.0, 0.16, 0.55), "neon_cyan": (0.10, 0.85, 1.0), "neon_amber": (1.0, 0.55, 0.12), "neon_violet": (0.55, 0.25, 1.0), "neon_green": (0.25, 1.0, 0.45),
@@ -243,8 +243,8 @@ def shop(seed, light="lamp_warm", look="goods", glow=0.35, mullion=1.3):
             for i in range(int(w / 1.1)):
                 put(m, .6 + i * 1.1, 0, -d + .4, (.5, r.uniform(.5, 1.4), .5), r.choice((PAINT, "planks")), tinted(r, GOODS, .6, .9), .01)
         # Glass, and the bars that hold it.
-        m.quad((0, 0, -.045), (w, 0, -.045), (w, h, -.045), (0, h, -.045), GLASS)
         n = max(1, round(w / mullion))
+        m.quad((0, 0, -.045), (w, 0, -.045), (w, h, -.045), (0, h, -.045), GLASS, uvs=[(0, 1), (n, 1), (n, 0), (0, 0)])
         for i in range(n + 1):
             put(m, min(max(w * i / n, .035), w - .035), 0, -.045, (.07, h, .07), PAINT, .35, skip="+y-y")
         for y in (0.0, h - .07, min(2.25, h * .78)):

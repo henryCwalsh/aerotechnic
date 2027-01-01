@@ -333,6 +333,32 @@ def cardboard(seed=641):
     return color, 0.5 + 0.10 * wave + 0.08 * fibre - 0.25 * crease + 0.25 * soft, 0.88 + 0.06 * fibre, 0
 
 
+def enamel(seed=701):
+    """Two coats, baked on, and wiped every night."""
+    flow, soft, lines = cloud(seed, 20, 70, 1.2), cloud(seed + 1, 2, 10, 2.0), scratches(seed + 2, 30, 0.07, 0.0006)
+    color = mix((0.462, 0.474, 0.487), (0.470, 0.482, 0.495), soft)
+    return mix(color, (0.56, 0.57, 0.575), 0.2 * lines), 0.6 + 0.02 * flow - 0.05 * lines, 0.30 + 0.05 * soft + 0.12 * lines, 0
+
+
+def cast_floor(seed=721):
+    """Slabs cast in place, smoothed by hand, with cut joints."""
+    count = 2
+    fu, fv = (U * count) % 1, (V * count) % 1
+    edge = np.minimum(np.minimum(fu, 1 - fu), np.minimum(fv, 1 - fv)) / count
+    joint = step(0.0026, 0.0014, edge)
+    grain, soft, sand = cloud(seed, 40, 350, 0.7), cloud(seed + 1, 2, 24, 1.8), grains(seed + 2, 260)
+    worn = step(0.55, 0.95, cloud(seed + 3, 3, 90, 1.5))  # The top is gone here and the sand shows.
+    broom = cloud(seed + 4, 60, 300, 0.6, (0.06, 1))
+    color = mix((0.205, 0.203, 0.200), (0.290, 0.286, 0.278), 0.55 * soft + 0.45 * grain)
+    color = mix(color, mix((0.20, 0.195, 0.19), (0.37, 0.355, 0.33), sand[1]), 0.55 * worn * step(0.05, 0.4, sand[0]))
+    chip = step(0.90, 0.93, cloud(seed + 5, 15, 140, 1.2)) * step(0.016, 0.005, edge)
+    lines = crack(seed + 6, 3, 0.0035, 0.60)
+    color = mix(color, (0.085, 0.083, 0.08), np.clip(joint + 0.8 * lines, 0, 1))
+    color = mix(color, (0.34, 0.33, 0.31), 0.5 * chip * (1 - joint))
+    height = 0.7 + 0.04 * grain + 0.05 * broom * (1 - worn) + 0.10 * worn * (sand[1] - 0.6) - 0.5 * joint - 0.3 * lines - 0.25 * chip
+    return color, height, 0.80 - 0.14 * soft * (1 - worn) + 0.10 * worn, 0
+
+
 def rubber(seed=661):
     grain, soft = cloud(seed, 80, 400, 0.4), cloud(seed + 1, 3, 60, 1.4)
     dust = step(0.45, 1.0, soft)
@@ -411,7 +437,7 @@ SURFACES = {
     "dark_plaster": (3.0, 0.010, False, dark_plaster), "painted_steel": (2.0, 0.003, False, painted_steel), "mesh_steel": (1.6, 0.010, False, mesh_steel),
     "roof_felt": (4.0, 0.010, False, roof_felt), "tarp": (1.5, 0.012, True, tarp),
     "galvanised": (1.5, 0.001, True, galvanised), "plastic": (1.5, 0.001, True, plastic), "cardboard": (1.0, 0.002, True, cardboard), "rubber": (1.0, 0.002, True, rubber),
-    "road_paint": (2.0, 0.004, False, road_paint),
+    "road_paint": (2.0, 0.004, False, road_paint), "enamel": (2.0, 0.002, True, enamel), "cast_floor": (5.0, 0.008, False, cast_floor),
 }
 # What the shader lays over them, see layers() in map_textures.py.
 ANY = (SIZE, SIZE)
@@ -425,11 +451,14 @@ LAYERED = {
     "shutter": dict(kind="metal", stains=0.5, streaks=0.5, damp=0.7, chips=0.05, shuffle=(SIZE, 20)),
     "dark_plaster": dict(kind="mineral", stains=0.9, streaks=0.9, damp=0.8, shuffle=(12, 18)),
     "painted_steel": dict(kind="metal", stains=0.3, streaks=0.35, damp=0.5, chips=0.035, edges=0.35, shuffle=ANY),
+    "enamel": dict(kind="metal", strength=0.25, chips=0.0, edges=0.3, dust=0.3, scuffs=1.0, scuff_floor=7.0),
+    "cast_floor": dict(kind="mineral", stains=0.9, shuffle=(2, 2), tiles=(2, 2, 0), tile_shades=0.2),
     "mesh_steel": dict(stains=0.7, chips=0.05), "roof_felt": dict(kind="mineral", strength=0.8, stains=0.9, shuffle=(4, SIZE)),
     "tarp": dict(kind="weave", repeat=0.25, stains=0.6, streaks=0.5), "galvanised": dict(kind="metal", stains=0.5, streaks=0.4, chips=0.03, edges=0.12),
     "plastic": dict(kind="metal", stains=0.35), "cardboard": dict(kind="weave", strength=0.3, repeat=0.5, stains=0.4),
     "rubber": dict(kind="mineral", strength=0.5, stains=0.4), "road_paint": dict(kind="mineral", stains=0.6, chips=0.20, below=ROAD, rust=0.0, shuffle=ANY),
 }
+DUSTY = {"painted_steel", "metal_panels", "plastic", "cardboard", "galvanised", "rubber", "corrugated", "tarp"}
 FINE = {"wall_tiles", "street_tiles", "metal_panels", "shutter"}  # Their roughness has sharp edges.
 FACADES = {
     "facade_a": (10, lambda: facade(521, 10, (0.235, 0.225, 0.245), "flats")), "facade_b": (8, lambda: facade(541, 8, (0.155, 0.175, 0.205), "office")),
@@ -444,7 +473,7 @@ PLAIN = {
 mapkit.TILE.update({name: one[0] for name, one in SURFACES.items()})
 mapkit.TILE.update(dict.fromkeys(FACADES, 24.0))
 # Metal underfoot sounds like metal.
-mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel", "galvanised"), mapkit.SOUNDS["steel"]))
+mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel", "galvanised", "enamel"), mapkit.SOUNDS["steel"]))
 
 
 def picture(name, pixels, normal=False):
@@ -498,12 +527,18 @@ def main(only):
             for name, mean in pool.map(neon_signs.make, drawn):
                 print(name, "mean", mean)
     for name in SURFACES:
-        values, textures = t.layers(name, **LAYERED[name])
+        values = dict(LAYERED[name])
+        if "streaks" in values:
+            values["soot"] = 0.7
+        if name in DUSTY:
+            values["dust"] = 0.8
+        values, textures = t.layers(name, **values)
         t._resource(name, [("metallic", 1.0), *values], [("albedo", name), ("normal", name + "_normal"), ("orm", name + "_orm"), *textures])
     for name, (columns, _) in FACADES.items():
         special(name, "facade", [("windows", f"Vector2({columns}, 8)")], [("albedo_texture", name), ("shine_texture", name + "_shine")])
     for name, cells in (("sign_wide", (2, 8)), ("sign_tall", (8, 2)), ("sign_square", (4, 4))):
         special(name, "neon_sign", [("cells", f"Vector2({cells[0]}, {cells[1]})")], [("picture", name)])
+    special("glass", "neon_glass", (), [("wear_texture", "wear")])
     special("screen", "neon_screen", (), [("picture", "screen")])
     special("hologram", "hologram", (), [("picture", "hologram")])
     t._resource("posters", [("metallic", 0.0), ("roughness", 0.9)], (("albedo", "posters"),))

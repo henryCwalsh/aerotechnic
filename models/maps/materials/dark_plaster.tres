@@ -17,6 +17,7 @@ shader_parameter/stains = 0.9
 shader_parameter/streaks = 0.9
 shader_parameter/damp = 0.8
 shader_parameter/shuffle = Vector2(12, 18)
+shader_parameter/soot = 0.7
 shader_parameter/albedo_texture = ExtResource("albedo")
 shader_parameter/normal_texture = ExtResource("normal")
 shader_parameter/orm_texture = ExtResource("orm")

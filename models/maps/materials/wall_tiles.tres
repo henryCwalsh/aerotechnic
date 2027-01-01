@@ -19,6 +19,7 @@ shader_parameter/damp = 0.8
 shader_parameter/shuffle = Vector2(20, 20)
 shader_parameter/tiles = Vector3(20, 20, 0)
 shader_parameter/tile_shades = 0.3
+shader_parameter/soot = 0.7
 shader_parameter/albedo_texture = ExtResource("albedo")
 shader_parameter/normal_texture = ExtResource("normal")
 shader_parameter/orm_texture = ExtResource("orm")

@@ -65,7 +65,7 @@ def floor():
         for x0, x1, z0, z1, mat, low, high in (
                 (-10, 10, 0, 19, "asphalt", .8, 1.0), (-12, -7, 19, 34, "asphalt", .8, 1.0), (7, 12, 19, 34, "asphalt", .8, 1.0), (-12, 12, 34, 54, "asphalt", .8, 1.0),
                 (-30, -10, 0, 10, "street_tiles", .8, 1.0), (10, 30, 0, 9.5, "street_tiles", .8, 1.0), (-12, -10, 10, 19, "street_tiles", .85, 1.0), (10, 12, 9.5, 19, "street_tiles", .85, 1.0),
-                (-7, 7, 19, 34, TILES, .75, .9), (-30, -12, 10, 34, TILES, .75, .95), (12, 20, 9.5, 34, "street_tiles", .7, .85), (20, 30, 9.5, 34, DARK, .8, 1.0),
+                (-7, 7, 19, 34, TILES, .75, .9), (-30, -12, 10, 34, TILES, .75, .95), (12, 20, 9.5, 34, "street_tiles", .7, .85), (20, 30, 9.5, 34, "cast_floor", .8, 1.0),
                 (-30, -12, 34, 54, "street_tiles", .8, 1.0), (12, 30, 34, 54, "street_tiles", .8, 1.0)):
             ground(m, x0, x1, z0, z1, mat, low=low, high=high)
         # Flush kerbs.
@@ -352,8 +352,8 @@ def train(m):
     x0, x1, z0, z1 = TRAIN
     f, top = PLATFORM, PLATFORM + 2.75
     body = (.62, .64, .7)
-    plain(m, x0 + .5, x1 - .5, TRACK + .05, f - .15, z0 + .35, z1 - .35, PAINT, .3, "+y", bevel=0)
-    plain(m, x0, x1, f - .16, f, z0, z1, PAINT, .4, "", "metal_panels", .0)
+    plain(m, x0 + .5, x1 - .5, TRACK + .05, f - .15, z0 + .35, z1 - .35, "enamel", .3, "+y", bevel=0)
+    plain(m, x0, x1, f - .16, f, z0, z1, "enamel", .4, "", "metal_panels", .0)
     # Wheels.
     with m.thin():
         for x in (2.2, 4.4, 14.4, 16.6):
@@ -362,7 +362,7 @@ def train(m):
                     m.cylinder(.36, .08, "steel", .4, 16)
         for x in (7, 8.4, 10.2, 11.6):
             for s, z in ((-1, z0 + .33), (1, z1 - .33)):
-                plain(m, x - .5, x + .5, TRACK + .1, f - .18, *sorted((z, z + s * .12)), PAINT, .45, "-y", bevel=.02)
+                plain(m, x - .5, x + .5, TRACK + .1, f - .18, *sorted((z, z + s * .12)), "enamel", .45, "-y", bevel=.02)
     wins = []
     edges = [x0 + .9] + [v for d in DOORS for v in (d - .8, d + .8)] + [x1 - .9]
     for d in DOORS:
@@ -374,19 +374,19 @@ def train(m):
                 wins.append(hole(a + (b - a) * i / n + .15, a + (b - a) * (i + 1) / n - .15, f + .95, f + 1.85, .12, None, None))
     with m.at(tint=body):
         for a, b in ((z0, z0 + .12), (z1 - .12, z1)):
-            thin_sides(m, x0, x1, f, top, a, b, PAINT, wins)
+            thin_sides(m, x0, x1, f, top, a, b, "enamel", wins)
         # The ends, with a way through.
         for x, s in ((x0, -1), (x1, 1)):
             a, b = sorted((x, x - s * .12))
             for c, d, y0, y1 in ((z0 + .12, 4.1, f, top), (5.4, z1 - .12, f, top), (4.1, 5.4, f + 2.2, top)):
-                plain(m, a, b, y0, y1, c, d, PAINT, 1, "+y-y-z+z" if y0 == f else "+y-z+z", bevel=0)
+                plain(m, a, b, y0, y1, c, d, "enamel", 1, "+y-y-z+z" if y0 == f else "+y-z+z", bevel=0)
             for c in (4.1, 5.4):
-                m.quad((a, f, c), (b, f, c), (b, f + 2.2, c), (a, f + 2.2, c), PAINT, .8, flip=c > 5)
+                m.quad((a, f, c), (b, f, c), (b, f + 2.2, c), (a, f + 2.2, c), "enamel", .8, flip=c > 5)
     # A roof with round shoulders.
     mid, w = (z0 + z1) / 2, (z1 - z0) / 2
     arc = [(-w, 0), (w, 0), (w, .08), (w - .07, .24), (w - .25, .33), (-w + .25, .33), (-w + .07, .24), (-w, .08)]
     with m.at((x0 + x1) / 2, top, mid, ry=90):
-        m.prism([(a, b) for a, b in arc], -(x1 - x0) / 2, (x1 - x0) / 2, PAINT, np.multiply(body, .75))
+        m.prism([(a, b) for a, b in arc], -(x1 - x0) / 2, (x1 - x0) / 2, "enamel", np.multiply(body, .75))
     for x in (5.2, 12.8):
         with m.at(x, top + .33, mid):
             roof_unit(m, 2.0, .55, 1.3, 2)
@@ -418,7 +418,7 @@ def train(m):
                 if all(abs(x - d) > .9 for d in DOORS):
                     m.tube([(x, f + 2.05, mid + s * .8), (x, f + 1.85, mid + s * .8)], .01, "tarp", (.7, .7, .7), 4)
                     with m.at(x, f + 1.78, mid + s * .8, ry=90):
-                        hoop(m, .045, .065, PAINT, (.8, .8, .8), 8)
+                        hoop(m, .045, .065, "enamel", (.8, .8, .8), 8)
             for i, x in enumerate((6.4, 12.65)):
                 with m.at(x, f + 2.3, mid + s * (w - .125), ry=180 if s > 0 else 0):
                     picture(m, "sign_wide", 3 + i * 2 + (s > 0), 1.5, .375, .01)
