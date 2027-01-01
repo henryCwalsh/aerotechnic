@@ -5,6 +5,7 @@ extends SceneTree
 ##   powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_hidden.ps1 -Seconds 95 -Arguments "-s tests/player_contrast.gd -- rain"
 ## "air" measures at 10, 30 and 60 m with and without fog in the air, glow and the
 ## lower qualities instead: nobody may see more of others because of a setting.
+## "beams" measures right behind shafts of light and haze, with and without them.
 ## A path of a folder saves pictures of the players too.
 ##
 ## Distances are in OKLab times 100. About 2 is the least that one can see at all.
@@ -27,6 +28,8 @@ const BRIGHT: Array[Array] = [
 const NAMES: Array[String] = ["red", "blue", "green", "yellow", "purple", "teal", "pink", "grey", "team red", "team blue"]
 ## The least that a player may differ from what is behind them, in any dark spot.
 const LEAST: float = 12.0
+## The most of that which shafts of light and haze may take.
+const MOST_LOST: float = 1.0
 
 var _net: Node
 var _camera: Camera3D = Camera3D.new()
@@ -61,6 +64,9 @@ func _go() -> void:
 	var own := current_scene.get_node(^"TestRig/Player") as Node3D
 	own.process_mode = Node.PROCESS_MODE_DISABLED
 	own.visible = false
+	# Or the targets that shoot back would hit the one who is measured.
+	for target: Node in current_scene.find_children("*", "ShootingDummy", true, false):
+		target.free()
 	_looks = current_scene.get_node(^"TestRig/WorldEnvironment")
 	_camera.far = 2000.0
 	_camera.fov = 75.0
@@ -74,9 +80,11 @@ func _go() -> void:
 		await physics_frame
 	_label = _player.find_children("*", "Label3D", true, false)[0]
 	_label.visible = false
-	print("%s, %s" % ["RAIN" if words.has("rain") else "CLEAR", "air" if words.has("air") else "dark spots"])
+	print("%s, %s" % ["RAIN" if words.has("rain") else "CLEAR", "air" if words.has("air") else "beams" if words.has("beams") else "dark spots"])
 	if words.has("air"):
-		await _compare_air()
+		await _compare_air(DARK + BRIGHT, folder)
+	elif words.has("beams"):
+		await _compare_air(BRIGHT + _behind_beams(), folder)
 	else:
 		await _compare_colors(folder)
 	quit()
@@ -115,24 +123,28 @@ func _compare_colors(folder: String) -> void:
 
 
 ## The same player in the same place, with parts of the picture turned off.
-func _compare_air() -> void:
+func _compare_air(spots: Array[Array], folder: String) -> void:
 	var look := _looks.environment
 	var ways: Dictionary[String, Callable] = {
 		"high": func() -> void: pass,
 		"no fog in air": func() -> void: look.volumetric_fog_enabled = false,
+		"no beams": func() -> void: current_scene.find_child("Beams", true, false).visible = false,
 		"no glow": func() -> void: look.glow_enabled = false,
 		"medium": func() -> void: GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.MEDIUM),
 		"low": func() -> void: GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.LOW)}
-	var spots := DARK + BRIGHT
+	if not spots.has(DARK[0]):
+		ways = {"high": ways["high"], "no beams": ways["no beams"]}
 	print("%-14s %s   (average of all colours, then the most that one colour changes)" % ["own", "".join(spots.map(func(one: Array) -> String: return "%12.0fm" % (one[0] as Vector3).distance_to(one[1])))])
 	var results: Dictionary[String, Array] = {}
 	for way: String in ways:
 		results[way] = []
 	for spot: Array in spots:
 		var space := await _stand(spot[0], spot[1])
+		var sheet: Array[Image] = []
 		for way: String in ways:
 			GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.HIGH)
 			current_scene.get_node(^"TestRig/Atmosphere").call(&"_follow_quality")
+			(current_scene.find_child("Beams", true, false) as Node3D).visible = true
 			(ways[way] as Callable).call()
 			# Fog in the air needs a while to settle.
 			for i: int in 40:
@@ -145,6 +157,9 @@ func _compare_air() -> void:
 				_wear(i)
 				all.append(_apart(await _take(space, true), empty, mask).x)
 			results[way].append(all)
+			sheet.append_array([empty, await _take(space, true)])
+		if folder:
+			_save(sheet, "%s/air%d.png" % [folder, results["high"].size() - 1])
 	for way: String in ways:
 		var line := ""
 		for k: int in spots.size():
@@ -154,7 +169,39 @@ func _compare_air() -> void:
 				most = maxf(most, absf(all[i] - results["high"][k][i]))
 			line += "%7.1f (%3.1f)" % [all.reduce(func(a: float, b: float) -> float: return a + b) / all.size(), most]
 		print("%-14s %s" % [way, line])
+	var lost: Array[float] = []
+	for k: int in spots.size():
+		lost.append(-INF)
+		for i: int in NAMES.size():
+			lost[k] = maxf(lost[k], results["no beams"][k][i] - results["high"][k][i])
+	print("%-14s %s" % ["lost to beams", "".join(lost.map(func(one: float) -> String: return "%7.1f      " % one))])
+	print("%s  beams take at most %.1f from any colour (%.1f)" % ["ok  " if lost.max() <= MOST_LOST else "FAIL", MOST_LOST, lost.max()])
 	GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.HIGH)
+
+
+## Places a metre behind shafts and haze that an eye 9 m away sees through them.
+func _behind_beams() -> Array[Array]:
+	var found: Array[Array] = []
+	var many := (current_scene.find_child("Beams", true, false) as MultiMeshInstance3D).multimesh
+	var space: PhysicsDirectSpaceState3D = (current_scene as Node3D).get_world_3d().direct_space_state
+	for i: int in range(0, many.instance_count, 5):
+		var spot := many.get_instance_transform(i).origin
+		var floor_: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(spot + Vector3.DOWN * 0.4, spot + Vector3.DOWN * 5.0))
+		if floor_.is_empty():
+			continue
+		var feet: Vector3 = floor_.position
+		for turn: int in 8:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, turn * TAU / 8.0)
+			var at := feet + way
+			var eye := feet - way * 8.0 + Vector3.UP * 1.65
+			var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN * 0.3))
+			if ground and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, at + Vector3.UP * 0.4)).is_empty() \
+					and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, at + Vector3.UP * 1.8)).is_empty():
+				found.append([at, eye])
+				break
+		if found.size() == 10:
+			break
+	return found
 
 
 ## Puts the player and the eye in place and stops the time. Returns the part of the

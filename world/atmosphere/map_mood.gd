@@ -49,12 +49,9 @@ extends Resource
 @export_range(0.0, 1.0) var sun_scatter: float = 0.05
 ## Of the air in rooms, where it shows shafts of light.
 @export_range(0.0, 0.05) var room_haze: float = 0.007
-## Small clouds of lit air around the strongest signs and below the lamps, in their
-## colour. Only there, and over people's heads: low quality has none, and air that
-## fills a street or a room would hide far players from everyone else.
-@export_range(0.0, 0.1) var sign_haze: float = 0.0
-## How brightly that air shines.
-@export_range(0.0, 20.0) var sign_haze_light: float = 3.0
+## Shafts of light below lamps and coloured haze before signs: see Beams. The same on
+## every quality, and only a hint of light: it may hide nobody.
+@export_range(0.0, 3.0) var beams: float = 0.0
 ## Motes around the camera.
 @export_range(0, 200) var motes: int = 90
 @export var mote_color: Color = Color(1.0, 0.97, 0.9)
