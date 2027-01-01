@@ -69,7 +69,7 @@ def plain(p):
 
 def glove(p, rest):
     d = H.hand(p, rest)
-    near = np.abs(d) < 5
+    near = np.abs(d) < 8
     d[near] -= G.coat(p[near])
     return smax(d - flare(p), CUFF - p[:, 1], 0.9)
 
@@ -127,7 +127,7 @@ def guard(p, rest):
         c = H.cone(p * (1, 1, 0), (a[0], a[1] - 11, 0), (b[0], b[1] - 11, 0), 6.5, 6.5)
         joined = c if joined is None else H.smin(joined, c, 4)
     region = np.maximum(H.smin(shells - 3.4, joined, 4), 1 - p[:, 2])
-    rise = 1.5 * H.ramp(0.5, -0.9, shells) + 1.5 * H.ramp(-0.5, -6.0, shells)
+    rise = 1.4 * H.ramp(0.5, -0.9, shells) + 1.1 * H.ramp(-0.5, -6.0, shells) + 0.6 * H.ramp(-2.4, -3.0, shells)
     return smax(H.palm(p) - 2.1 - rise, region, 0.5)
 
 
@@ -147,7 +147,7 @@ def pad_place(p, rest, f):
 def finger_pad(p, rest, f):
     """A small armour plate, moulded like the guard."""
     _, _, edge = pad_place(p, rest, f)
-    return smax(H.finger(p, f, rest) - 1.35 - 1.0 * H.ramp(-1.2, -2.3, edge), edge, 0.5)
+    return smax(H.finger(p, f, rest) - 1.2 - 0.8 * H.ramp(-1.0, -1.8, edge) - 0.45 * H.ramp(-2.9, -3.5, edge), edge, 0.5)
 
 
 def grid_sleeve(left=False):

@@ -16,11 +16,43 @@ from glove_shape import cloud, line, step
 # Steepest slope the pictures can hold. The same number is in the shaders.
 STEEPEST = 1.6
 # Width of the glove's picture in millimetres, picture_size in arm_glove.gdshader.
-PICTURE_WIDTH = 430
+PICTURE_WIDTH = 405
 GAP = 2.4  # Millimetres between two charts.
 STITCH = 2.5  # From one stitch to the next.
 THICK = 0.38  # Half the width of the thread.
 # --- Charts ---
+
+def calm(way, faces, good, count):
+    """Lets single faces look the same way as those around them, where they can."""
+    ids = np.arange(len(faces))
+    for _ in range(6):
+        votes = np.zeros((count, 6))
+        for k in range(3):
+            np.add.at(votes, (faces[:, k], way), 1.0)
+        around = votes[faces[:, :3]].sum(1)
+        around[ids, way] += 0.5
+        way = np.where(good, around, -1).argmax(1)
+    return way
+
+
+def islands(key, faces, count):
+    """A number per face, the same for faces of one key that hang together."""
+    out = np.zeros(len(faces), np.int64)
+    for k in np.unique(key):
+        here = np.flatnonzero(key == k)
+        label = np.arange(count)
+        while True:
+            least = label[faces[here]].min(1)
+            new = label.copy()
+            for i in range(3):
+                np.minimum.at(new, faces[here, i], least)
+            if (new == label).all():
+                break
+            label = new
+        out[here] = label[faces[here, 0]]
+    return out
+
+
 
 def lay_out(points, normals, faces, owner, group, rest, size, larger):
     """Gives every face a chart and every face corner a place in the picture.
@@ -39,15 +71,16 @@ def lay_out(points, normals, faces, owner, group, rest, size, larger):
             m = np.eye(4) if b < 2 else rest[bone]
             n = normal[mine] @ m[:3, :3]
             ways = np.stack([n[:, 0], -n[:, 0], n[:, 2] * 1.08, -n[:, 2] * 1.08, n[:, 1] * 0.86, -n[:, 1] * 0.86], 1)
-            way = ways.argmax(1)
+            way = calm(ways.argmax(1), faces[mine], ways > np.minimum(0.45, ways.max(1, keepdims=True) - 1e-6), len(points))
             # Sides of the hand between the fingers would lie on top of each other.
             slot = np.zeros(len(mine), np.int64)
             if b < 2:
                 slot = np.where(way < 2, np.floor((middle[mine, 0] + 70) / 11).astype(np.int64), 0)
             local = (points[faces[mine]] - m[:3, 3]) @ m[:3, :3]
             flat = np.where((way < 2)[:, None, None], local[..., [2, 1]], np.where((way < 4)[:, None, None], local[..., [0, 1]], local[..., [0, 2]]))
-            for key in np.unique(way * 100 + slot):
-                here = way * 100 + slot == key
+            hang = islands(way * 100 + slot, faces[mine], len(points))
+            for key, island in np.unique(np.column_stack([way * 100 + slot, hang]), axis=0):
+                here = (way * 100 + slot == key) & (hang == island)
                 chart[mine[here]] = len(names)
                 uv[mine[here]] = flat[here] * larger.get(int(g), 1.0)
                 names.append((int(g), b, int(key // 100)))
@@ -74,6 +107,7 @@ def lay_out(points, normals, faces, owner, group, rest, size, larger):
         raise SystemExit("The glove does not fit into its picture: make PICTURE_WIDTH larger")
     uv += (spots - boxes[:, :2] + GAP / 2)[chart][:, None]
     scale = PICTURE_WIDTH / size[0]
+    print("PACKED", len(names), "charts, %.0f of %.0f mm high" % (top, PICTURE_WIDTH * size[1] / size[0]))
     return uv / (PICTURE_WIDTH, PICTURE_WIDTH * size[1] / size[0]), chart, names, scale
 
 
@@ -153,10 +187,10 @@ THREAD = (0.47, 0.41, 0.31)
 GREY_THREAD = (0.30, 0.305, 0.305)
 DUST = (0.43, 0.395, 0.345)
 GRIME = (0.085, 0.070, 0.056)
-FLESH = (0.735, 0.525, 0.425)
-BLUSH = (0.745, 0.415, 0.345)
-PALE = (0.800, 0.625, 0.515)
-NAIL = (0.800, 0.585, 0.510)
+FLESH = (0.680, 0.500, 0.400)
+BLUSH = (0.680, 0.405, 0.325)
+PALE = (0.735, 0.585, 0.475)
+NAIL = (0.730, 0.555, 0.475)
 # The fine patterns, see arm_glove.gdshader: 0 leather, 0.5 none, 1 knit.
 NONE = 0.5
 
@@ -219,6 +253,13 @@ def along_edge(p, n, field):
     return (p * ways[best]).sum(1)
 
 
+def laid_flat(p, n, field):
+    """Distance to the edge of a field, measured on the cloth however it is turned."""
+    steep = H.slope(field, p)
+    along = steep - n * (steep * n).sum(1, keepdims=True)
+    return field(p) / np.clip(np.linalg.norm(along, axis=1), 0.3, 1.0)
+
+
 def paint_skin(p, n, level, chain, across, finger):
     """A bare fingertip: joint, pad and nail. Redder where the blood is near the skin."""
     out = Paint(len(p))
@@ -247,12 +288,12 @@ def paint_skin(p, n, level, chain, across, finger):
         part.color *= (1 + 0.10 * (small[here] - 0.5) * np.array([0.6, 1.2, 1.2])[:, None]).T
         # Skin is a net of fine lines. On the back they run around the joint.
         bent = (cloud(q + 30, 3.0) - 0.5) * 1.6
-        one = np.abs(((joint + a * 0.55 + bent) / 0.95) % 1 - 0.5) * 2
-        two = np.abs(((joint - a * 0.62 - bent) / 1.05) % 1 - 0.5) * 2
+        one = np.abs(((joint + a * 0.55 + bent) / 0.72) % 1 - 0.5) * 2
+        two = np.abs(((joint - a * 0.62 - bent) / 0.80) % 1 - 0.5) * 2
         net = np.maximum(step(0.45, 0.0, one), step(0.45, 0.0, two))
         skin = step(0.3, 0.9, d) * up
-        part.height -= 0.060 * net * skin
-        part.open *= 1 - 0.16 * net * skin
+        part.height -= 0.022 * net * skin
+        part.open *= 1 - 0.07 * net * skin
         # Wrinkles of loose skin on the joint, deeper in the middle.
         bow = a * a * 0.024
         for i, at in enumerate((-4.6, -3.3, -2.1, -0.9, 0.3, 1.4, 2.6, 4.0)):
@@ -272,10 +313,10 @@ def paint_skin(p, n, level, chain, across, finger):
         # Fingerprint: ridges that loop around the middle of the pad.
         bx, by = a + 0.6, (e - 7.5) * 0.72
         loop = np.hypot(bx, np.maximum(by, by * 0.35)) + (cloud(q + 70, 5) - 0.5) * 1.8
-        ridges = np.cos(loop * 2 * np.pi / 0.56)
+        ridges = np.cos(loop * 2 * np.pi / 0.50)
         pulp = (1 - step(0.25, 0.6, up)) * step(2.0, 4.0, joint)
-        part.height += 0.030 * ridges * pulp
-        part.open *= 1 - 0.07 * (1 - ridges) * pulp
+        part.height += 0.013 * ridges * pulp
+        part.open *= 1 - 0.04 * (1 - ridges) * pulp
         # A hair-thin scar here, dry skin there, and dirt that stays in the lines.
         part.rough += 0.10 * (small[here] - 0.5) + 0.12 * (wide[here] - 0.5)
         part.rough -= 0.07 * pulp * tip
@@ -344,7 +385,7 @@ def paint_glove(p, n, level, chain, across, finger, shells):
     # The hollow of the palm is high too, but it faces the palm.
     edge -= 12 * step(0.25, 0.65, -n[:, 2]) * np.where(on_finger, step(16, 6, chain), 1.0) * np.where(thumb, 0, 1)
     leather = step(0.12, -0.12, edge) * step(-27, -25.5, y)
-    out.lay(leather, LEATHER, 0.60, 0.0)
+    out.lay(leather, LEATHER, 0.68, 0.0)
     out.height += 0.35 * step(0.3, -0.5, edge) * step(-27, -25.5, y)
     share = step(-23, -20, y) * step(-4.2, -5.2, past)
     out.seam(edge, share)
@@ -352,18 +393,15 @@ def paint_glove(p, n, level, chain, across, finger, shells):
     out.stitches(edge + 1.7, along, share)
     hide = leather.copy()
 
-    # The knuckle guard sits on a yoke of suede that reaches to the wrist on both sides.
+    # The knuckle guard sits on a yoke of suede with a double row of stitches.
     back = (z > 2) & ~(on_finger & (chain > 16))
     yoke = shells - 7.5
-    for sx, tx in ((-21, -14), (27, 15)):
-        yoke = np.minimum(yoke, np.abs(x - (sx + (tx - sx) * np.clip((66 - y) / 66, 0, 1))) - 4.5 + 20 * step(72, 90, y) + 20 * step(-22, -30, y))
     yoke = np.where(back & ~thumb, np.maximum(yoke, np.where(on_finger, chain - 5, -20)), 30)
     suede(step(0.15, -0.15, yoke))
     out.height += 0.55 * step(0.3, -0.5, yoke)
     out.open *= 1 - 0.45 * line(yoke - 0.45, 0.45)
-    inside = step(-24, -22, y)
-    out.stitches(yoke + 1.6, np.where(np.abs(yoke - shells + 7.5) < 0.01, x * 1.15 + y * 0.2, y), inside, GREY_THREAD)
-    out.stitches(yoke + 3.4, np.where(np.abs(yoke - shells + 7.5) < 0.01, x * 1.15 + y * 0.2, y) + 1.2, inside * np.where(np.abs(yoke - shells + 7.5) < 0.01, 1, 0), GREY_THREAD)
+    for row in (1.5, 3.3):
+        out.stitches(yoke + row, x * 1.1 + y * 0.35 + row, 1.0, GREY_THREAD)
     # A stretch panel in the middle of the back: soft ribs that are sewn in.
     q = np.abs(np.column_stack([x - 3.0 - 0.02 * (y - 34), y - 33])) - (9.5, 13.0) + 4.0
     panel = np.hypot(*np.maximum(q, 0).T) + np.minimum(q.max(1), 0) - 4.0
@@ -382,7 +420,7 @@ def paint_glove(p, n, level, chain, across, finger, shells):
     b = np.array(H.SHAPE["index"][0], float) + (-9, -3, -3)
     m = (a + b) / 2 + (6, -13, 0)
     crotch = lambda q: H.smin(H.cone(q, a, m, 15.0, 17.0), H.cone(q, m, b, 17.0, 11.5), 6)
-    patch = crotch(p)
+    patch = laid_flat(p, n, crotch)
     patch = np.where(on_finger & ~thumb, np.maximum(patch, chain - 12), patch)
     suede(step(0.15, -0.15, patch), (0.245, 0.195, 0.150))
     hide *= 1 - step(0.15, -0.15, patch)
@@ -406,8 +444,8 @@ def paint_glove(p, n, level, chain, across, finger, shells):
     for f, (cx, cy) in zip(H.FINGERS, ((-23, 77), (-6, 79), (11, 76), (26, 69))):
         e = np.hypot((x - cx) / 7.2, (y - cy) / 6.4)
         pad = np.where(under, (e - 1) * 6.8, 30)
-        out.height += 0.6 * np.sqrt(np.clip(1 - e ** 2, 0, 1)) - 0.25 * line(pad, 0.6)
-        out.open *= 1 - 0.35 * line(pad, 0.5)
+        out.height += 0.6 * np.sqrt(np.clip(1 - e ** 2, 0, 1)) 
+        out.open *= 1 - 0.12 * line(pad, 1.2)
 
     # Where each finger is cut off the edge is turned in and sewn down with two rows.
     hem = step(-G.HEM_WIDE - 0.25, -G.HEM_WIDE + 0.15, past)
@@ -415,12 +453,11 @@ def paint_glove(p, n, level, chain, across, finger, shells):
     out.height += 0.22 * hem
     radius = np.hypot(across, level)
     turn = np.arctan2(level, across) * np.maximum(radius, 5)
-    for row in (1.25, 3.05):
-        out.stitches(past + row, turn + row, hem, GREY_THREAD)
+    out.stitches(past + 2.7, turn, hem, GREY_THREAD)
     fray = step(-0.55, 0.05, past + 0.5 * (cloud(p, 0.8, 2) - 0.5))
-    out.tint(0.45 * fray, DUST)
+    out.tint(0.18 * fray, DUST)
     out.rough += 0.08 * fray
-    out.open *= 1 - 0.35 * line(past - 0.3, 0.3)
+    out.open *= 1 - 0.7 * line(past - 0.3, 0.45)
 
     # Creases inside the joints. What is large about the folds is in the shape.
     for k, f in enumerate(G.NAMES):
@@ -442,7 +479,7 @@ def paint_glove(p, n, level, chain, across, finger, shells):
         out.fold[here] = step(11, 5, np.abs(c - at)) * stiff
 
     # Leather that has been worn: thin wrinkles across the fingers and the palm.
-    for size, deep, number in (((15, 3.6, 15), 0.20, 0), ((5, 9, 5), 0.11, 120), ((4, 2.2, 4), 0.07, 240)):
+    for size, deep, number in (((11, 3.2, 11), 0.10, 0), ((5, 8, 5), 0.08, 120), ((4, 2.2, 4), 0.07, 240)):
         thin = np.abs(cloud(p + (number, 60, 0), size, 2) - 0.5)
         wrinkles = step(0.055, 0.0, thin) * step(0.40, 0.70, cloud(p + 90 + number, 14)) * hide
         out.height -= deep * wrinkles
@@ -525,14 +562,13 @@ def paint_guard(p, n, shells):
         mine = near < best
         best = np.where(mine, near, best)
         side, ahead = np.where(mine, x - base[0], side), np.where(mine, y - base[1], ahead)
-    # Two vents in each shell, behind the knuckle.
-    flat = step(0.45, 0.75, n[:, 2]) * step(-1.8, -2.6, shells) * knuckle
-    for at in (-17.0, -13.2):
-        d = np.hypot(np.maximum(np.abs(side) - 1.9, 0), ahead - at - 0.07 * side ** 2)
-        slot = step(1.05, 0.65, d) * flat
-        out.height -= 0.9 * slot
-        out.height += 0.12 * line(d - 1.35, 0.4) * flat
-        out.open *= 1 - 0.65 * slot
+    # Slim vents in each shell, behind the knuckle.
+    flat = step(0.45, 0.75, n[:, 2]) * step(-2.6, -3.2, shells) * knuckle
+    for at, long in ((-2.3, 1.6), (0.0, 2.8), (2.3, 1.6)):
+        d = np.hypot(side - at, np.maximum(np.abs(ahead + 14.5) - long, 0))
+        slot = step(0.75, 0.40, d) * flat
+        out.height -= 0.8 * slot
+        out.open *= 1 - 0.7 * slot
     # A line from the mould runs around every shell, and stitches through the flange.
     out.open *= 1 - 0.45 * line(shells - 0.5, 0.7) * knuckle
     out.stitches(shells - 1.9, x * 1.1 + y * 0.35, step(0.4, 0.8, n[:, 2]) * knuckle, GREY_THREAD, 0.6)
@@ -544,11 +580,6 @@ def paint_pad(p, n, side, along, edge):
     out = Paint(len(p))
     out.lay(np.ones(len(p)), RUBBER, 0.62, NONE)
     top = step(-2.0, -2.8, edge)
-    for at in (-2.6, 1.2):
-        d = np.hypot(np.maximum(np.abs(side) - 2.2, 0), along - at - 0.10 * np.abs(side) * 1.2)
-        slot = step(0.85, 0.45, d) * top
-        out.height -= 0.55 * slot
-        out.open *= 1 - 0.55 * slot
     out.open *= 1 - 0.35 * line(edge + 1.1, 0.6)
     return moulded(out, p, top)
 
@@ -673,8 +704,8 @@ def paint_sleeve(size):
     # The cloth is gathered into the band.
     gather = step(BAND + 0.5, BAND - 1.5, y) * step(BAND - 34, BAND - 3, y)
     pleat = np.sin(turn * 15 + 1.6 * np.sin(turn * 4) + 0.02 * (y - BAND))
-    h += 0.95 * (G.fold((turn * 15 + 1.6 * np.sin(turn * 4) + 0.02 * (y - BAND)) / (2 * np.pi)) * 2 - 0.8) * gather
-    open_ *= 1 - 0.42 * np.clip(-pleat, 0, 1) * gather
+    h += 0.55 * (G.fold((turn * 15 + 1.6 * np.sin(turn * 4) + 0.02 * (y - BAND)) / (2 * np.pi)) * 2 - 0.8) * gather
+    open_ *= 1 - 0.22 * np.clip(-pleat, 0, 1) * gather
     big = folds(turn, y)
     open_ *= 1 - 0.50 * step(0.6, -2.2, big)
 

@@ -148,18 +148,18 @@ def hand_coat(p):
     one = fold((y * 0.80 + x * 0.50) / 13.5 + bent * 0.75)
     two = fold((y * 0.95 - x * 0.42) / 17.0 - bent * 0.65 + 0.4)
     there = step(0.40, 0.66, cloud(p + (50, 0, 0), (26, 22, 40)))
-    out = out + (1.15 * both(one, two) - 0.35) * there * up * step(66, 48, y) * step(6, 16, y)
+    out = out + (2.0 * both(one, two) - 0.6) * there * up * step(70, 54, y) * step(4, 14, y)
     # Around the base of the thumb the glove is pressed together.
     far = np.hypot(q[:, 0] - 6, q[:, 1] - 46)
     rays = fold(np.arctan2(q[:, 0] - 6, q[:, 1] - 46) * 2.9 + bent * 0.3)
-    out = out + 0.75 * rays * line(far - 15, 8) * step(-3, 4, q[:, 2]) * step(-30, -20, x - y * 0.1 - 6)
+    out = out + 1.1 * rays * line(far - 15, 8) * step(-3, 4, q[:, 2]) * step(-30, -20, x - y * 0.1 - 6)
     # Gathered by the strap. Every second fold runs on further up the hand.
     turn = np.arctan2(z, x)
     wander = 0.5 * np.sin(turn * 3 + 1) + bent * 0.35
     long, short = fold(turn * 1.91 * 1.5 + wander + y * 0.006), fold(turn * 1.91 * 3 + wander * 2 + 0.25)
-    out = out + 0.85 * long * step(26, -4, y) * step(-24, -6, y) + 0.45 * short * line(y + 4, 9)
-    # The plain hand has a small step where the palm ends, which cloth would bridge.
-    out = out + 1.3 * line(y + 4, 7)
+    out = out + (1.5 * long * step(30, -2, y) + 0.6 * short * line(y - 1, 8)) * step(-7, -2, y)
+    # The plain hand has a step where the wrist ends, which cloth bridges.
+    out = out + up * (3.4 * step(3, 14, y) * step(54, 16, y) - 0.9 * line(y - 4, 5)) + 1.4 * (1 - up) * line(y - 12, 4.5)
     # The palm: the pads swell a little and the lines lie between them.
     palm = step(-2, -7, z)
     life = np.hypot((x + 30) / 0.92, y - 30) - 37 + bent * 1.4

@@ -11,7 +11,7 @@ uniform sampler2D knit : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D leather : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 // Of the pictures, in millimetres. PICTURE_WIDTH in art/arm_paint.py.
-uniform vec2 picture_size = vec2(430.0, 430.0);
+uniform vec2 picture_size = vec2(405.0, 405.0);
 // The fine patterns repeat every 50 mm.
 uniform float fine_repeats = 2.0;
 // Moulded rubber hardly has any.
@@ -43,7 +43,7 @@ void fragment() {
 	color.rgb *= 1.0 + 0.9 * edge * edge * edge * (1.0 - skin) * (1.0 - leathery);
 	// Light that comes out of skin in the shade is red.
 	ALBEDO = color.rgb * mix(mix(vec3(0.45), vec3(0.58, 0.36, 0.30), skin), vec3(1.0), COLOR.a);
-	BACKLIGHT = vec3(0.30, 0.075, 0.040) * skin * (1.0 - 0.6 * nail) * COLOR.a * open;
+	BACKLIGHT = vec3(0.20, 0.050, 0.028) * skin * (1.0 - 0.6 * nail) * COLOR.a * open;
 	ROUGHNESS = clamp(mark.g + 0.16 * (0.6 - grain.w) * leathery, 0.15, 1.0);
 	SPECULAR = mix(mix(0.22, 0.5, leathery), 0.45, skin) * mix(0.35, 1.0, open);
 	// A thin film of grease on the skin, and the polish of a nail.
