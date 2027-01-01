@@ -10,7 +10,7 @@
 resource_name = "leaves"
 shader = ExtResource("shader")
 shader_parameter/metallic = 0.0
-shader_parameter/tint = Color(1.35, 1.32, 1.15, 1)
+shader_parameter/tint = Color(1.5, 1.46, 1.25, 1)
 shader_parameter/albedo_texture = ExtResource("albedo")
 shader_parameter/normal_texture = ExtResource("normal")
 shader_parameter/orm_texture = ExtResource("orm")

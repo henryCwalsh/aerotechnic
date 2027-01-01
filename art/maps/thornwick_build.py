@@ -66,7 +66,7 @@ class Sandstone(Model):
     """The kit's stone is grey. Thornwick is built of a warmer one."""
 
     WARM = {"stone": (1.0, 0.95, 0.87), "stone_trim": (1.0, 0.94, 0.85), "stone_dark": (1.0, 0.95, 0.89), "flagstone": (1.0, 0.95, 0.87), "cobble": (1.0, 0.96, 0.89)}
-    TEAM = {*BLUE_SWAP, *BLUE_SWAP.values()}
+    TEAM = {*BLUE_SWAP, *BLUE_SWAP.values(), "shaft"}  # And what only one end has
 
     def face(self, points, mat, color=1.0, **more):
         mat = self.swap.get(mat, mat)

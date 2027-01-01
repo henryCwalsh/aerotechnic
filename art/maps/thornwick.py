@@ -275,7 +275,7 @@ def hall_front(q):
             top_course(q, 17.5 - GATE)
             wall_top(q, 17.5 - GATE)
     course(q, -GATE, GATE, 5.25, 5.47, 0.12)
-    rough(q, -GATE, GATE, 0.4, 5.2, 0.3, lambda x0, x1, y0, y1: min(abs(x0), abs(x1)) > 4.65)
+    rough(q, -GATE, GATE, 0.4, 5.2, 0.3, lambda x0, x1, y0, y1: 4.55 < min(abs(x0), abs(x1)) and max(abs(x0), abs(x1)) < GATE)
 
 
 def gate_gable(g):
@@ -483,7 +483,8 @@ def draw_bend():
 
 def big_column(q, r, h):
     """A round pier that is as thick as its solid all the way up."""
-    q.lathe([(r * 1.12, 0), (r * 1.12, 0.18), (r, 0.26), (r, h - 0.42), (r * 1.1, h - 0.36), (r * 1.02, h - 0.28), (r * 1.2, h - 0.08), (r * 1.2, h)], "stone_trim", shade(0.86), 8, False, caps=False)
+    joints = [(r - deep, y + up) for y in np.arange(0.85, h - 0.75, 0.62) for up, deep in ((-0.014, 0), (0, 0.014), (0.014, 0))]  # It is built of drums
+    q.lathe([(r * 1.12, 0), (r * 1.12, 0.18), (r, 0.26), *joints, (r, h - 0.42), (r * 1.1, h - 0.36), (r * 1.02, h - 0.28), (r * 1.2, h - 0.08), (r * 1.2, h)], "stone_trim", shade(0.86), 8, False, caps=False)
 
 
 def draw_links():
@@ -742,7 +743,10 @@ def draw_bank():
                     if math.dist(a, b) < 1e-6:
                         continue
                     i0, i1 = (vec(*v) + unit(c - vec(*v)) * 0.09 for v in (a, b))
-                    q.quad((*i0, 0.17), (*i1, 0.17), (*i1, -0.17), (*i0, -0.17), "stone_trim", shade(0.85))
+                    tone, e = np.ones(3) * shade(0.85), 0.02 / math.dist(i0, i1)
+                    for t0, t1, c0, c1 in ((0, e, 0.45, 1), (e, 1 - e, 1, 1), (1 - e, 1, 1, 0.45)):  # Dark at the joints
+                        p0, p1 = i0 + (i1 - i0) * t0, i0 + (i1 - i0) * t1
+                        q.face([(*p0, 0.17), (*p1, 0.17), (*p1, -0.17), (*p0, -0.17)], "stone_trim", [tone * c0, tone * c1, tone * c1, tone * c0])
                     for d in (-0.17, 0.17):
                         q.quad((*a, d), (*b, d), (*i1, d), (*i0, d), "stone_trim", 0.85, flip=d < 0)
         for z in np.arange(z0 + 1.8, BANK1, 5.9):
@@ -866,7 +870,11 @@ def floor_with_hole(g, n, y, hole, thick=0.4):
             if x1 - x0 < 0.01 or z1 - z0 < 0.01:
                 continue
             q.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), "flagstone", 0.95)
-            q.quad((x0, y - thick, z0), (x1, y - thick, z0), (x1, y - thick, z1), (x0, y - thick, z1), "planks", 0.75)
+            q.quad((x0, y - thick, z0), (x1, y - thick, z0), (x1, y - thick, z1), (x0, y - thick, z1), "planks", 0.9)
+            for i in range(round((x1 - x0) / 0.95)):
+                x = x0 + (x1 - x0) * (i + 0.5) / round((x1 - x0) / 0.95)
+                if z1 - z0 > 0.5:
+                    q.beam((x, y - thick - 0.05, z0), (x, y - thick - 0.05, z1), 0.16, 0.1, "timber", shade(0.85), 0.015, skip="+z")
         for (p, r) in (((a, d), (a, c)), ((b, c), (b, d)), ((a, c), (b, c)), ((b, d), (a, d))):  # The edge of the hole
             q.quad((p[0], y - thick, p[1]), (r[0], y - thick, r[1]), (r[0], y, r[1]), (p[0], y, p[1]), "stone_trim", 0.9, flip=True)
         with q.at((TX0 + TX1) / 2, y - thick - 0.06, (TZ0 + TZ1) / 2):
@@ -1162,6 +1170,28 @@ def draw_litter():
         put((0, 0, 0), 0, lambda q: litter(q, a, b, i, thick, green))
 
 
+def draw_shafts():
+    """Sunlight in the air of the blue hall, over everyone's heads. Made of faces and not
+    of fog, because low quality has no fog: everybody has to see the same."""
+    side, high = math.radians(-104), math.radians(33)  # As in the mood
+    way = -vec(math.sin(side) * math.cos(high), math.sin(high), -math.cos(side) * math.cos(high))
+    low = 2.5
+    for z, w, top, sill in zip((9.2, 14.6, 20.0, 25.4, 30.8), (2.6, 2.8, 3.0, 2.8, 2.6), (4.0, 5.2, 5.2, 5.2, 4.0), (0, 0.8, 0, 0.8, 0)):
+        for t in (-0.6, -0.2, 0.2, 0.6):
+            y1 = top - 0.9 * abs(t) * w / 2
+            at = lambda y, far: vec(-FRONT + 0.6, y, -z + t * w / 2) + way * far
+            # Rows from the lower to the upper edge of the light, soft at both.
+            ys = np.linspace(low - 0.9, y1, 4)
+            for (ya, a), (yb, b) in zip(zip(ys, (0, 1, 1)), zip(ys[1:], (1, 1, 0))):
+                for f0, f1, c0, c1 in ((0, 0.35, 0.8, 1.0), (0.35, 1, 1.0, 0.0)):
+                    ends = [(y, max(0.0, (y - low) / -way[1]), c) for y, c in ((ya, a), (yb, b))]
+                    if ends[1][1] <= 0:
+                        continue
+                    (p, l0, k0), (q, l1, k1) = ends
+                    p = max(p, low)
+                    m.face([at(p, l0 * f0), at(p, l0 * f1), at(q, l1 * f1), at(q, l1 * f0)], "shaft", [np.ones(3) * v for v in (k0 * c0, k0 * c1, k1 * c1, k1 * c0)])
+
+
 def places():
     """Where players start, and what the modes need."""
     home = [(-9.5, 0, 48.0), (10.4, 0, 50.6), (-3.4, 0, 51.8), (-24.4, 0, 41.8), (20.6, 0, 44.0), (-24.6, DECK, 38.4)]  # None sees one of the other side
@@ -1185,6 +1215,7 @@ def main():
     draw_bridge()
     draw_yard()
     draw_litter()
+    draw_shafts()
     m.save("thornwick")
     k.save(["thornwick", "thornwick_skyline"], hoop=HOOP, half_size=(X + 1, Z + 1), targets=(("Stationary", (-4, 0.01, 8), 1, ""), ("Strafing", (12, 0.01, -8), 1, "strafes = true\n"),
                                                                        ("Shooting", (0, 0.01, -26), 2, "rotation_degrees = Vector3(0, 180, 0)\n")), **places())

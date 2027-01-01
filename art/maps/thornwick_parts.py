@@ -223,7 +223,7 @@ def window(m, w, h, glass="window_warm", lights=2, depth=0.09, sill=True, mat="s
     """A pointed window with stone tracery and leaded panes, on a wall."""
     steps = 5
     inner, outer = gothic(w, h, steps=steps), gothic(w + 2 * border, h + border * 1.35, steps=steps)
-    sheet(m, inner, glass, shade(0.3, 0.7), FLUSH)
+    sheet(m, inner, glass, vec(0.84, 1, 1) * shade(0.6, 0.85), FLUSH)
     molding(m, inner, outer, depth, mat, color, vary=0.12)
     spring = h - 0.866 * w
     each = w / lights
@@ -249,10 +249,10 @@ def window(m, w, h, glass="window_warm", lights=2, depth=0.09, sill=True, mat="s
     for i in range(columns):  # No two panes are alike, and some are stained
         for j in range(int(spring / 0.34)):
             chance, x, y = R.random(), -w / 2 + i * wide, j * 0.34
-            what = glass if chance < 0.86 else "window_dark" if glass == "window_warm" else STAINED[int(R.integers(5))]
-            tone = shade(0.25, 0.85) if what == glass else shade(0.5, 0.9)
+            what = glass if chance < 0.93 else "window_dark" if glass == "window_warm" else STAINED[int(R.integers(5))]
+            tone = shade(0.5, 1.0) if what == glass else shade(0.5, 0.9)
             m.face([(x, y, FLUSH + 0.0015), (x + wide, y, FLUSH + 0.0015), (x + wide, y + 0.34, FLUSH + 0.0015), (x, y + 0.34, FLUSH + 0.0015)], what,
-                   [np.ones(3) * tone * k for k in (0.72, 0.78, 1.0, 0.94)], normals=[(*R.normal(0, 0.05, 2), 1)] * 4)
+                   [vec(0.84, 1, 1) * tone * k for k in (0.72, 0.78, 1.0, 0.94)], normals=[(*R.normal(0, 0.05, 2), 1)] * 4)
     with m.only("Clutter"):  # From further away the lead is thinner than a pixel
         y = 0.34
         while y < h - 0.5 * w:
