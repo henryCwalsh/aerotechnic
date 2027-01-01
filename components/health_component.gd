@@ -39,10 +39,13 @@ static var returning: HealthComponent
 ## What hurts right now if it is not the weapon in the attacker's hands: "bow",
 ## "launcher", "satchel", "pound", "shuriken" or "grimoire" for burning.
 static var cause: StringName = &""
+## True while a katana itself cuts, and not something it sent back.
+static var blade: bool = false
 ## What this one died of last: one of those, or a weapon by its name in
 ## WeaponHolder.Kit in small letters. Empty for a fall.
 var killed_with: StringName = &""
 var killed_by_head: bool = false
+var killed_by_blade: bool = false
 ## Where the bullet that killed came from and where it hit. Empty for anything else.
 var killed_by_bullet: PackedVector3Array = []
 var died_at: Vector3
@@ -236,6 +239,7 @@ func _take(amount: float, headshot: bool) -> float:
 func _note_death(headshot: bool) -> void:
 	var killer := returning if returning else acting
 	killed_by_head = headshot
+	killed_by_blade = blade and returning == null
 	killed_with = cause
 	killed_by_bullet = bullet.duplicate()
 	died_at = (get_parent() as Node3D).global_position

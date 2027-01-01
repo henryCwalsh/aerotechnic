@@ -174,6 +174,7 @@ func describe() -> Dictionary:
 		shown[id] = {"kit": player.weapons.data.kit, "loadout": player.weapons.data.loadout,
 				"shotgun": player.weapons.holds_shotgun(), "ammo": player.weapons.data.ammo,
 				"satchel": player.abilities.data.satchel_stage, "health": player.health.current,
+				"kits": player.weapons.allowed_kits(), "returns": player.weapons.returns_blocked,
 				"blocking": player.weapons.data.blocking, "state": player.motor.data.state,
 				"reloading": player.weapons.data.reload_ticks > 0,
 				"moves": fingerprint(player), "stowed": player.weapons.ammo_of(WeaponHolder.Kit.GUN),

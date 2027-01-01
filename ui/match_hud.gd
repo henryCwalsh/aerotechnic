@@ -21,6 +21,9 @@ const TOP: float = 22.0
 const CLOCK: Vector2 = Vector2(96, 32)
 const SCORE: Vector2 = Vector2(66, 32)
 const GAP: float = 5.0
+## Gun Game: the plate with your weapon, below the score.
+const WEAPON: float = 34.0
+const WEAPON_ICON: Vector2 = Vector2(66, 20)
 const WHITE: Color = Color(0.96, 0.96, 0.97)
 const CORE_COLOR: Color = Hud.RUSH
 ## Markers stay this far from the edges, and clear of the score and the health.
@@ -115,7 +118,7 @@ func _draw() -> void:
 	if _beaten_left > 0.0:
 		_chip(Vector2(middle, 330.0), _beaten_by, _fade(_beaten_left), BEATEN_TIME - _beaten_left)
 	if _news_left > 0.0 and _banner == 0.0:
-		_chip(Vector2(middle, TOP + 88.0), _news, _fade(_news_left), NEWS_TIME - _news_left)
+		_chip(Vector2(middle, TOP + (134.0 if rules.gives_weapons() else 88.0)), _news, _fade(_news_left), NEWS_TIME - _news_left)
 
 
 # --- Score and clock ---
@@ -147,7 +150,7 @@ func _draw_score(rules: MatchRules, middle: float) -> void:
 		var points: int = sides[i][0]
 		var box := Rect2(middle + way * (CLOCK.x * 0.5 + GAP + SCORE.x * 0.5) - SCORE.x * 0.5, TOP, SCORE.x, SCORE.y)
 		_plate(box, WHITE if sides[i][2] else HealthBar.BACK, not sides[i][2])
-		_write(box.get_center() + Vector2(0.0, 8.5), str(points), 25, HealthBar.BACK if sides[i][2] else Color.WHITE, MenuStyle.BOLD)
+		_write(box.get_center() + Vector2(0.0, 8.5), str(rules.step_at(points) if rules.gives_weapons() else points), 25, HealthBar.BACK if sides[i][2] else Color.WHITE, MenuStyle.BOLD)
 		# Fills outwards on the way to the goal.
 		var line := Rect2(box.position.x - AbilityBar._lean(SCORE.y + 11.0), box.end.y + 5.0, SCORE.x, 4.0)
 		var share := clampf(float(points) / rules.goal(), 0.0, 1.0)
@@ -158,8 +161,58 @@ func _draw_score(rules: MatchRules, middle: float) -> void:
 		if rules.has_teams():
 			_draw_holding(rules, i + 1, box.get_center() + Vector2(way * (SCORE.x * 0.5 + 26.0), 0.0))
 	var intro := _fade(INTRO_TIME - _in_match)
+	if rules.gives_weapons():
+		if not rules.over:
+			_draw_steps(rules, middle, intro)
+		return
 	if intro > 0.0 and not rules.over:
 		_write(Vector2(middle, TOP + 62.0), "%s   %d to win" % [MatchRules.MODES[rules.mode].name, rules.goal()], 16, Color(1, 1, 1, 0.85 * intro))
+
+
+## Gun Game: your step and its weapon, what comes after it, and who is ahead.
+func _draw_steps(rules: MatchRules, middle: float, intro: float) -> void:
+	var you := Net.match_.local_id
+	var score: int = Net.roster[you].score if Net.roster.has(you) else 0
+	var kit := rules.weapon_at(score)
+	var step := "%d/%d" % [rules.step_at(score), rules.goal()]
+	var title: String = Loadouts.info_of(kit).name
+	var after := "Last one" if score >= rules.goal() - 1 else "then  %s" % Loadouts.info_of(rules.weapon_at(score + 1)).name
+	var icon: Texture2D = KillFeed.ICONS[(WeaponHolder.Kit.find_key(kit) as String).to_lower()]
+	var picture := icon.get_size() * minf(WEAPON_ICON.x / icon.get_width(), WEAPON_ICON.y / icon.get_height())
+	# One after the other, as [width, gap after it].
+	var widths: Array[float] = [_width(step, 17, MenuStyle.PLAIN), picture.x, _width(title, 20, MenuStyle.BOLD), _width(after, 16, MenuStyle.PLAIN)]
+	var gap := 14.0
+	var wide := gap * 3.0
+	for one: float in widths:
+		wide += one
+	var box := Rect2(middle - wide * 0.5 - 20.0, TOP + 52.0, wide + 40.0, WEAPON)
+	_plate(box, HealthBar.BACK)
+	var x := middle - wide * 0.5
+	var line := box.get_center().y + 6.5
+	_write(Vector2(x + widths[0] * 0.5, line), step, 17, Color(1, 1, 1, 0.7))
+	x += widths[0] + gap
+	draw_texture_rect(icon, Rect2(Vector2(x, box.get_center().y - picture.y * 0.5), picture), false, WHITE)
+	x += widths[1] + gap
+	_write(Vector2(x + widths[2] * 0.5, line + 0.5), title, 20, Color.WHITE, MenuStyle.BOLD)
+	x += widths[2] + gap
+	_write(Vector2(x + widths[3] * 0.5, line), after, 16, Color(1, 1, 1, 0.7))
+	var below := Vector2(middle, box.end.y + 20.0)
+	if intro > 0.0:
+		_write(below, MatchRules.MODES[rules.mode].to_win % rules.goal(), 16, Color(1, 1, 1, 0.85 * intro))
+	else:
+		_write(below, _who_leads(rules), 16, Color(1, 1, 1, 0.85))
+
+
+static func _who_leads(rules: MatchRules) -> String:
+	var best := 0
+	for entry: Dictionary in Net.roster.values():
+		best = maxi(best, entry.score)
+	var leaders := Net.roster.keys().filter(func(id: int) -> bool: return Net.roster[id].score == best)
+	if Net.roster.size() < 2:
+		return ""
+	if leaders.size() > 1:
+		return "%d lead on step %d" % [leaders.size(), rules.step_at(best)]
+	return "%s on step %d" % ["You lead" if leaders[0] == Net.match_.local_id else "%s leads" % Net.name_of(leaders[0]), rules.step_at(best)]
 
 
 ## Beside a score: the flag that this team has to guard, faint while it is away,

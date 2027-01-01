@@ -24,6 +24,8 @@ var _plain: Dictionary[StringName, Resource] = {}
 var _tuned: bool = false
 ## The loadout that is set up now.
 var _loadout: int = 0
+## The same for WeaponData.issued_kit.
+var _issued: int = -1
 
 @onready var input: PlayerInput = $PlayerInput
 @onready var health: HealthComponent = $Health
@@ -101,6 +103,9 @@ func respawn() -> void:
 	abilities.reset()
 	stamina.reset()
 	weapons.reset()
+	if _issued >= 0 and weapons.data.kit != _issued:
+		weapons.start_with_first()
+		weapons.data.swap_ticks = 0
 	health.reset(player_tuning.max_health)
 	previous_position = _spawn
 	previous_recoil = Vector2.ZERO
@@ -116,15 +121,17 @@ func _change_class_if_asked(command: InputCommand) -> void:
 			_loadout = i
 			set_class(_class_of(i))
 			abilities.data.satchel_charges = abilities.blast_tuning.satchel_charges
-			weapons.fill_guns()
-			weapons.start_with_first()
+			if _issued < 0:
+				weapons.fill_guns()
+				weapons.start_with_first()
 
 
 ## Makes the class fit weapons.data after that was replaced from outside.
 func follow_loadout() -> void:
-	if weapons.data.loadout == _loadout:
+	if weapons.data.loadout == _loadout and weapons.data.issued_kit == _issued:
 		return
 	_loadout = weapons.data.loadout
+	_issued = weapons.data.issued_kit
 	_follow_class()
 
 
@@ -163,7 +170,34 @@ func set_class(mobility: MobilityClass) -> void:
 
 
 func _class_of(loadout: int) -> MobilityClass:
-	return build.mobility() if loadout == Classes.AVATAR else Classes.LOADOUTS[loadout].with_kits(build.kits)
+	var own: MobilityClass = build.mobility() if loadout == Classes.AVATAR else Classes.LOADOUTS[loadout].with_kits(build.kits)
+	if _issued < 0:
+		return own
+	var made := own.duplicate() as MobilityClass
+	var given: Array[int] = [_issued]
+	if _issued != WeaponHolder.Kit.SWORD:
+		given.append(WeaponHolder.Kit.SWORD)
+	made.kits = given
+	made.only_kits = true
+	return made
+
+
+## The match decides the weapon: full and right into the hands, with the katana
+## as the second. What the player picked waits until -1 gives it back.
+func issue(kit: int) -> void:
+	if weapons.data.issued_kit == kit:
+		return
+	weapons.data.issued_kit = kit
+	_issued = kit
+	set_class(_class_of(_loadout))
+	# The view must not jump in the middle of a fight.
+	var recoil := weapons.data.recoil
+	var kept := weapons.data.recoil_kept
+	weapons.fill_guns()
+	weapons.data.recoil = recoil
+	weapons.data.recoil_kept = kept
+	weapons.data.cooling_ticks.fill(0)
+	weapons.start_with_first()
 
 
 ## Takes over a build and the weapons picked with it, at once. In a game with
@@ -174,7 +208,7 @@ func use_build(new_build: AvatarBuild) -> void:
 	weapons.set_recoil(build.recoil)
 	if _loadout != 0 and (other_weapons or _loadout == Classes.AVATAR):
 		set_class(_class_of(_loadout))
-	if _loadout != 0 and other_weapons:
+	if _loadout != 0 and other_weapons and _issued < 0:
 		weapons.fill_guns()
 		weapons.start_with_first()
 	build_changed.emit()

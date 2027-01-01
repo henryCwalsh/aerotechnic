@@ -5,6 +5,9 @@ extends RefCounted
 
 ## Index in Classes.LOADOUTS.
 var loadout: int = 0
+## The weapon that the match put in hand, in modes that decide what everyone
+## carries. Only the katana comes with it. -1 when the player's own picks count.
+var issued_kit: int = -1
 var kit: int = WeaponHolder.Kit.GUN
 ## What the swap key goes back to.
 var previous_kit: int = WeaponHolder.Kit.SWORD
@@ -89,6 +92,7 @@ func _init() -> void:
 func copy() -> WeaponData:
 	var other := WeaponData.new()
 	other.loadout = loadout
+	other.issued_kit = issued_kit
 	other.kit = kit
 	other.previous_kit = previous_kit
 	other.previous_buttons = previous_buttons

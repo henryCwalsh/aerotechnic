@@ -31,6 +31,8 @@ var _play: Button
 ## What the start screen wants done after the first choice.
 var _then: Callable
 var _name: Label
+## Says when the match decides the weapons.
+var _note: Label
 var _about: Label
 var _facts: HBoxContainer
 var _slots: Array[Button] = []
@@ -73,6 +75,7 @@ func open() -> void:
 		abilities.put_away()
 	picks = Loadouts.saved()
 	slot = 0
+	_note.text = "%s gives out the weapons. These are for the next match" % MatchRules.MODES[Net.game_mode].name if Net.match_.running and Net.match_.rules.gives_weapons() else ""
 	_back.text = "Cancel" if Net.started else "Back"
 	_play.text = "Done" if Net.started else "Play"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -241,6 +244,8 @@ func _build() -> void:
 	_page.size = LAYOUT
 	add_child(_page)
 	_place_text("LOADOUT", 34, 52.0).add_theme_font_override(&"font", MenuStyle.title_font())
+	_note = _place_text("", 17, 97.0)
+	_note.modulate = Hud.RUSH
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override(&"separation", 14)
