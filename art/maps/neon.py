@@ -273,6 +273,7 @@ def viaduct():
             for s in (-1, 1):
                 m.beam((x0, y - .13, s * 2.115), (x1, y - .13, s * 2.115), .03, .07, "neon_pink")
                 light_bar(m, (x0 + 1, y - .33, s * 1.1), (x1 - 1, y - .33, s * 1.1))
+            m.glow(((x0 + x1) / 2, y - .9, 0.01), NEON["lamp_cold"], 1.1)
         for s in (-1, 1):
             m.glow((22, y - .8, s * 1.2), NEON["lamp_cold"], .5)
             m.glow((22, y - .1, s * 2.5), NEON["neon_pink"], .5)
@@ -428,7 +429,7 @@ def train(m):
             c, d = sorted((z, z + s * .5))
             plain(m, a, b, f, f + .44, c, d, "tarp", 1, "-y" + ("-z" if s > 0 else "+z"), color=(.3, .34, .5), bevel=.03)
     for x in (4, 9, 14):
-        m.glow((x, f + 1.9, mid), NEON["lamp_cold"], .5)
+        m.glow((x, f + 1.9, mid), NEON["lamp_cold"], 1.1)
 
 
 def thin_sides(m, x0, x1, y0, y1, z0, z1, mat, wins):
@@ -549,6 +550,8 @@ def noodle_house():
             m.tube([(7, FIRST, 29.6), (7, FIRST + 3.1, 29.6)], .03, PAINT, .4, 6)
         m.glow((1.5, FIRST + 2.6, 24.4), NEON["neon_amber"], .5)
         m.glow((1.5, FIRST + 2.6, 29), NEON["neon_pink"], .5)
+        # Lights the back of the large picture, which was nearly black.
+        m.glow((-2.5, FIRST + 2.4, 21.8), NEON["lamp_warm"], 1.1)
     thing(g, "Terrace", terrace)
     k.launch("Launch", "Front", (0, FIRST, 33.8), 180, 6, 3, draw=launch_look)
 

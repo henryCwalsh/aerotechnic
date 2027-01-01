@@ -817,7 +817,7 @@ def billboard(m, kind, cell, h, legs=1.0, glow=1.0, deep=.5, tube="neon_cyan"):
     w = h * {"sign_wide": 4.0, "sign_square": 1.0, "screen": 16 / 9, "sign_tall": .25}[kind]
     with m.at(0, legs + h / 2 + .1, 0):
         sign(m, kind, cell, h, glow, deep * .5, tube=tube)
-        m.quad((w / 2, -h / 2, .0), (-w / 2, -h / 2, .0), (-w / 2, h / 2, .0), (w / 2, h / 2, .0), PLATES, .7)
+        m.quad((w / 2, -h / 2, .0), (-w / 2, -h / 2, .0), (-w / 2, h / 2, .0), (w / 2, h / 2, .0), PLATES, 1.0)
         with m.thin():
             for x in np.linspace(-w / 2 + .2, w / 2 - .2, max(2, round(w / 1.6))):
                 put(m, x, -h / 2, -.05, (.07, h, .1), "steel", .7, skip="+z")
