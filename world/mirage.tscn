@@ -16,7 +16,7 @@ position = Vector3(0, 0.05, 21)
 
 [node name="MatchPoints" type="Node3D" parent="."]
 script = ExtResource("points")
-spawns = Array[Vector3]([Vector3(-8, 0.05, 28), Vector3(18, 0.05, 27), Vector3(17, 0.05, 11), Vector3(17, 4.05, 5.6), Vector3(-20.4, 0.05, 23.6), Vector3(-20.2, 0.05, 11), Vector3(7, 0.05, 18), Vector3(-8.6, 0.05, 19.6), Vector3(8, 0.05, -28), Vector3(-18, 0.05, -27), Vector3(-17, 0.05, -11), Vector3(-17, 4.05, -5.6), Vector3(20.4, 0.05, -23.6), Vector3(20.2, 0.05, -11), Vector3(-7, 0.05, -18), Vector3(8.6, 0.05, -19.6)])
+spawns = Array[Vector3]([Vector3(-8, 0.05, 28), Vector3(20, 0.05, 29.1), Vector3(17, 0.05, 11), Vector3(17, 4.05, 5.6), Vector3(-20.4, 0.05, 23.6), Vector3(-20.2, 0.05, 11), Vector3(7, 0.05, 18), Vector3(-8.6, 0.05, 19.6), Vector3(8, 0.05, -28), Vector3(-20, 0.05, -29.1), Vector3(-17, 0.05, -11), Vector3(-17, 4.05, -5.6), Vector3(20.4, 0.05, -23.6), Vector3(20.2, 0.05, -11), Vector3(-7, 0.05, -18), Vector3(8.6, 0.05, -19.6)])
 home_spawns_1 = Array[Vector3]([Vector3(-8, 0.05, 28), Vector3(8, 0.05, 28), Vector3(-7.6, 0.05, 24.6), Vector3(7.2, 0.05, 24.6)])
 home_spawns_2 = Array[Vector3]([Vector3(8, 0.05, -28), Vector3(-8, 0.05, -28), Vector3(7.6, 0.05, -24.6), Vector3(-7.2, 0.05, -24.6)])
 hills = Array[Vector3]([Vector3(0, 8, 0), Vector3(16.6, 4, 10.6), Vector3(0, 0, 0), Vector3(-16.6, 4, -10.6), Vector3(0, 0, 18.6), Vector3(0, 0, -18.6)])

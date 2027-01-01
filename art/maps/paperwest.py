@@ -118,7 +118,7 @@ pencil(-17.0, 7.6, 0, 4.6)
 pencil(-17.0, 12.4, 0, 4.6)
 k.box(-X, -21.2, 0, 1.4, 8.4, 11.6, "note_yellow", skip="-x")
 # A ruler leans on the roof.
-k.ramp(-21.0, 0, 21.0, 2.6, 5.0, 10.4, "ruler", side=C)
+k.ramp(-21.0, 0, 21.2, 2.6, 5.0, 10.4, "ruler", side=C)
 note(-13.2, 10.0, 1.6, 1.3, "note_orange", 12, 5.0)
 
 # --- The middle: a page on four pencils, with a ruler up to it from both ends ---
@@ -147,7 +147,7 @@ note(-13.2, 2.0, 1.4, 1.2, "note_pink", -20)
 k.wall((-9.6, 19.2), (-7.6, 17.0), 3.4, 0.18, L)
 k.wall((-7.6, 17.0), (-5.2, 17.6), 3.4, 0.18, L)
 # Curled sheets to run up.
-k.launch_ramp(20.0, 22.6, 90, "note_blue", 3.0, 3.0)
+k.launch_ramp(18.2, 22.6, 90, "note_blue", 3.0, 3.0)
 
 # Cut-outs. Each stands on a fold of paper, and only its stem is solid.
 def cactus(x, z, ry, high=3.0):
