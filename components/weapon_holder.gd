@@ -443,7 +443,7 @@ func allow_kits(mobility: MobilityClass) -> void:
 				_allowed_kits.append(choice[1])
 	if _allowed_kits.is_empty():
 		_allowed_kits.append(Kit.SWORD)
-	if not mobility.kits.is_empty() and not mobility.only_kits:
+	if not mobility.kits.is_empty():
 		_allowed_kits.append(Kit.PEN)
 	_second_kit = _allowed_kits[1 % _allowed_kits.size()]
 	if data.only_kit >= 0:

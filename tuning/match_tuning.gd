@@ -53,8 +53,9 @@ extends Resource
 @export var bomb_reach: float = 1.6
 ## The blast kills up to the first distance, and hurts up to the second.
 @export var bomb_blast: Vector2 = Vector2(10.0, 22.0)
-## Gun Game: the weapon of each step, as WeaponHolder.Kit numbers. A kill with the
-## last one wins, and if that is the katana only the blade itself counts.
+## Gun Game: the weapon of each step, as WeaponHolder.Kit numbers. Besides
+## it everyone only has the pen and the dagger. A kill with the last one wins,
+## and if that is the katana only the blade itself counts.
 @export var gun_game: Array[int] = [WeaponHolder.Kit.UZIS, WeaponHolder.Kit.GUN, WeaponHolder.Kit.SHOTGUN,
 		WeaponHolder.Kit.DEAGLE, WeaponHolder.Kit.GRIMOIRE, WeaponHolder.Kit.SHURIKEN, WeaponHolder.Kit.SNIPER,
 		WeaponHolder.Kit.RAILGUN, WeaponHolder.Kit.GOLDEN, WeaponHolder.Kit.SWORD]
@@ -76,7 +77,7 @@ extends Resource
 @export var defuse_points: int = 300
 ## For each second alone on the hill.
 @export var hill_second_points: int = 10
-## Gun Game: for each step, and for taking one from somebody with the katana.
+## Gun Game: for each step, and for taking one from somebody with a melee kill.
 @export var step_points: int = 50
 @export var knock_back_points: int = 100
 

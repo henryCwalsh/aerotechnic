@@ -1808,7 +1808,7 @@ func _gun_game() -> void:
 				break
 		await _wait(0.6)
 		there = await _ask(ann)
-		var right: Array = [order[step + 1], WeaponHolder.Kit.SWORD]
+		var right: Array = [order[step + 1], WeaponHolder.Kit.PEN]
 		_check("kill %d brings the next weapon on both computers" % (step + 1), _net.roster[ann].score == step + 1 and there.roster[ann].score == step + 1
 				and there.shown[ann].kit == right[0] and _who(ann).weapons.data.kit == right[0] and there.shown[ann].kits == right and _who(ann).weapons.allowed_kits() == right,
 				"%s, %s" % [there.shown[ann], _net.roster[ann]])
@@ -1820,7 +1820,7 @@ func _gun_game() -> void:
 		there = await _ask(ann)
 		_check("full, and with no lasting corrections", first <= 5 and there.corrections <= 1 and there.shown[ann].ammo == _who(ann).weapons.data.ammo, "%d corrections, then %d" % [first, there.corrections])
 	there = await _ask(bob)
-	_check("others see it too", there.shown[ann].kits == [order[4], WeaponHolder.Kit.SWORD] and there.roster[ann].score == 4, there.shown[ann])
+	_check("others see it too", there.shown[ann].kits == [order[4], WeaponHolder.Kit.PEN] and there.roster[ann].score == 4, there.shown[ann])
 
 	_bench.clear_counts.rpc()
 	_bench.order.rpc_id(ann, {"random": 4})
@@ -1841,24 +1841,40 @@ func _gun_game() -> void:
 	there = await _ask(ann)
 	_check("a lost player comes back to the same step", _net.roster[ann].score == 4 and there.shown[ann].kit == order[4] and _who(ann).weapons.data.kit == order[4], there.shown[ann])
 
-	# The host cuts her down a step, then she wins with the blade.
+	# Her dagger. The key for the katana does nothing any more.
+	_net.roster[1].score = 2
+	await _set_up({1: _lane + Vector3(1.5, 0, 0), ann: _lane, bob: _lane + Vector3(18, 0, 0)}, {1: 0, ann: SWORD, bob: 0})
+	there = await _ask(ann)
+	_check("no katana for her, here or there", there.shown[ann].kit == order[4] and _who(ann).weapons.data.kit == order[4]
+			and there.shown.values().all(func(one: Dictionary) -> bool: return not one.kits.has(WeaponHolder.Kit.SWORD)), there.shown)
+	_who(1).health.current = 0.5
+	_bench.order.rpc_id(ann, {"aim": 1, "hold": InputCommand.Action.STAB})
+	await _wait(0.5)
+	_bench.order.rpc_id(ann, {})
+	await _wait(0.6)
+	there = await _ask(ann)
+	_check("her melee kill is a step up for her and one down for the host", _net.roster[ann].score == 5 and there.roster[ann].score == 5 and there.roster[1].score == 1
+			and there.shown[ann].kit == order[5] and _who(ann).weapons.data.kit == order[5] and there.shown[1].kit == order[1] and _who(1).weapons.data.kit == order[1]
+			and there.news.has("Ann knocked Host back a weapon") and there.corrections <= 3, [there.roster, there.shown[ann], there.shown[1], there.news, there.corrections])
+
+	# The host stabs her down a step, then she wins with the blade.
 	_net.roster[ann].score = 9
 	await _wait(0.5)
 	there = await _ask(ann)
-	_check("only the katana on the last step", there.shown[ann].kits == [WeaponHolder.Kit.SWORD] and _who(ann).weapons.allowed_kits() == [WeaponHolder.Kit.SWORD], there.shown[ann])
+	_check("the katana and the pen on the last step", there.shown[ann].kits == [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] and _who(ann).weapons.allowed_kits() == [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN], there.shown[ann])
 	for victim: int in [ann, 1]:
 		var killer := 1 + ann - victim
-		await _set_up({victim: _lane + Vector3(1.8, 0, 0), killer: _lane, bob: _lane + Vector3(18, 0, 0)}, {1: SWORD, ann: 0, bob: 0})
+		await _set_up({victim: _lane + Vector3(1.5, 0, 0), killer: _lane, bob: _lane + Vector3(18, 0, 0)}, {1: 0, ann: 0, bob: 0})
 		_who(victim).health.current = 0.5
 		_bench.order.rpc_id(ann, {"aim": 1, "hold": FIRE if victim == 1 else 0})
-		_bench.order({"aim": ann, "hold": FIRE if victim == ann else 0})
+		_bench.order({"aim": ann, "hold": InputCommand.Action.STAB if victim == ann else 0})
 		await _wait(0.5)
 		_bench.order.rpc_id(ann, {})
 		_bench.order({})
 		await _wait(0.6)
 		there = await _ask(ann)
 		if victim == ann:
-			_check("a katana knocks her back a weapon on both computers", _net.roster[ann].score == 8 and there.shown[ann].kit == order[8] and _who(ann).weapons.data.kit == order[8]
+			_check("a melee kill knocks her back a weapon on both computers", _net.roster[ann].score == 8 and there.shown[ann].kit == order[8] and _who(ann).weapons.data.kit == order[8]
 					and there.news.has("Host knocked Ann back a weapon") and there.corrections <= 3, [there.shown[ann], there.news, there.corrections])
 			_net.roster[ann].score = 9
 			await _wait(0.3)

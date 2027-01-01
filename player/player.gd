@@ -208,15 +208,12 @@ func _class_of(loadout: int) -> MobilityClass:
 	if _issued < 0:
 		return own
 	var made := own.duplicate() as MobilityClass
-	var given: Array[int] = [_issued]
-	if _issued != WeaponHolder.Kit.SWORD:
-		given.append(WeaponHolder.Kit.SWORD)
+	var given: Array[int] = [_issued]  # The pen comes with it, as always.
 	made.kits = given
-	made.only_kits = true
 	return made
 
 
-## The match decides the weapon: full and right into the hands, with the katana
+## The match decides the weapon: full and right into the hands, with the pen
 ## as the second. What the player picked waits until -1 gives it back.
 func issue(kit: int) -> void:
 	if weapons.data.issued_kit == kit:

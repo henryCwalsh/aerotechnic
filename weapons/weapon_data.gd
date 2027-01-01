@@ -6,7 +6,7 @@ extends RefCounted
 ## Index in Classes.LOADOUTS.
 var loadout: int = 0
 ## The weapon that the match put in hand, in modes that decide what everyone
-## carries. Only the katana comes with it. -1 when the player's own picks count.
+## carries. Only the pen comes with it. -1 when the player's own picks count.
 var issued_kit: int = -1
 var kit: int = WeaponHolder.Kit.GUN
 ## What the swap key goes back to.
