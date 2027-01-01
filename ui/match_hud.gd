@@ -17,6 +17,8 @@ const HINT_TIME: float = 4.0
 const FADE: float = 0.4
 ## Seconds for a piece to open.
 const OPEN: float = 0.18
+## Of the loose bludgers in Bedlam, only the closest are marked.
+const MOST_LOOSE_MARKS: int = 3
 const TOP: float = 22.0
 const CLOCK: Vector2 = Vector2(96, 32)
 const SCORE: Vector2 = Vector2(66, 32)
@@ -87,8 +89,8 @@ func _count_times(delta: float) -> void:
 ## Whether you have the core or their flag.
 func _carries(rules: MatchRules) -> bool:
 	var you := Net.match_.local_id
-	if rules.mode == MatchRules.Mode.CORE:
-		return rules.core.stage == CoreRun.Stage.CARRIED and rules.core.holder == you
+	if rules.balls():
+		return rules.balls().any(func(ball: CoreRun) -> bool: return ball.stage == CoreRun.Stage.CARRIED and ball.holder == you)
 	return rules.mode == MatchRules.Mode.FLAGS and rules.flags.any(func(flag: Array) -> bool:
 		return not flag.is_empty() and flag[0] == MatchRules.FlagState.CARRIED and flag[1] == you)
 
@@ -120,6 +122,8 @@ func _draw() -> void:
 		return
 	if rules.mode == MatchRules.Mode.CORE:
 		_draw_core(rules.core, middle)
+	elif rules.mode == MatchRules.Mode.BEDLAM:
+		_draw_kickoff(rules.bedlam.bludgers[0], middle)
 	if _carrying > 0.0:
 		var hint := "Bring it home" if rules.mode == MatchRules.Mode.FLAGS else "Run it in  +2     Throw it in  +1"
 		_chip(Vector2(middle, 650.0), hint, _fade(HINT_TIME - _carrying), _carrying)
@@ -198,7 +202,7 @@ func _draw_score(rules: MatchRules, middle: float) -> void:
 			_draw_holding(rules, i + 1, box.get_center() + Vector2(way * (SCORE.x * 0.5 + 26.0), 0.0))
 	var intro := _fade(INTRO_TIME - _in_match)
 	if intro > 0.0 and not rules.over:
-		_write(Vector2(middle, TOP + 62.0), "%s   %d to win" % [MatchRules.MODES[rules.mode].name, rules.goal()], 16, Color(1, 1, 1, 0.85 * intro))
+		_write(Vector2(middle, TOP + 62.0), "%s   %d to win" % [MatchRules.MODES[rules.mode].name, rules.goal()] + (", or catch the snitch" if rules.mode == MatchRules.Mode.BEDLAM else ""), 16, Color(1, 1, 1, 0.85 * intro))
 
 
 ## Beside a score: the flag that this team has to guard, faint while it is away,
@@ -210,6 +214,12 @@ func _draw_holding(rules: MatchRules, team: int, at: Vector2) -> void:
 		_glyph(Glyph.FLAG, at, 9.0, Color(MatchRules.TEAM_COLORS[team].lightened(0.3), pulse))
 	elif rules.mode == MatchRules.Mode.CORE and rules.core.stage == CoreRun.Stage.CARRIED and Net.team_of(rules.core.holder) == team:
 		_glyph(Glyph.BALL, at, 7.0, CORE_COLOR)
+	elif rules.mode == MatchRules.Mode.BEDLAM:
+		var held := 0
+		for ball: CoreRun in rules.bedlam.bludgers:
+			if ball.stage == CoreRun.Stage.CARRIED and Net.team_of(ball.holder) == team:
+				_glyph(Glyph.BALL, at + Vector2((team * 2 - 3) * 19.0 * held, 0.0), 7.0, CoreView.BLUDGER_COLOR)
+				held += 1
 
 
 func _draw_result(rules: MatchRules, middle: float) -> void:
@@ -223,7 +233,10 @@ func _draw_result(rules: MatchRules, middle: float) -> void:
 	elif rules.winner:
 		yours = rules.winner == Net.name_of(Net.match_.local_id)
 		text = "You win" if yours else "%s wins" % rules.winner
-	_draw_banner(middle, text, "Next match in %d" % rules.seconds_left, color, yours)
+	var below := "Next match in %d" % rules.seconds_left
+	if rules.mode == MatchRules.Mode.BEDLAM and rules.bedlam.snitch.stage == CoreRun.Stage.CARRIED:
+		below = "%s caught the snitch     %s" % [Net.name_of(rules.bedlam.snitch.holder), below]
+	_draw_banner(middle, text, below, color, yours)
 
 
 ## The big words in the middle: white for your side, with a line in the color of
@@ -269,22 +282,50 @@ func _draw_markers(rules: MatchRules) -> void:
 			_mark(Objectives.flag_place(rules, team) + Vector3.UP * 2.9, Glyph.FLAG, text, MatchRules.TEAM_COLORS[team].lightened(0.3))
 	elif rules.mode == MatchRules.Mode.CORE:
 		_mark_core(rules.core)
+	elif rules.mode == MatchRules.Mode.BEDLAM:
+		_mark_bludgers(rules.bedlam)
+
+
+## The rings, who has a bludger, and while you have none also the closest loose
+## ones. Nobody is told where the snitch is.
+func _mark_bludgers(bedlam: Bedlam) -> void:
+	if _carries(Net.match_.rules):
+		_draw_receiver(bedlam.bludgers[0])
+	_mark_rings(bedlam.bludgers[0])
+	var loose: Array[CoreRun] = []
+	for ball: CoreRun in bedlam.bludgers:
+		_mark_carrier(ball)
+		if ball.stage == CoreRun.Stage.LOOSE and _carrying == 0.0:
+			loose.append(ball)
+	var eye := Net.match_.local.global_position
+	loose.sort_custom(func(a: CoreRun, b: CoreRun) -> bool: return a.position.distance_to(eye) < b.position.distance_to(eye))
+	for ball: CoreRun in loose.slice(0, MOST_LOOSE_MARKS):
+		_mark(ball.shown_place() + Vector3.UP * 0.8, Glyph.BALL, "", CoreView.BLUDGER_COLOR)
 
 
 ## Who has the core, and which ring is whose.
 func _mark_core(core: CoreRun) -> void:
-	var own := Net.team_of(Net.match_.local_id)
 	if _carries(Net.match_.rules):
 		_draw_receiver(core)
-	for team: int in core.hoops:
-		if core.stage != CoreRun.Stage.SCORED:
-			_mark(core.hoops[team].global_position, Glyph.RING, "Defend" if team == own else "Score", MatchRules.TEAM_COLORS[team].lightened(0.3))
+	if core.stage != CoreRun.Stage.SCORED:
+		_mark_rings(core)
 	if core.stage == CoreRun.Stage.LOOSE:
 		_mark(core.shown_place() + Vector3.UP * 0.8, Glyph.BALL, "", CORE_COLOR)
-	elif core.stage == CoreRun.Stage.CARRIED and core.holder != Net.match_.local_id and Net.match_.players.has(core.holder):
+	_mark_carrier(core)
+
+
+func _mark_rings(core: CoreRun) -> void:
+	var own := Net.team_of(Net.match_.local_id)
+	for team: int in core.hoops:
+		_mark(core.hoops[team].global_position, Glyph.RING, "Defend" if team == own else "Score", MatchRules.TEAM_COLORS[team].lightened(0.3))
+
+
+func _mark_carrier(core: CoreRun) -> void:
+	if core.stage == CoreRun.Stage.CARRIED and core.holder != Net.match_.local_id and Net.match_.players.has(core.holder):
 		var carrier := Net.match_.players[core.holder]
 		var at := carrier.previous_position.lerp(carrier.global_position, Engine.get_physics_interpolation_fraction())
 		var side := Net.team_of(core.holder)
+		var own := Net.team_of(Net.match_.local_id)
 		_mark(at + Vector3.UP * 2.6, Glyph.PLAYER, "Protect" if side == own else "Stop", MatchRules.TEAM_COLORS[side].lightened(0.35))
 
 
@@ -312,13 +353,17 @@ func _draw_receiver(core: CoreRun) -> void:
 			draw_polyline(PackedVector2Array([tip - Vector2(arm * corner.x, 0.0), tip, tip - Vector2(0.0, arm * corner.y)]), line[0], line[1], true)
 
 
-func _draw_core(core: CoreRun, middle: float) -> void:
+func _draw_kickoff(core: CoreRun, middle: float) -> void:
 	if core.stage == CoreRun.Stage.WAITING and core.is_kickoff and core.ticks_left > 0:
 		# Each second comes in a little bigger and settles.
 		var left := core.ticks_left * Ticks.DELTA
 		var fresh := clampf(1.0 - (ceilf(left) - left) / OPEN, 0.0, 1.0)
 		_write(Vector2(middle, 320.0 + 10.0 * fresh), str(ceili(left)), roundi(84.0 + 26.0 * fresh), Color(1, 1, 1, 1.0 - 0.5 * fresh), MenuStyle.title_font())
-	elif core.stage == CoreRun.Stage.SCORED:
+
+
+func _draw_core(core: CoreRun, middle: float) -> void:
+	_draw_kickoff(core, middle)
+	if core.stage == CoreRun.Stage.SCORED:
 		var how := "%s ran it in" if core.goal_points > core.tuning.throw_points else "%s threw it in"
 		if Net.team_of(core.scorer) == 3 - core.scoring_team:
 			how = "Own goal by %s"
