@@ -19,6 +19,10 @@ extends Resource
 ## Bedlam: the same points, but with several bludgers at once. The snitch wins
 ## at any score.
 @export var bedlam_points: int = 15
+## Zones: every zone is worth one each second.
+@export var zone_points: int = 200
+@export var tags: int = 30
+@export var crown_seconds: int = 60
 
 @export_group("King of the hill")
 @export var hill_radius: float = 4.0
@@ -31,3 +35,29 @@ extends Resource
 @export var flag_reach: float = 1.6
 ## Seconds until a dropped flag goes home by itself.
 @export var flag_return_time: float = 20.0
+
+@export_group("Zones")
+@export var zone_radius: float = 3.6
+## Seconds that one player needs to take a zone. Two need half of it.
+@export var zone_time: float = 4.0
+## Points for the ability shop, for a zone taken or someone infected.
+@export var zone_earned: int = 100
+
+@export_group("Dog tags")
+@export var tag_reach: float = 1.5
+## Seconds until a tag is gone.
+@export var tag_time: float = 25.0
+
+@export_group("Crown")
+@export var crown_reach: float = 1.6
+## Seconds until a dropped crown goes back to the middle.
+@export var crown_return_time: float = 15.0
+
+@export_group("Arsenal")
+## Kills for the next weapon.
+@export var arsenal_kills: int = 2
+
+@export_group("Outbreak")
+## Seconds until someone is infected, and how long the survivors have to last.
+@export var outbreak_wait: float = 10.0
+@export var outbreak_time: float = 180.0

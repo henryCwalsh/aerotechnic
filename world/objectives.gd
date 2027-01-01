@@ -86,18 +86,25 @@ func _add_flag(team: int) -> void:
 
 
 func _add_ring() -> void:
+	_ring = make_ring(_rules.tuning.hill_radius)
+	_ring_material = _ring.material_override as ShaderMaterial
+	add_child(_ring)
+
+
+## A low wall of light. Its material has the "color".
+static func make_ring(radius: float) -> MeshInstance3D:
 	var tube := CylinderMesh.new()
-	tube.top_radius = _rules.tuning.hill_radius
-	tube.bottom_radius = _rules.tuning.hill_radius
+	tube.top_radius = radius
+	tube.bottom_radius = radius
 	tube.height = RING_HEIGHT
 	tube.radial_segments = 64
 	tube.cap_top = false
 	tube.cap_bottom = false
-	_ring_material = ShaderMaterial.new()
-	_ring_material.shader = RING
-	_ring_material.set_shader_parameter(&"color", NEUTRAL)
-	_ring = MeshInstance3D.new()
-	_ring.mesh = tube
-	_ring.material_override = _ring_material
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_ring)
+	var material := ShaderMaterial.new()
+	material.shader = RING
+	material.set_shader_parameter(&"color", NEUTRAL)
+	var ring := MeshInstance3D.new()
+	ring.mesh = tube
+	ring.material_override = material
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring

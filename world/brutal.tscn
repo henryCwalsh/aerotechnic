@@ -526,6 +526,7 @@ spawns = Array[Vector3]([Vector3(-7.2, 3.95, 29.6), Vector3(0, 3.95, 50), Vector
 home_spawns_1 = Array[Vector3]([Vector3(-7.2, 3.95, 31), Vector3(7.2, 3.95, 31), Vector3(13.2, 0.05, 32.8), Vector3(-13.5, 0.05, 34.2), Vector3(24.5, 0.05, 35.5), Vector3(-24.5, 0.05, 33.5)])
 home_spawns_2 = Array[Vector3]([Vector3(7.2, 3.95, -31), Vector3(-7.2, 3.95, -31), Vector3(-13.2, 0.05, -32.8), Vector3(13.5, 0.05, -34.2), Vector3(-24.5, 0.05, -35.5), Vector3(24.5, 0.05, -33.5)])
 hills = Array[Vector3]([Vector3(0, 0, 0), Vector3(0, 3.9, 25.5), Vector3(0, 3.9, -25.5), Vector3(25.5, 3.9, 21), Vector3(-25.5, 3.9, -21)])
+zones = Array[Vector3]([Vector3(0, 3.9, 25.5), Vector3(0, 0, 0), Vector3(0, 3.9, -25.5)])
 flag_1 = Vector3(0, 0, 37)
 flag_2 = Vector3(0, 0, -37)
 core_start = Vector3(0, 0, 0)

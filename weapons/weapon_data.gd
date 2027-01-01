@@ -71,6 +71,8 @@ var flip_tick: int = 0
 ## Counts up from 1 while carrying the core of Core Run, with no weapon in hand.
 ## Below 0 the core is gone and the weapon is on its way back up.
 var carry_ticks: int = 0
+## The only weapon the mode allows right now, or -1 for any.
+var only_kit: int = -1
 
 
 func copy() -> WeaponData:
@@ -115,4 +117,5 @@ func copy() -> WeaponData:
 	other.pen_tick = pen_tick
 	other.flip_tick = flip_tick
 	other.carry_ticks = carry_ticks
+	other.only_kit = only_kit
 	return other

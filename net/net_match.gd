@@ -183,6 +183,8 @@ func begin(own_player: Player) -> void:
 	elif rules.mode == MatchRules.Mode.BEDLAM:
 		for ball: CoreRun in rules.balls():
 			points.add_child(load("res://world/core_view.gd").of(ball, ball == rules.balls()[0]))
+	elif rules.extra:
+		points.add_child(load("res://world/mode_props.gd").new())
 	_register(local_id, local)
 	_builds[local_id] = local.build.to_wire()
 	local.build_changed.connect(func() -> void: _build_due = true)

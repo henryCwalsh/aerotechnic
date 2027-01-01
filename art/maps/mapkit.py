@@ -529,7 +529,7 @@ class Map:
             with self._one(side), self.model.at(*p, ry=ry):
                 draw(self.model)
 
-    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=()):
+    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=(), zones=()):
         """Everything is given for red. looks are the names of .glb files in models/maps;
         those that end in _skyline throw no shadows. targets are for playing alone."""
         neg = lambda p: (-p[0], p[1], -p[2])
@@ -541,6 +541,8 @@ class Map:
         s += f'\n[node name="{self.name}" type="Node3D"]\n\n[node name="TestRig" parent="." instance=ExtResource("rig")]\nposition = Vector3({_f((start[0], start[1] + 0.05, start[2]))})\n'
         s += f'\n[node name="MatchPoints" type="Node3D" parent="."]\nscript = ExtResource("points")\nspawns = {lift(list(spawns) + [neg(p) for p in spawns])}\n'
         s += f"home_spawns_1 = {lift(home)}\nhome_spawns_2 = {lift([neg(p) for p in home])}\nhills = Array[Vector3]([{', '.join(f'Vector3({_f(p)})' for p in hills)}])\n"
+        if zones:
+            s += f"zones = Array[Vector3]([{', '.join(f'Vector3({_f(p)})' for p in zones)}])\n"
         s += f"flag_1 = Vector3({_f(flag)})\nflag_2 = Vector3({_f(neg(flag))})\ncore_start = Vector3(0, 0, 0)\n"
         for one in looks:
             far = one.endswith("_skyline")

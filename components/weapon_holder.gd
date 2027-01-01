@@ -115,7 +115,7 @@ func simulate(command: InputCommand) -> void:
 	var wanted := _wanted_kit()
 	if data.swap_ticks > 0:
 		data.swap_ticks -= 1
-		if wanted != data.kit and can_swap_again:
+		if wanted != data.kit and (can_swap_again or data.only_kit >= 0):
 			_change_past(wanted)
 	elif wanted != data.kit:
 		_change_kit(wanted)
@@ -311,6 +311,7 @@ func reset() -> void:
 		data.kit = old.kit
 		data.previous_kit = old.previous_kit
 		data.loadout = old.loadout
+		data.only_kit = old.only_kit
 		data.next_projectile_id = old.next_projectile_id
 	data.grenades = launcher.tuning.magazine_size
 	fill_guns()
@@ -365,6 +366,8 @@ func allow_kits(mobility: MobilityClass) -> void:
 	if not mobility.kits.is_empty():
 		_allowed_kits.append(Kit.PEN)
 	_second_kit = _allowed_kits[1 % _allowed_kits.size()]
+	if data.only_kit >= 0:
+		return
 	if data.kit not in _allowed_kits:
 		_change_kit(_allowed_kits[0])
 	if data.previous_kit not in _allowed_kits:
@@ -379,6 +382,8 @@ func allowed_kits() -> Array[int]:
 
 ## A class starts with its first weapon, and gets it out before it can shoot.
 func start_with_first() -> void:
+	if data.only_kit >= 0:
+		return
 	_change_kit(_allowed_kits[0])
 	data.previous_kit = _second_kit
 
@@ -387,8 +392,20 @@ func kit_name() -> String:
 	return (Kit.find_key(data.kit) as String).capitalize()
 
 
+## Host only. The mode decides that this is the only weapon from now on, whatever
+## was picked. -1 gives the choice back.
+func force_kit(kit: int) -> void:
+	if data.only_kit == kit:
+		return
+	data.only_kit = kit
+	if kit < 0 and data.kit not in _allowed_kits:
+		start_with_first()
+
+
 ## The kit the pressed key asks for, or the current one.
 func _wanted_kit() -> int:
+	if data.only_kit >= 0:
+		return data.only_kit
 	for action: int in TAKE_ACTIONS:
 		if was_pressed(action) and TAKE_ACTIONS[action] in _allowed_kits:
 			return TAKE_ACTIONS[action]

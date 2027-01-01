@@ -7,7 +7,7 @@ extends Control
 ## Playing alone it only draws the points for the ability shop. Everything is measured on a screen 900 high
 ## and grows with it.
 
-enum Glyph { RING, BALL, FLAG, HILL, PLAYER }
+enum Glyph { RING, BALL, FLAG, HILL, PLAYER, TAG, CROWN }
 
 const BEATEN_TIME: float = 2.0
 const NEWS_TIME: float = 3.0
@@ -17,9 +17,13 @@ const HINT_TIME: float = 4.0
 const FADE: float = 0.4
 ## Seconds for a piece to open.
 const OPEN: float = 0.18
+## Only the closest dog tags are marked.
+const MOST_TAG_MARKS: int = 4
 ## Of the loose bludgers in Bedlam, only the closest are marked.
 const MOST_LOOSE_MARKS: int = 3
 const TOP: float = 22.0
+## The modes in net/modes have something of their own under the score.
+const INTRO_LOW: float = TOP + 88.0
 const CLOCK: Vector2 = Vector2(96, 32)
 const SCORE: Vector2 = Vector2(66, 32)
 const GAP: float = 5.0
@@ -91,6 +95,8 @@ func _carries(rules: MatchRules) -> bool:
 	var you := Net.match_.local_id
 	if rules.balls():
 		return rules.balls().any(func(ball: CoreRun) -> bool: return ball.stage == CoreRun.Stage.CARRIED and ball.holder == you)
+	if rules.extra is CrownRules:
+		return (rules.extra as CrownRules).wearer == you
 	return rules.mode == MatchRules.Mode.FLAGS and rules.flags.any(func(flag: Array) -> bool:
 		return not flag.is_empty() and flag[0] == MatchRules.FlagState.CARRIED and flag[1] == you)
 
@@ -124,8 +130,18 @@ func _draw() -> void:
 		_draw_core(rules.core, middle)
 	elif rules.mode == MatchRules.Mode.BEDLAM:
 		_draw_kickoff(rules.bedlam.bludgers[0], middle)
+	elif rules.extra is ArsenalRules:
+		_draw_arsenal(rules.extra, middle)
+	elif rules.extra is OutbreakRules:
+		_draw_outbreak(rules.extra, middle)
+	elif rules.extra is ZonesRules:
+		_draw_zones(rules.extra, middle)
 	if _carrying > 0.0:
-		var hint := "Bring it home" if rules.mode == MatchRules.Mode.FLAGS else "Run it in  +2     Throw it in  +1"
+		var hint := "Run it in  +2     Throw it in  +1"
+		if rules.mode == MatchRules.Mode.FLAGS:
+			hint = "Bring it home"
+		elif rules.extra:
+			hint = "You wear the crown. Stay alive"
 		_chip(Vector2(middle, 650.0), hint, _fade(HINT_TIME - _carrying), _carrying)
 	if _beaten_left > 0.0:
 		_chip(Vector2(middle, 330.0), _beaten_by, _fade(_beaten_left), BEATEN_TIME - _beaten_left)
@@ -202,7 +218,8 @@ func _draw_score(rules: MatchRules, middle: float) -> void:
 			_draw_holding(rules, i + 1, box.get_center() + Vector2(way * (SCORE.x * 0.5 + 26.0), 0.0))
 	var intro := _fade(INTRO_TIME - _in_match)
 	if intro > 0.0 and not rules.over:
-		_write(Vector2(middle, TOP + 62.0), "%s   %d to win" % [MatchRules.MODES[rules.mode].name, rules.goal()] + (", or catch the snitch" if rules.mode == MatchRules.Mode.BEDLAM else ""), 16, Color(1, 1, 1, 0.85 * intro))
+		var aim := rules.extra.aim() if rules.extra else "%d to win" % rules.goal() + (", or catch the snitch" if rules.mode == MatchRules.Mode.BEDLAM else "")
+		_write(Vector2(middle, INTRO_LOW if rules.extra else TOP + 62.0), "%s   %s" % [MatchRules.MODES[rules.mode].name, aim], 16, Color(1, 1, 1, 0.85 * intro))
 
 
 ## Beside a score: the flag that this team has to guard, faint while it is away,
@@ -227,7 +244,7 @@ func _draw_result(rules: MatchRules, middle: float) -> void:
 	var color := Color.WHITE
 	var yours := false
 	if rules.winner_team:
-		text = "%s wins" % rules.winner
+		text = ("%s win" if rules.winner.ends_with("s") else "%s wins") % rules.winner
 		color = MatchRules.TEAM_COLORS[rules.winner_team]
 		yours = rules.winner_team == Net.team_of(Net.match_.local_id)
 	elif rules.winner:
@@ -284,6 +301,38 @@ func _draw_markers(rules: MatchRules) -> void:
 		_mark_core(rules.core)
 	elif rules.mode == MatchRules.Mode.BEDLAM:
 		_mark_bludgers(rules.bedlam)
+	elif rules.extra is ZonesRules:
+		_mark_zones(rules.extra)
+	elif rules.extra is TagsRules:
+		_mark_tags(rules.extra)
+	elif rules.extra is CrownRules:
+		_mark_crown(rules.extra)
+
+
+func _mark_zones(zones: ZonesRules) -> void:
+	var own := Net.team_of(Net.match_.local_id)
+	for i: int in zones.places().size():
+		var text := "Hold" if zones.owners[i] == own else "Take"
+		if zones.contested[i]:
+			text = "Contested"
+		elif zones.takers[i]:
+			text = "Taking" if zones.takers[i] == own else "Losing" if zones.owners[i] == own else "Stop"
+		_mark(zones.places()[i] + Vector3.UP * 2.2, Glyph.HILL, text, ModeProps.zone_color(zones, i), ZonesRules.NAMES[i], float(zones.steps[i]) / ZonesRules.STEPS,
+				MatchRules.TEAM_COLORS[zones.takers[i]])
+
+
+func _mark_tags(tags: TagsRules) -> void:
+	var own := Net.team_of(Net.match_.local_id)
+	var eye := Net.match_.local.global_position
+	var near := tags.tags.duplicate()
+	near.sort_custom(func(a: Array, b: Array) -> bool: return eye.distance_to(a[2]) < eye.distance_to(b[2]))
+	for tag: Array in near.slice(0, MOST_TAG_MARKS):
+		_mark((tag[2] as Vector3) + Vector3.UP * 1.5, Glyph.TAG, "Save" if tag[1] == own else "Take", MatchRules.TEAM_COLORS[tag[1]].lightened(0.3))
+
+
+func _mark_crown(crown: CrownRules) -> void:
+	if crown.wearer != Net.match_.local_id:
+		_mark(ModeProps.crown_place(crown) + Vector3.UP * 0.7, Glyph.CROWN, Net.name_of(crown.wearer) if crown.wearer else "Take", ModeProps.GOLD)
 
 
 ## The rings, who has a bludger, and while you have none also the closest loose
@@ -371,9 +420,53 @@ func _draw_core(core: CoreRun, middle: float) -> void:
 				MatchRules.TEAM_COLORS[core.scoring_team], core.scoring_team == Net.team_of(Net.match_.local_id))
 
 
+# --- The modes in net/modes, under the score ---
+
+## Who has which zone, in the same order for everyone.
+func _draw_zones(zones: ZonesRules, middle: float) -> void:
+	for i: int in zones.owners.size():
+		var box := Rect2(middle + (i - 1) * 44.0 - 18.0, TOP + 46.0, 36.0, 24.0)
+		_zone_plate(box, zones.owners[i], ZonesRules.NAMES[i], float(zones.steps[i]) / ZonesRules.STEPS, MatchRules.TEAM_COLORS[zones.takers[i]])
+
+
+func _zone_plate(box: Rect2, team: int, letter: String, share: float, taker: Color) -> void:
+	_plate(box, MatchRules.TEAM_COLORS[team].lightened(0.1) if team else HealthBar.BACK)
+	if share > 0.0:
+		draw_colored_polygon(AbilityBar.slanted(box, 0.0, share), Color(taker.lightened(0.25), 0.85))
+	_write(box.get_center() + Vector2(0.0, 6.0), letter, 17, Color.WHITE, MenuStyle.BOLD)
+
+
+## Every weapon on the way, with yours black on white, and a line for each kill.
+func _draw_arsenal(arsenal: ArsenalRules, middle: float) -> void:
+	var score: int = Net.roster[Net.match_.local_id].score if Net.roster.has(Net.match_.local_id) else 0
+	var step := arsenal.step_of(score)
+	var wide := 84.0
+	var last := ArsenalRules.LADDER.size() - 1
+	for i: int in last + 1:
+		var box := Rect2(middle + (i - last * 0.5) * (wide + 4.0) - wide * 0.5, TOP + 46.0, wide, 24.0)
+		_plate(box, WHITE if i == step else Color(HealthBar.BACK, HealthBar.BACK.a * (0.55 if i < step else 1.0)), i != step)
+		_write(box.get_center() + Vector2(0.0, 5.5), ArsenalRules.NAMES[i], 15, HealthBar.BACK if i == step else Color(1, 1, 1, 0.35 if i < step else 0.8), MenuStyle.BOLD if i == step else MenuStyle.PLAIN)
+		if i == step and i < last:
+			var line := Rect2(box.position.x - AbilityBar._lean(28.0), box.end.y + 4.0, wide, 3.0)
+			var share := float(score % arsenal.rules.tuning.arsenal_kills) / arsenal.rules.tuning.arsenal_kills
+			draw_colored_polygon(AbilityBar.slanted(line, 0.0, 1.0), Color(1, 1, 1, 0.25))
+			if share > 0.0:
+				draw_colored_polygon(AbilityBar.slanted(line, 0.0, share), CORE_COLOR)
+
+
+func _draw_outbreak(outbreak: OutbreakRules, middle: float) -> void:
+	var text := "First infection in %d" % outbreak.seconds_to_first
+	if outbreak.seconds_to_first == 0:
+		text = "Infected   Cut them down" if Net.team_of(Net.match_.local_id) == OutbreakRules.INFECTED else "Survive"
+	elif Net.roster.size() < 2:
+		text = "Waiting for someone to infect"
+	_chip(Vector2(middle, TOP + 58.0), text, 1.0)
+
+
 ## A small sign over a place, with a word and how far it is. Outside of the
-## screen it stays at the edge, and an arrow points the way.
-func _mark(place: Vector3, glyph: Glyph, text: String, color: Color) -> void:
+## screen it stays at the edge, and an arrow points the way. A zone has a letter,
+## and fills up while someone takes it.
+func _mark(place: Vector3, glyph: Glyph, text: String, color: Color, letter: String = "", share: float = 0.0, taker: Color = Color.WHITE) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var area := size / _zoom
 	if camera == null or area.x < EDGE.x * 4.0:
@@ -395,7 +488,11 @@ func _mark(place: Vector3, glyph: Glyph, text: String, color: Color) -> void:
 	# Out of the way of the crosshair.
 	var alpha := lerpf(0.3, 1.0, clampf(at.distance_to(middle) / 140.0, 0.0, 1.0))
 	color = Color(color, alpha)
-	_glyph(glyph, at, 9.0, color)
+	_glyph(glyph, at, 12.0 if letter else 9.0, color)
+	if letter:
+		if share > 0.0:
+			draw_colored_polygon(AbilityBar.slanted(Rect2(at - Vector2(12.0, 8.4), Vector2(24.0, 16.8)), 0.0, share), Color(taker, alpha))
+		_write(at + Vector2(0.0, 5.5), letter, 15, Color(HealthBar.BACK if color.get_luminance() > 0.55 and share < 0.5 else Color.WHITE, alpha), MenuStyle.BOLD)
 	if outside:
 		var side := way.orthogonal() * 6.0
 		var tip := at + way * 27.0
@@ -424,8 +521,27 @@ func _glyph(glyph: Glyph, at: Vector2, half: float, color: Color) -> void:
 		Glyph.HILL:
 			_plate(Rect2(at - Vector2(half, half * 0.7), Vector2(half * 2.0, half * 1.4)).grow(2.0), Color(HealthBar.BACK, 0.6 * color.a), false)
 			_plate(Rect2(at - Vector2(half, half * 0.7), Vector2(half * 2.0, half * 1.4)), color, false)
+		Glyph.TAG:
+			var tag := PackedVector2Array([Vector2(-0.35, -0.9), Vector2(0.35, -0.9), Vector2(0.62, -0.5), Vector2(0.62, 0.9), Vector2(-0.62, 0.9), Vector2(-0.62, -0.5)])
+			for i: int in tag.size():
+				tag[i] = at + tag[i] * half
+			_outlined(tag, color)
+			draw_circle(at + Vector2(0.0, -0.5) * half, half * 0.18, Color(HealthBar.BACK, color.a), true, -1.0, true)
+		Glyph.CROWN:
+			var crown := PackedVector2Array([Vector2(-1, -0.7), Vector2(-0.4, 0.0), Vector2(0, -1), Vector2(0.4, 0.0), Vector2(1, -0.7), Vector2(0.8, 0.8), Vector2(-0.8, 0.8)])
+			for i: int in crown.size():
+				crown[i] = at + crown[i] * half
+			_outlined(crown, color)
 		Glyph.PLAYER:
 			_stroke(PackedVector2Array([at + Vector2(-0.8, -0.4) * half, at + Vector2(0.0, 0.4) * half, at + Vector2(0.8, -0.4) * half]), color)
+
+
+func _outlined(shape: PackedVector2Array, color: Color) -> void:
+	var edge := shape.duplicate()
+	edge.append(edge[0])
+	edge.append(edge[1])
+	draw_polyline(edge, Color(HealthBar.BACK, 0.6 * color.a), 4.0, true)
+	draw_colored_polygon(shape, color)
 
 
 func _stroke(points: PackedVector2Array, color: Color) -> void:

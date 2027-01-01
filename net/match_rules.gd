@@ -1,7 +1,7 @@
 class_name MatchRules
 extends RefCounted
 ## The game modes: scores, the clock, hills and flags. CoreRun has the core, and
-## Bedlam the bludgers and the snitch. The host decides all of
+## Bedlam the bludgers and the snitch. The modes after that are in net/modes. The host decides all of
 ## it. Everybody else gets pack() whenever something changed and only shows it.
 
 ## Something worth telling everyone, such as a flag that was taken.
@@ -9,7 +9,7 @@ signal news(text: String)
 ## The result has been shown long enough.
 signal finished
 
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK }
 enum FlagState { HOME, CARRIED, DROPPED }
 
 ## The number in this list is sent to the others, and is the same as in Mode. New ones go to the
@@ -21,6 +21,12 @@ const MODES: Array[Dictionary] = [
 	{"key": &"flags", "name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
 	{"key": &"core", "name": "Core Run", "teams": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
 	{"key": &"bedlam", "name": "Bedlam", "teams": true, "about": "Score with flying bludgers, or catch the snitch to win it all"},
+	{"key": &"zones", "name": "Zones", "teams": true, "about": "Take three zones and hold them. Each is a point a second"},
+	{"key": &"tags", "name": "Dog tags", "teams": true, "about": "A kill only counts once you pick up the tag"},
+	{"key": &"crown", "name": "Crown", "teams": false, "about": "Wear the crown to score. Everyone sees you"},
+	{"key": &"arsenal", "name": "Arsenal", "teams": false, "about": "Every few kills the next weapon. The pen wins"},
+	{"key": &"outbreak", "name": "Outbreak", "teams": true, "about": "One is infected, and whoever they cut joins them",
+		"sides": ["", "Survivors", "Infected"]},
 ]
 const TEAM_NAMES: Array[String] = ["", "Red", "Blue"]
 const TEAM_COLORS: Array[Color] = [Color(0.62, 0.64, 0.68), Color(0.84, 0.30, 0.24), Color(0.26, 0.50, 0.86)]
@@ -33,6 +39,8 @@ var tuning: MatchTuning = preload("res://tuning/match.tres")
 var points: MatchPoints
 var core: CoreRun = CoreRun.new()
 var bedlam: Bedlam = Bedlam.new()
+## The rules of the modes in net/modes, or nothing.
+var extra: ModeRules
 
 # Everything below is sent to the others.
 var over: bool = false
@@ -148,6 +156,10 @@ func has_teams() -> bool:
 	return MODES[mode].teams
 
 
+func team_name(team: int) -> String:
+	return MODES[mode].get("sides", TEAM_NAMES)[team]
+
+
 func goal() -> int:
 	match mode:
 		Mode.TEAM_FIGHT: return tuning.team_kills
@@ -155,6 +167,8 @@ func goal() -> int:
 		Mode.FLAGS: return tuning.flag_captures
 		Mode.CORE: return tuning.core_points
 		Mode.BEDLAM: return tuning.bedlam_points
+	if extra:
+		return extra.goal()
 	return tuning.free_for_all_kills
 
 
@@ -169,8 +183,12 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 	winner = ""
 	winner_team = 0
 	team_scores = [0, 0, 0]
-	_ticks_left = Ticks.from_seconds(tuning.match_time)
-	seconds_left = ceili(tuning.match_time)
+	extra = ModeRules.of(mode)
+	if extra:
+		extra.start(self)
+	var time := extra.match_time() if extra else tuning.match_time
+	_ticks_left = Ticks.from_seconds(time)
+	seconds_left = ceili(time)
 	hill = 0
 	hill_owner = 0
 	_hill_ticks = Ticks.from_seconds(tuning.hill_time)
@@ -185,7 +203,7 @@ func start(new_mode: Mode, new_points: MatchPoints) -> void:
 
 
 func pack() -> Array:
-	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else [], core.pack_route() if mode == Mode.CORE else []]
+	return [over, seconds_left, winner, winner_team, team_scores, hill, hill_seconds, hill_owner, flags, balls()[0].pack_help() if balls() else [], core.pack_route() if mode == Mode.CORE else [], extra.pack() if extra else []]
 
 
 func follow(sent: Array) -> void:
@@ -203,6 +221,8 @@ func follow(sent: Array) -> void:
 			ball.follow_help(sent[9])
 	if sent[10]:
 		core.follow_route(sent[10])
+	if extra and sent[11]:
+		extra.follow(sent[11])
 
 
 # --- Host ---
@@ -223,24 +243,30 @@ func host_tick(players: Dictionary[int, Player]) -> void:
 		core.host_tick(players)
 	elif mode == Mode.BEDLAM:
 		bedlam.host_tick(players)
-	if _ticks_left <= 0:
+	elif extra:
+		extra.host_tick(players)
+	if _ticks_left <= 0 and not over and not (extra and extra.on_time_up()):
 		_end()
 
 
-func on_kill(killer: int, victim: int) -> void:
+func on_kill(killer: int, victim: int, killed_with: String = "") -> void:
 	if over or killer == victim or not Net.roster.has(killer):
 		return
 	if mode == Mode.FREE_FOR_ALL:
 		add_score(killer, 1)
 	elif mode == Mode.TEAM_FIGHT:
 		add_score(killer, 1)
-		_add_team_score(Net.team_of(killer))
+		add_team_score(Net.team_of(killer))
+	elif extra:
+		extra.on_kill(killer, victim, killed_with)
 
 
 ## Before the player is anywhere else.
 func on_gone(id: int, at: Vector3) -> void:
 	for ball: CoreRun in balls():
 		ball.on_gone(id, at)
+	if extra:
+		extra.on_gone(id, at)
 	if mode != Mode.FLAGS:
 		return
 	for team: int in [1, 2]:
@@ -259,7 +285,7 @@ func _on_core_goal(by: int, team: int, worth: int, own_goal: bool) -> void:
 	if Net.roster.has(by) and not own_goal:
 		Net.roster[by].earned += AbilityShop.GOAL
 		add_score(by, worth)
-	_add_team_score(team, worth)
+	add_team_score(team, worth)
 
 
 ## Whatever the score is.
@@ -270,12 +296,17 @@ func _on_snitch_caught(by: int) -> void:
 	news.emit("%s caught the snitch" % Net.name_of(by))
 	Net.roster[by].earned += AbilityShop.GOAL
 	Net.share_roster_soon()
+	end_with(team)
+
+
+## This team has won, whatever the score is.
+func end_with(team: int) -> void:
 	_end()
 	winner_team = team
-	winner = TEAM_NAMES[team]
+	winner = team_name(team)
 
 
-func _add_team_score(team: int, amount: int = 1) -> void:
+func add_team_score(team: int, amount: int = 1) -> void:
 	team_scores[team] += amount
 	if team_scores[team] >= goal():
 		_end()
@@ -288,7 +319,7 @@ func _end() -> void:
 	if has_teams():
 		if team_scores[1] != team_scores[2]:
 			winner_team = 1 if team_scores[1] > team_scores[2] else 2
-			winner = TEAM_NAMES[winner_team]
+			winner = team_name(winner_team)
 		return
 	var best := 0
 	for entry: Dictionary in Net.roster.values():
@@ -360,7 +391,7 @@ func _carry(team: int, carrier: Player) -> void:
 		_send_home(team, "%s captured the %s flag" % [Net.name_of(id), TEAM_NAMES[team].to_lower()])
 		Net.roster[id].earned += AbilityShop.GOAL
 		add_score(id, 1)
-		_add_team_score(own)
+		add_team_score(own)
 
 
 func _near(at: Vector3, flag: Vector3) -> bool:
@@ -368,15 +399,21 @@ func _near(at: Vector3, flag: Vector3) -> bool:
 	return Vector2(away.x, away.z).length() <= tuning.flag_reach and absf(away.y) < 2.0
 
 
-## Falls to the floor below.
-func _drop(team: int, at: Vector3) -> void:
+## Where something that is let go here ends up, or INF if that is out of reach.
+func floor_below(at: Vector3) -> Vector3:
 	var space := points.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 60.0, MovementMotor.WORLD_MASK)
 	var hit := space.intersect_ray(ray)
-	if hit.is_empty() or hit.position.y < LOST_BELOW:
+	return Vector3.INF if hit.is_empty() or hit.position.y < LOST_BELOW else hit.position
+
+
+## Falls to the floor below.
+func _drop(team: int, at: Vector3) -> void:
+	var place := floor_below(at)
+	if not place.is_finite():
 		_send_home(team, "The %s flag is back" % TEAM_NAMES[team].to_lower())
 		return
-	flags[team] = [FlagState.DROPPED, 0, hit.position]
+	flags[team] = [FlagState.DROPPED, 0, place]
 	_flag_ticks[team] = Ticks.from_seconds(tuning.flag_return_time)
 	news.emit("The %s flag was dropped" % TEAM_NAMES[team].to_lower())
 

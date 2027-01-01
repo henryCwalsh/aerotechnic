@@ -285,7 +285,12 @@ func color_of(id: int) -> Color:
 	return MatchRules.TEAM_COLORS[team] if team else RemotePlayer.COLORS[int(roster[id].color) % RemotePlayer.COLORS.size()]
 
 
-## Always allowed, so friends can all be on one side.
+## The sides of this match say nothing about the next one.
+func forget_teams() -> void:
+	_teams_chosen = false
+
+
+## Always allowed, so friends can all be on one side. Only in Outbreak nobody can choose.
 func switch_team() -> void:
 	if is_host():
 		_switch(1)
@@ -299,7 +304,7 @@ func _ask_to_switch() -> void:
 
 
 func _switch(id: int) -> void:
-	if not is_host() or not team_of(id):
+	if not is_host() or not team_of(id) or match_.rules.extra is OutbreakRules:
 		return
 	_teams_chosen = true
 	roster[id].team = 3 - int(roster[id].team)
@@ -358,7 +363,7 @@ func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bo
 		if not match_.rules.over:
 			roster[killer].earned += AbilityShop.KILL
 	var was_over := match_.rules.over
-	match_.rules.on_kill(killer, victim)
+	match_.rules.on_kill(killer, victim, killed_with)
 	match_.show_bullet_kill(killer, victim, match_.rules.over and not was_over)
 	_share_roster()
 	_show_kill.rpc(killer if killer != victim else 0, victim, killed_with, headshot)

@@ -4,7 +4,7 @@ extends GameTest
 
 ## Copies of MatchRules' numbers. That script needs "Net", which does not exist
 ## yet when a test script is read.
-enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM }
+enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE, BEDLAM, ZONES, TAGS, CROWN, ARSENAL, OUTBREAK }
 ## The same for CoreRun.
 enum Stage { WAITING, LOOSE, CARRIED, SCORED }
 enum FlagState { HOME, CARRIED, DROPPED }
@@ -18,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "corefly": _core_fly, "bedlam": _bedlam, "snitch": _snitch, "zones": _zones, "tags": _tags, "crown": _crown, "arsenal": _arsenal, "outbreak": _outbreak, "next": _next, "choice": _choice, "surf": _surf, "fling": _fling, "points": _points, "shop": _shop, "replay": _replay}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -966,6 +966,229 @@ func _core_ball() -> void:
 	_check("then it shoots again", _player.weapons.data.ammo == before - 1, _player.weapons.data.ammo)
 
 
+func _of_team(team: int) -> Array:
+	return _net.roster.keys().filter(func(id: int) -> bool: return _net.team_of(id) == team)
+
+
+## Out of the way, each in a corner of their own.
+func _scatter() -> void:
+	var spots: Array[Vector3] = _net.match_.points.spawns
+	for id: int in _net.match_.players:
+		_put(id, spots[id])
+
+
+func _zones() -> void:
+	await _host(Mode.ZONES, 3, 3)
+	var zones: Variant = _rules.extra
+	var spots: Array = zones.places()
+	_check("the map has three zones", spots.size() == 3 and Maps.plays(_net.map, &"zones"), spots)
+	var red := _of_team(1)
+	var blue := _of_team(2)
+	for id: int in _net.match_.players:
+		_put(id, Vector3(-14 + id * 1.2, 4, -3.5))
+	await _wait(5)
+	_put(red[0], spots[0])
+	await _wait(120)
+	_check("half taken after 2 seconds", zones.owners == [0, 0, 0] and zones.takers[0] == 1 and zones.steps[0] in [6, 7], zones.steps)
+	_put(blue[0], spots[0] + Vector3(1, 0, 0))
+	await _wait(60)
+	_check("nobody takes it while both are inside", zones.contested[0] and zones.steps[0] in [6, 7] and zones.owners[0] == 0, zones.steps)
+	_put(blue[0], Vector3(-14, 4, -3.5))
+	await _wait(130)
+	_check("then it is theirs", zones.owners == [1, 0, 0] and _net.roster[red[0]].score == 1 and _net.roster[red[0]].earned == 100, zones.owners)
+	_put(red[1], spots[1])
+	_put(red[0], spots[1])
+	await _wait(125)
+	_check("two are twice as fast", zones.owners == [1, 1, 0], zones.owners)
+	var before: int = _rules.team_scores[1]
+	await _wait(120)
+	_check("two zones are two points a second", _rules.team_scores[1] - before == 4 and _rules.team_scores[2] == 0, _rules.team_scores)
+	_put(blue[0], spots[0])
+	await _wait(245)
+	_check("the others can take it over", zones.owners[0] == 2, zones.owners)
+	var copy: Variant = load("res://net/modes/zones_rules.gd").new()
+	copy.follow(zones.pack())
+	_check("the others are told", copy.owners == zones.owners and copy.steps == zones.steps and copy.contested == zones.contested, copy.owners)
+	_rules.team_scores[1] = 199
+	await _wait(62)
+	_check("200 points win", _rules.over and _rules.winner_team == 1 and _rules.winner == "Red", _rules.winner)
+	await _stop()
+
+
+func _tags() -> void:
+	await _host(Mode.TAGS, 0, 3)
+	var tags: Variant = _rules.extra
+	var red := _of_team(1)
+	var blue := _of_team(2)
+	_scatter()
+	# Nobody comes back here.
+	var spot: Vector3 = _net.match_.points.flag_1
+	_put(blue[0], spot)
+	await _wait(3)
+	_hit(red[0], blue[0])
+	await _wait(3)
+	_check("a kill is no point, but there is a tag", tags.tags.size() == 1 and _rules.team_scores == [0, 0, 0] and tags.tags[0][1] == 2, tags.tags)
+	_check("where they fell", tags.tags[0][2].distance_to(spot) < 0.3, tags.tags[0][2])
+	_scatter()
+	_put(red[1], spot)
+	await _wait(3)
+	_check("whoever picks it up scores", tags.tags.is_empty() and _rules.team_scores == [0, 1, 0] and _net.roster[red[1]].score == 1 and _net.roster[red[0]].score == 0, _rules.team_scores)
+	_scatter()
+	await _wait(3)
+	_put(red[0], spot)
+	await _wait(2)
+	_hit(blue[0], red[0])
+	await _wait(3)
+	_scatter()
+	_put(red[0], Vector3(0, 0, 0))
+	_put(red[1], spot)
+	await _wait(3)
+	_check("a friend can save it", tags.tags.is_empty() and _rules.team_scores == [0, 1, 0], _rules.team_scores)
+	_put(blue[0], Vector3(0, -40, 0))
+	await _wait(3)
+	_check("a fall leaves no tag", tags.tags.is_empty(), tags.tags)
+	_scatter()
+	await _wait(3)
+	_put(blue[1], spot)
+	await _wait(2)
+	_hit(red[0], blue[1])
+	await _wait(2)
+	tags._ticks[tags.tags[0][0]] = 2
+	await _wait(4)
+	_check("and it is gone after a while", tags.tags.is_empty(), tags.tags)
+	_rules.team_scores[2] = 29
+	_scatter()
+	await _wait(3)
+	_put(red[0], spot)
+	await _wait(2)
+	_hit(blue[0], red[0])
+	await _wait(3)
+	_put(blue[1], spot)
+	await _wait(3)
+	_check("30 tags win", _rules.over and _rules.winner_team == 2, _rules.winner)
+	await _stop()
+
+
+func _crown() -> void:
+	await _host(Mode.CROWN, 0, 2)
+	var crown: Variant = _rules.extra
+	_scatter()
+	await _wait(5)
+	_check("the crown waits in the middle", crown.wearer == 0 and crown.place == crown.home(), crown.place)
+	_put(2, crown.home())
+	await _wait(125)
+	_check("whoever gets there wears it, for a point a second", crown.wearer == 2 and _net.roster[2].score == 2, _net.roster[2].score)
+	var far: Vector3 = _net.match_.points.spawns[4]
+	_put(2, far)
+	await _wait(65)
+	_check("anywhere", _net.roster[2].score == 3, _net.roster[2].score)
+	_hit(3, 2)
+	await _wait(3)
+	_check("it drops where they fall", crown.wearer == 0 and crown.place.distance_to(far) < 0.3 and _net.roster[3].score == 0, crown.place)
+	_scatter()
+	_put(2, Vector3(0, 0, 0))
+	_put(3, far)
+	await _wait(3)
+	_check("for anyone to take", crown.wearer == 3, crown.wearer)
+	_put(3, Vector3(0, -40, 0))
+	await _wait(3)
+	_check("and goes back when it falls too deep", crown.wearer == 0 and crown.place == crown.home(), crown.place)
+	_put(3, far)
+	_put(2, crown.home())
+	await _wait(3)
+	_net._remove(2)
+	await _wait(3)
+	_check("nobody leaves with it", crown.wearer == 0 and crown.place.is_finite(), crown.wearer)
+	_net.roster[3].score = 59
+	_put(3, crown.place)
+	await _wait(65)
+	_check("60 seconds win", _rules.over and _rules.winner == "P3", _rules.winner)
+	await _stop()
+
+
+func _arsenal() -> void:
+	await _host(Mode.ARSENAL, 0, 2)
+	var me := _who(1)
+	_check("everyone starts with the rifle", me.weapons.data.only_kit == WeaponHolder.Kit.GUN, me.weapons.data.only_kit)
+	me.simulate_tick(_command(InputCommand.Action.TAKE_SWORD))
+	me.simulate_tick(_command(0))
+	_check("and cannot change it", me.weapons.data.kit == WeaponHolder.Kit.GUN, me.weapons.kit_name())
+	var got: Array[int] = []
+	for i: int in 8:
+		_hit(1, 2)
+		await _wait(3)
+		me.simulate_tick(_command(0))
+		got.append(me.weapons.data.kit)
+	var K := WeaponHolder.Kit
+	_check("the next one every two kills", got == [K.GUN, K.SHOTGUN, K.SHOTGUN, K.SNIPER, K.SNIPER, K.SWORD, K.SWORD, K.PEN], got)
+	_check("with a full magazine", me.weapons.ammo_of(K.SNIPER) == me.weapons.sniper.tuning.magazine_size, me.weapons.ammo_of(K.SNIPER))
+	_check("each has their own", _who(2).weapons.data.only_kit == K.GUN, _who(2).weapons.data.only_kit)
+	me.respawn_at(Vector3(0, 0.1, 0))
+	me.use_build(AvatarBuild.starting())
+	me.simulate_tick(_command(0))
+	_check("it stays after a death and a new build", me.weapons.data.kit == K.PEN, me.weapons.kit_name())
+	_net.count_kill(1, 2, "satchel")
+	_check("the last kill is for the pen", not _rules.over and _net.roster[1].score == 8, _net.roster[1].score)
+	_net.count_kill(1, 2, "pen")
+	_check("and wins", _rules.over and _rules.winner == _net.roster[1].name, _rules.winner)
+	await _stop()
+
+
+func _command(button: int) -> InputCommand:
+	var command := InputCommand.new()
+	command.buttons = button
+	return command
+
+
+func _outbreak() -> void:
+	await _host(Mode.OUTBREAK, 0, 3)
+	var outbreak: Variant = _rules.extra
+	_check("everyone starts healthy", _of_team(1).size() == 4 and outbreak.seconds_to_first in [9, 10], _net.roster)
+	_check("the clock is shorter", _rules.seconds_left in [189, 190], _rules.seconds_left)
+	outbreak._ticks = 2
+	await _wait(4)
+	_check("then one is infected", _of_team(2).size() == 1 and outbreak.seconds_to_first == 0 and _rules.team_scores == [0, 3, 1], _rules.team_scores)
+	var first: int = _of_team(2)[0]
+	_who(first).simulate_tick(_command(InputCommand.Action.TAKE_GUN))
+	_check("and has only the katana", _who(first).weapons.data.only_kit == WeaponHolder.Kit.SWORD and _who(first).weapons.data.kit == WeaponHolder.Kit.SWORD, _who(first).weapons.kit_name())
+	_net._switch(first)
+	_check("nobody can change sides", _net.team_of(first) == 2, _net.team_of(first))
+	var healthy := _of_team(1)
+	_hit(healthy[0], first)
+	await _wait(3)
+	_check("killing the infected cures nobody", _of_team(2) == [first] and _net.roster[healthy[0]].score == 1, _net.roster)
+	_hit(first, healthy[0])
+	await _wait(3)
+	_check("whoever they kill joins them", _of_team(2).size() == 2 and _net.team_of(healthy[0]) == 2 and not _rules.over, _net.roster)
+	_net.roster[9] = _net._new_entry("Late")
+	await _wait(3)
+	_check("and whoever comes late", _net.team_of(9) == 2, _net.roster[9])
+	_net.roster.erase(9)
+	_hit(first, healthy[1])
+	await _wait(3)
+	_hit(healthy[0], healthy[2])
+	await _wait(3)
+	_check("with everyone infected it is over", _rules.over and _rules.winner_team == 2 and _rules.winner == "Infected", _rules.winner)
+	_net.start_match(Mode.OUTBREAK, 0)
+	await _loaded()
+	await _wait(5)
+	for id: int in [2, 3]:
+		_net.match_._add_player(id)
+		_net.match_._place_at_spawn(id)
+	_check("everyone is healthy again", _of_team(1).size() == 4, _net.roster)
+	_rules.extra._ticks = 2
+	await _wait(4)
+	_rules._ticks_left = 2
+	await _wait(4)
+	_check("the survivors win when the time is up", _rules.over and _rules.winner_team == 1 and _rules.winner == "Survivors", _rules.winner)
+	_net.start_match(Mode.TEAM_FIGHT, 0)
+	await _loaded()
+	await _wait(3)
+	_check("the next match has even teams", _of_team(1).size() == 2, _net.roster)
+	_check("and weapons to choose from", _who(1).weapons.data.only_kit == -1, _who(1).weapons.data.only_kit)
+	await _stop()
+
+
 ## The clock, the result and the next match.
 func _next() -> void:
 	await _host(Mode.FREE_FOR_ALL, 0, 0)
@@ -1184,7 +1407,7 @@ func _points() -> void:
 		await _load_map(map.path, Vector3(0, 60, 0))
 		var points: MatchPoints = _world.get_node(^"MatchPoints")
 		var places: Dictionary[String, Vector3] = {"flag 1": points.flag_1, "flag 2": points.flag_2}
-		for list: Array in [["spawn", points.spawns], ["home 1", points.home_spawns_1], ["home 2", points.home_spawns_2], ["hill", points.hills]]:
+		for list: Array in [["spawn", points.spawns], ["home 1", points.home_spawns_1], ["home 2", points.home_spawns_2], ["hill", points.hills], ["zone", points.zones]]:
 			for i: int in list[1].size():
 				places["%s %d" % [list[0], i]] = list[1][i]
 		var blocked := places.keys().filter(func(title: String) -> bool:
@@ -1198,6 +1421,7 @@ func _points() -> void:
 			for j: int in i:
 				mean = minf(mean, points.spawns[i].distance_to(points.spawns[j]))
 		_check("%s: enough spawns, well apart" % map.name, points.spawns.size() >= 8 and mean > 4.0 and points.hills.size() >= 4, "%d, %.1f m" % [points.spawns.size(), mean])
+		_check("%s: three zones where Zones is played" % map.name, points.zones.size() == (3 if map.plays.has(&"zones") else 0), points.zones)
 
 
 func _has_floor(at: Vector3) -> bool:
