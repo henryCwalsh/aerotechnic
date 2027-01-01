@@ -184,7 +184,7 @@ func _add_lamps() -> void:
 		lamp.spot_range = 6.5
 		lamp.spot_angle = 68.0
 		lamp.spot_angle_attenuation = 0.8
-		lamp.light_cull_mask = 0xFFFFF & ~GrayboxBlock.LAYER
+		lamp.light_cull_mask = 0xFFFFF & ~(GrayboxBlock.LAYER | MapModel.CLUTTER_LAYER)
 		lamp.light_volumetric_fog_energy = 2.0
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 30.0
@@ -217,7 +217,7 @@ func _add_glows(glows: MapGlows) -> void:
 		lamp.light_specular = 0.6
 		lamp.omni_range = minf(MapGlows.reach(color.a), 9.0)
 		lamp.omni_attenuation = 1.0
-		lamp.light_cull_mask = 0xFFFFF & ~GrayboxBlock.LAYER
+		lamp.light_cull_mask = 0xFFFFF & ~(GrayboxBlock.LAYER | MapModel.CLUTTER_LAYER)
 		lamp.light_volumetric_fog_energy = 1.0
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 26.0

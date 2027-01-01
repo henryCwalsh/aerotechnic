@@ -1278,8 +1278,8 @@ def main():
     woods(near)
     print("near", near.count(), "far", far.count())
     # What is far away comes in bigger parts, with names that the near ones never have.
-    for (x, z, mat), faces in far.faces.items():
-        near.faces.setdefault((x + 100, z, mat), []).extend(faces)
+    for (x, z, mat, tier), faces in far.faces.items():
+        near.faces.setdefault((x + 100, z, mat, tier), []).extend(faces)
     near.save("thornwick_skyline")
 
 
