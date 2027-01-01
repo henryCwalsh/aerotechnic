@@ -113,7 +113,7 @@ func _set_sun() -> void:
 	sun.directional_shadow_split_2 = 0.2
 	sun.directional_shadow_split_3 = 0.48
 	sun.directional_shadow_fade_start = 0.9
-	sun.light_volumetric_fog_energy = mood.sun_haze
+	sun.light_volumetric_fog_energy = 4.0
 
 
 func _set_picture() -> void:
@@ -186,7 +186,7 @@ func _add_lamps() -> void:
 		lamp.spot_angle = 68.0
 		lamp.spot_angle_attenuation = 0.8
 		lamp.light_cull_mask = 0xFFFFF & ~GrayboxBlock.LAYER
-		lamp.light_volumetric_fog_energy = 2.0 * mood.lamp_haze
+		lamp.light_volumetric_fog_energy = 2.0
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 30.0
 		lamp.distance_fade_length = 10.0
@@ -194,6 +194,7 @@ func _add_lamps() -> void:
 		lamp.global_position = spot + Vector3.DOWN * 0.12
 		lamp.global_rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 		_lamp_lights.append(lamp)
+		_add_sign_haze(spot + Vector3.DOWN * 0.85, mood.lamp_color, Vector3(2.6, 1.7, 2.6), RenderingServer.FOG_VOLUME_SHAPE_CONE)
 
 
 ## The light of the signs on the walls is in the light volume too. These only
@@ -219,13 +220,14 @@ func _add_glows(glows: MapGlows) -> void:
 		lamp.omni_range = minf(MapGlows.reach(color.a), 9.0)
 		lamp.omni_attenuation = 1.0
 		lamp.light_cull_mask = 0xFFFFF & ~GrayboxBlock.LAYER
-		lamp.light_volumetric_fog_energy = mood.lamp_haze
+		lamp.light_volumetric_fog_energy = 1.0
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 26.0
 		lamp.distance_fade_length = 8.0
 		add_child(lamp)
 		lamp.global_position = spot
 		_glow_lights.append(lamp)
+		_add_sign_haze(spot, color, Vector3(6.0, 5.0, 6.0) * sqrt(color.a), RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID)
 
 
 func _bars(spots: PackedVector3Array, size: Vector3, move: Vector3, material: Material) -> void:
@@ -263,15 +265,26 @@ func _add_haze() -> void:
 	if mood.room_haze > 0.0:
 		for room: AABB in light.rooms:
 			_add_fog(room.grow(0.4), mood.room_haze, 0.0)
-	if mood.street_haze > 0.0:
-		var streets := AABB(light.origin, light.size)
-		streets.size.y = mood.street_haze_height
-		_add_fog(streets, mood.street_haze, 0.0)
 	if mood.mist > 0.0:
 		var ground := AABB(light.origin, light.size)
 		ground.position.y = -0.5
 		ground.size.y = mood.mist_height
 		_add_fog(ground, mood.mist, 0.9)
+
+
+func _add_sign_haze(spot: Vector3, color: Color, size: Vector3, shape: RenderingServer.FogVolumeShape) -> void:
+	if mood.sign_haze <= 0.0:
+		return
+	_add_fog(AABB(spot - size * 0.5, size), mood.sign_haze, 0.0)
+	var fog: FogVolume = _fogs.back()
+	fog.shape = shape
+	var air := fog.material as FogMaterial
+	# Lit by itself: the lights here fade out with distance and would reach other air too.
+	air.albedo = Color.BLACK
+	# Stronger high up, where nobody stands in front of it or behind.
+	var strong := mood.sign_haze_light * lerpf(1.0, 5.0, smoothstep(6.5, 9.0, spot.y))
+	air.emission = Color(color, 1.0) * (strong / (1.0 + color.srgb_to_linear().get_luminance()))
+	air.edge_fade = 1.0
 
 
 func _add_fog(space: AABB, density: float, falloff: float) -> void:
@@ -345,7 +358,7 @@ func _follow_quality() -> void:
 	look.volumetric_fog_density = 0.0
 	look.volumetric_fog_length = 48.0
 	look.volumetric_fog_anisotropy = 0.35
-	look.volumetric_fog_ambient_inject = mood.sky_haze
+	look.volumetric_fog_ambient_inject = 0.25
 	look.volumetric_fog_gi_inject = 0.0
 	for fog: FogVolume in _fogs:
 		fog.visible = not low

@@ -20,6 +20,10 @@ const DARK: Array[Array] = [
 	[Vector3(29, 0, -7), Vector3(29, 1.65, 3)], [Vector3(6, 0, 16), Vector3(6, 1.65, -14)],
 	[Vector3(-25, 0, -20), Vector3(-17.24, 1.65, 8.98)], [Vector3(29, 0, 52), Vector3(-0.74, 1.65, 48.08)],
 	[Vector3(-18, 0, 44), Vector3(-18, 1.65, -16)], [Vector3(11, 0, -48), Vector3(3.17, 1.65, 11.49)]]
+## In the air in front of lit signs and the haze around them.
+const BRIGHT: Array[Array] = [
+	[Vector3(-27.6, 5.7, 38.75), Vector3(-18, 1.65, 44)], [Vector3(-28, 5.5, 47.35), Vector3(-18, 1.65, 45)],
+	[Vector3(28, 5.7, 40.85), Vector3(20, 1.65, 30)], [Vector3(10.5, 7.2, 27.05), Vector3(0, 5.7, 24)]]
 const NAMES: Array[String] = ["red", "blue", "green", "yellow", "purple", "teal", "pink", "grey", "team red", "team blue"]
 ## The least that a player may differ from what is behind them, in any dark spot.
 const LEAST: float = 6.0
@@ -119,13 +123,13 @@ func _compare_air() -> void:
 		"no glow": func() -> void: look.glow_enabled = false,
 		"medium": func() -> void: GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.MEDIUM),
 		"low": func() -> void: GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.LOW)}
-	print("%-14s %s   (average of all colours, then the most that one colour changes)" % ["own", "".join(DARK.map(func(one: Array) -> String: return "%12.0fm" % (one[0] as Vector3).distance_to(one[1])))])
+	var spots := DARK + BRIGHT
+	print("%-14s %s   (average of all colours, then the most that one colour changes)" % ["own", "".join(spots.map(func(one: Array) -> String: return "%12.0fm" % (one[0] as Vector3).distance_to(one[1])))])
 	var results: Dictionary[String, Array] = {}
 	for way: String in ways:
 		results[way] = []
-	for spot: Array in DARK:
+	for spot: Array in spots:
 		var space := await _stand(spot[0], spot[1])
-		var mask := await _mask(space)
 		for way: String in ways:
 			GameSettings.choose(GameSettings.QUALITY, GameSettings.Quality.HIGH)
 			current_scene.get_node(^"TestRig/Atmosphere").call(&"_follow_quality")
@@ -133,6 +137,8 @@ func _compare_air() -> void:
 			# Fog in the air needs a while to settle.
 			for i: int in 40:
 				await process_frame
+			# For each again: how smooth edges are differs too.
+			var mask := await _mask(space)
 			var empty := await _take(space, false)
 			var all: Array[float] = []
 			for i: int in NAMES.size():
@@ -141,7 +147,7 @@ func _compare_air() -> void:
 			results[way].append(all)
 	for way: String in ways:
 		var line := ""
-		for k: int in DARK.size():
+		for k: int in spots.size():
 			var all: Array = results[way][k]
 			var most := 0.0
 			for i: int in all.size():
