@@ -135,6 +135,7 @@ func _set_picture() -> void:
 	look.adjustment_saturation = mood.saturation
 	look.adjustment_color_correction = _grade()
 	RenderingServer.global_shader_parameter_set(&"wetness", mood.wetness)
+	RenderingServer.global_shader_parameter_set(&"player_light_scale", Vector2(mood.player_light, mood.player_rim))
 
 
 ## A curve for each colour, that tints the dark and the bright parts.
@@ -194,6 +195,7 @@ func _add_lamps() -> void:
 		lamp.global_position = spot + Vector3.DOWN * 0.12
 		lamp.global_rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 		_lamp_lights.append(lamp)
+		_add_sign_haze(spot + Vector3.DOWN * 0.85, mood.lamp_color, Vector3(2.6, 1.7, 2.6), RenderingServer.FOG_VOLUME_SHAPE_CONE)
 
 
 ## The light of the signs on the walls is in the light volume too. These only
@@ -226,6 +228,7 @@ func _add_glows(glows: MapGlows) -> void:
 		add_child(lamp)
 		lamp.global_position = spot
 		_glow_lights.append(lamp)
+		_add_sign_haze(spot, color, Vector3(6.0, 5.0, 6.0) * sqrt(color.a), RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID)
 
 
 func _bars(spots: PackedVector3Array, size: Vector3, move: Vector3, material: Material) -> void:
@@ -268,6 +271,21 @@ func _add_haze() -> void:
 		ground.position.y = -0.5
 		ground.size.y = mood.mist_height
 		_add_fog(ground, mood.mist, 0.9)
+
+
+func _add_sign_haze(spot: Vector3, color: Color, size: Vector3, shape: RenderingServer.FogVolumeShape) -> void:
+	if mood.sign_haze <= 0.0:
+		return
+	_add_fog(AABB(spot - size * 0.5, size), mood.sign_haze, 0.0)
+	var fog: FogVolume = _fogs.back()
+	fog.shape = shape
+	var air := fog.material as FogMaterial
+	# Lit by itself: the lights here fade out with distance and would reach other air too.
+	air.albedo = Color.BLACK
+	# Stronger over the roofs, where hardly anyone is ever in front of it or behind.
+	var strong := mood.sign_haze_light * lerpf(1.0, 4.0, smoothstep(9.5, 11.0, spot.y))
+	air.emission = Color(color, 1.0) * (strong / (1.0 + color.srgb_to_linear().get_luminance()))
+	air.edge_fade = 1.0
 
 
 func _add_fog(space: AABB, density: float, falloff: float) -> void:
@@ -329,11 +347,13 @@ func _follow_quality() -> void:
 	look.ssil_radius = 4.0
 	look.ssil_intensity = 0.7
 	look.glow_enabled = not low
-	look.glow_intensity = 0.35
-	look.glow_strength = 0.9
+	look.glow_intensity = mood.bloom
+	look.glow_strength = mood.bloom_spread
 	look.glow_bloom = 0.0
-	look.glow_hdr_threshold = 1.6
-	look.glow_hdr_scale = 2.0
+	look.glow_hdr_threshold = mood.bloom_from
+	look.glow_hdr_scale = mood.bloom_ease
+	for i: int in mood.bloom_sizes.size():
+		look.set_glow_level(i, mood.bloom_sizes[i])
 	look.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	look.volumetric_fog_enabled = not low and not _fogs.is_empty()
 	look.volumetric_fog_density = 0.0

@@ -49,6 +49,12 @@ extends Resource
 @export_range(0.0, 1.0) var sun_scatter: float = 0.05
 ## Of the air in rooms, where it shows shafts of light.
 @export_range(0.0, 0.05) var room_haze: float = 0.007
+## Small clouds of lit air around the strongest signs and below the lamps, in their
+## colour. Only there, and over people's heads: low quality has none, and air that
+## fills a street or a room would hide far players from everyone else.
+@export_range(0.0, 0.1) var sign_haze: float = 0.0
+## How brightly that air shines.
+@export_range(0.0, 20.0) var sign_haze_light: float = 3.0
 ## Motes around the camera.
 @export_range(0, 200) var motes: int = 90
 @export var mote_color: Color = Color(1.0, 0.97, 0.9)
@@ -79,6 +85,22 @@ extends Resource
 ## Dark corners get at least this much light, in the colour of the horizon, so
 ## that nobody can hide in them. 0 leaves them as they are.
 @export_range(0.0, 0.3) var least_light: float = 0.0
+
+@export_group("Players")
+## Times the least brightness and the outline of players, where a map is so dark or
+## colourful that they need more. See player_rim.gdshaderinc.
+@export_range(0.5, 4.0) var player_light: float = 1.0
+@export_range(0.5, 4.0) var player_rim: float = 1.0
+
+@export_group("Bloom")
+## The soft glow around bright things: how much of it, how far it spreads, and how
+## bright something has to be to get one. 1 is white paper in full light.
+@export_range(0.0, 2.0) var bloom: float = 0.35
+@export_range(0.5, 1.5) var bloom_spread: float = 0.9
+@export_range(0.0, 8.0) var bloom_from: float = 1.6
+@export_range(0.1, 8.0) var bloom_ease: float = 2.0
+## Shares of the seven sizes of glow, small to large. Empty is what Godot does.
+@export var bloom_sizes: PackedFloat32Array
 
 @export_group("Picture")
 @export_range(0.2, 3.0) var exposure: float = 1.0
