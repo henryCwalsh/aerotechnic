@@ -677,6 +677,8 @@ def awning(m, w, out=1.0, drop=.35, tint=(0.75, 0.32, 0.45), stripes=True):
         for t in (1, .66, .33, 0):
             rows.append([((j / parts - .5) * w, -drop * t - .03 * math.sin(math.pi * (j % each) / each) * (.35 + .65 * math.sin(math.pi * min(1, t * .8 + .1))), out * t) for j in range(parts + 1)])
         sheet(m, rows, "tarp", tone, .7)
+        for s in (-1, 1):  # A hem as thick as what is solid, so that shots do not stop beside it.
+            m.face([(s * w / 2, -.04, 0), (s * w / 2, -drop - .04, out), (s * w / 2, -drop, out), (s * w / 2, 0, 0)], "tarp", np.multiply(tint, .8), flip=s > 0)
         phase = m.r.uniform(0, 6)
         edge = lambda j: .15 + .05 * abs(math.sin(math.pi * j / 3))
         rows = [[((j / parts - .5) * w, y * edge(j) - drop - (.03 * math.sin(math.pi * (j % each) / each) * .8 if y == 0 else 0), out + .002 - y * .016 * math.sin(j * 1.05 + phase)) for j in range(parts + 1)] for y in (-1, -.5, 0)]
