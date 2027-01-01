@@ -626,7 +626,7 @@ def stall(m, seed, w=2.9, d=2.1, h=2.45, lamp="lamp_warm"):
     to +Z. The counter and the roof are solid."""
     r = random.Random(seed)
     tint = tinted(r, TARPS, .9, 1.1)
-    with hard(m, (-w / 2, w / 2, 0, .92, -d / 2 + .3, d / 2), (-w / 2, w / 2, 0, h, -d / 2, -d / 2 + .35)):
+    with hard(m, (-w / 2, w / 2, 0, .92, -d / 2 + .3, d / 2), (-w / 2, w / 2, 0, 1.3, -d / 2, -d / 2 + .35)):
         # Cases fill the room behind the counter: nobody gets caught in there.
         put(m, 0, 0, -.25, (w - .04, .9, d - 1.0), PAINT, .45, .01, skip="-y")
         put(m, 0, 0, d / 2 - .45, (w, .88, .8), PAINT, tinted(r, GOODS, .45, .65), .015, skip="-y")
@@ -652,9 +652,6 @@ def stall(m, seed, w=2.9, d=2.1, h=2.45, lamp="lamp_warm"):
                         elif (a + b) % 2 or kind < .8:
                             put(m, px, .1, pz, (w / n * .17, r.uniform(.05, .16), .12), PAINT, np.clip(np.multiply(c, r.uniform(.8, 1.1)), 0, 1), skip="-y")
         put(m, 0, 0, -d / 2 + .175, (w, 1.3, .35), PAINT, tinted(r, GOODS, .5, .7), .01, skip="-y")
-        # A back wall and a cupboard up to the roof: nobody gets caught between shelf and cloth.
-        put(m, 0, 1.3, -d / 2 + .02, (w, h - 1.3, .04), PAINT, .6, skip="-y")
-        put(m, 0, 1.8, -d / 2 + .175, (w, h - 1.8, .35), PAINT, tinted(r, GOODS, .5, .7), .01)
         for i in range(int(w / .4)):
             put(m, -w / 2 + .25 + i * .4, 1.3, -d / 2 + .18, (r.uniform(.2, .34), r.uniform(.15, .4), .26), r.choice((PAINT, "tarp")), tinted(r, GOODS), skip="-y")
         for x in (-w / 2 + .05, w / 2 - .05):
