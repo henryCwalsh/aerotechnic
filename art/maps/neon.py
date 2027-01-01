@@ -226,9 +226,39 @@ def viaduct():
     for i, x in enumerate((16.5, 26.5)):
         box(g, f"PlatformPost{i}", x - .35, x + .35, 0, TRACK - .6, -.35, .35, PANEL, .85, "-y+y", bevel=.05)
 
+    # A ticket office below. It stands between the market's lane and the other side's alley.
+    def office(m):
+        x0, x1 = -27.4, -22.0
+        mass(m, x0, x1, 0, TRACK - .6, -1.3, 1.3, TILES, skip="-y+y", grid=(0, 0), tint=.85, drips=3, holes={
+            "+z": [shop_hole(-26.8, -24.2, 2.7, 131, "lamp_cold", "machines"), entry(-23.5, -22.5, 51)], "-z": [shutter_hole(-26.6, -24.0, 2.5, 132), entry(-23.4, -22.4, 52)], "+x": [vents(-.9, .9, .6, 1.9)]})
+        for side, z, cell in (("+z", 1.3, 2), ("-z", -1.3, 9)):
+            with wall(m, side, z, -24.8, 3.5):
+                sign(m, "sign_wide", cell, .8, .5, tube="neon_cyan")
+        for side, x in (("-x", x0), ("+x", x1)):
+            with wall(m, side, x, 0, 3.6):
+                sign(m, "sign_square", 13, 1.1, .4)
+        with wall(m, "-x", x0, -1.0, 0):
+            posters(m, 2.0, 3)
+    thing(g, "Office", office)
+
     # The stairs up from the core.
-    k.two(g, "Stairs", (10.5, 0, 0), (3.2, PLATFORM, 10), -90, True)
-    k.look(lambda m: placed_stairs(m))
+    thing(g, "Stairs", placed_stairs)
+
+    def below(m):
+        """A wall under the stairs, as far as nobody could walk there anyway, and a bit more."""
+        slope = lambda x: (x - 5.5) * PLATFORM / 10 - .5
+        for z, way in ((1.35, 1), (-1.35, -1)):
+            m.face([(6.25, 0, z), (13.2, 0, z), (13.2, slope(13.2), z), (6.25, slope(6.25), z)], TILES, .9, flip=way < 0)
+            with wall(m, "+z" if way > 0 else "-z", z, 11.9, 0):
+                with m.at(.1 if way > 0 else -.1, 1.4, 0):
+                    junction(m, .9, 1.2)
+                with m.thin(), m.at(-1.9 if way > 0 else .2, 0, 0):
+                    posters(m, 1.7, 2, 1.1)
+        m.quad((13.2, 0, 1.35), (13.2, 0, -1.35), (13.2, slope(13.2), -1.35), (13.2, slope(13.2), 1.35), TILES, .85)
+        m.core([(x, y, z) for x, y in ((6.4, .02), (13.15, .02), (13.15, slope(13.15) - .05), (6.4, .08)) for z in (-1.3, 1.3)])
+        with wall(m, "+x", 13.2, 0, 2.6):
+            sign(m, "sign_wide", 2, .55, .4)
+    thing(g, "StairsBelow", below)
 
     def canopy(m):
         y = ROOF
@@ -267,7 +297,7 @@ def placed_stairs(m):
         with m.thin():
             slope = math.atan2(PLATFORM, 10)
             for s in (-1, 1):
-                a, b = vec(s * 1.66, .2, 5.0), vec(s * 1.66, PLATFORM + .2, -5.0)
+                a, b = vec(s * 1.62, -.18, 5.0), vec(s * 1.62, PLATFORM - .18, -5.0)
                 m.beam(a, b, .05, .4, PAINT, (.3, .32, .38))
                 m.beam(a + vec(s * .03, -.08, 0), b + vec(s * .03, -.08, 0), .03, .05, "neon_amber")
     m.glow((8, 2.0, 2.2), NEON["neon_amber"], .5)
@@ -423,7 +453,7 @@ def noodle_house():
     sh = shop_hole
     south = [sh(-6.3, -3.6, 2.8, 71, "lamp_warm", "food", y0=.6), entry(-3.0, -2.0, 7), sh(-1.2, 2.2, 2.8, 72, "lamp_cold", "goods"), shutter_hole(3.0, 6.0, 2.7, 73)]
     thing(g, "Front", lambda m: mass(m, -7, 7, 0, FIRST, 19, 24, TILES, skip="-y", grid=(0, 0), top="street_tiles", drips=3, tint=.85, holes={
-        "-z": [sh(-6.4, -5.1, 2.8, 74, "lamp_warm", "food", y0=.6), hole(-4.6, -1.0, .5, 2.9, .12, None, "window_dark")],
+        "-z": [sh(-6.4, -5.1, 2.8, 74, "lamp_warm", "food", y0=.6), sh(-4.5, -.9, 2.8, 82, "lamp_cold", "goods", y0=.5)],
         "-x": [sh(19.7, 23.2, 2.8, 75, "lamp_warm", "food", y0=.8)], "+x": [sh(19.8, 23.2, 2.8, 76, "lamp_cold", "machines")],
         "+z": [vents(-5.5, -3.0, .6, 1.8), entry(3.5, 4.5, 8)]}))
     thing(g, "Rear", lambda m: mass(m, -7, 7, 0, FIRST, 27, 33.8, TILES, skip="-y", grid=(0, 0), top="street_tiles", drips=3, tint=.85, holes={
@@ -801,8 +831,7 @@ def market():
                 for t in (.05, .5, .95):
                     p = vec(-15 + s * 1.0, FIRST + (TRACK - FIRST) * t, 12.1 + (FAR - 12.1) * t)
                     m.beam(p, p + UP, .04, .04, PAINT, .5)
-    k.two(g, "StairsUp", (-15, FIRST, (FAR + 12.1) / 2), (2.0, TRACK - FIRST, 12.1 - FAR), 0, True)
-    look(up)
+    thing(g, "StairsUp", up)
 
     def catwalk(m):
         grated_deck(m, -12, -7, FIRST, 20.9, 23.3, mat=PAINT)
@@ -1094,8 +1123,6 @@ def alley():
     thing(g, "Balcony", balcony)
     flights = (("Home", 21.1, 0, FIRST, 34, 41.6, 2.2, 0), ("Station", 21.1, FIRST, TRACK, FAR, 12.0, 2.2, 0), ("One", 23.05, FIRST, 7.0, 14.0, 19.4, 1.7, 180), ("Two", 21.0, 7.0, ROOF, 20.9, 26.3, 1.7, 180))
     for name, x0, y0, y1, a, b, w, ry in flights:
-        k.two(g, "Flight" + name, (x0, y0, (a + b) / 2), (w, y1 - y0, b - a), ry, True) if name == "Home" else None
-
         def flight(m, q=(x0, y0, y1, a, b, w, ry)):
             x0, y0, y1, a, b, w, ry = q
             with m.at(x0, y0, (a + b) / 2, ry=ry):
@@ -1108,7 +1135,7 @@ def alley():
                             m.beam(p, p + UP * 1.0, .04, .04, PAINT, .45)
                         m.beam((s * (w / 2 - .03), 1.0, d / 2), (s * (w / 2 - .03), h + 1.0, -d / 2), .05, .05, PAINT, .5)
                         m.beam((s * (w / 2 - .03), .5, d / 2), (s * (w / 2 - .03), h + .5, -d / 2), .03, .03, PAINT, .45)
-        thing(g, "Look" + name, flight) if name != "Home" else look(flight)
+        thing(g, "Flight" + name, flight)
 
     def landings(m):
         grated_deck(m, 20, 23.9, 7.0, 19.4, 20.9, mat=PAINT)
@@ -1179,8 +1206,8 @@ def street():
             with m.at(x, 0, z, ry=ry):
                 street_lamp(m, mat="lamp_cold" if z > 20 else "lamp_warm")
         # By the walls under the tracks.
-        for x in (-28.9, 28.9):
-            with m.at(x, 0, 1.6, ry=90 if x < 0 else -90), m.at(0, 0, -.5):
+        for x in (-29.98, 29.88):
+            with m.at(x, 0, 8.6, ry=90 if x < 0 else -90):
                 vending(m, f"s{x}", 8 if x < 0 else 9)
         with m.at(-21.4, 0, 4.9):
             crates(m, "u1", 2)
@@ -1243,10 +1270,24 @@ alley()
 street()
 
 m.save("neon")
-home_spawns = [(-5.4, FIRST, 50), (4.6, FIRST, 50.6), (10.4, 0, 41.2), (-10.4, 0, 41.0), (20.6, 0, 50.6), (-20.6, 0, 50.6)]
+home_spawns = [(-5.4, FIRST, 50), (4.6, FIRST, 50.6), (16.4, 0, 45.4), (-24.0, 0, 45.4), (20.6, 0, 50.6), (-20.6, 0, 50.6)]
 spawns = [(-2.2, FIRST, 21.6), (-4.4, FIRST, 50), (16.4, 0, 44.8), (-24.4, 0, 46.4), (24.4, 0, 23.4), (16.0, FIRST, 30.8), (-18.6, 0, 21), (-25.6, FIRST, 25.8)]
 hills = [(0, 0, 0), (0, FIRST, 26), (0, FIRST, -26), (22, PLATFORM, 1.6), (-22, PLATFORM, -1.6)]
-# The city around it has its own file, which may not be there yet.
-looks = ["neon"] + [one for one in ("neon_skyline",) if os.path.exists(os.path.join(ROOT, "models", "maps", one + ".glb"))]
-k.save(looks, (0, FIRST, 26), spawns, home_spawns, hills, (0, 0, HOOP[2]), HOOP, (X + 1, Z + 1), glows=m.glows,
+def strongest(glows, most=45):
+    """Lights of one colour that stand close together become one. Keeps the strongest of
+    one half, and the same for the other."""
+    half = sorted((g for g in glows if (g[0][2], g[0][0]) > (0, 0)), key=lambda g: -g[2])
+    kept = []
+    for at, color, strong in half:
+        near = [q for q in kept if q[1] == color and np.linalg.norm(q[0] - at) < 4.0]
+        if near:
+            near[0][2] = min(1.2, near[0][2] + strong * .35)
+        else:
+            kept.append([at, color, strong])
+    kept = sorted(kept, key=lambda g: -g[2])[:most]
+    print(f"{len(glows)} lights, {len(half)} in one half, {2 * len(kept)} kept")
+    return [g for at, color, strong in kept for g in ((at, color, strong), (at * vec(-1, 1, -1), color, strong))]
+
+
+k.save(["neon", "neon_skyline"], (0, FIRST, 26), spawns, home_spawns, hills, (0, 0, HOOP[2]), HOOP, (X + 1, Z + 1), glows=strongest(m.glows), scenes=[("Traffic", "world/neon_traffic.tscn")],
        targets=[("Stationary", (-4, .01, 8), 1, ""), ("Strafing", (-9.5, .01, 30), 1, "strafes = true\n"), ("Shooting", (0, FIRST + .01, -26), 2, "rotation_degrees = Vector3(0, 180, 0)\n")])

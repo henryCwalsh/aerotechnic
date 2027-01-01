@@ -200,12 +200,15 @@ def shop(seed, light="lamp_warm", look="goods", glow=0.35, mullion=1.3):
     """A lit room behind glass. Give the hole depth 1.1 or so and solid=0.03."""
     def draw(m, w, h, d):
         r = random.Random(seed)
-        # The room's own walls, lighter than the front.
+        # The room's own walls. They shine a little: no light from outside reaches in here.
         e = 0.008
+        glows, c = ("window_warm", 1.0) if light == "lamp_warm" else ("lamp_cold", .34)
+        high, low = np.full(3, c), np.full(3, c * .45)
+        m.face([(e, 0, -d + .01), (w - e, 0, -d + .01), (w - e, h, -d + .01), (e, h, -d + .01)], glows, [low, low, high, high])
         for x, flip in ((e, False), (w - e, True)):
-            m.quad((x, 0, -.06), (x, 0, -d), (x, h, -d), (x, h, -.06), PLASTER, .95, flip=flip)
+            m.face([(x, 0, -.06), (x, 0, -d), (x, h, -d), (x, h, -.06)], glows, [low * .6, low, high * .8, high * .5], flip=flip)
         m.quad((0, h - e, -d), (w, h - e, -d), (w, h - e, -.06), (0, h - e, -.06), PLASTER, .9)
-        m.quad((0, .012, -.06), (w, .012, -.06), (w, .012, -d), (0, .012, -d), TILES, .8)
+        m.quad((0, .012, -.06), (w, .012, -.06), (w, .012, -d), (0, .012, -d), glows, c * .3)
         for i in range(max(1, round(w / 1.8))):
             x = w * (i + .5) / max(1, round(w / 1.8))
             put(m, x, h - .07, -d * .5, (min(1.2, w * .6), .05, .1), light, skip="+y")
@@ -504,7 +507,7 @@ def skip(m, w=1.9, tint=(.28, .42, .36)):
 def bags(m, seed, n=4):
     """Rubbish bags against a wall."""
     r = random.Random(seed)
-    with m.thin():
+    with hard(m, (-.22, (n - 1) * .42 + .22, 0, .48, .08, .55)):
         for i in range(n):
             s = r.uniform(.2, .32)
             with m.at(i * .42 + r.uniform(-.08, .08), 0, .3 + r.uniform(-.05, .08), ry=r.uniform(0, 360)):
@@ -752,7 +755,7 @@ def tank(m, r=1.1, h=2.0, legs=.9, tint=(.5, .47, .44)):
 
 
 def dish(m, r=.5):
-    with m.thin():
+    with hard(m, (-r * .8, r * .8, .35, .65 + r * .8, -.1, .3)):
         m.cylinder(.03, .6, "steel", .7, 6)
         with m.at(0, .65, 0, basis=turn((1, 0, 0), 50)):
             m.lathe([(0, 0), (r * .5, r * .08), (r, r * .3)], PAINT, (.62, .63, .65), 14, caps=False)

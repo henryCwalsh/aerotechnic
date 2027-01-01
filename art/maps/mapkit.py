@@ -529,15 +529,16 @@ class Map:
             with self._one(side), self.model.at(*p, ry=ry):
                 draw(self.model)
 
-    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=(), glows=None):
+    def save(self, looks, start, spawns, home, hills, flag, hoop, half_size, hoop_radius=2.75, targets=(), glows=None, scenes=()):
         """Everything is given for red. looks are the names of .glb files in models/maps;
         those that end in _skyline throw no shadows. targets are for playing alone. glows:
-        (place, colour, strength) of each sign of the whole map, for MapGlows."""
+        (place, colour, strength) of each sign of the whole map, for MapGlows. scenes: (name, path) of others to put at the origin."""
         neg = lambda p: (-p[0], p[1], -p[2])
         lift = lambda pts: "Array[Vector3]([" + ", ".join(f"Vector3({_f((p[0], p[1] + 0.05, p[2]))})" for p in pts) + "])"
         ext = [("PackedScene", "world/test_rig.tscn", "rig"), ("Script", "world/graybox_block.gd", "block"), ("Script", "world/sky_walls.gd", "sky"), ("Script", "world/match_points.gd", "points"),
                ("Script", "world/launch_ramp.gd", "launch"), ("Script", "world/surf_ramp.gd", "surf"), ("Script", "world/core_hoop.gd", "hoop"), ("Script", "world/map_model.gd", "look")]
         ext += [("PackedScene", f"models/maps/{one}.glb", one) for one in looks]
+        ext += [("PackedScene", path, one) for one, path in scenes]
         s = "[gd_scene format=3]\n\n" + "".join(f'[ext_resource type="{t}" path="res://{p}" id="{i}"]\n' for t, p, i in ext) + "".join("\n" + one for one in self.shapes)
         s += f'\n[node name="{self.name}" type="Node3D"]\n\n[node name="TestRig" parent="." instance=ExtResource("rig")]\nposition = Vector3({_f((start[0], start[1] + 0.05, start[2]))})\n'
         s += f'\n[node name="MatchPoints" type="Node3D" parent="."]\nscript = ExtResource("points")\nspawns = {lift(list(spawns) + [neg(p) for p in spawns])}\n'
@@ -551,6 +552,8 @@ class Map:
         for title, p, team in (("Red", hoop, 1), ("Blue", neg(hoop), 2)):
             s += f'\n[node name="Hoop{title}" type="StaticBody3D" parent="."]\nposition = Vector3({_f(p)})\nscript = ExtResource("hoop")\nteam = {team}\nradius = {hoop_radius:g}\n'
         s += f'\n[node name="SkyWalls" type="StaticBody3D" parent="."]\nscript = ExtResource("sky")\nhalf_size = Vector2({half_size[0]:g}, {half_size[1]:g})\n'
+        for one, _ in scenes:
+            s += f'\n[node name="{one}" parent="." instance=ExtResource("{one}")]\n'
         if glows:
             s = s.replace("\n\n", '\n\n[ext_resource type="Script" path="res://world/atmosphere/map_glows.gd" id="glows"]\n', 1)
             s += f'\n[node name="Glows" type="Node3D" parent="."]\nscript = ExtResource("glows")\nspots = PackedVector3Array({_f(v for p, _, _ in glows for v in p)})\n'
