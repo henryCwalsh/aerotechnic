@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://ui/multiplayer_menu.gd" id="mp_menu"]
 [ext_resource type="Script" path="res://ui/match_hud.gd" id="match_hud"]
 [ext_resource type="Script" path="res://ui/kill_feed.gd" id="kill_feed"]
+[ext_resource type="Script" path="res://ui/scoreboard.gd" id="scoreboard"]
 [ext_resource type="Script" path="res://player/view/kill_camera.gd" id="kill_camera"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://world/test_rig.gd" id="3"]
@@ -120,6 +121,19 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("kill_feed")
 player = NodePath("../../Player")
+
+[node name="Scoreboard" type="Control" parent="HudLayer" node_paths=PackedStringArray("player", "feed", "match_hud", "menu", "abilities", "loadout_screen")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("scoreboard")
+player = NodePath("../../Player")
+feed = NodePath("../KillFeed")
+match_hud = NodePath("../MatchHud")
+menu = NodePath("../MultiplayerMenu")
+abilities = NodePath("../AvatarScreen")
+loadout_screen = NodePath("../LoadoutScreen")
 
 [node name="MultiplayerMenu" type="Control" parent="HudLayer" node_paths=PackedStringArray("loadout_screen")]
 anchors_preset = 15

@@ -109,6 +109,8 @@ var _clients: Dictionary[int, ClientInput] = {}
 var _past: Dictionary[int, Dictionary] = {}  # Peer id to {tick: [position, height, yaw]}.
 var _core_past: Dictionary[int, Vector3] = {}  # Tick to where the grapple could take it, or INF.
 var _fallen: Array[int] = []  # Died this tick.
+## Peer id to the harm done to them since they came back, as [who, how much, tick].
+var _harm: Dictionary[int, Array] = {}
 var _acting: int = 0
 var _outbox: Array = []
 var _told: Array = []  # What the others know about the rules.
@@ -181,7 +183,7 @@ func end() -> void:
 	NetState.peer_of.clear()
 	NetState.instance_of.clear()
 	for store: Variant in [_clients, _past, _fallen, _outbox, _commands, _predicted, _snapshots,
-			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past]:
+			_newest_own, _offsets, _waiting_events, _looks, _told, _builds, _untold, _core_past, _harm]:
 		store.clear()
 	HealthComponent.acting = null
 	HealthComponent.peace = false
@@ -206,7 +208,7 @@ func remove_player(id: int) -> void:
 	if player and Net.is_host():
 		rules.on_gone(id, player.motor.data.position)
 	players.erase(id)
-	for store: Dictionary in [_clients, _past, _looks, _builds]:
+	for store: Dictionary in [_clients, _past, _looks, _builds, _harm]:
 		store.erase(id)
 	_untold.erase(id)
 	if player and player != local:
@@ -251,6 +253,7 @@ func _register(id: int, player: Player) -> void:
 	player.health.authority = Net.is_host()
 	if Net.is_host():
 		_past[id] = {}
+		player.health.damaged.connect(_note_harm.bind(id))
 		player.health.died.connect(_on_died.bind(id))
 		player.weapons.core_thrown.connect(rules.core.on_thrown.bind(id))
 		player.abilities.core_hooked.connect(rules.core.on_hooked.bind(id))
@@ -315,6 +318,7 @@ func _place_at_spawn(id: int) -> void:
 	if rules.mode == MatchRules.Mode.CORE:
 		player.motor.data.held_ticks = rules.core.ticks_to_wait()
 	_past[id].clear()
+	_harm.erase(id)
 	# Face the middle of the map.
 	var to_middle := -player.global_position
 	var yaw := atan2(-to_middle.x, -to_middle.z)
@@ -571,6 +575,34 @@ func _undo_rewind(shooter: int) -> void:
 			players[id].motor.place_now(data.position, data.body_height, data.look_yaw)
 
 
+func _note_harm(amount: float, victim: int) -> void:
+	var attacker := HealthComponent.returning if HealthComponent.returning else HealthComponent.acting
+	for id: int in players:
+		if players[id].health == attacker and id != victim:
+			var harm: Array = _harm.get_or_add(victim, [])
+			while not harm.is_empty() and _is_old(harm[0]):
+				harm.pop_front()
+			harm.append([id, amount, tick])
+
+
+func _is_old(harm: Array) -> bool:
+	return tick - int(harm[2]) > Ticks.from_seconds(rules.tuning.assist_time)
+
+
+## Everyone but the killer who hurt this one enough lately.
+func _helpers(victim: int, killer: int) -> Array[int]:
+	var sums: Dictionary[int, float] = {}
+	for harm: Array in _harm.get(victim, []):
+		if not _is_old(harm):
+			sums[harm[0]] = sums.get(harm[0], 0.0) + harm[1]
+	var found: Array[int] = []
+	for id: int in sums:
+		var is_friend := Net.team_of(id) > 0 and Net.team_of(id) == Net.team_of(victim)
+		if id != killer and not is_friend and sums[id] >= rules.tuning.assist_harm:
+			found.append(id)
+	return found
+
+
 func _on_died(id: int) -> void:
 	if _fallen.has(id):
 		return
@@ -580,7 +612,8 @@ func _on_died(id: int) -> void:
 	for other: int in players:
 		if players[other].weapons.returning_bullet:
 			killer = other
-	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head)
+	var helpers: Array[int] = [] if rules.over else _helpers(id, killer)
+	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head, helpers)
 
 
 ## Host only. Tells the killer, and nobody else, what their bullet did.

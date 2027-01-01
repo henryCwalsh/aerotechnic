@@ -1,7 +1,6 @@
 class_name LoadoutScreen
 extends Control
-## Pick two weapons. Opens before the first game, then with its key, where it also
-## shows the scores in a game with others. Scrolls
+## Pick two weapons. Opens before the first game, then with its key. Scrolls
 ## through 3D models that tilt a little with the mouse. What can be picked is
 ## listed in Loadouts.
 
@@ -29,7 +28,6 @@ var slot: int = 0
 var _page: Control
 var _back: Button
 var _play: Button
-var _scores: GridContainer
 ## What the start screen wants done after the first choice.
 var _then: Callable
 var _name: Label
@@ -54,7 +52,6 @@ func _ready() -> void:
 	_build()
 	resized.connect(_fit)
 	_fit()
-	Net.roster_changed.connect(_list_scores)
 	hide()
 
 
@@ -78,7 +75,6 @@ func open() -> void:
 	slot = 0
 	_back.text = "Cancel" if Net.started else "Back"
 	_play.text = "Done" if Net.started else "Play"
-	_list_scores()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	show()
@@ -287,35 +283,6 @@ func _build() -> void:
 	var play := _play
 	play.pressed.connect(confirm)
 	MenuStyle.fill(play, true)
-	_scores = GridContainer.new()
-	_scores.columns = 4
-	_scores.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scores.add_theme_constant_override(&"h_separation", 22)
-	_put(_scores, Rect2(48, 610, 300, 0))
-
-
-func _list_scores() -> void:
-	for old: Node in _scores.get_children():
-		old.free()
-	if not Net.is_online():
-		return
-	for title: String in ["Player", "Score", "Kills", "Deaths"]:
-		_text(_scores, title, 13).modulate.a = 0.55
-	var teams: bool = MatchRules.MODES[Net.game_mode].teams
-	var entries: Array = Net.roster.values()
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if teams and a.team != b.team:
-			return a.team < b.team
-		if a.score != b.score:
-			return a.score > b.score
-		return a.kills > b.kills if a.kills != b.kills else a.deaths < b.deaths)
-	for entry: Dictionary in entries:
-		var title := _text(_scores, entry.name, 16)
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if teams:
-			title.modulate = MatchRules.TEAM_COLORS[entry.team].lightened(0.35)
-		for value: int in [entry.score, entry.kills, entry.deaths]:
-			_text(_scores, str(value), 16)
 
 
 ## The models are in a small world of their own, with their own light.

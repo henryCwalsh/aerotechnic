@@ -15,6 +15,27 @@ extends Resource
 ## Core Run: a throw is 1, carrying it in is 2. See CoreTuning.
 @export var core_points: int = 7
 
+## What a player's points are for. They only show who did how much. The scores
+## above decide who wins.
+@export_group("Points for players")
+@export var kill_points: int = 100
+@export var assist_points: int = 50
+@export var capture_points: int = 300
+@export var return_points: int = 100
+@export var carried_goal_points: int = 300
+@export var thrown_goal_points: int = 200
+## For the last teammate who passed to whoever scored.
+@export var goal_assist_points: int = 100
+@export var steal_points: int = 50
+## For each second alone on the hill.
+@export var hill_second_points: int = 10
+
+@export_group("Assists")
+## Ticks of harm it takes to help with a kill, of the 5 everyone has.
+@export var assist_harm: float = 1.0
+## Harm older than this many seconds is forgotten.
+@export var assist_time: float = 10.0
+
 @export_group("King of the hill")
 @export var hill_radius: float = 4.0
 ## How far above the hill's floor still counts.

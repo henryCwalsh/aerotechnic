@@ -26,7 +26,7 @@ const REJOIN_EVERY: float = 4.0
 const SETTINGS: String = "user://multiplayer.cfg"
 
 var mode: Mode = Mode.OFFLINE
-## Peer id to {name, color, team, score, kills, deaths}. The host is always 1.
+## Peer id to {name, color, team} and MatchRules.COUNTED. The host is always 1.
 var roster: Dictionary[int, Dictionary] = {}
 var player_name: String = ""
 var port: int = PORT
@@ -216,9 +216,8 @@ func start_match(new_mode: int, new_map: int) -> void:
 	next_map = new_map
 	round_number = (round_number + 1) % 256
 	for entry: Dictionary in roster.values():
-		entry.score = 0
-		entry.kills = 0
-		entry.deaths = 0
+		for what: String in MatchRules.COUNTED:
+			entry[what] = 0
 	_gone.clear()
 	if not _teams_chosen:
 		_even_out_teams()
@@ -320,12 +319,17 @@ func name_of(id: int) -> String:
 	return roster[id].name if roster.has(id) else "Someone"
 
 
-## Host only. killer is 0 for a fall.
-func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false) -> void:
+## Host only. killer is 0 for a fall. helpers are the others who hurt the victim
+## enough for an assist.
+func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false, helpers: Array[int] = []) -> void:
 	if roster.has(victim):
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
 		roster[killer].kills += 1
+		if team_of(killer) == 0 or team_of(killer) != team_of(victim):
+			roster[killer].points += match_.rules.tuning.kill_points
+	for helper: int in helpers:
+		match_.rules.reward(helper, match_.rules.tuning.assist_points, "assists")
 	var was_over := match_.rules.over
 	match_.rules.on_kill(killer, victim)
 	match_.show_bullet_kill(killer, victim, match_.rules.over and not was_over)
@@ -373,7 +377,10 @@ func _new_entry(wanted: String) -> Dictionary:
 	while roster.values().any(func(entry: Dictionary) -> bool: return entry.color == color):
 		color += 1
 	var team := 1 if _team_size(1) <= _team_size(2) else 2
-	return {"name": unique, "color": color, "team": team, "score": 0, "kills": 0, "deaths": 0}
+	var entry := {"name": unique, "color": color, "team": team}
+	for what: String in MatchRules.COUNTED:
+		entry[what] = 0
+	return entry
 
 
 func _on_peer_left(id: int) -> void:
@@ -430,7 +437,7 @@ func _hello(wanted_name: String, protocol: int, key: String = "") -> void:
 	roster[id] = _new_entry(clean_name(wanted_name))
 	_keys[id] = key
 	if key and _gone.has(key):
-		for what: String in ["kills", "deaths", "score"]:
+		for what: String in MatchRules.COUNTED:
 			roster[id][what] = _gone[key][what]
 		if _teams_chosen:
 			roster[id].team = _gone[key].team

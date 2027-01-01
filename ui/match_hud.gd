@@ -3,7 +3,7 @@ extends Control
 ## The match on screen, in the look of the health bar: score and clock on slanted
 ## pieces, markers for the hill, the flags and the core, who got you, and the
 ## result. Your own side is black on white. KillFeed shows everyone else, and
-## LoadoutScreen has the full table.
+## Scoreboard has the full table and takes the place of this while it is up.
 ## Draws nothing when playing alone. Everything is measured on a screen 900 high
 ## and grows with it.
 

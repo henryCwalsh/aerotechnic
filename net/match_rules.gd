@@ -11,14 +11,25 @@ signal finished
 enum Mode { FREE_FOR_ALL, TEAM_FIGHT, HILL, FLAGS, CORE }
 enum FlagState { HOME, CARRIED, DROPPED }
 
-## The number in this list is sent to the others.
+## The number in this list is sent to the others. "to_win" and "columns" are for
+## the Scoreboard: what each player has besides the usual, as [title, name in
+## COUNTED]. A third entry, true, shows it as a time. "wins" is the column that
+## stands out, because "score" follows it.
 const MODES: Array[Dictionary] = [
-	{"name": "Free for all", "teams": false, "about": "Everyone against everyone"},
-	{"name": "Team fight", "teams": true, "about": "Red against blue, every kill counts"},
-	{"name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves"},
-	{"name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there"},
-	{"name": "Core Run", "teams": true, "hoops": true, "about": "Throw the core through their ring for 1, carry it through for 2"},
+	{"name": "Free for all", "teams": false, "about": "Everyone against everyone",
+		"to_win": "First to %d kills", "wins": "kills", "columns": []},
+	{"name": "Team fight", "teams": true, "about": "Red against blue, every kill counts",
+		"to_win": "First to %d kills", "wins": "kills", "columns": []},
+	{"name": "King of the hill", "teams": false, "about": "Stand on the hill alone to score. It moves",
+		"to_win": "First to %d seconds", "wins": "score", "columns": [["Hill time", "score", true]]},
+	{"name": "Capture the flag", "teams": true, "about": "Bring their flag home while yours is there",
+		"to_win": "First to %d flags", "wins": "captures", "columns": [["Captures", "captures"], ["Returns", "returns"]]},
+	{"name": "Core Run", "teams": true, "hoops": true, "about": "Throw the core through their ring for 1, carry it through for 2",
+		"to_win": "First to %d", "wins": "score", "columns": [["Score", "score"], ["Goals", "goals"], ["Goal assists", "goal_assists"], ["Steals", "steals"]]},
 ]
+## Everything that is counted for each player, in Net.roster. All of it starts at
+## 0 in every match. "score" decides who wins, "points" only shows who did how much.
+const COUNTED: Array[String] = ["score", "kills", "deaths", "assists", "points", "captures", "returns", "goals", "goal_assists", "steals"]
 const TEAM_NAMES: Array[String] = ["", "Red", "Blue"]
 const TEAM_COLORS: Array[Color] = [Color(0.62, 0.64, 0.68), Color(0.84, 0.30, 0.24), Color(0.26, 0.50, 0.86)]
 const CONTESTED: int = -1
@@ -54,6 +65,7 @@ var _flag_ticks: Array[int] = [0, 0, 0]
 func _init() -> void:
 	core.news.connect(func(text: String) -> void: news.emit(text))
 	core.scored.connect(_on_core_goal)
+	core.stolen.connect(func(id: int) -> void: reward(id, tuning.steal_points, "steals"))
 
 
 static func needs_hoops(of_mode: int) -> bool:
@@ -166,9 +178,20 @@ func add_score(id: int, amount: int) -> void:
 		_end()
 
 
-func _on_core_goal(by: int, team: int, worth: int, own_goal: bool) -> void:
-	if Net.roster.has(by) and not own_goal:
-		add_score(by, worth)
+## Points for a player, and one more of what they are for.
+func reward(id: int, amount: int, what: String) -> void:
+	if Net.roster.has(id):
+		Net.roster[id][what] += 1
+		Net.roster[id].points += amount
+		Net.share_roster_soon()
+
+
+func _on_core_goal(by: int, team: int, worth: int, own_goal: bool, helper: int) -> void:
+	if not own_goal:
+		if Net.roster.has(by):
+			add_score(by, worth)
+		reward(by, tuning.carried_goal_points if worth > core.tuning.throw_points else tuning.thrown_goal_points, "goals")
+		reward(helper, tuning.goal_assist_points, "goal_assists")
 	_add_team_score(team, worth)
 
 
@@ -210,6 +233,7 @@ func _run_hill(players: Dictionary[int, Player]) -> void:
 	if hill_owner > 0:
 		_held[hill_owner] = _held.get(hill_owner, 0) + 1
 		if _held[hill_owner] % Ticks.RATE == 0 and Net.roster.has(hill_owner):
+			Net.roster[hill_owner].points += tuning.hill_second_points
 			add_score(hill_owner, 1)
 
 
@@ -238,6 +262,7 @@ func _run_flags(players: Dictionary[int, Player]) -> void:
 				break
 			if flag[0] == FlagState.DROPPED:
 				_send_home(team, "%s returned the %s flag" % [Net.name_of(id), TEAM_NAMES[team].to_lower()])
+				reward(id, tuning.return_points, "returns")
 				break
 
 
@@ -255,6 +280,7 @@ func _carry(team: int, carrier: Player) -> void:
 		_send_home(team, "")
 	elif flags[own][0] == FlagState.HOME and _near(at, flags[own][2]):
 		_send_home(team, "%s captured the %s flag" % [Net.name_of(id), TEAM_NAMES[team].to_lower()])
+		reward(id, tuning.capture_points, "captures")
 		add_score(id, 1)
 		_add_team_score(own)
 

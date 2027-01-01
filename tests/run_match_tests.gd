@@ -18,7 +18,7 @@ var _rules: Object
 
 
 func _groups() -> Dictionary[String, Callable]:
-	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "surf": _surf, "fling": _fling, "points": _points}
+	var all: Dictionary[String, Callable] = {"free": _free, "teams": _teams, "hill": _hill, "flags": _flags, "core": _core, "coregoals": _core_goals, "coreball": _core_ball, "sides": _sides, "corepass": _core_pass, "corehook": _core_hook, "next": _next, "assists": _assists, "tally": _tally, "goaltally": _goal_tally, "board": _board, "cameraboard": _camera_board, "alone": _alone, "surf": _surf, "fling": _fling, "points": _points}
 	for i: int in Maps.ALL.size():
 		all["wild%d" % i] = _wild.bind(i)
 	return all
@@ -676,6 +676,288 @@ func _core_ball() -> void:
 	_step(NONE, InputCommand.Action.FIRE)
 	_steps(2, NONE)
 	_check("then it shoots again", _player.weapons.data.ammo == before - 1, _player.weapons.data.ammo)
+
+
+func _entry(id: int, what: Array) -> Array:
+	return what.map(func(one: String) -> int: return _net.roster[id][one])
+
+
+func _assists() -> void:
+	await _host(Mode.FREE_FOR_ALL, 0, 3)
+	_hit(1, 4, 1.0)
+	_hit(2, 4, 0.5)
+	_hit(3, 4)
+	await _wait(3)
+	_check("a kill is 100 and an assist 50", _entry(3, ["kills", "points"]) == [1, 100] and _entry(1, ["assists", "points", "score"]) == [1, 50, 0], _net.roster)
+	_check("half a tick is too little, and killers and victims get none", _entry(2, ["assists", "points"]) == [0, 0] and _net.roster[3].assists == 0
+			and _entry(4, ["assists", "points", "deaths"]) == [0, 0, 1], _net.roster)
+	_hit(3, 4)
+	await _wait(3)
+	_check("coming back clears it", _net.roster[1].assists == 1, _net.roster[1])
+	_hit(2, 4, 0.5)
+	await _wait(30)
+	_hit(2, 4, 0.5)
+	_hit(1, 4, 2.0)
+	_put(4, Vector3(0, -40, 0))
+	await _wait(3)
+	_check("a fall gives assists too, and small hits add up", _entry(1, ["assists", "kills"]) == [2, 0] and _entry(2, ["assists", "points"]) == [1, 50], _net.roster)
+	_hit(1, 4, 1.5)
+	await _wait(610)
+	_hit(3, 4)
+	await _wait(3)
+	_check("harm older than 10 seconds is forgotten", _net.roster[1].assists == 2 and _net.roster[3].kills == 3, _net.roster[1])
+	_hit(1, 4, 1.5)
+	_hit(4, 4)
+	await _wait(3)
+	_check("no points for killing yourself, but an assist for the other", _entry(4, ["kills", "points"]) == [0, 0] and _net.roster[1].assists == 3, _net.roster[4])
+	_net.roster[3].score = 24
+	_hit(1, 4, 1.0)
+	_hit(3, 4)
+	await _wait(3)
+	_check("the kill that wins gives an assist as well", _rules.over and _net.roster[1].assists == 4, _net.roster[1])
+	await _stop()
+
+	await _host(Mode.TEAM_FIGHT, 3, 3)
+	for id: int in [1, 2, 3, 4]:
+		_net.roster[id].team = 1 if id < 3 else 2
+	await _wait(2)
+	_hit(3, 1, 2.0)
+	_hit(1, 3, 2.0)
+	_hit(2, 3)
+	_net.roster[3].team = 1
+	await _wait(3)
+	_hit(4, 1)
+	await _wait(3)
+	_check("an assist in a team fight", _entry(1, ["assists", "points"]) == [1, 50] and _entry(2, ["kills", "score"]) == [1, 1], _net.roster)
+	_check("none against your own team", _net.roster[3].assists == 0 and _net.roster[4].kills == 1, _net.roster[3])
+	_net.count_kill(1, 2)
+	_check("and no points for killing a friend", _net.roster[1].points == 50, _net.roster[1])
+	await _stop()
+
+
+## Points in the modes with something to stand on or carry.
+func _tally() -> void:
+	await _host(Mode.HILL, 0, 2)
+	var far := Vector3(21, 0, 27)
+	for id: int in [1, 3]:
+		_put(id, far + Vector3(-id * 1.2, 0, 0))
+	_put(2, _rules.hill_place() + Vector3(1, 0, 2))
+	await _wait(125)
+	_check("10 for each second on the hill", _entry(2, ["score", "points"]) == [2, 20], _net.roster[2])
+	_hit(1, 2)
+	await _wait(3)
+	_check("a kill there is points, but no score", _entry(1, ["score", "points"]) == [0, 100], _net.roster[1])
+	await _stop()
+
+	await _host(Mode.FLAGS, 1, 1)
+	var points: MatchPoints = _net.match_.points
+	var mine: int = _net.team_of(1)
+	var home := points.flag(mine)
+	var goal := points.flag(3 - mine)
+	_put(2, home)
+	await _wait(3)
+	_put(2, Vector3(20, 0, 1))
+	await _wait(2)
+	_hit(1, 2)
+	await _wait(3)
+	_put(1, _rules.flags[mine][2])
+	await _wait(3)
+	_check("bringing your flag back is 100", _entry(1, ["returns", "points", "score"]) == [1, 200, 0], _net.roster[1])
+	_put(1, goal)
+	await _wait(3)
+	_put(1, home)
+	await _wait(3)
+	_check("a capture is 300", _entry(1, ["captures", "points", "score"]) == [1, 500, 1], _net.roster[1])
+	# Out for a moment, and back with everything.
+	_net._keys[2] = "key"
+	_net.roster[2].merge({"assists": 3, "points": 250, "returns": 2}, true)
+	_net._on_peer_left(2)
+	_check("whoever drops out is remembered", _net._gone["key"].points == 250 and _net._gone["key"].returns == 2, _net._gone)
+	_net.start_match(Mode.FREE_FOR_ALL, 0)
+	_check("a new match starts at nothing", _counted().all(func(what: String) -> bool: return _net.roster[1][what] == 0), _net.roster[1])
+	await _loaded()
+	await _wait(5)
+	_net.next_mode = 0
+	_net.next_map = 0
+	await _stop()
+
+
+## Its type needs "Net", see above.
+func _counted() -> Array:
+	return _rules.get_script().get_script_constant_map()["COUNTED"]
+
+
+func _goal_tally() -> void:
+	var field := await _pass_field()  # 1 and 2 against 3.
+	var core: Object = _rules.core
+	var ring: CoreHoop = core.hoops[2]
+	var inwards: Vector3 = MovementMotor.flatten(-ring.global_position).normalized()
+	var give := func(id: int) -> void: core._catch(id, _who(id))
+	var throw := func(id: int, at: Vector3, velocity: Vector3) -> void:
+		core.on_thrown(at, velocity, id)
+		_who(id).weapons.lose_core()
+	for id: int in [1, 2, 3]:
+		_put(id, field + Vector3(id * 3.0, 0, 0))
+	await _wait(2)
+	core._let_loose(field + Vector3.UP * 5.0, Vector3.ZERO, 0.0, 0.0)
+	give.call(2)
+	throw.call(2, field + Vector3.UP * 5.0, Vector3.ZERO)
+	give.call(1)
+	throw.call(1, ring.global_position + inwards * 6.0, -inwards * 36.0)
+	await _wait(15)
+	_check("thrown in is 200, the pass before it 100", core.stage == Stage.SCORED and _entry(1, ["goals", "points", "score"]) == [1, 200, 1]
+			and _entry(2, ["goal_assists", "points", "score"]) == [1, 100, 0], _net.roster)
+	await _wait(155)
+	await _core_down()
+
+	# Carried in, after a pass that the other team caught in between.
+	give.call(2)
+	throw.call(2, field + Vector3.UP * 5.0, Vector3.FORWARD * 10.0)
+	give.call(3)
+	_check("catching their throw is 50", _entry(3, ["steals", "points"]) == [1, 50], _net.roster[3])
+	throw.call(3, field + Vector3.UP * 5.0, Vector3.ZERO)
+	give.call(1)
+	_check("picking up a core that lies there is no steal", _net.roster[1].steals == 0, _net.roster[1])
+	var me := _who(1)
+	me.motor.teleport(ring.global_position + inwards * 1.5 + Vector3.DOWN * 0.9)
+	core._carrier_was = core._middle(me)
+	me.motor.data.velocity = -inwards * 20.0
+	me.motor.data.grounded = false
+	await _wait(12)
+	_check("carried in is 300, and an old pass is worth nothing", _entry(1, ["goals", "points", "score"]) == [2, 500, 3]
+			and _entry(2, ["goal_assists", "points"]) == [1, 100], _net.roster)
+	await _wait(155)
+	await _core_down()
+
+	# A dropped core is no pass, and an own goal is nothing.
+	give.call(2)
+	core.on_gone(2, field)
+	_who(2).weapons.lose_core()
+	give.call(1)
+	_check("a dropped core is not a pass", core._passed_by == 0, core._passed_by)
+	throw.call(1, field + Vector3.UP * 5.0, Vector3.ZERO)
+	give.call(2)
+	_check("a thrown one is", core._passed_by == 1, core._passed_by)
+	var own: CoreHoop = core.hoops[1]
+	inwards = MovementMotor.flatten(-own.global_position).normalized()
+	throw.call(2, own.global_position + inwards * 6.0, -inwards * 36.0)
+	await _wait(15)
+	_check("an own goal is nothing for anyone", core.stage == Stage.SCORED and _entry(2, ["goals", "points"]) == [0, 100] and _entry(1, ["goal_assists", "points"]) == [0, 500], _net.roster)
+	await _stop()
+
+
+func _press_scores(down: bool) -> void:
+	var event := AvatarKeys._event(KEY_TAB)
+	event.set(&"pressed", down)
+	root.push_input(event)
+	await process_frame
+
+
+## The scoreboard: only while the key is held, and only over the game.
+func _board() -> void:
+	for mode: int in Mode.size():
+		await _host(mode, 0, 5)
+		var layer: Node = _net.match_.local.get_node(^"../HudLayer")
+		var board: Variant = layer.get_node(^"Scoreboard")
+		var title := "mode %d" % mode
+		layer.get_node(^"MultiplayerMenu").hide_panel()
+		var mouse := Input.mouse_mode
+		_check("%s: hidden, and costs nothing" % title, not board.visible and not board.is_processing(), "")
+		await _press_scores(true)
+		_check("%s: up while the key is held" % title, board.visible and not layer.get_node(^"MatchHud").visible and Input.mouse_mode == mouse
+				and not _who(1).input.is_still, board.visible)
+		var draws := [0]
+		board.draw.connect(func() -> void: draws[0] += 1)
+		_rules._ticks_left = 30000
+		await _wait(20)
+		_check("%s: drawn only when something changed" % title, draws[0] < 5, draws[0])
+		var titles: Array = board.columns()
+		_check("%s: every column can be read" % title, titles.size() >= 4 and titles.all(func(one: Array) -> bool: return _net.roster[1].has(one[1])), titles)
+		_net.roster[5].score = 3
+		_net.roster[3].score = 3
+		_net.roster[3].points = 400
+		_net.roster[6].points = 900
+		var groups: Array = board.groups()
+		var teams: bool = _net.team_of(1) > 0
+		var all: Array = []
+		var sorted := true
+		for group: Array in groups:
+			all.append_array(group[1])
+			for i: int in range(1, (group[1] as Array).size()):
+				var above: Dictionary = _net.roster[group[1][i - 1]]
+				var below: Dictionary = _net.roster[group[1][i]]
+				sorted = sorted and (above.score > below.score or (above.score == below.score and above.points >= below.points))
+			_check("%s: a list of team %d" % [title, group[0]], group[1].all(func(id: int) -> bool: return _net.team_of(id) == group[0]), group)
+		all.sort()
+		_check("%s: everyone once, best first" % title, all == [1, 2, 3, 4, 5, 6] and groups.size() == (2 if teams else 1) and sorted, groups)
+		if not teams:
+			_check("%s: score first, then points" % title, groups[0][1].slice(0, 3) == [3, 5, 6], groups)
+		await _press_scores(false)
+		_check("%s: gone when let go" % title, not board.visible and not board.is_processing() and layer.get_node(^"MatchHud").visible, "")
+		if mode == 0:
+			await _over_screens(layer, board)
+			_net.roster[3].score = 4
+			_rules._end()
+			await _press_scores(true)
+			_check("the result is on it", board.state() == ["P3 wins", "Next match in 10"], board.state())
+			await _press_scores(false)
+		await _stop()
+	_net.next_mode = 0
+	_net.next_map = 0
+
+
+func _over_screens(layer: Node, board: Node) -> void:
+	for screen: String in ["MultiplayerMenu", "AvatarScreen", "LoadoutScreen"]:
+		var one: Variant = layer.get_node(screen)
+		await _press_scores(true)
+		one.open()
+		await _wait(2)
+		_check("%s puts it away" % screen, not board.visible, "")
+		await _press_scores(false)
+		await _press_scores(true)
+		_check("not over %s" % screen, not board.visible, "")
+		await _press_scores(false)
+		if screen == "MultiplayerMenu":
+			one.hide_panel()
+		else:
+			one.hide()
+	await _press_scores(true)
+	board.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("another window puts it away", not board.visible, "")
+
+
+## Its key ends the final kill camera and shows the scores at once.
+func _camera_board() -> void:
+	await _host(Mode.FREE_FOR_ALL, 0, 2)
+	var layer: Node = _net.match_.local.get_node(^"../HudLayer")
+	layer.get_node(^"MultiplayerMenu").hide_panel()
+	_net.roster[1].score = 24
+	_shoot(1, 3)
+	await _wait(5)
+	var playing: bool = _camera().is_playing()
+	await _press_scores(true)
+	_check("Tab goes from the final kill to the scores", playing and not _camera().is_playing() and layer.visible and layer.get_node(^"Scoreboard").visible, playing)
+	await _press_scores(false)
+	await _stop()
+
+
+## Without a game with others it shows the practice.
+func _alone() -> void:
+	_net.started = true
+	change_scene_to_file(Maps.path_of(0))
+	for i: int in 5:
+		await _wait(1)
+	var rig := current_scene.get_node(^"TestRig")
+	var board: Variant = rig.get_node(^"HudLayer/Scoreboard")
+	var target: Node = get_nodes_in_group(&"dummies")[0]
+	target.get_node(^"Health").apply_damage(100.0)
+	(rig.get_node(^"Player") as Player).health.apply_damage(100.0)
+	await _wait(3)
+	await _press_scores(true)
+	await _wait(2)
+	_check("targets and deaths", board.visible and board._practice == {"kills": 1, "deaths": 1} and board.columns().size() == 2, board._practice)
+	await _press_scores(false)
+	_check("and away again", not board.visible, "")
 
 
 ## The clock, the result and the next match.

@@ -439,7 +439,8 @@ func _show_door() -> void:
 ## The line at the top while playing.
 func _show_hint() -> void:
 	var menu := AbilityBar.key_name(&"open_menu")
-	_hint.text = "%s  Menu     %s  Weapons     %s  Abilities" % [menu, AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"avatar_builder")]
+	_hint.text = "%s  Menu     %s  Scoreboard     %s  Weapons     %s  Abilities" % [menu, AbilityBar.key_name(&"open_scores"),
+			AbilityBar.key_name(&"open_weapons"), AbilityBar.key_name(&"avatar_builder")]
 	if Net.is_host():
 		match Net.door.status:
 			NetDoor.Status.OPENING: _hint.text = "Getting ready for friends online…"

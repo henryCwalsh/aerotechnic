@@ -177,12 +177,14 @@ func _screen() -> void:
 	_check("abilities leave the weapons alone", _player.weapons.allowed_kits() == [WeaponHolder.Kit.SNIPER, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _player.abilities.mobility.updraft and not _player.abilities.mobility.dash, _player.weapons.allowed_kits())
 	await _press(KEY_TAB)
-	_check("Tab goes to the weapons", screen.visible and not abilities.visible, "")
+	_check("Tab does nothing on the abilities screen", abilities.visible and not screen.visible and not _world.get_node(^"TestRig/HudLayer/Scoreboard").visible, "")
+	await _press(KEY_L)
+	_check("L goes to the weapons", screen.visible and not abilities.visible, "")
 	screen._pick(WeaponHolder.Kit.GUN, 1)
-	await _press(KEY_TAB)
-	_check("and Tab again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
+	await _press(KEY_L)
+	_check("and L again keeps the new pick", not screen.visible and _player.weapons.allowed_kits() == [WeaponHolder.Kit.GUN, WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN]
 			and _data().kit == WeaponHolder.Kit.GUN and _data().ammo == _player.weapons.gun().tuning.magazine_size and _player.abilities.mobility.updraft, _player.weapons.allowed_kits())
-	await _press(KEY_TAB)
+	await _press(KEY_L)
 	await _press(KEY_B)
 	_check("B goes to the abilities", abilities.visible and not screen.visible, "")
 	abilities.close()
