@@ -1,8 +1,9 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/neon_glass.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/wear.png" id="wear_texture"]
 
 [resource]
 resource_name = "glass"
-transparency = 1
-albedo_color = Color(0.55, 0.7, 0.8, 0.07)
-metallic_specular = 0.6
-roughness = 0.06
+shader = ExtResource("shader")
+shader_parameter/wear_texture = ExtResource("wear_texture")
