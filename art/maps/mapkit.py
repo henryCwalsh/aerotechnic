@@ -60,6 +60,7 @@ class Model:
         self.swap = {}
         self.tint = np.ones(3)
         self.tier = ""
+        self.other_end = False
 
     # --- Where things go ---
 
@@ -82,6 +83,8 @@ class Model:
         """A flat polygon, counter-clockwise from outside. Convex, or see prism().
         color may be one per point, for soft shades such as dirt under a ledge.
         grain is the way the texture's U axis runs, for planks and boards."""
+        if self.tier and self.other_end:
+            return
         p = np.array([tuple(q) for q in points], float) @ self.matrix.T + self.origin
         shaded = np.ndim(color) > 0 and len(color) == len(p) and np.ndim(color[0]) > 0
         if flip:
@@ -126,7 +129,8 @@ class Model:
     def only(self, tier):
         """What is drawn inside goes into parts of its own. "Clutter" shows only from near,
         "Far" is a plain stand-in for it that shows only from further away, and "Beyond"
-        is out of reach and throws no shadow. See MapModel."""
+        is out of reach and throws no shadow. See MapModel. All are written once, and the
+        blue end shows the same again: so nothing in them has the colour of an end."""
         old, self.tier = self.tier, tier
         try:
             yield self
@@ -360,6 +364,9 @@ class Model:
             title = f"{tier or 'Part'}_{x}_{z}".replace("-", "m")
             meshes.append({"name": title, "primitives": parts})
             nodes.append({"name": title, "mesh": len(meshes) - 1})
+            if tier:
+                assert not {"paint_red", "glow_red"} & {mat for mat, _ in surfaces}, title
+                nodes.append({"name": title + "_N", "mesh": len(meshes) - 1, "rotation": [0, 1, 0, 0]})
         while len(blob) % 4:
             blob.append(0)
         head = {"asset": {"version": "2.0", "generator": "mapkit"}, "extensionsUsed": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
@@ -436,8 +443,10 @@ class Map:
 
     @contextmanager
     def _one(self, side):
+        self.model.other_end = side == "N"
         with self.model.at(ry=0 if side == "S" else 180, swap=self.swap if side == "N" else None):
             yield
+        self.model.other_end = False
 
     def both(self, draw):
         """Calls draw(model) for red and, turned around, for blue. Look only."""

@@ -10,7 +10,7 @@ import map_textures
 from neon_goods import *
 
 import neon_textures
-mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel"), "Color(0.45, 0.6, 0.7, 1)"))
+mapkit.SOUNDS.update(dict.fromkeys(("metal_panels", "corrugated", "shutter", "painted_steel", "mesh_steel", "galvanised"), "Color(0.45, 0.6, 0.7, 1)"))
 
 PAINT, TILES, PLATES, PLASTER, DARK, PANEL, RAW = "painted_steel", "wall_tiles", "metal_panels", "dark_plaster", "dark_concrete", "panel_concrete", "raw_concrete"
 NEON = {"neon_pink": (1.0, 0.16, 0.55), "neon_cyan": (0.10, 0.85, 1.0), "neon_amber": (1.0, 0.55, 0.12), "neon_violet": (0.55, 0.25, 1.0), "neon_green": (0.25, 1.0, 0.45),
@@ -797,7 +797,7 @@ def skip(m, w=1.9, tint=(.28, .42, .36)):
             for z in (-.35, .35):
                 put(m, s * (w / 2 - .18), .1, z, (.09, .05, .1), "steel", .7, .006)
                 with m.at(s * (w / 2 - .18) + .025, .07, z, basis=turn((0, 0, 1), 90)):
-                    m.lathe([(.045, 0), (.068, .006), (.068, .044), (.045, .05)], SOFT, (.06, .06, .065), 14)
+                    m.lathe([(.045, 0), (.068, .006), (.068, .044), (.045, .05)], "rubber", .6, 14)
         with m.at(-w * .2, .6, d / 2 + .003):
             poster(m, 5, .4, 4)
 
@@ -919,7 +919,7 @@ def stool_look(m, tint, h):
         with m.at(0, 0, 0, ry=180):
             hoop(m, .1, .115, "steel", 1, 14)
     with m.at(0, h - .01, 0):
-        m.lathe([(.15, 0), (.172, .012), (.172, .03)], "steel", 1.1, 16)
+        m.lathe([(.15, 0), (.172, .012), (.172, .03)], "steel", 1.1, 14)
         m.lathe([(.172, .03), (.178, .045), (.165, .066), (.1, .076), (0, .078)], "tarp", tint, 16, caps=False)
 
 
@@ -945,7 +945,7 @@ def box_van(m, tint=(.62, .62, .6), cell=3, long=4.6):
                 picture(m, "sign_wide", cell, 1.9, .475, .006, .35)
             for z in (-f + .85, f - .85):
                 with m.at(s * (w / 2 - .2), .34, z, basis=turn((0, 0, 1), -90 * s)):
-                    m.lathe([(.34, 0), (.34, .2), (.3, .215), (.2, .215), (.19, .19), (0, .19)], "steel", .22, 16, smooth=False, caps=False)
+                    m.lathe([(.34, 0), (.34, .2), (.3, .215), (.2, .215), (.19, .19), (0, .19)], "rubber", .6, 20, smooth=False, caps=False)
                 with m.at(s * (w / 2 + .008), .34, z, ry=90 * s):
                     hoop(m, .05, .19, "steel", .8, 10, .008)
             put(m, s * (w / 2 + .1), 1.2, f - .55, (.14, .22, .08), SOFT, (.1, .1, .11), .02)
@@ -1176,7 +1176,7 @@ def roof_unit(m, w=2.2, h=1.25, d=1.5, fans=2):
                     put(m, 0, .08, 0, (2 * r, .012, .016), "steel", .8, ry=a)
 
 
-def duct(m, path, w=.5, h=.42, mat=PAINT, tone=(.55, .57, .58)):
+def duct(m, path, w=.5, h=.42, mat="galvanised", tone=(.55, .57, .58)):
     """A square air duct with joints."""
     for a, b in zip(path, path[1:]):
         with m.unseen():

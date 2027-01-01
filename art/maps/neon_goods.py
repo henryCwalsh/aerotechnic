@@ -6,18 +6,20 @@ The foot of each thing is at the origin. r is a random.Random of the caller's ow
 """
 from concrete import *
 
-# Materials for clean small things: matt (fruit, paper, plastic), and dark and glossy.
-SOFT, SHINY, CLOTH = "plaster", "window_dark", "cloth_cream"
+# Materials for clean small things: fruit, paper and plastic, and dark and glossy ones.
+SOFT, SHINY, CLOTH = "plastic", "window_dark", "cloth_cream"
 # Colours for goods, tarps and painted things. Muted, so that players stand out.
 GOODS = [(0.75, 0.35, 0.3), (0.3, 0.5, 0.65), (0.8, 0.65, 0.3), (0.35, 0.55, 0.4), (0.6, 0.45, 0.65), (0.75, 0.72, 0.66), (0.4, 0.42, 0.46)]
 TARPS = [(0.75, 0.32, 0.45), (0.28, 0.52, 0.62), (0.78, 0.55, 0.25), (0.45, 0.36, 0.65), (0.3, 0.5, 0.42)]
-KRAFT = [(.62, .47, .34), (.55, .42, .31), (.68, .54, .40)]
+KRAFT = [(.95, .74, .53), (.86, .66, .48), (1, .82, .61)]
 FRUIT = [(.85, .42, .10), (.66, .13, .09), (.80, .66, .16), (.42, .52, .16), (.42, .18, .30)]
 GREENS = [(.24, .38, .13), (.34, .46, .18), (.16, .30, .14)]
 
 
 def put(m, x, y, z, size, mat, color=1.0, bevel=0.0, skip="", ry=0, **more):
     """A box with the middle of its foot here."""
+    if m.tier and bevel < .007:
+        bevel = 0  # Too small to see.
     with m.at(x, y, z, ry=ry):
         m.box(size, mat, color, bevel, skip=skip, **more)
 
@@ -109,23 +111,21 @@ def bottle(m, r, h, color, glossy=True, sides=6):
     w = h * .15
     m.lathe([(w, 0), (w, h * .58), (w * .36, h * .78), (w * .36, h * .94)], SHINY if glossy else SOFT, color, sides, caps=False)
     with m.at(0, h * .93, 0):
-        m.cylinder(w * .45, h * .07, SOFT, tinted(r, GOODS), sides)
+        m.lathe([(w * .45, 0), (w * .45, h * .07), (0, h * .07)], SOFT, tinted(r, GOODS), 5, smooth=False, caps=False)
     with m.at(0, h * .14, 0):
         m.lathe([(w * 1.03, 0), (w * 1.03, h * .34)], SOFT, np.multiply(tinted(r, [(.85, .8, .7), (.8, .5, .3), (.5, .6, .5)]), .9), sides, caps=False)
 
 
 def jar(m, r, h, color, sides=7):
     w = h * .34
-    m.lathe([(w * .9, 0), (w, h * .08), (w, h * .72), (w * .8, h * .84)], SOFT, color, sides, caps=False)
+    m.lathe([(w, 0), (w, h * .72), (w * .8, h * .84)], SOFT, color, sides, caps=False)
     with m.at(0, h * .82, 0):
-        m.cylinder(w * .86, h * .18, "steel", 1, sides)
+        m.lathe([(w * .86, 0), (w * .86, h * .18), (0, h * .19)], "steel", 1, sides, smooth=False, caps=False)
 
 
 def tin(m, r, h, color, sides=8):
     w = h * .36
-    for y0, y1, mat, c in ((0, .07, "steel", 1), (.07, .93, SOFT, color), (.93, 1, "steel", 1)):
-        with m.at(0, h * y0, 0):
-            m.lathe([(w, 0), (w, h * (y1 - y0))], mat, c, sides, caps=False)
+    m.lathe([(w, 0), (w, h)], SOFT, color, sides, caps=False)
     with m.at(0, h * .97, 0, basis=turn((1, 0, 0), -90)):
         disc(m, w, "steel", .9, sides)
 
@@ -134,7 +134,7 @@ def carton(m, r, size, color=None):
     """A cardboard box with tape and a label."""
     w, h, d = size
     color = color or tinted(r, KRAFT)
-    m.box(size, SOFT, color, .008, skip="-y")
+    m.box(size, "cardboard", color, .008 if w > .3 else 0, skip="-y")
     light, t = np.multiply(color, 1.25), min(.05, w * .2)
     m.quad((-t / 2, h + .001, d / 2), (t / 2, h + .001, d / 2), (t / 2, h + .001, -d / 2), (-t / 2, h + .001, -d / 2), SOFT, light)
     for way in (0, 180):
@@ -156,11 +156,11 @@ def packet(m, r, size, color):
         disc(m, min(w, h) * .2, SOFT, np.multiply(a, .7), 7)
 
 
-def roll(m, r, radius, h, color, sides=10):
+def roll(m, r, radius, h, color, sides=9):
     """A standing roll of cloth, its end wound around a tube."""
     m.lathe([(radius, 0), (radius, h)], CLOTH, color, sides, caps=False)
     with m.at(0, h, 0, basis=turn((1, 0, 0), -90)):
-        for a, b, c in ((.99, .72, .8), (.72, .5, 1.1), (.5, .28, .75)):
+        for a, b, c in ((.99, .62, .8), (.62, .28, 1.1)):
             hoop(m, radius * b, radius * a, CLOTH, np.multiply(color, c), sides)
         disc(m, radius * .28, "void", 1, sides)
 
@@ -169,9 +169,9 @@ def bowls(m, r, radius=.085, count=5):
     c = tinted(r, [(.85, .85, .82), (.45, .6, .7), (.75, .45, .35)])
     for i in range(count):
         with m.at(r.uniform(-.003, .003), i * radius * .28, 0):
-            m.lathe([(radius * .45, 0), (radius * .85, radius * .45), (radius, radius * .8)], SOFT, np.multiply(c, .8 + .2 * (i % 2)), 10, caps=False)
+            m.lathe([(radius * .8, radius * .4), (radius, radius * .8)] if i else [(radius * .45, 0), (radius * .85, radius * .45), (radius, radius * .8)], SOFT, np.multiply(c, .8 + .2 * (i % 2)), 9, caps=False)
     with m.at(0, (count - 1) * radius * .28, 0):
-        m.lathe([(radius, radius * .8), (radius * .8, radius * .45), (0, radius * .1)], SOFT, np.multiply(c, .6), 10, caps=False)
+        m.lathe([(radius, radius * .8), (0, radius * .2)], SOFT, np.multiply(c, .6), 9, caps=False)
 
 
 def steamer(m, r, radius=.17, count=3):
@@ -368,7 +368,7 @@ def hanging(m, w, long, color, mat="tarp", folds=6.0, deep=.02, r=None, tone=Non
     sheet(m, rows, mat, (lambda i, j: np.multiply(color, tone(j / parts))) if tone else shades(color, (.78, .9, 1, 1)), back)
 
 
-def paper_lantern(m, mat, size, sides=16, ribs=7):
+def paper_lantern(m, mat, size, sides=14, ribs=6):
     """Paper over hoops: between two of them it bulges out. Bright in the middle, where the
     lamp is. From its foot."""
     profile, tones = [], []
