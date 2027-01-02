@@ -24,6 +24,16 @@ neon.m, neon.k, neon.X, neon.Z, neon.FIRST = m, k, X, Z, DECK
 neon.span, neon.block, neon.thing, neon.look = k.span, k.block, k.thing, k.look
 plain, box, prop, house = neon.plain, neon.box, neon.prop, neon.house
 DIM = (.3, .32, .38)
+_details = neon.train_details
+
+
+def _near_details(m, wins):
+    """Cushions, frames and springs of the tram show only from near: that halves their size in the file."""
+    with m.small():
+        _details(m, wins)
+
+
+neon.train_details = _near_details
 
 
 # --- The ground ---
@@ -98,19 +108,19 @@ def shell():
     span("Shell", "EndBack", -X - 1, X + 1, 0, 13, Z + .5, Z + 1)
     sh, sd = shop_hole, shutter_hole
     # West, above the shops and the stop.
-    house("W1", "w", 0, 11, 12.6, .0, PLATES, .9, [tunnel(0, 5.6, 0, 3.1, .5)], 211, floors=(5.3, 8.2, 10.6), ledge=False)
-    house("W2", "w", 11, 25, 13.4, .0, TILES, .8, [], 212, floors=(8.2, 10.9), extra=[high_door(13, 14.2, 61), high_door(21.6, 22.8, 62)], ledge=False)
-    house("W3", "w", 25, 38, 12.2, .0, PLASTER, 1.0, [], 213, floors=(5.3, 8.3), extra=[high_door(33.5, 34.6, 63)], ledge=False)
+    house("W1", "w", 0, 11, 12.6, .0, PLATES, .9, [tunnel(0, 5.6, 0, 3.1, .5)], 211, floors=(8.2, 10.6), ledge=False)
+    house("W2", "w", 11, 25, 13.4, .0, TILES, .8, [], 212, floors=(9.2,), extra=[high_door(13, 14.2, 61), high_door(21.6, 22.8, 62)], ledge=False)
+    house("W3", "w", 25, 38, 12.2, .0, PLASTER, 1.0, [], 213, floors=(8.3,), extra=[high_door(33.5, 34.6, 63)], ledge=False)
     # East: smooth enough to run along, above the line and below it.
     house("E1", "e", 0, 9, 13.0, .0, PLASTER, .95, [tunnel(0, 5.6, 0, 3.1, .5)], 221, floors=(8.3, 10.8), ledge=False)
     house("E2", "e", 9, 24, 12.4, .0, TILES, .82, [sd(10.0, 12.8, 2.5, 21), entry(13.6, 14.6, 71), sd(16.0, 18.8, 2.5, 22), vents(19.6, 21.6, .8, 2.0), entry(22.2, 23.2, 72)], 222, floors=(9.9,), ledge=False)
-    house("E3", "e", 24, 38, 13.2, .0, PANEL, .85, [sd(24.8, 27.4, 2.5, 23), entry(28.4, 29.4, 73), sh(30.6, 33.6, 2.7, 251, "lamp_cold", "machines"), sd(34.4, 37.0, 2.5, 24)], 223, floors=(9.9,), ledge=False)
+    house("E3", "e", 24, 38, 13.2, .0, PANEL, .85, [sd(24.8, 27.4, 2.5, 23), entry(28.4, 29.4, 73), sh(30.6, 33.6, 2.7, 251, "lamp_cold", "bare"), sd(34.4, 37.0, 2.5, 24)], 223, floors=(9.9,), ledge=False)
     # The end, with a hoarding across the street in its middle.
     line = lambda s: {**tunnel(*sorted((s * (RAILS - 1.75), s * (RAILS + 1.75))), DECK, DECK + 3.3, .35)}
     house("EndA", "s", -26, -17, 12.8, .0, PLATES, .9, [line(-1)], 231, floors=(8.9,), ledge=False)
-    house("EndB", "s", -17, -7.5, 13.6, .3, TILES, .75, [sh(-16.2, -13.0, 2.7, 261, "lamp_warm", "food", y0=.5), entry(-12.2, -11.2, 33), sh(-10.6, -8.0, 2.7, 262, "lamp_cold", "goods")], 232)
+    house("EndB", "s", -17, -7.5, 13.6, .3, TILES, .75, [sh(-16.2, -13.0, 2.7, 261, "lamp_warm", "bare"), entry(-12.2, -11.2, 33), sd(-10.6, -8.0, 2.6, 29)], 232)
     house("EndC", "s", -7.5, 7.5, 14.6, .0, PLATES, .6, [], 233, floors=(), ledge=False)
-    house("EndD", "s", 7.5, 16.5, 12.4, .3, PANEL, .8, [sh(8.3, 11.3, 2.7, 263, "lamp_warm", "goods"), sd(12.2, 15.2, 2.6, 25)], 234)
+    house("EndD", "s", 7.5, 16.5, 12.4, .3, PANEL, .8, [sh(8.3, 11.3, 2.7, 263, "lamp_warm", "bare"), sd(12.2, 15.2, 2.6, 25)], 234)
     house("EndE", "s", 16.5, 26, 13.0, .0, PLASTER, .9, [sd(18.0, 20.6, 2.5, 26), entry(22.0, 23.0, 34), line(1)], 235, floors=(8.9,), ledge=False)
     box("Shell", "Hoarding", -7.4, 7.4, 0, 2.9, Z - .35, Z, "corrugated", .9, "-y+z", bevel=.0)
 
@@ -227,7 +237,7 @@ def beacon():
         truss(m, (0, top, 0), (0, top + 11, 0), .8, .05, up=(0, 0, 1))
         plain(m, -1.3, 1.3, top, top + .7, -1.3, 1.3, PAINT, 1, "-y", bevel=.04, color=DIM)
         with m.thin():
-            for i, y in enumerate((top + 7.4, top + 9.2)):
+            for i, y in enumerate((top + 8.2, top + 9.8)):
                 with m.at(0, y, 0, basis=turn((1, 0, 0), -90)):
                     for z, way in ((.04, 1), (-.04, -1)):
                         hoop(m, 1.5 - .4 * i, 1.62 - .4 * i, ("neon_cyan", "neon_pink")[i], 1, 32, z)
@@ -236,7 +246,7 @@ def beacon():
             with m.at(0, top + 11, 0):
                 m.sphere(.16, "neon_pink", 1, 10, 7)
             for side, way, cell in (("+z", 1, 2), ("-z", -1, 2), ("+x", 1, 0), ("-x", -1, 0)):
-                with wall(m, side, way * 3.3, 0, top + .8 + 1.85):
+                with wall(m, side, way * 3.3, 0, top + 2.0 + 1.85):
                     picture(m, "hologram", cell, 6.58, 3.7)
                 with wall(m, side, way * 3.3, 0, top):
                     put(m, 0, 0, 0, (5.0, .16, .3), PAINT, DIM, .02, skip="-y")
@@ -265,7 +275,7 @@ def corner_shop():
     sh = shop_hole
     thing(g, "House", lambda m: mass(m, x0, x1, 0, top, z0, z1, TILES, skip="-y", grid=(0, 0), tint=.85, top="roof_felt", drips=3, holes={
         "-z": [sh(-5.8, -2.6, 2.55, 271, "lamp_warm", "food", y0=.6), entry(-1.9, -.9, 7), sh(-.2, 2.8, 2.55, 272, "lamp_cold", "goods"), shutter_hole(3.6, 5.8, 2.4, 27)],
-        "+z": [shutter_hole(-5.8, -3.2, 2.4, 28), entry(-2.4, -1.4, 8)], "-x": [vents(23.2, 25.2, .7, 1.9)], "+x": [sh(23.0, 25.4, 2.5, 273, "lamp_warm", "bare")]}))
+        "+z": [shutter_hole(-5.8, -3.2, 2.4, 28), entry(-2.4, -1.4, 8)], "-x": [vents(23.2, 25.2, .7, 1.9)], "+x": [shutter_hole(23.0, 25.4, 2.4, 30)]}))
     k.launch("Launch", "Shop", (4.3, 0, z1 + .01), 0, 3.6, top, draw=neon.launch_look)
 
     def things(m):
@@ -286,8 +296,6 @@ def corner_shop():
             awning(m, 3.5, 1.0, .3, TARPS[0])
         with wall(m, "+z", z1, .2, 0):
             vending(m, "open a", 5)
-        with wall(m, "+z", z1, 1.4, 0):
-            vending(m, "open b", 12)
         with m.thin():
             m.beam((x0, top + .02, z1 + .02), (2.4, top + .02, z1 + .02), .05, .06, "glow_red", .8)
             m.beam((x0, top + .02, z0 - .02), (x1, top + .02, z0 - .02), .05, .06, "neon_violet", .8)
@@ -433,8 +441,8 @@ def shops():
     sh, sd = shop_hole, shutter_hole
     front = -20.5
     thing(g, "Row", lambda m: mass(m, -X, front, 0, UNDER, 8.0, Z, TILES, skip="-y-x+z+y", grid=(0, 0), tint=.85, drips=6, holes={
-        "+x": [sh(8.8, 11.6, 2.6, 281, "lamp_cold", "machines"), sd(12.6, 15.0, 2.4, 31), sh(16.2, 19.6, 2.7, 282, "lamp_warm", "food", y0=.6), entry(20.4, 21.4, 81), sh(22.2, 25.4, 2.7, 283, "lamp_cold", "goods"), sd(26.4, 29.2, 2.5, 32),
-               sh(30.0, 33.2, 2.7, 284, "lamp_warm", "goods"), entry(34.0, 35.0, 82)],
+        "+x": [sh(8.8, 11.6, 2.6, 281, "lamp_cold", "bare"), sd(12.6, 15.0, 2.4, 31), sh(16.2, 19.6, 2.7, 282, "lamp_warm", "food", y0=.6), entry(20.4, 21.4, 81), sh(22.2, 25.4, 2.7, 283, "lamp_cold", "goods"), sd(26.4, 29.2, 2.5, 32),
+               sd(30.0, 33.2, 2.6, 33), entry(34.0, 35.0, 82)],
         "-z": [sh(-25.2, -22.0, 2.6, 285, "lamp_warm", "food", y0=.6)]}))
 
     def things(m):
@@ -504,12 +512,12 @@ def signal(m, arm=3.4):
 def street():
     g = "Street"
     prop(g, "VanEast", 9.8, 0, 11.2, 34, lambda m: box_van(m, (.5, .56, .62), 3))
-    prop(g, "VanWest", -7.2, 0, 17.6, 68, lambda m: box_van(m, (.66, .5, .3), 10))
+    prop(g, "VanWest", -5.8, 0, 18.0, 74, lambda m: box_van(m, (.66, .5, .3), 10))
     prop(g, "VanHome", 13.2, 0, 34.2, 82, lambda m: box_van(m, (.42, .5, .46), 12))
     for i, (x, z, ry, n) in enumerate(((9.4, 2.6, 62, 2), (-9.0, 7.0, -38, 2), (2.6, 11.8, 6, 3), (-9.4, 28.2, 24, 2), (7.8, 19.2, -12, 2))):
         prop(g, f"Barrier{i}", x, 0, z, ry, lambda m, n=n: barrier(m, n))
-    for i, (x, z, ry) in enumerate(((-16.4, 23.0, 90), (-16.4, 28.4, 90), (15.6, 18.0, -90))):
-        prop(g, f"Stall{i}", x, 0, z, ry, lambda m, i=i: stall(m, 520 + i * 5, 2.9, 1.9, 2.35, "lamp_warm"))
+    for i, (x, z, ry) in enumerate(((-16.4, 23.0, 90), (15.6, 18.0, -90))):
+        prop(g, f"Stall{i}", x, 0, z, ry, lambda m, i=i: stall(m, 533 - i * 3, 2.9, 1.9, 2.35, "lamp_warm"))
     k.launch("Launch", "Street", (-11.9, 0, 15.9), 0, 3.4, 3, draw=neon.launch_look)
 
     def things(m):
@@ -528,9 +536,9 @@ def street():
                 bollard(m)
         with m.at(24.9, 0, 21.0, ry=90):
             bench(m, 2.0)
-        with m.at(25.0, 0, 31.9, ry=-90):
-            pass
-        with m.at(22.6, 0, 15.0, ry=90):
+        with m.at(-16.2, 0, 29.0, ry=90):
+            planter(m, 2.6, .8, 1.05)
+        with m.at(22.6, 0, 16.6, ry=90):
             crates(m, "walk a", 2)
         with m.at(23.4, 0, 27.0):
             skip(m, 1.8, (.45, .35, .28))
@@ -559,9 +567,8 @@ def street():
         # From the houses to the Beacon.
         for a, b, sag in (((-X, 11.5, 4), (-4.8, 12.4, 2), 1.0), ((X, 12, 6), (4.8, 12.4, 3), 1.0), ((-7, 13.5, Z), (-3, 12.4, 4.8), 2.2), ((7, 13.5, Z), (3, 12.4, 4.8), 2.2)):
             cable(m, a, b, sag)
-        lantern_row(m, (-EDGE, 6.9, 22.0), (-5.8, 7.2, 23.7), 6, .6)
-        lantern_row(m, (1.4, 7.2, 23.7), (EDGE, 6.9, 22.0), 7, .6)
-        lantern_row(m, (-7.0, 6.0, Z - .1), (-EDGE, 5.6, 31.2), 6, .5)
+        lantern_row(m, (-EDGE, 6.9, 22.0), (-5.8, 7.2, 23.7), 5, .6)
+        lantern_row(m, (1.4, 7.2, 23.7), (EDGE, 6.9, 22.0), 6, .6)
     thing(g, "Above", above)
 
     def house_signs(m):
@@ -597,9 +604,9 @@ if __name__ == "__main__":
     from versions import opposite, write_scene
     with_blue = lambda spots: [q for p in spots for q in (p, opposite(p))]
     write_scene(k, ["neon_open", "neon_skyline"], (0, 0, 31), (X + 1, Z + 1),
-                home_1=[(13.4, 0, 31.6), (16.2, 0, 36.4), (-7.6, 0, 35.4), (-2.4, 0, 34.6), (3.0, 0, 34.8), (23.0, 0, 35.0)],
+                home_1=[(15.0, 0, 31.4), (16.2, 0, 36.4), (-7.6, 0, 35.4), (-2.4, 0, 34.6), (3.0, 0, 34.8), (23.0, 0, 35.0)],
                 spawns=with_blue([(0, 0, 33), (15.6, 0, 31.8), (-12.6, 0, 31.4), (22.4, 0, 18.4), (19.6, DECK, 33.4), (-23.4, DECK, 20)]),
                 hills=[(0, 0, 0)] + with_blue([(-12.4, 0, 25.4), (22.0, DECK, 3.6)]), flags=((0, 0, 34.6), (0, 0, -34.6)),
-                zones=[(0, 0, 0), (-12.4, 0, 25.4), (12.4, 0, -25.4)], sites=([(-12.4, 0, 25.4), (22.6, 0, 11.6)], [(12.4, 0, -25.4), (-22.6, 0, -11.6)]),
+                zones=[(0, 0, 0), (-12.4, 0, 25.4), (12.4, 0, -25.4)], sites=([(-12.4, 0, 25.4), (22.6, 0, 11.4)], [(12.4, 0, -25.4), (-22.6, 0, -11.4)]),
                 targets=[("Stationary", (-3, .01, 14), 1, ""), ("Strafing", (4, .01, -14), 1, "strafes = true\n"), ("Shooting", (0, .01, -31), 2, "rotation_degrees = Vector3(0, 180, 0)\n")],
                 glows=neon.strongest(m.glows), scenes=[("Traffic", "world/neon_traffic.tscn")])
