@@ -6,7 +6,7 @@ const MAPS: Array[String] = ["arena", "twin_keeps", "spire", "foundry", "slipstr
 	"monolith", "paperwest", "inkwash", "afterglow", "mirage", "sunken", "neon", "neon_rain",
 	"thornwick_open", "thornwick_bomb", "brutal_open", "brutal_bomb", "neon_open", "neon_open_rain", "neon_bomb", "neon_bomb_rain"]
 ## The ones above that are another weather of a map.
-const RAINY: Array[String] = ["neon_rain"]
+const RAINY: Array[String] = ["neon_rain", "neon_open_rain", "neon_bomb_rain"]
 
 
 func _groups() -> Dictionary[String, Callable]:
