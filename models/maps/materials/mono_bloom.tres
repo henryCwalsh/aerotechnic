@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/swaying.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "mono_bloom"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.7608, 0.1647, 0.4471, 1)
+shader_parameter/tip = Color(0.8784, 0.3333, 0.6039, 1)
+shader_parameter/much = 0.002
+shader_parameter/high = 9.0

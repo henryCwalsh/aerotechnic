@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/swaying.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "mono_olive"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.3725, 0.4314, 0.2902, 1)
+shader_parameter/tip = Color(0.498, 0.5412, 0.4, 1)
+shader_parameter/much = 0.003
+shader_parameter/high = 10.0

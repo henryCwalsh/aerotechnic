@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/quartz.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "mono_gold"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/base = Color(0.851, 0.6353, 0.2588, 1)
+shader_parameter/deep = Color(0.7686, 0.5412, 0.1882, 1)
+shader_parameter/vein = Color(0.9098, 0.7529, 0.4392, 1)
+shader_parameter/vein_share = 0.2
+shader_parameter/cloudy = 0.4
+shader_parameter/rough = 0.3
+shader_parameter/sparkle = 0.3

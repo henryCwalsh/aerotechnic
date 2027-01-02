@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/quartz.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/greek_meander.png" id="inlay"]
+
+[resource]
+resource_name = "mono_band_red"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/inlay = ExtResource("inlay")
+shader_parameter/base = Color(0.6118, 0.2, 0.1333, 1)
+shader_parameter/deep = Color(0.4314, 0.1216, 0.09412, 1)
+shader_parameter/vein = Color(0.851, 0.6275, 0.5412, 1)
+shader_parameter/veins = 0.2
+shader_parameter/vein_share = 0.5
+shader_parameter/cloudy = 0.8
+shader_parameter/rough = 0.24
+shader_parameter/sparkle = 0.5

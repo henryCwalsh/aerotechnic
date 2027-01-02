@@ -27,7 +27,7 @@ const ALL: Array[Dictionary] = [
 		"plays": [&"core", &"bedlam"]},
 	{"name": "Azulejo", "path": "res://world/azulejo.tscn", "about": "A tiled town by the sea with two bomb sites",
 		"plays": [&"bomb"]},
-	{"name": "Monolith", "path": "res://world/monolith.tscn", "about": "Bare concrete, still water and one red line",
+	{"name": "Monolith", "path": "res://world/monolith.tscn", "about": "A quartz temple over the sea, with columns, arches and gold",
 		"plays": [&"free", &"teams", &"zones", &"tags", &"crown"]},
 	{"name": "Paper West", "path": "res://world/paperwest.tscn", "about": "A frontier town folded from a picture book",
 		"plays": [&"free", &"teams", &"flags", &"tags", &"arsenal", &"gungame", &"outbreak"]},

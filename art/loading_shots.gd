@@ -46,7 +46,7 @@ const SHOTS: Dictionary[String, Dictionary] = {
 	"thornwick": {from = Vector3(13, 6.5, 22), at = Vector3(-4, 9, -37), pose = "cut"},
 	"azulejo": {from = Vector3(6.2, 4.2, 10.6), at = Vector3(-6, 3.5, -9)},
 	"brutal": {from = Vector3(11, 5.5, 25), at = Vector3(-4, 8, -30), pose = "sniper"},
-	"monolith": {from = Vector3(13.5, 7.5, 25), at = Vector3(-3, 4, -6), pose = "katana"},
+	"monolith": {from = Vector3(-12.2, 4.5, 15.4), at = Vector3(3, 6.4, -2), pose = "katana"},
 	"paperwest": {from = Vector3(4, 4.5, 26), at = Vector3(-2, 4, -4), pose = "shotgun"},
 	"inkwash": {from = Vector3(11, 5.5, 24), at = Vector3(-3, 4, -4), pose = "cut"},
 	"afterglow": {from = Vector3(9, 7, 23), at = Vector3(-9, 5, 0), pose = "aim"},

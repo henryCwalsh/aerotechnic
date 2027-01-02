@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/water.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+
+[resource]
+resource_name = "mono_sea"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/deep = Color(0.04706, 0.2902, 0.4706, 1)
+shader_parameter/ripple = 0.1
+shader_parameter/speed = 0.03
+shader_parameter/rough = 0.12

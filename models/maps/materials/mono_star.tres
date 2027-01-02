@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/quartz.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/greek_star.png" id="inlay"]
+
+[resource]
+resource_name = "mono_star"
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/inlay = ExtResource("inlay")
+shader_parameter/base = Color(0.8784, 0.8627, 0.8235, 1)
+shader_parameter/deep = Color(0.6353, 0.6784, 0.698, 1)
+shader_parameter/vein = Color(0.4627, 0.4235, 0.3922, 1)
+shader_parameter/cloudy = 0.55
+shader_parameter/sparkle = 0.6
+shader_parameter/vein_share = 0.4
+shader_parameter/rough = 0.18
+shader_parameter/inlay_color = Color(0.7255, 0.5412, 0.2353, 1)
