@@ -48,7 +48,7 @@ const SHOTS: Dictionary[String, Dictionary] = {
 	"brutal": {from = Vector3(11, 5.5, 25), at = Vector3(-4, 8, -30), pose = "sniper"},
 	"monolith": {from = Vector3(-12.2, 4.5, 15.4), at = Vector3(3, 6.4, -2), pose = "katana"},
 	"paperwest": {from = Vector3(4, 4.5, 26), at = Vector3(-2, 4, -4), pose = "shotgun"},
-	"inkwash": {from = Vector3(11, 5.5, 24), at = Vector3(-3, 4, -4), pose = "cut"},
+	"inkwash": {from = Vector3(-1, 4.6, 14.5), at = Vector3(5, 8.5, -24), pose = "cut"},
 	"afterglow": {from = Vector3(9, 7, 23), at = Vector3(-9, 5, 0), pose = "aim"},
 	"mirage": {from = Vector3(13, 8, 21), at = Vector3(-4, 4.5, 0), pose = "sniper"},
 	"neon": {from = Vector3(5, 7.5, 32), at = Vector3(-4, 7.5, -10), pose = "dash", color = 1, night = true},
