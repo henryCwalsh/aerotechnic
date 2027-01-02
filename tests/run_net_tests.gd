@@ -371,19 +371,21 @@ func _aiming() -> void:
 
 	var head := func(who: int) -> Vector3:
 		return _who(who).motor.data.position + Vector3(0, 1.62, 0)
+	for who: int in [1, id]:
+		_who(who).health.current = 50.0  # Three shots to the head kill, and the dead come back healthy.
 	_bench.order.rpc_id(id, {"at": head.call(1), "hold": AIM | FIRE, "steady": true})
 	await _wait(0.4)
 	_bench.order.rpc_id(id, {"yaw": -PI / 2})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("a client hits the host's head", there.heads >= 2 and _who(1).health.current < 3.0,
+	_check("a client hits the host's head, for 40 each", there.heads >= 2 and is_equal_approx(_who(1).health.current, 50.0 - 2.0 * there.heads),
 			"%d heads, health %.1f" % [there.heads, _who(1).health.current])
 	_bench.order({"at": head.call(id), "hold": AIM | FIRE, "steady": true})
 	await _wait(0.4)
 	_bench.order({})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("the host hits a client's head", there.shown[id].health < 3.0, there.shown[id].health)
+	_check("the host hits a client's head", there.shown[id].health <= 46.0, there.shown[id].health)
 	await _finish()
 
 
