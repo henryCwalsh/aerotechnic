@@ -532,6 +532,8 @@ def climbers(m):
         leaves(m, (x, y + .05, z), (sx * 1.15, sy * 1.05, sz * 1.05), int(n * .9), .12, .06, BLOOM, own)
 k.look(climbers)
 
+# Nobody gets between the columns on the outer wall: above the deck's sill the air over it is solid for players.
+k.more_nodes += f'\n[node name="SkyEaves" type="StaticBody3D" parent="."]\nposition = Vector3(0, {DECK + .9:g}, 0)\nscript = ExtResource("sky")\nhalf_size = Vector2({X:g}, {Z:g})\n'
 k.write(start=(0, 0, 20.6), spawns=[(-20, 0, 28), (13, 0, 28), (-13, 0, 23), (20.5, DECK, 16), (-20.3, 0, 15), (11.5, 0, 18.5), (-7.5, 0, 13.4)],
         home=[(-13, 0, 28), (-6.6, 0, 29.4), (7.5, 0, 28), (13, 0, 25)], hills=[(0, FLOOR, 0), (18, DECK, 9), (-9, 0, 13.0), (-18, DECK, -9), (9, 0, -13.0)],
         zones=[(18, DECK, 9), (0, FLOOR, 0), (-18, DECK, -9)], flag=(HX, FLOOR, HZ), half=(X + 1, Z + 1), looks=("monolith_skyline",),

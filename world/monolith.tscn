@@ -4304,6 +4304,11 @@ shown = false
 kind = 0
 size = Vector3(1, 1.5, 1)
 
+[node name="SkyEaves" type="StaticBody3D" parent="."]
+position = Vector3(0, 4.9, 0)
+script = ExtResource("sky")
+half_size = Vector2(23, 31)
+
 [node name="SkyWalls" type="StaticBody3D" parent="."]
 script = ExtResource("sky")
 half_size = Vector2(24, 32)

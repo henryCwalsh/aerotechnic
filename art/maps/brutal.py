@@ -1229,5 +1229,4 @@ home = [(-7.2, DECK, 31), (7.2, DECK, 31), (13.2, 0, 32.8), (-13.5, 0, 34.2), (2
 spawns = [(-7.2, DECK, 29.6), (0, DECK, 50), (24, 0, 51), (-22, 0, 50.8), (18.6, 0, 20), (26, DECK, 20.5), (-25, 0, 29), (-24.6, 0, 12)]
 hills = [(0, 0, 0), (0, DECK, 25.5), (0, DECK, -25.5), (25.5, DECK, 21), (-25.5, DECK, -21)]
 k.save(["brutal", "brutal_skyline"], (0, DECK, 25.5), spawns, home, hills, (0, 0, HOOP[2]), HOOP, (X + 1, Z + 1),
-       targets=[("Stationary", (-4, .01, 8), 1, ""), ("Strafing", (-18, .01, 34), 1, "strafes = true\n"), ("Shooting", (0, DECK + .01, -25), 2, "rotation_degrees = Vector3(0, 180, 0)\n")],
-       zones=[(0, DECK, 25.5), (0, 0, 0), (0, DECK, -25.5)])
+       targets=[("Stationary", (-4, .01, 8), 1, ""), ("Strafing", (-18, .01, 34), 1, "strafes = true\n"), ("Shooting", (0, DECK + .01, -25), 2, "rotation_degrees = Vector3(0, 180, 0)\n")])

@@ -77,10 +77,10 @@ func _go() -> void:
 func _bake(map_title: String, title: String, fast: bool) -> void:
 	var began := Time.get_ticks_msec()
 	var map := (load("res://world/%s.tscn" % map_title) as PackedScene).instantiate()
-	for rig: Node in [map.get_node(^"TestRig"), map.get_node_or_null(^"SkyWalls")]:
-		if rig:
-			map.remove_child(rig)
-			rig.free()
+	# The invisible walls for players would keep the light out.
+	for rig: Node in map.get_children().filter(func(one: Node) -> bool: return one.name == &"TestRig" or one is SkyWalls):
+		map.remove_child(rig)
+		rig.free()
 	_mood = load("res://world/moods/%s.tres" % title)
 	var made := MapLight.new()
 	made.made_from = MapLight.fingerprint(map, _mood)
