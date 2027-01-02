@@ -53,7 +53,8 @@ func _hit(hit: Array) -> void:
 	var at := size * 0.5 + Vector2(20.0, 6.0)
 	_numbers.show_damage(hit[1], hit[2], Vector3(at.x, at.y, 0.0), 1)
 	if _killed:
-		_feed.add("You", "Target", (WeaponHolder.Kit.find_key(kit) as String).to_lower(), true, true)
+		_feed.add("You", "Target", (WeaponHolder.Kit.find_key(kit) as String).to_lower(), true, true, Color.WHITE, Color.WHITE,
+				kit == WeaponHolder.Kit.SNIPER)
 
 
 func _draw() -> void:

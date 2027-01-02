@@ -31,7 +31,7 @@ const SWITCHES: Array[Array] = [
 	[&"sword", "Weapons", "Katana", "Slash, block, stab, and cut people you dash through"],
 	[&"bow", "Weapons", "Bow", "Hold to draw. Two full shots kill"],
 	[&"launcher", "Weapons", "Grenade launcher", "Bouncing grenades"],
-	[&"shotgun", "Weapons", "Shotgun", "With the push shot and an iron sight"],
+	[&"shotgun", "Weapons", "Shotgun", "With the Flint-Knock on the block key"],
 	[&"sniper", "Weapons", "Sniper rifle", "One hit, one kill"],
 	[&"dash", ABILITY, "Dash", "A quick burst any way, through people"],
 	[&"grapple", ABILITY, "Grapple", "Pulls you to what it hits"],

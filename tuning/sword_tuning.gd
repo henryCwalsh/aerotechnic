@@ -50,8 +50,8 @@ extends Resource
 @export_range(0.0, 360.0) var block_arc_degrees: float = 120.0
 @export var stamina_per_second: float = 10.0
 ## Every bullet, arrow or grenade stopped. At 10 a second for holding the block,
-## 5 takes half a second off how long it lasts.
-@export var stamina_per_bullet: float = 5.0
+## 10 takes a whole second off how long it lasts. Was 5.
+@export var stamina_per_bullet: float = 10.0
 ## Blocked bullets fly back at the shooter, off by up to this many degrees, so
 ## shooting at a block is most dangerous up close.
 @export var bullet_return_spread: float = 2.0

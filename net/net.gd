@@ -5,14 +5,14 @@ extends Node
 signal roster_changed
 ## Something the player should read, such as why joining failed.
 signal notice(text: String)
-signal kill(killer: int, victim: int, killed_with: String, headshot: bool)
+signal kill(killer: int, victim: int, killed_with: String, headshot: bool, no_scope: bool)
 ## Something about the match that everyone should know.
 signal news(text: String)
 
 enum Mode { OFFLINE, HOST, JOINING, CLIENT }
 
 ## Raise this when the network messages change, so old copies are turned away.
-const PROTOCOL: int = 48
+const PROTOCOL: int = 49
 const PORT: int = 47800
 const PORTS_TO_TRY: int = 6
 const MAX_PLAYERS: int = 8
@@ -437,7 +437,9 @@ func name_of(id: int) -> String:
 
 ## Host only. killer is 0 for a fall. helpers are the others who hurt the victim
 ## enough for an assist. by_blade: a katana itself did it, not what it sent back.
-func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false, helpers: Array[int] = [], by_blade: bool = false) -> void:
+## no_scope: a sniper rifle did it before its scope was up. Only for the kill feed.
+func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bool = false, helpers: Array[int] = [], by_blade: bool = false,
+		no_scope: bool = false) -> void:
 	if roster.has(victim):
 		roster[victim].deaths += 1
 	if roster.has(killer) and killer != victim:
@@ -452,7 +454,7 @@ func count_kill(killer: int, victim: int, killed_with: String = "", headshot: bo
 	match_.rules.on_kill(killer, victim, killed_with, by_blade)
 	match_.show_bullet_kill(killer, victim, match_.rules.over and not was_over)
 	_share_roster()
-	_show_kill.rpc(killer if killer != victim else 0, victim, killed_with, headshot)
+	_show_kill.rpc(killer if killer != victim else 0, victim, killed_with, headshot, no_scope)
 
 
 func _unreachable() -> String:
@@ -619,5 +621,5 @@ func _set_roster(new_roster: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_kill(killer: int, victim: int, killed_with: String, headshot: bool) -> void:
-	kill.emit(killer, victim, killed_with, headshot)
+func _show_kill(killer: int, victim: int, killed_with: String, headshot: bool, no_scope: bool) -> void:
+	kill.emit(killer, victim, killed_with, headshot, no_scope)

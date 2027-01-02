@@ -2,13 +2,15 @@ class_name AmmoCounter
 extends Control
 ## Rounds left in the gun, bottom right. Shells for the shotgun, a number for
 ## the others, rounds for the sniper rifle, and a bar while reloading or until
-## the next bola. Only reads the simulation.
+## the next bola. The spark beside the shells is the Flint-Knock. Only reads
+## the simulation.
 
 const LOW: Color = Color(0.95, 0.4, 0.3)
 const SPENT: Color = Color(1, 1, 1, 0.22)
 const SHELL: Color = Color(0.85, 0.24, 0.18)
 const BRASS: Color = Color(0.9, 0.72, 0.35)
 const COPPER: Color = Color(0.80, 0.45, 0.28)
+const FLINT: Color = Color(1.0, 0.62, 0.18)
 const OUTLINE: Color = Color(0, 0, 0, 0.75)
 const SHELL_SIZE: Vector2 = Vector2(13, 32)
 
@@ -42,6 +44,7 @@ func _draw() -> void:
 		for i: int in tuning.magazine_size:
 			var corner := Vector2(-34 - (tuning.magazine_size - i) * (SHELL_SIZE.x + 6.0) + 6.0, -116)
 			_draw_shell(corner, i < data.ammo)
+		_draw_flint(Vector2(-34 - tuning.magazine_size * (SHELL_SIZE.x + 6.0) - 18.0, -100))
 	_draw_wait(data.reload_ticks, tuning.reload_time)
 
 
@@ -54,6 +57,19 @@ func _draw_bola() -> void:
 	if waits:
 		_text(str(ceili(waits * Ticks.DELTA)), Vector2(-100.0, -50.0), 42, Color.WHITE)
 	_draw_wait(waits, player.weapons.bola.tuning.cooldown)
+
+
+## A spark that is lit while the Flint-Knock is ready, or the seconds until then.
+func _draw_flint(middle: Vector2) -> void:
+	var waits := player.weapons.cooling(WeaponHolder.Kit.SHOTGUN)
+	if waits:
+		_text(str(ceili(waits * Ticks.DELTA)), middle + Vector2(-20, 9), 26, Color.WHITE)
+	for part: Array in [[3.0, Color(OUTLINE, 0.35 if waits else OUTLINE.a)], [0.0, SPENT if waits else FLINT]]:
+		var star := PackedVector2Array()
+		for i: int in 16:
+			var far: float = (5.5 if i % 2 else 15.0 if i % 4 == 0 else 10.0) + part[0]
+			star.append(middle + Vector2.UP.rotated(TAU * i / 16.0) * far)
+		draw_colored_polygon(star, part[1])
 
 
 ## A bar that fills until it is ready.

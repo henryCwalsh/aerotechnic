@@ -42,11 +42,14 @@ static var returning: HealthComponent
 static var cause: StringName = &""
 ## True while a katana itself cuts, and not something it sent back.
 static var blade: bool = false
+## True while the bullet of a sniper rifle flies that was fired before its scope was up.
+static var no_scope: bool = false
 ## What this one died of last: one of those, or a weapon by its name in
 ## WeaponHolder.Kit in small letters. Empty for a fall.
 var killed_with: StringName = &""
 var killed_by_head: bool = false
 var killed_by_blade: bool = false
+var killed_by_no_scope: bool = false
 ## Where the bullet that killed came from and where it hit, for the KillCamera.
 ## Empty for anything else, and for weapons whose kills it does not show.
 var killed_by_bullet: PackedVector3Array = []
@@ -198,15 +201,15 @@ static func start_volley() -> void:
 	_in_volley = true
 
 
-## Hurts everyone the pellets hit, and marks the last pellet that hit someone
-## who died of it.
-static func end_volley(shots: Array[ShotResult]) -> void:
+## Hurts everyone the pellets hit, nobody by more than most, and marks the last
+## pellet that hit someone who died of it.
+static func end_volley(shots: Array[ShotResult], most: float = INF) -> void:
 	_in_volley = false
 	for health: HealthComponent in _volley:
 		var sum: Array = _volley[health]
 		returning = sum[2]
 		bullet = sum[3]
-		health._take(in_steps(sum[0]), sum[1] >= sum[0] * 0.5)
+		health._take(minf(in_steps(sum[0]), most), sum[1] >= sum[0] * 0.5)
 		if health.is_alive():
 			continue
 		for i: int in range(shots.size() - 1, -1, -1):
@@ -248,6 +251,7 @@ func _note_death(headshot: bool) -> void:
 	var killer := returning if returning else acting
 	killed_by_head = headshot
 	killed_by_blade = blade and returning == null
+	killed_by_no_scope = no_scope and returning == null
 	killed_with = cause
 	var shooter := _attacker()
 	killed_by_bullet = bullet.duplicate() if shooter and shooter.guard and shooter.guard.data.kit in WeaponHolder.WITH_KILL_CAMERA else PackedVector3Array()

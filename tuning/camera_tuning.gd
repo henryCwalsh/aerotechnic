@@ -31,6 +31,8 @@ extends Resource
 @export var rifle: float = 0.10
 @export var rifle_most: float = 0.22
 @export var shotgun: float = 0.42
+## The Flint-Knock, on top of the shotgun's own. So are its two below.
+@export var flint: float = 0.4
 @export var sniper: float = 0.45
 @export var deagle: float = 0.34
 @export var golden: float = 0.36
@@ -53,6 +55,7 @@ extends Resource
 
 @export_group("Push, in metres")
 @export var shotgun_push: float = 0.012
+@export var flint_push: float = 0.014
 @export var sniper_push: float = 0.012
 @export var pistol_push: float = 0.006
 @export var railgun_push: float = 0.018
@@ -64,6 +67,7 @@ extends Resource
 
 @export_group("Opening, in degrees")
 @export var shotgun_view: float = 2.0
+@export var flint_view: float = 6.0
 @export var sniper_view: float = 1.5
 @export var railgun_view: float = 2.5
 @export var blast_view: float = 6.0

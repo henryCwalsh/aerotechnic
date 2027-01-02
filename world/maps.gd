@@ -3,7 +3,8 @@ class_name Maps
 ## To add a map, put a line at the end: the number in this list is sent to the
 ## others. "plays" has the keys of MatchRules.MODES that it can be picked for. The
 ## menu, the host and the change to the next map all go by it. The picture in the
-## menu is ui/maps/<name of the scene>.webp, made by art/map_cards.gd.
+## menu is ui/maps/<name of the scene>.webp, made by art/map_cards.gd, and those for the
+## minimap come from art/minimap_pictures.gd.
 
 ## What the open version of a map is for: everything but the modes that need rings or bomb sites.
 const OPEN: Array[StringName] = [&"free", &"teams", &"hill", &"flags", &"zones", &"tags", &"crown", &"arsenal", &"outbreak", &"gungame", &"breach"]

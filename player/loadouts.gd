@@ -13,7 +13,7 @@ class_name Loadouts
 const WEAPONS: Array[Dictionary] = [
 	{"kit": WeaponHolder.Kit.GUN, "name": "Rifle", "about": "Steady at medium range", "model": "res://models/rifle.tscn", "roll": 0.0,
 		"tuning": "rifle", "facts": [["Damage", &"damage", true], ["Range", "Medium"], ["Rounds", &"magazine_size"]]},
-	{"kit": WeaponHolder.Kit.SHOTGUN, "name": "Shotgun", "about": "Right click fires a push shot, then aims down the iron sight for a tighter blast",
+	{"kit": WeaponHolder.Kit.SHOTGUN, "name": "Shotgun", "about": "Right click fires a Flint-Knock: a long shot that throws you back, and enemies too",
 		"model": "res://models/shotgun.tscn", "roll": 0.0, "tuning": "shotgun", "facts": [["Up close", &"full_blast", true], ["Pellets", &"pellets"], ["Shells", &"magazine_size"]]},
 	{"kit": WeaponHolder.Kit.SNIPER, "name": "Sniper rifle", "about": "One shot to the head kills, two to the body", "model": "res://models/sniper.tscn", "roll": 0.0,
 		"tuning": "sniper", "facts": [["Damage", &"damage", true], ["Range", "Any"], ["Rounds", &"magazine_size"]]},

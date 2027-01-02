@@ -1,7 +1,8 @@
 class_name Dagger
 extends RefCounted
 ## The melee key: a quick stab with a dagger, whatever weapon is in hand. Only
-## the katana has its own stab. Keeps no state of its own; see WeaponData.
+## the katana has its own stab, and where the match gave out the katana there is
+## no dagger beside the pen either. Keeps no state of its own; see WeaponData.
 
 ## Finer than the usual half tick, so the damage in DaggerTuning is exact.
 const STEP: float = 0.25
@@ -17,7 +18,7 @@ func _init(dagger_tuning: DaggerTuning) -> void:
 func listen(holder: WeaponHolder) -> void:
 	var data := holder.data
 	data.dagger_buffer_ticks = maxi(0, data.dagger_buffer_ticks - 1)
-	if holder.was_pressed(InputCommand.Action.STAB) and data.kit != WeaponHolder.Kit.SWORD:
+	if holder.was_pressed(InputCommand.Action.STAB) and WeaponHolder.Kit.SWORD not in [data.kit, data.issued_kit]:
 		data.dagger_buffer_ticks = Ticks.from_seconds(tuning.buffer_time) + 1
 
 

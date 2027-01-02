@@ -57,13 +57,16 @@ var _earned_new: int = 0
 var _earned_left: float = 0.0
 ## Breach: the bar at the point you stand on.
 var _work_shown: float = 0.0
+## While goals() asks, nothing is drawn and the markers are kept here.
+var _gathers: bool = false
+var _gathered: Array[Array] = []
 ## Pixels for each unit.
 var _zoom: float = 1.0
 
 
 func _ready() -> void:
 	add_to_group(&"match_hud")
-	Net.kill.connect(func(killer: int, victim: int, _killed_with: String, _headshot: bool) -> void:
+	Net.kill.connect(func(killer: int, victim: int, _killed_with: String, _headshot: bool, _no_scope: bool) -> void:
 		if victim == Net.match_.local_id:
 			_beaten_by = "%s got you" % Net.name_of(killer) if killer else "You died"
 			_beaten_left = BEATEN_TIME)
@@ -375,6 +378,18 @@ func _draw_banner(middle: float, text: String, below: String, color: Color, your
 
 # --- Markers ---
 
+## The same places for the minimap, as [place, glyph, color, letter]. The places are
+## those of the markers, a little above what they are about.
+func goals() -> Array[Array]:
+	if not Net.is_online() or not Net.match_.running or Net.match_.rules.over:
+		return []
+	_gathered.clear()
+	_gathers = true
+	_draw_markers(Net.match_.rules)
+	_gathers = false
+	return _gathered
+
+
 func _draw_markers(rules: MatchRules) -> void:
 	if rules.mode == MatchRules.Mode.HILL:
 		var text := "%d s" % rules.hill_seconds
@@ -465,7 +480,7 @@ func _mark_bludgers(bedlam: Bedlam) -> void:
 	if _carries(Net.match_.rules):
 		_draw_receiver(bedlam.bludgers[0])
 	_mark_rings(bedlam.bludgers[0])
-	var near := ball_to_grapple(bedlam)
+	var near: CoreRun = null if _gathers else ball_to_grapple(bedlam)
 	if near:
 		_brackets(near.shown_place(), Vector2.ONE * 0.5, Vector2(15.0, 15.0), WHITE)
 	var loose: Array[CoreRun] = []
@@ -493,7 +508,7 @@ func _mark_sites(breach: Breach) -> void:
 		if breach.progress[index] > 0 and not attacks and not armed:
 			text = "They are on it"
 			color = Objectives.CONTESTED
-		_mark(breach.place(index) + Vector3.UP * 2.2, Glyph.HILL, "%s   %s" % [Breach.SITE_NAMES[index], text], color)
+		_mark(breach.place(index) + Vector3.UP * 2.2, Glyph.HILL, "%s   %s" % [Breach.SITE_NAMES[index], text], color, Breach.SITE_NAMES[index] if _gathers else "")
 
 
 ## Who has the core, and which ring is whose.
@@ -524,6 +539,8 @@ func _mark_carrier(core: CoreRun) -> void:
 
 ## Brackets around the teammate that a throw would bend to now.
 func _draw_receiver(core: CoreRun) -> void:
+	if _gathers:
+		return
 	var own := Net.match_.local
 	var way := Basis.from_euler(Vector3(own.input.pitch, own.input.yaw, 0.0)) * Vector3.FORWARD
 	var player: Player = Net.match_.players.get(core.find_receiver(Net.match_.local_id, own.motor.eye_position(), way))
@@ -720,6 +737,11 @@ func _draw_work(middle: float, text: String, share: float, color: Color) -> void
 ## screen it stays at the edge, and an arrow points the way. A zone has a letter,
 ## and fills up while someone takes it.
 func _mark(place: Vector3, glyph: Glyph, text: String, color: Color, letter: String = "", share: float = 0.0, taker: Color = Color.WHITE) -> void:
+	if _gathers:
+		if glyph in [Glyph.SITE_A, Glyph.SITE_B]:
+			letter = "A" if glyph == Glyph.SITE_A else "B"
+		_gathered.append([place, glyph, color, letter])
+		return
 	var camera := get_viewport().get_camera_3d()
 	var area := size / _zoom
 	if camera == null or area.x < EDGE.x * 4.0:
@@ -738,6 +760,7 @@ func _mark(place: Vector3, glyph: Glyph, text: String, color: Color, letter: Str
 		way = way.normalized() if way.length() > 1.0 else Vector2.DOWN
 		var half := inside.size * 0.5
 		at = middle + way * minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
+	at = Minimap.clear_of(at, middle.x)
 	# Out of the way of the crosshair.
 	var alpha := lerpf(0.3, 1.0, clampf(at.distance_to(middle) / 140.0, 0.0, 1.0))
 	color = Color(color, alpha)

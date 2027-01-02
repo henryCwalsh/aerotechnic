@@ -36,7 +36,7 @@ var _logs: Array[String] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"netjoin": _join, "netmove": _move, "netguns": _guns, "netaim": _aiming, "netsword": _sword, "netshotgun": _shotgun, "netloadout": _loadout, "netpen": _pen, "netfalcon": _falcon,
-		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netbreach": _breach, "netreplay": _replay, "netunlock": _unlock, "netoptions": _options, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes, "netgungame": _gun_game, "netweather": _weather}
+		"netbad": _bad, "netdrop": _drop, "netmany": _many, "netfar": _far, "netdoor": _door, "netmatch": _match, "netavatar": _avatar, "netsurf": _surf, "netcore": _core, "netpass": _passing, "netfly": _flying, "netbomb": _bomb, "netbreach": _breach, "netreplay": _replay, "netunlock": _unlock, "netoptions": _options, "netload": _loading, "netbedlam": _bedlam, "netmodes": _modes, "netgungame": _gun_game, "netnoscope": _no_scope, "netweather": _weather, "netminimap": _minimap}
 
 
 func _run() -> void:
@@ -277,7 +277,7 @@ func _guns() -> void:
 
 	await _set_up({1: far, id: near}, {1: GUN, id: GUN})
 	_bench.order.rpc_id(id, {"aim": 1, "hold": FIRE, "steady": true})
-	await _wait(0.5)
+	await _wait(0.3)  # Five bullets would kill.
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.4)
 	var there := await _ask(id)
@@ -289,7 +289,7 @@ func _guns() -> void:
 
 	await _set_up({1: near, id: far}, {1: GUN, id: GUN})
 	_bench.order({"aim": id, "hold": FIRE, "steady": true})
-	await _wait(0.5)
+	await _wait(0.3)
 	_bench.order({"aim": id})
 	await _wait(0.4)
 	there = await _ask(id)
@@ -371,19 +371,21 @@ func _aiming() -> void:
 
 	var head := func(who: int) -> Vector3:
 		return _who(who).motor.data.position + Vector3(0, 1.62, 0)
+	for who: int in [1, id]:
+		_who(who).health.current = 50.0  # Three shots to the head kill, and the dead come back healthy.
 	_bench.order.rpc_id(id, {"at": head.call(1), "hold": AIM | FIRE, "steady": true})
 	await _wait(0.4)
 	_bench.order.rpc_id(id, {"yaw": -PI / 2})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("a client hits the host's head", there.heads >= 2 and _who(1).health.current < 3.0,
+	_check("a client hits the host's head, for 40 each", there.heads >= 2 and is_equal_approx(_who(1).health.current, 50.0 - 2.0 * there.heads),
 			"%d heads, health %.1f" % [there.heads, _who(1).health.current])
 	_bench.order({"at": head.call(id), "hold": AIM | FIRE, "steady": true})
 	await _wait(0.4)
 	_bench.order({})
 	await _wait(0.4)
 	there = await _ask(id)
-	_check("the host hits a client's head", there.shown[id].health < 3.0, there.shown[id].health)
+	_check("the host hits a client's head", there.shown[id].health <= 46.0, there.shown[id].health)
 	await _finish()
 
 
@@ -783,7 +785,7 @@ func _shotgun() -> void:
 	_check("the client sees the host's blast", there.seen.get("1:volley_fired", 0) == 1 and there.shown[1].shotgun
 			and (there.hurt > 0 or there.seen.has("%d:died" % id)), there.seen)  # A full blast kills.
 
-	# Push shot, looking down.
+	# A Flint-Knock, looking down.
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
 	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.3, "hold": BLOCK})
 	await _wait(0.25)
@@ -791,15 +793,53 @@ func _shotgun() -> void:
 	_bench.order.rpc_id(id, {"yaw": 0.0, "pitch": -1.3})
 	await _wait(1.5)
 	there = await _ask(id)
-	_check("push shot lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
+	_check("a Flint-Knock lifts the client without corrections", risen > 0.5 and there.corrections == 0, "%.1f m up, %d corrections" % [risen, there.corrections])
 
-	# The same button aims from then on.
+	# The same button does nothing for five seconds, and never aims.
 	var shells := _who(id).weapons.data.ammo
 	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": BLOCK})
 	await _wait(0.5)
 	there = await _ask(id)
-	_check("then the client aims, and both see it", _who(id).weapons.data.aim == 1.0 and there.shown[id].aim == 1.0
-			and _who(id).weapons.data.ammo == shells and there.corrections == 0, "aim %s and %s, %d shells, %d corrections" % [_who(id).weapons.data.aim, there.shown[id].aim, _who(id).weapons.data.ammo, there.corrections])
+	_check("then it has to wait, and nothing aims", _who(id).weapons.data.aim == 0.0 and there.shown[id].aim == 0.0 and _who(id).weapons.cooling(WeaponHolder.Kit.SHOTGUN) > 60
+			and _who(id).weapons.data.ammo == shells and there.corrections == 0, "%d shells, %d corrections" % [_who(id).weapons.data.ammo, there.corrections])
+
+	# Shell by shell, and a shot that cuts it short.
+	_who(id).weapons.data.ammo = 2
+	await _wait(0.5)
+	_bench.clear_counts.rpc()
+	_bench.order.rpc_id(id, {"yaw": 0.0, "tap": InputCommand.Action.RELOAD})
+	await _wait(0.95)
+	_bench.order.rpc_id(id, {"yaw": 0.0, "hold": FIRE})
+	await _wait(0.1)
+	_bench.order.rpc_id(id, {"yaw": 0.0})
+	await _wait(0.6)
+	there = await _ask(id)
+	var loaded: int = there.seen.get("%d:reload_finished" % id, 0)
+	_check("a shot cuts the client's reload short, and both count the same", loaded >= 1 and loaded < 4 and there.shown[id].ammo == 2 + loaded - 1
+			and _who(id).weapons.data.ammo == there.shown[id].ammo and _who(id).weapons.data.reload_ticks == 0 and there.corrections == 0,
+			"%d in, %d and %d shells, %d corrections" % [loaded, _who(id).weapons.data.ammo, there.shown[id].ammo, there.corrections])
+	_check("the host hears every shell", _bench.seen.get("%d:reload_finished" % id, 0) == loaded, _bench.seen)
+
+	# It throws whoever it hits, and both agree where they land.
+	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
+	var stood := _who(1).global_position
+	_bench.order.rpc_id(id, {"aim": 1, "hold": BLOCK})
+	await _wait(0.2)
+	_bench.order.rpc_id(id, {"aim": 1})
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("client Flint-Knock throws the host back, and never kills", _who(1).health.current >= 1.0 and _who(1).health.current < 5.0 and _who(1).global_position.x > stood.x + 1.0
+			and there.corrections == 0, "health %.1f, %.1f m, %d corrections" % [_who(1).health.current, _who(1).global_position.x - stood.x, there.corrections])
+	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
+	stood = _who(id).global_position
+	_bench.order({"aim": id, "hold": BLOCK})
+	await _wait(0.2)
+	_bench.order({"aim": id})
+	await _wait(1.0)
+	there = await _ask(id)
+	_check("host Flint-Knock throws the client back, with one correction", _who(id).health.current >= 1.0 and _who(id).health.current < 5.0 and _who(id).global_position.x > stood.x + 1.0
+			and there.corrections <= 2, "health %.1f, %.1f m, %d corrections" % [_who(id).health.current, _who(id).global_position.x - stood.x, there.corrections])
+	_check("and both agree where", (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, there.places)
 
 	# A satchel under your own feet.
 	await _set_up({1: near + Vector3(16, 0, 0), id: near}, {1: JUNKRAT, id: JUNKRAT})
@@ -814,19 +854,19 @@ func _shotgun() -> void:
 	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
 	peak = await _satchel_at(id, 1)
 	there = await _ask(id)
-	_check("client satchel hurts and throws the host", _who(1).health.current < 5.0 and peak > 0.5 and there.hits == 1,
+	_check("client satchel throws the host without harm or hit marker", _who(1).health.current == 5.0 and peak > 0.5 and there.hits == 0,
 			"health %.1f, %.1f m up, %d hits" % [_who(1).health.current, peak, there.hits])
 	await _set_up({1: near, id: close}, {1: JUNKRAT, id: JUNKRAT})
 	peak = await _satchel_at(1, id)
 	there = await _ask(id)
-	_check("host satchel hurts and throws the client", there.hurt > 0 and peak > 0.5, "%.1f m up" % peak)
+	_check("host satchel throws the client without harm", there.hurt == 0 and _who(id).health.current == 5.0 and peak > 0.5, "%.1f m up, hurt %d times" % [peak, there.hurt])
 	_check("and both agree where they landed", (there.places[id] as Vector3).distance_to(_who(id).motor.data.position) < 0.05, there.places)
 
 	await _set_up({1: close, id: near}, {1: JUNKRAT, id: JUNKRAT})
 	_who(1).health.current = 0.25
 	var kills: int = _net.roster[id].kills
 	await _satchel_at(id, 1)
-	_check("a satchel kill counts", _net.roster[id].kills == kills + 1, _net.roster)
+	_check("a satchel kills nobody, however weak", _net.roster[id].kills == kills and _who(1).health.current == 0.25, _net.roster)
 
 	# A katana block: part of the pellets come back, and the block survives.
 	await _set_up({1: close, id: near}, {1: ORIGINAL, id: JUNKRAT})
@@ -839,7 +879,7 @@ func _shotgun() -> void:
 	_bench.order.rpc_id(id, {"aim": 1})
 	await _wait(0.1)
 	var paid := _who(1).stamina.maximum() - _who(1).stamina.current
-	_check("a block stops a blast and lasts", _who(1).health.current == 5.0 and _who(1).weapons.data.blocking and paid > 5.0 and paid < 40.0,
+	_check("a block stops a blast and lasts", _who(1).health.current == 5.0 and _who(1).weapons.data.blocking and paid > 10.0 and paid < 45.0,
 			"%.0f stamina, health %.1f" % [paid, _who(1).health.current])
 	# All of them together can kill whoever fired.
 	_check("pellets come back", _who(id).health.current < 5.0 or _net.roster[id].deaths > deaths,
@@ -1378,6 +1418,41 @@ func _bomb() -> void:
 
 
 ## Breach over a slow connection: arming and defusing.
+## Teammates are where they really are, and enemies only there after they fired.
+func _minimap() -> void:
+	await _start(48230, ["Ann", "Bob"])
+	await _play(Mode.TEAM_FIGHT, 0)
+	var ids: Array = _net.match_.players.keys()
+	# Someone who has both a teammate and an enemy, seen from another game than the host's.
+	var me: int = ids.filter(func(id: int) -> bool: return id != 1 and ids.any(func(other: int) -> bool: return other != id and _net.team_of(other) == _net.team_of(id)))[0]
+	var mate: int = ids.filter(func(id: int) -> bool: return id != me and _net.team_of(id) == _net.team_of(me))[0]
+	var enemy: int = ids.filter(func(id: int) -> bool: return _net.team_of(id) != _net.team_of(me))[0]
+	_find_lane()
+	await _set_up({me: _lane, mate: _lane + Vector3(6, 0, 2), enemy: _lane + Vector3(14, 0, -2)},
+			{me: InputCommand.Action.TAKE_GUN, mate: InputCommand.Action.TAKE_GUN, enemy: InputCommand.Action.TAKE_GUN})
+	_bench.bad_connection.rpc(Vector2(0.03, 0.05), 0.02)
+	_bench.order.rpc_id(mate, {"yaw": 1.2})
+	await _wait(1.2)
+	var signs: Array = (await _ask(me)).minimap
+	var mates := signs.filter(func(one: Array) -> bool: return one[0] == 1)
+	var at: Vector3 = _who(mate).global_position
+	_check("the teammate is in the right place", mates.size() == 1 and mates[0][1].distance_to(at) < 0.1, [mates, at])
+	_check("looks the right way, and has a name", mates.size() == 1 and absf(angle_difference(mates[0][2], 1.2)) < 0.05 and mates[0][3] == _net.name_of(mate), mates)
+	_check("the enemy is not there", not signs.any(func(one: Array) -> bool: return one[0] == 2), signs)
+	_bench.order.rpc_id(mate, {"yaw": 1.2, "hold": FIRE})
+	_bench.order.rpc_id(enemy, {"yaw": PI, "hold": FIRE})
+	await _wait(0.5)
+	signs = (await _ask(me)).minimap
+	var enemies := signs.filter(func(one: Array) -> bool: return one[0] == 2)
+	_check("the enemy is, once it fires", enemies.size() == 1 and enemies[0][1].distance_to(_who(enemy).global_position) < 0.1, [enemies, _who(enemy).global_position])
+	_bench.order.rpc_id(mate, {})
+	_bench.order.rpc_id(enemy, {})
+	await _wait(1.6)
+	signs = (await _ask(me)).minimap
+	_check("and gone a second later", signs.filter(func(one: Array) -> bool: return one[0] != 0).size() == 1, signs)
+	await _finish()
+
+
 func _breach() -> void:
 	await _start(48210, ["Ann", "Bob"])
 	_net.start_match(Mode.BREACH, 0)
@@ -1808,7 +1883,7 @@ func _gun_game() -> void:
 				break
 		await _wait(0.6)
 		there = await _ask(ann)
-		var right: Array = [order[step + 1], WeaponHolder.Kit.SWORD]
+		var right: Array = [order[step + 1], WeaponHolder.Kit.PEN]
 		_check("kill %d brings the next weapon on both computers" % (step + 1), _net.roster[ann].score == step + 1 and there.roster[ann].score == step + 1
 				and there.shown[ann].kit == right[0] and _who(ann).weapons.data.kit == right[0] and there.shown[ann].kits == right and _who(ann).weapons.allowed_kits() == right,
 				"%s, %s" % [there.shown[ann], _net.roster[ann]])
@@ -1820,7 +1895,7 @@ func _gun_game() -> void:
 		there = await _ask(ann)
 		_check("full, and with no lasting corrections", first <= 5 and there.corrections <= 1 and there.shown[ann].ammo == _who(ann).weapons.data.ammo, "%d corrections, then %d" % [first, there.corrections])
 	there = await _ask(bob)
-	_check("others see it too", there.shown[ann].kits == [order[4], WeaponHolder.Kit.SWORD] and there.roster[ann].score == 4, there.shown[ann])
+	_check("others see it too", there.shown[ann].kits == [order[4], WeaponHolder.Kit.PEN] and there.roster[ann].score == 4, there.shown[ann])
 
 	_bench.clear_counts.rpc()
 	_bench.order.rpc_id(ann, {"random": 4})
@@ -1841,30 +1916,85 @@ func _gun_game() -> void:
 	there = await _ask(ann)
 	_check("a lost player comes back to the same step", _net.roster[ann].score == 4 and there.shown[ann].kit == order[4] and _who(ann).weapons.data.kit == order[4], there.shown[ann])
 
-	# The host cuts her down a step, then she wins with the blade.
+	# Her dagger. The key for the katana does nothing any more.
+	_net.roster[1].score = 2
+	await _set_up({1: _lane + Vector3(1.5, 0, 0), ann: _lane, bob: _lane + Vector3(18, 0, 0)}, {1: 0, ann: SWORD, bob: 0})
+	there = await _ask(ann)
+	_check("no katana for her, here or there", there.shown[ann].kit == order[4] and _who(ann).weapons.data.kit == order[4]
+			and there.shown.values().all(func(one: Dictionary) -> bool: return not one.kits.has(WeaponHolder.Kit.SWORD)), there.shown)
+	_who(1).health.current = 0.5
+	_bench.order.rpc_id(ann, {"aim": 1, "hold": InputCommand.Action.STAB})
+	await _wait(0.5)
+	_bench.order.rpc_id(ann, {})
+	await _wait(0.6)
+	there = await _ask(ann)
+	_check("her melee kill is a step up for her and one down for the host", _net.roster[ann].score == 5 and there.roster[ann].score == 5 and there.roster[1].score == 1
+			and there.shown[ann].kit == order[5] and _who(ann).weapons.data.kit == order[5] and there.shown[1].kit == order[1] and _who(1).weapons.data.kit == order[1]
+			and there.news.has("Ann knocked Host back a weapon"), [there.roster, there.shown[ann], there.shown[1], there.news])
+	# How often she hears of it depends on how busy this computer is, so only what stays counts.
+	var heard: int = there.corrections
+	_bench.clear_counts.rpc()
+	await _wait(0.8)
+	there = await _ask(ann)
+	_check("with no lasting corrections", there.corrections <= 1, "%d corrections, then %d" % [heard, there.corrections])
+
+	# The host stabs her down a step, then she wins with the blade.
 	_net.roster[ann].score = 9
 	await _wait(0.5)
 	there = await _ask(ann)
-	_check("only the katana on the last step", there.shown[ann].kits == [WeaponHolder.Kit.SWORD] and _who(ann).weapons.allowed_kits() == [WeaponHolder.Kit.SWORD], there.shown[ann])
+	_check("the katana and the pen on the last step", there.shown[ann].kits == [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN] and _who(ann).weapons.allowed_kits() == [WeaponHolder.Kit.SWORD, WeaponHolder.Kit.PEN], there.shown[ann])
 	for victim: int in [ann, 1]:
 		var killer := 1 + ann - victim
-		await _set_up({victim: _lane + Vector3(1.8, 0, 0), killer: _lane, bob: _lane + Vector3(18, 0, 0)}, {1: SWORD, ann: 0, bob: 0})
+		await _set_up({victim: _lane + Vector3(1.5, 0, 0), killer: _lane, bob: _lane + Vector3(18, 0, 0)}, {1: 0, ann: 0, bob: 0})
 		_who(victim).health.current = 0.5
 		_bench.order.rpc_id(ann, {"aim": 1, "hold": FIRE if victim == 1 else 0})
-		_bench.order({"aim": ann, "hold": FIRE if victim == ann else 0})
+		_bench.order({"aim": ann, "hold": InputCommand.Action.STAB if victim == ann else 0})
 		await _wait(0.5)
 		_bench.order.rpc_id(ann, {})
 		_bench.order({})
 		await _wait(0.6)
 		there = await _ask(ann)
 		if victim == ann:
-			_check("a katana knocks her back a weapon on both computers", _net.roster[ann].score == 8 and there.shown[ann].kit == order[8] and _who(ann).weapons.data.kit == order[8]
-					and there.news.has("Host knocked Ann back a weapon") and there.corrections <= 3, [there.shown[ann], there.news, there.corrections])
+			_check("a melee kill knocks her back a weapon on both computers", _net.roster[ann].score == 8 and there.shown[ann].kit == order[8] and _who(ann).weapons.data.kit == order[8]
+					and there.news.has("Host knocked Ann back a weapon") and there.corrections <= 5, [there.shown[ann], there.news, there.corrections])
 			_net.roster[ann].score = 9
 			await _wait(0.3)
 	_check("her slash wins, and she sees it", _net.match_.rules.over and there.rules[0] and there.rules[2] == "Ann" and there.roster[ann].score == 10, there.rules)
 	_net.next_mode = 0
 	_net.next_map = 0
+	await _finish()
+
+
+## The no-scope icon reaches the shooter, the victim and a third player, whoever fires.
+func _no_scope() -> void:
+	await _start(47975, ["Ann", "Bob"])
+	_find_lane()
+	var ids := {}
+	for id: int in _net.roster:
+		ids[_net.roster[id].name] = id
+	# Shooter, victim, the third one, whether through the scope, and to the head.
+	for case: Array in [["Ann", "Bob", "Host", false, false], ["Ann", "Bob", "Host", true, false], ["Ann", "Host", "Bob", false, true],
+			["Host", "Ann", "Bob", false, false], ["Host", "Ann", "Bob", true, true]]:
+		var shooter: int = ids[case[0]]
+		var victim: int = ids[case[1]]
+		await _set_up({shooter: _lane, victim: _lane + Vector3(2.5, 0, 0), ids[case[2]]: _lane + Vector3(18, 0, 0)},
+				{shooter: FALCON, victim: GUN, ids[case[2]]: GUN})
+		var orders := {"aim": victim, "hold": BLOCK if case[3] else 0, "steady": true, "height": 1.62 if case[4] else 1.0}
+		_bench.order.rpc_id(shooter, orders)
+		await _wait(0.5)
+		_who(victim).health.current = 0.5
+		orders.hold |= FIRE
+		_bench.order.rpc_id(shooter, orders)
+		await _wait(0.1)
+		# The other way round right after the shot, which must not matter.
+		_bench.order.rpc_id(shooter, {"aim": victim, "hold": 0 if case[3] else BLOCK})
+		await _wait(0.4)
+		var wanted := [case[0], case[1], "sniper", case[4], not case[3]]
+		for id: int in _net.roster:
+			var feed: Array = _bench.describe().feed if id == 1 else (await _ask(id)).feed
+			_check("%s: %s, %s" % [_net.roster[id].name, "scoped" if case[3] else "no scope", "head" if case[4] else "body"],
+					not feed.is_empty() and feed[-1] == wanted, feed)
+		await _wait(1.0)
 	await _finish()
 
 

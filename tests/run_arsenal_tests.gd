@@ -1,7 +1,7 @@
 extends GameTest
 ## Checks the deagle, grimoire, railgun, Uzis, shuriken, golden gun and bola, and
 ## what a katana does about each of them.
-## Groups: kills falloff clicks uzis charge burn credit bola escape slots katana stopped same wire shown chaos
+## Groups: kills falloff clicks uzis charge burn credit bola escape slots katana stopped knock same wire shown chaos
 
 const Kit := WeaponHolder.Kit
 const Act := InputCommand.Action
@@ -19,7 +19,7 @@ var _returned: Array[ShotResult] = []
 
 func _groups() -> Dictionary[String, Callable]:
 	return {"kills": _kills, "falloff": _falloff, "clicks": _clicks, "uzis": _uzis, "charge": _charge, "burn": _burn, "credit": _credit,
-		"bola": _bola, "escape": _escape, "slots": _slots, "katana": _katana, "stopped": _stopped, "same": _same, "wire": _wire, "shown": _shown, "chaos": _chaos}
+		"bola": _bola, "escape": _escape, "slots": _slots, "katana": _katana, "stopped": _stopped, "knock": _knock, "same": _same, "wire": _wire, "shown": _shown, "chaos": _chaos}
 
 
 # --- Helpers ---
@@ -163,8 +163,14 @@ func _falloff() -> void:
 	for gun: Rifle in [_player.weapons.railgun, _player.weapons.golden]:
 		_check("this one does not", gun.damage_at(1.0) == 5.0 and gun.damage_at(300.0) == 5.0, gun.damage_at(300.0))
 	var shotgun := _player.weapons.shotgun
-	_check("a full blast does 5 up to 10 m, and 1 from 28 m", is_equal_approx(shotgun.damage_at(10.0) * 14.0, 5.0)
-			and is_equal_approx(shotgun.damage_at(28.0) * 14.0, 1.0), "%.2f, %.2f" % [shotgun.damage_at(10.0) * 14.0, shotgun.damage_at(28.0) * 14.0])
+	_check("a full blast does 5 up to 12 m, and 1 from 32 m", is_equal_approx(shotgun.damage_at(12.0) * 14.0, 5.0)
+			and is_equal_approx(shotgun.damage_at(32.0) * 14.0, 1.0), "%.2f, %.2f" % [shotgun.damage_at(12.0) * 14.0, shotgun.damage_at(32.0) * 14.0])
+	# The rifle's own numbers are in its file only, because these share its script.
+	for gun: Array in [["rifle", 1.0, 0.5, 2.0], ["deagle", 2.5, 1.5, 2.0], ["uzis", 0.5, 0.5, 1.0], ["golden", 5.0, 5.0, 1.0]]:
+		var tuning := load("res://tuning/%s.tres" % gun[0]) as RifleTuning
+		_check("%s: damage close, far and to the head" % gun[0], [tuning.damage, tuning.damage_at_falloff_end, tuning.headshot_multiplier] == gun.slice(1),
+				[tuning.damage, tuning.damage_at_falloff_end, tuning.headshot_multiplier])
+	_check("a gun without its own numbers stays as it was", RifleTuning.new().damage == 0.5, RifleTuning.new().damage)
 	# The Uzis spread instead, so that is what makes them weak far away.
 	var shares: Array[float] = []
 	for distance: float in [4.0, 10.0, 20.0, 45.0]:
@@ -469,14 +475,14 @@ func _escape() -> void:
 			_drive(_other, NONE, Act.JUMP, PI)
 			top = maxf(top, _other.global_position.y)
 		_check("%s ends, and they drop" % MovementMotor.StateId.find_key(state), top < 6.3 and _other.motor.data.grounded and absf(_other.global_position.x) < 4.0, _other.global_position)
-	# The shotgun's push shot is a jump too.
+	# The shotgun's Flint-Knock is a jump too.
 	await _duel(8.0, Kit.BOLA, Kit.SHOTGUN)
 	_other.abilities.wrap_legs()
 	var up := 0.0
 	for i: int in 30:
 		_drive(_other, NONE, BLOCK if i < 2 else 0, 0.0, -1.5)
 		up = maxf(up, _other.global_position.y)
-	_check("a push shot does not lift them", _other.weapons.data.push_used and up < 0.4, up)
+	_check("a Flint-Knock does not lift them", _other.weapons.cooling(Kit.SHOTGUN) > 0 and up < 0.4, up)
 
 
 # --- Picking them ---
@@ -548,13 +554,23 @@ func _at_sword(kit: int, returns: bool, ticks: int = 100) -> float:
 
 func _katana() -> void:
 	# Half a tick of holding it up comes on top: 10 / 60.
-	for case: Array in [[Kit.UZIS, 2.0], [Kit.DEAGLE, 10.0], [Kit.GOLDEN, 15.0]]:
+	for case: Array in [[Kit.UZIS, 4.0], [Kit.DEAGLE, 20.0], [Kit.GOLDEN, 30.0]]:
 		var cost := await _at_sword(case[0], true)
 		var hurt := 5.0 - _player.health.current
 		_check("%s is blocked and sent back" % Kit.find_key(case[0]), _shots.size() == 1 and _shots[0].blocked and _returned.size() == 1 and _other.health.current == 5.0, _shots.size())
 		_check("it hurts whoever fired", hurt > 0.0 and is_equal_approx(hurt, _returned[0].damage), hurt)
 		_check("and costs %.0f stamina" % case[1], absf(cost - case[1]) < 0.4, cost)
 	_check("the golden gun's own bullet kills", not _player.health.is_alive() and _player.health.killed_with == &"sword", _player.health.killed_with)
+	# A sniper bullet from the hip that comes back is the sword's, without the no-scope icon.
+	for blocks: bool in [true, false]:
+		await _duel(3.0, Kit.SNIPER, Kit.SWORD)
+		_player.health.current = 0.5
+		_other.health.current = 0.5
+		for i: int in 6:
+			_both(FIRE if i == 4 else 0, BLOCK if blocks else 0)
+		var dead := _player.health if blocks else _other.health
+		_check("a sniper bullet %s" % ("sent back is no no-scope" if blocks else "that is not blocked is one"), not dead.is_alive()
+				and dead.killed_with == (&"sword" if blocks else &"sniper") and dead.killed_by_no_scope != blocks, [dead.killed_with, dead.killed_by_no_scope])
 	await _at_sword(Kit.RAILGUN, true)
 	_check("the railgun goes through", _shots.size() == 1 and not _shots[0].blocked and _shots[0].killed and not _other.health.is_alive() and _returned.is_empty(), _other.health.current)
 	await _at_sword(Kit.GRIMOIRE, true)
@@ -611,6 +627,47 @@ func _stopped() -> void:
 	for i: int in 12:
 		_both(0, FIRE)
 	_check("a slash still hurts", _player.health.current == 3.0, _player.health.current)
+
+
+## The Flint-Knock throws back enemies, and nobody else.
+func _knock() -> void:
+	var speeds: Array[float] = []
+	for distance: float in [3.0, 12.0, 30.0]:
+		await _duel(distance, Kit.SHOTGUN, Kit.GUN)
+		_both(BLOCK)
+		var thrown := _other.motor.data.velocity
+		speeds.append(-thrown.z)
+		_check("%d m: away from the shooter and off the ground" % distance, thrown.z < -1.0 and absf(thrown.x) < 0.2 and thrown.y > 2.5, thrown)
+		for i: int in 60:
+			_both(0)
+		_check("%d m: both land further apart" % distance, _other.global_position.z < -distance - 0.5 and _player.global_position.z > 1.0, [_player.global_position, _other.global_position])
+		if distance == 3.0:
+			_check("80 of 100 at most", _other.health.current == 1.0, _other.health.current)
+	_check("less the further away", speeds[0] > speeds[1] + 1.0 and speeds[1] > speeds[2] + 1.0, speeds)
+	await _duel(6.0, Kit.SHOTGUN, Kit.GUN)
+	_both(FIRE)
+	_check("the usual shot pushes nobody", _other.health.current < 5.0 and _other.motor.data.velocity.length() < 0.1 and _player.motor.data.velocity.length() < 0.1, _other.motor.data.velocity)
+	await _duel(6.0, Kit.SHOTGUN, Kit.GUN)
+	_player.health.team = 1
+	_other.health.team = 1
+	_both(BLOCK)
+	_check("not a teammate", _other.health.current == 5.0 and _other.motor.data.velocity.length() < 0.1 and _player.motor.data.velocity.z > 5.0, _other.motor.data.velocity)
+	await _duel(6.0, Kit.SHOTGUN, Kit.GUN)
+	_other.health.authority = false
+	_both(BLOCK)
+	_check("nobody where the host decides", _other.motor.data.velocity.length() < 0.1, _other.motor.data.velocity)
+	await _duel(6.0, Kit.SHOTGUN, Kit.SWORD)
+	_both(0, BLOCK)
+	_both(0, BLOCK)
+	_both(BLOCK, BLOCK)
+	_check("a sword block holds its ground", _other.health.current == 5.0 and _other.motor.data.velocity.length() < 0.1, _other.motor.data.velocity)
+	# The slow pace of Bomb defusal.
+	await _duel(6.0, Kit.SHOTGUN, Kit.GUN)
+	_player.abilities.mobility = _player.abilities.mobility.duplicate()
+	_player.abilities.mobility.slow_pace = true
+	_both(BLOCK)
+	_check("at the slow pace it hurts and pushes nobody", _other.health.current < 5.0 and _data().ammo == 5 and _data().cooling_ticks[3] > 0
+			and _other.motor.data.velocity.length() < 0.1 and _player.motor.data.velocity.length() < 0.1, [_other.health.current, _player.motor.data.velocity])
 
 
 # --- The same on every computer ---

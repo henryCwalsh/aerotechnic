@@ -59,7 +59,7 @@ const EVENTS: Array[Array] = [
 	[&"weapons", &"projectile_launched"], [&"weapons", &"projectile_hit"], [&"weapons", &"grenade_bounced"],
 	[&"abilities", &"dashed"], [&"abilities", &"grapple_fired"], [&"abilities", &"grapple_hit"],
 	[&"abilities", &"grapple_missed"], [&"abilities", &"blinked"], [&"weapons", &"hit_confirmed"],
-	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"push_fired"],
+	[&"weapons", &"bullet_returned"], [&"weapons", &"volley_fired"], [&"weapons", &"flint_fired"],
 	[&"abilities", &"satchel_thrown"], [&"abilities", &"satchel_stuck"], [&"abilities", &"satchel_exploded"],
 	[&"abilities", &"hopped"], [&"abilities", &"wall_kicked"], [&"abilities", &"bunny_hopped"],
 	[&"abilities", &"smoking"], [&"abilities", &"healed"],
@@ -297,7 +297,7 @@ func _register(id: int, player: Player) -> void:
 	if rules.mode == MatchRules.Mode.BOMB:
 		player.set_slow_pace(true)
 		player.can_use = func() -> bool: return rules.bomb.use_of(id, player) != BombRun.Use.NONE
-	# In Gun Game the katana has to be swung, so blocking only stops things.
+	# The last step of Gun Game has to be swung, so blocking only stops things.
 	player.weapons.returns_blocked = not rules.gives_weapons()
 	if Net.is_host():
 		_past[id] = {}
@@ -762,7 +762,7 @@ func _on_died(id: int) -> void:
 		players[id].collision_layer = 0
 	var helpers: Array[int] = [] if rules.over else _helpers(id, killer)
 	Net.count_kill.call_deferred(killer, id, players[id].health.killed_with, players[id].health.killed_by_head, helpers,
-			players[id].health.killed_by_blade)
+			players[id].health.killed_by_blade, players[id].health.killed_by_no_scope)
 
 
 @rpc("authority", "call_remote", "reliable")

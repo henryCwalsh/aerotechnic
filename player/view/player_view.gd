@@ -105,6 +105,12 @@ func in_scope() -> bool:
 	return not is_remote and aim > SCOPE_FROM and _weapon.has_scope()
 
 
+## True once the picture through a scope has taken over, for WeaponData.aim. The
+## same limit as in_scope(), for the kill feed's no-scope icon.
+static func scope_is_up(raw_aim: float) -> bool:
+	return smoothstep(0.0, 1.0, raw_aim) > SCOPE_FROM
+
+
 ## Moves the eyes up or down with a gentle start and stop, without overshooting.
 func _follow_height(goal: float, delta: float) -> void:
 	if delta <= 0.0:
@@ -158,7 +164,7 @@ func _feel_what_happens() -> void:
 	weapons.fired.connect(_feel_shot)
 	weapons.volley_fired.connect(func(_shots: Array[ShotResult]) -> void:
 		_kick(force.shotgun, force.shotgun_push, force.shotgun_view))
-	weapons.push_fired.connect(func() -> void: _kick(force.shotgun, force.shotgun_push, 5.0))
+	weapons.flint_fired.connect(func() -> void: _kick(force.flint, force.flint_push, force.flint_view))
 	weapons.projectile_launched.connect(func(kind: ProjectileData.Kind) -> void:
 		if kind == ProjectileData.Kind.GRENADE:
 			_kick(force.launcher, force.launcher_push, 0.0))

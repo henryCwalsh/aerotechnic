@@ -29,6 +29,9 @@ const SPEED_PLACE: Vector2 = Vector2(28, 50)
 const BELOW_FPS: float = 26.0
 const SATCHEL: Color = Color(1.0, 0.56, 0.10)
 const SATCHEL_DARK: Color = Color(0.80, 0.30, 0.02)
+## The Flint-Knock: how long it lights up once it is ready, and half of its arc.
+const FLINT_TIME: float = 0.45
+const FLINT_ARC: float = 0.75
 const LINES_FROM: float = 13.0
 const LINES_FULL: float = 32.0
 
@@ -44,6 +47,8 @@ var _hurt_time_left: float = 0.0
 ## 0 to 1, how much the sword marks show that an enemy is in reach.
 var _reach: float = 0.0
 var _heal_time_left: float = 0.0
+var _flint_time_left: float = 0.0
+var _flint_waited: bool = false
 ## False for the replay of a death, which shows someone else's.
 var shows_speed: bool = true
 var _enemy_in_reach: bool = false
@@ -89,6 +94,11 @@ func _process(delta: float) -> void:
 	_hit_time_left = maxf(0.0, _hit_time_left - delta)
 	_hurt_time_left = maxf(0.0, _hurt_time_left - delta)
 	_heal_time_left = maxf(0.0, _heal_time_left - delta)
+	_flint_time_left = maxf(0.0, _flint_time_left - delta)
+	var waits := player.weapons.holds_shotgun() and player.weapons.cooling(WeaponHolder.Kit.SHOTGUN) > 0
+	if _flint_waited and not waits and player.weapons.holds_shotgun():
+		_flint_time_left = FLINT_TIME
+	_flint_waited = waits
 	_follow_best_speed(delta)
 	_reach = move_toward(_reach, 1.0 if _enemy_in_reach else 0.0, delta / 0.08)
 	_gap = lerpf(_gap, _spread_pixels(), 1.0 - exp(-25.0 * delta))
@@ -115,10 +125,8 @@ func _draw() -> void:
 	if kit == WeaponHolder.Kit.RAILGUN and not player.weapons.is_unarmed():  # Also while aiming.
 		_draw_ring(center, player.weapons.railgun.charge_share(player.weapons.data))
 	_draw_core_in_reach(center)
-	if crosshair < 1.0 and kit == WeaponHolder.Kit.SHOTGUN:
-		# Around the iron sight, so you see how wide the pellets go.
-		draw_arc(center, _gap, 0.0, TAU, 64, Color(0, 0, 0, 0.3 * (1.0 - crosshair)), 3.2, true)
-		draw_arc(center, _gap, 0.0, TAU, 64, Color(1, 1, 1, 0.55 * (1.0 - crosshair)), 1.4, true)
+	if player.weapons.holds_shotgun() and not player.weapons.is_unarmed():
+		_draw_flint(center)
 	if _hit_time_left > 0.0:
 		HitMarker.draw(self, center, _hit_color, _hit_head, _hit_time_left / _hit_time)
 	_draw_bar(center)
@@ -154,6 +162,22 @@ func _draw_ring(center: Vector2, share: float) -> void:
 		var color := Color(1.0, 0.92, 0.2) if share >= 1.0 else Color.WHITE
 		draw_arc(center, 14.0, 0.0, TAU, 48, OUTLINE, 4.5, true)
 		draw_arc(center, 14.0, -PI * 0.5, -PI * 0.5 + TAU * share, 48, color, 2.5, true)
+
+
+## An arc below the crosshair that fills until the next Flint-Knock, and lights
+## up for a moment when it is ready.
+func _draw_flint(center: Vector2) -> void:
+	var waits := player.weapons.cooling(WeaponHolder.Kit.SHOTGUN)
+	if waits == 0 and _flint_time_left <= 0.0:
+		return
+	var share := 1.0 - float(waits) / maxi(1, Ticks.from_seconds(player.weapons.shotgun_tuning.flint_cooldown))
+	var shown := 1.0 if waits else _flint_time_left / FLINT_TIME
+	var from := PI * 0.5 + FLINT_ARC
+	var radius := _gap + 11.0
+	draw_arc(center, radius, from + 0.03, from - FLINT_ARC * 2.0 - 0.03, 32, Color(OUTLINE, OUTLINE.a * shown), 6.0, true)
+	draw_arc(center, radius, from, from - FLINT_ARC * 2.0, 32, Color(1, 1, 1, 0.25 * shown), 3.0, true)
+	if share > 0.01:
+		draw_arc(center, radius, from, from - FLINT_ARC * 2.0 * share, 32, Color(Color.WHITE if waits else AmmoCounter.FLINT, shown), 3.0, true)
 
 
 func _draw_grapple_ring(center: Vector2) -> void:

@@ -227,8 +227,6 @@ static func to_shoulder(player: Player, view: PlayerView, arms: ArmView, body: B
 	match player.weapons.data.kit:
 		WeaponHolder.Kit.SNIPER:
 			aimed = SniperView.AT_EYE
-		WeaponHolder.Kit.SHOTGUN:
-			aimed = Vector3(0.0, 0.0, -WeaponView.SHOTGUN_RELIEF) - WeaponView.SHOTGUN_SIGHT
 	aimed = NewGunsView.AT_EYE.get(player.weapons.data.kit, aimed)
 	var stock := BodyModel.stock_of(player.weapons.data.kit, view.aim)
 	return body.pocket() - arms.global_transform * (at.lerp(aimed, view.aim) + stock)

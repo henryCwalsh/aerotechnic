@@ -1,6 +1,6 @@
 extends GameTest
 ## Checks the sniper rifle: damage, bolt, magazine, scope and swapping.
-## Groups: damage bolt scope swapping
+## Groups: damage bolt scope swapping noscope
 
 const FIRE: int = InputCommand.Action.FIRE
 const AIM: int = InputCommand.Action.BLOCK
@@ -10,7 +10,7 @@ const CLASS: String = "res://classes/new_class.tres"
 
 
 func _groups() -> Dictionary[String, Callable]:
-	return {"damage": _damage, "bolt": _bolt, "scope": _scope, "swapping": _swapping}
+	return {"damage": _damage, "bolt": _bolt, "scope": _scope, "swapping": _swapping, "noscope": _no_scope}
 
 
 func _sniper_range(distance: float) -> void:
@@ -107,3 +107,62 @@ func _swapping() -> void:
 	_player.respawn()
 	_steps(5, NONE)
 	_check("both are full after respawning", _player.weapons.ammo_of(WeaponHolder.Kit.SNIPER) == 5 and _player.weapons.ammo_of(WeaponHolder.Kit.SHOTGUN) == 6, _data().stored_ammo)
+
+
+## One kill through the real feed, alone against a target: scopes in for so many
+## ticks, fires with the last of them, and holds these buttons afterwards.
+## Returns the feed's newest line.
+func _feed_kill(scoping: int, head: bool, after: int = 0, kit_class: String = CLASS) -> Variant:
+	await _range(3.0)
+	_use(kit_class)
+	if kit_class == CLASS:
+		_step(NONE, SWAP)
+	_steps(30, NONE)
+	var feed: Variant = load("res://ui/kill_feed.gd").new()
+	feed.player = _player
+	_world.add_child(feed)
+	feed.set_physics_process(false)
+	HealthComponent.take_deaths()
+	_dummy().health.current = 0.5
+	var pitch := atan2((1.62 if head else 1.0) - _player.motor.eye_position().y, 3.0)
+	for i: int in scoping - 1:
+		_step(NONE, AIM, 0.0, pitch)
+	_step(NONE, FIRE | (AIM if scoping else 0), 0.0, pitch)
+	# What the eye saw with that shot, without waiting for the next tick.
+	var view := _player.get_node(^"PlayerView") as PlayerView
+	_player.previous_aim = _data().aim
+	await process_frame
+	await process_frame
+	var saw_scope := view.in_scope()
+	_steps(12, NONE, after)  # Only then does the feed hear of it.
+	feed._physics_process(0.0)
+	_check("one kill in the feed", feed._rows.size() == 1 and not _dummy().health.is_alive(), feed._rows.size())
+	if feed._rows.is_empty():
+		return null
+	if kit_class == CLASS:
+		_check("the same as the picture on the screen", feed._rows[0].no_scope != saw_scope, saw_scope)
+	return feed._rows[0]
+
+
+func _no_scope() -> void:
+	var row: Variant = await _feed_kill(0, false)
+	_check("from the hip: no scope", row.icon == "sniper" and row.no_scope and not row.headshot, "")
+	row = await _feed_kill(0, true)
+	_check("to the head: both icons", row.no_scope and row.headshot, "")
+	row = await _feed_kill(20, false)
+	_check("through the scope: nothing", row.icon == "sniper" and not row.no_scope and not row.headshot, "")
+	row = await _feed_kill(20, true)
+	_check("through the scope to the head: only that", not row.no_scope and row.headshot, "")
+	for ticks: int in range(1, 7):
+		row = await _feed_kill(ticks, false)
+		_check("%d of 6 ticks into scoping" % ticks, row.no_scope == (ticks <= 3), row.no_scope)
+	row = await _feed_kill(0, false, AIM)
+	_check("scoping in right after changes nothing", row.no_scope and _data().aim == 1.0, _data().aim)
+	row = await _feed_kill(20, false, 0)
+	_check("nor does scoping out", not row.no_scope and _data().aim == 0.0, _data().aim)
+	row = await _feed_kill(0, true, 0, "res://classes/original.tres")
+	_check("another gun never has it", row.icon != "sniper" and not row.no_scope and row.headshot, row.icon)
+	# The next death has nothing of the last shot.
+	_dummy().health.reset(5.0)
+	_dummy().health.apply_damage(10.0)
+	_check("nothing is left over for other harm", not _dummy().health.killed_by_no_scope and not HealthComponent.no_scope, "")

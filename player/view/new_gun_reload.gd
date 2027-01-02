@@ -64,7 +64,7 @@ var lowered: float = 0.0
 
 ## share goes from 0 to 1 over the reload. Below 0 there is none.
 func update(motion: ReloadMotion, kit: int, share: float, empty: bool) -> void:
-	motion.update(-1.0, ReloadMotion.Way.MAGAZINE)
+	motion.rest()
 	clicks = 0
 	magazine = Vector3.ZERO
 	magazine_shown = true

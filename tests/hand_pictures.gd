@@ -33,8 +33,9 @@ const MOMENTS: Dictionary[String, Dictionary] = {
 		"harpoon": [[1, GRAPPLE], [16, 0]], "climb": [], "wall": [], "core": [], "smoke": [], "swap": [[4, 0]]},
 	"sniper": {"draw": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "fire": [[30, 0], [2, FIRE]], "knob": [[30, 0], [2, FIRE], [24, 0]], "pull": [[30, 0], [2, FIRE], [32, 0]],
 		"magazine": [[1, RELOAD], [0.12, 0]], "harpoon": [[1, GRAPPLE], [16, 0]]},
-	"shotgun": {"idle": [[40, 0]], "fire": [[30, 0], [2, FIRE]], "pump": [[30, 0], [2, FIRE], [26, 0]], "aim": [[40, AIM]],
-		"shell": [[1, RELOAD], [0.17, 0]]},
+	"shotgun": {"idle": [[40, 0]], "fire": [[30, 0], [2, FIRE]], "pump": [[30, 0], [2, FIRE], [26, 0]], "flint": [[30, 0], [2, AIM]], "flash": [[30, 0], [1, AIM]], "kick": [[30, 0], [1, AIM], [7, 0]], "cooling": [[30, 0], [1, AIM], [120, 0]],
+		"reach": [[1, RELOAD], [0.20, 0]], "shell": [[1, RELOAD], [0.60, 0]], "push": [[1, RELOAD], [0.88, 0]], "next": [[1, RELOAD], [1.15, 0]], "second": [[1, RELOAD], [1.60, 0]],
+		"cut": [[1, RELOAD], [1.60, 0], [2, FIRE]], "after": [[1, RELOAD], [1.60, 0], [1, FIRE], [6, 0]], "back": [[1, RELOAD], [3.0, 0], [6, 0]]},
 	"katana": {"idle": [[40, 0]], "swing": [[30, 0], [1, FIRE], [6, 0]], "back": [[30, 0], [1, FIRE], [28, 0], [1, FIRE], [7, 0]],
 		"block": [[40, AIM]], "stab": [[30, 0], [1, STAB], [9, 0]], "harpoon": [[1, GRAPPLE], [16, 0]], "smoke": [], "climb": [], "core": []},
 	"pen": {"pull": [[30, 0], [1, STAB], [9, 0]], "melee": [[30, 0], [1, STAB], [14, 0]], "return": [[30, 0], [1, STAB], [25, 0]], "comes": [[30, 0], [1, STAB], [35, 0]], "idle": [[40, 0]], "hit": [[30, 0], [1, FIRE], [24, 0]], "toss": [[30, 0], [1, AIM], [12, 0]]},
@@ -103,7 +104,7 @@ func _show(weapon: String, moment: String) -> void:
 	_player.use_build(build)  # The first time only the class was picked.
 	_player.abilities.reset()
 	_player.weapons.data.reload_ticks = 0
-	_player.weapons.data.push_used = true
+	_player.weapons.data.cooling_ticks.fill(0)
 	await _play(1, 0)
 	if moment == "swap":  # Coming from another weapon.
 		await _play(1, InputCommand.Action.TAKE_PEN)

@@ -398,7 +398,7 @@ func _weapons() -> void:
 			_check("and used ammo", weapon.data.ammo < weapon.gun().tuning.magazine_size, weapon.data.ammo)
 		_hold(20, NONE, Act.BLOCK)
 		_check("the block key does its thing", weapon.data.kit in [WeaponHolder.Kit.BOW, WeaponHolder.Kit.LAUNCHER] or weapon.data.aim > 0.5
-				or weapon.data.blocking or weapon.data.push_used, weapon.data.aim)
+				or weapon.data.blocking or weapon.holds_shotgun() and weapon.cooling(WeaponHolder.Kit.SHOTGUN) > 0, weapon.data.aim)
 		if weapon.holds_shotgun():
 			ammo[weapon.data.kit] = weapon.data.ammo
 		_hold(60, NONE)

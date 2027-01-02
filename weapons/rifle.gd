@@ -77,7 +77,11 @@ func spread(data: WeaponData, motor: MovementMotor) -> float:
 
 
 func damage_at(distance: float) -> float:
-	var falloff := clampf(inverse_lerp(tuning.falloff_start, tuning.falloff_end, distance), 0.0, 1.0)
+	return _fall_off(distance, tuning.falloff_start, tuning.falloff_end)
+
+
+func _fall_off(distance: float, start: float, end: float) -> float:
+	var falloff := clampf(inverse_lerp(start, end, distance), 0.0, 1.0)
 	return lerpf(tuning.damage, tuning.damage_at_falloff_end, falloff)
 
 
@@ -94,9 +98,12 @@ func _fire(holder: WeaponHolder, command: InputCommand) -> void:
 	data.fire_cooldown_ticks = maxi(1, roundi(Ticks.RATE / tuning.shots_per_second))
 	data.ticks_since_shot = 0
 
+	# Only for the kill feed. Decided now, whatever the scope does after the shot.
+	HealthComponent.no_scope = data.kit == WeaponHolder.Kit.SNIPER and not PlayerView.scope_is_up(data.aim)
 	var shot := Hitscan.fire(holder.body, holder.motor.eye_position(),
 			_aim(holder, command), tuning.max_range, damage_at, 0, tuning.block_cost, tuning.headshot_multiplier,
 			Hitscan.Kind.RAIL if tuning.goes_through_blocks else Hitscan.Kind.BULLET)
+	HealthComponent.no_scope = false
 	shot.left = tuning.is_pair and data.total_shots % 2 == 0
 	# The kick comes after the bullet, so the first shot goes exactly where you aim.
 	var kick := Vector2(
