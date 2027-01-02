@@ -26,7 +26,7 @@ const VIEWS: Dictionary[String, Array] = {
 	"thornwick_open": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
 	"thornwick_bomb": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
 	"brutal_open": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
-	"brutal_bomb": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
+	"brutal_bomb": [Vector3(-11.2, 4.6, -11.8), Vector3(-22, 3.6, -25), 66.0],
 	"neon_open": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
 	"neon_bomb": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
 }

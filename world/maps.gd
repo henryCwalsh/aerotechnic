@@ -47,7 +47,7 @@ const ALL: Array[Dictionary] = [
 		"plays": [&"bomb"]},
 	{"name": "Brutal Open", "path": "res://world/brutal_open.tscn", "about": "A wide concrete plaza under the towers",
 		"plays": OPEN},
-	{"name": "Brutal Defusal", "path": "res://world/brutal_bomb.tscn", "about": "Concrete blocks and courts, with two bomb sites",
+	{"name": "Brutal Defusal", "path": "res://world/brutal_bomb.tscn", "about": "An open plaza, a pump hall and a drum between them",
 		"plays": [&"bomb"]},
 	{"name": "Neon Ward Open", "path": "res://world/neon_open.tscn", "about": "A wide crossing at night, in the dry or in the rain",
 		"plays": OPEN, "weathers": ["Clear", "Rain"]},

@@ -52,6 +52,9 @@ class Model:
     Colours are multiplied with the texture: 1 leaves it alone. Vary them a little
     from piece to piece, so that big walls do not look stamped."""
 
+    # Whether the other end shows small things again. Not on a map that stands only once.
+    mirrored = True
+
     def __init__(self, cell=(30.0, 28.0)):
         self.cell = cell
         self.faces = {}
@@ -389,7 +392,7 @@ class Model:
             title = f"{tier}_{x}_{z}".replace("-", "m")
             meshes.append({"name": title, "primitives": parts})
             nodes.append({"name": title, "mesh": len(meshes) - 1})
-            if tier not in ("Part", "Flat"):
+            if tier not in ("Part", "Flat") and self.mirrored:
                 assert not {"paint_red", "glow_red"} & {mat for mat, _ in surfaces}, title
                 nodes.append({"name": title + "_N", "mesh": len(meshes) - 1, "rotation": [0, 1, 0, 0]})
         while len(blob) % 4:
