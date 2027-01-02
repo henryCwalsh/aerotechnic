@@ -24,11 +24,11 @@ const VIEWS: Dictionary[String, Array] = {
 	"mirage": [Vector3(13, 8, 21), Vector3(-4, 3.5, 0), 62.0],
 	"sunken": [Vector3(11, 5, 24), Vector3(-3, 4, 0), 64.0],
 	"thornwick_open": [Vector3(10, 6.5, 25.8), Vector3(-2.5, 5.5, -3), 66.0],
-	"thornwick_bomb": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
-	"brutal_open": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
-	"brutal_bomb": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
-	"neon_open": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
-	"neon_bomb": [Vector3(11, 6, 24), Vector3(-3, 4, 0), 64.0],
+	"thornwick_bomb": [Vector3(-14.5, 5.2, 1.2), Vector3(-20.5, 5.4, -20), 66.0],
+	"brutal_open": [Vector3(14.5, 7.4, 23.5), Vector3(-2, 4.6, 0), 66.0],
+	"brutal_bomb": [Vector3(-11.2, 4.6, -11.8), Vector3(-22, 3.6, -25), 66.0],
+	"neon_open": [Vector3(13, 4.5, 20), Vector3(-2, 6.5, -2), 66.0],
+	"neon_bomb": [Vector3(-18.2, 2.4, -4.6), Vector3(-21.5, 4.4, -24), 72.0],
 }
 
 
