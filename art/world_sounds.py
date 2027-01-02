@@ -270,3 +270,8 @@ write("ambience/neon_night", air(lambda: loop(LONG, SLOW, 45, 260, 0.9, 0.35), l
 write("ambience/neon_rain", air(lambda: loop(LONG, WET, 500, 6500, 0.25, 0.12, 5), lambda: 0.5 * loop(LONG, WET, 120, 700, 0.6, 0.2, 4),
                                 lambda: 0.5 * drops(LONG, WET, 90, 1100, 3800, 0.006), lambda: 0.3 * drops(LONG, WET, 14, 500, 1100, 0.014),
                                 lambda: 0.1 * even(hum(LONG, WET, CITY))), 0.45, WET, True)
+
+# --- A stream in a garden: a soft rush, with bubbles in it ---
+STREAM = 22050
+write("ambience/stream", loop(8.0, STREAM, 260, 1500, 0.5, 0.16, 7) + 0.35 * loop(8.0, STREAM, 1500, 5200, 0.3, 0.3, 9)
+      + 0.55 * drops(8.0, STREAM, 46, 420, 1150, 0.016) + 0.25 * drops(8.0, STREAM, 60, 1100, 2300, 0.007), 0.5, STREAM, True)

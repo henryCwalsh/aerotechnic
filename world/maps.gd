@@ -31,7 +31,7 @@ const ALL: Array[Dictionary] = [
 		"plays": [&"free", &"teams", &"zones", &"tags", &"crown"]},
 	{"name": "Paper West", "path": "res://world/paperwest.tscn", "about": "A frontier town folded from a picture book",
 		"plays": [&"free", &"teams", &"flags", &"tags", &"arsenal", &"gungame", &"outbreak"]},
-	{"name": "Inkwash", "path": "res://world/inkwash.tscn", "about": "A garden painted in ink, with one red gate",
+	{"name": "Inkwash", "path": "res://world/inkwash.tscn", "about": "A garden painted in ink, with a running stream under castle and mountains",
 		"plays": [&"free", &"hill", &"crown", &"arsenal", &"gungame"]},
 	{"name": "Afterglow", "path": "res://world/afterglow.tscn", "about": "A night market under a sun that never sets",
 		"plays": [&"free", &"teams", &"tags", &"arsenal", &"gungame", &"outbreak"]},

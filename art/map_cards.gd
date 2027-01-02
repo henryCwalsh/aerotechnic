@@ -19,7 +19,7 @@ const VIEWS: Dictionary[String, Array] = {
 	"brutal": [Vector3(11, 5.5, 25), Vector3(-4, 7, -30), 62.0],
 	"monolith": [Vector3(12, 5.5, 25), Vector3(-3, 3, -6), 62.0],
 	"paperwest": [Vector3(4, 4.5, 26), Vector3(-2, 3, -4), 66.0],
-	"inkwash": [Vector3(11, 5.5, 24), Vector3(-3, 3, -4), 62.0],
+	"inkwash": [Vector3(12.6, 3.2, -0.8), Vector3(-21, 6.2, 1.2), 62.0],
 	"afterglow": [Vector3(9, 7, 23), Vector3(-9, 4, 0), 66.0],
 	"mirage": [Vector3(13, 8, 21), Vector3(-4, 3.5, 0), 62.0],
 	"sunken": [Vector3(11, 5, 24), Vector3(-3, 4, 0), 64.0],

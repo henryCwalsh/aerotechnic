@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/ink_mist.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
+[ext_resource type="Texture2D" path="res://models/maps/textures/ink_pines.png" id="art"]
+
+[resource]
+resource_name = "ink_pines"
+render_priority = -12
+shader = ExtResource("shader")
+shader_parameter/grain = ExtResource("grain")
+shader_parameter/art = ExtResource("art")
+shader_parameter/ink = Color(0.08235, 0.09412, 0.1216, 1)
+shader_parameter/strength = 1.0
+shader_parameter/fibres = Vector2(5, 2)

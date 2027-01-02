@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/styles/ink_birds.gdshader" id="shader"]
+
+[resource]
+resource_name = "ink_birds"
+shader = ExtResource("shader")
+shader_parameter/middle = Vector3(-70, 52, -70)

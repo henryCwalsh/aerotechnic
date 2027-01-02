@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm03vefkurw23"
-path="res://.godot/imported/ink_hills.png-66178d2227113e227f4b5fb23042e3df.ctex"
+uid="uid://ulcu1sj5t16p"
+path="res://.godot/imported/ink_sun.png-5fc7d0d9885a922f36912266e7d4bef5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/maps/textures/ink_hills.png"
-dest_files=["res://.godot/imported/ink_hills.png-66178d2227113e227f4b5fb23042e3df.ctex"]
+source_file="res://models/maps/textures/ink_sun.png"
+dest_files=["res://.godot/imported/ink_sun.png-5fc7d0d9885a922f36912266e7d4bef5.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

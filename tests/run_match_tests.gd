@@ -16,7 +16,7 @@ enum BreachRound { WAITING, ATTACK, ARMED, DONE }
 enum How { HELD, BLOWN, DEFUSED }
 const CONTESTED: int = -1
 ## Maps with a cellar.
-const LOWEST: Dictionary[String, float] = {"Azulejo": -1.5}
+const LOWEST: Dictionary[String, float] = {"Azulejo": -1.5, "Inkwash": -0.4}
 
 ## Keeps the samples off the edges of blocks, where rays slip through.
 const OFF_EDGES: Vector2 = Vector2(0.23, 0.17)

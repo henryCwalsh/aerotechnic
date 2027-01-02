@@ -2,13 +2,11 @@
 
 [ext_resource type="Shader" path="res://world/styles/ink.gdshader" id="shader"]
 [ext_resource type="Texture2D" path="res://world/atmosphere/grain.png" id="grain"]
-[ext_resource type="Texture2D" path="res://models/maps/textures/ink_hills.png" id="art"]
 
 [resource]
-resource_name = "ink_hills"
+resource_name = "ink_bank"
 shader = ExtResource("shader")
 shader_parameter/grain = ExtResource("grain")
-shader_parameter/art = ExtResource("art")
-shader_parameter/drawn = true
+shader_parameter/paper = Color(0.6392, 0.6157, 0.5647, 1)
+shader_parameter/stain = 0.45
 shader_parameter/foot = 0.0
-shader_parameter/stain = 0.05
