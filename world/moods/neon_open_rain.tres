@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MapMood" format=3]
+
+[ext_resource type="Script" path="res://world/atmosphere/map_mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+exposure = 1.7
+zenith = Color(0.07, 0.115, 0.185, 1)
+horizon = Color(0.165, 0.25, 0.34, 1)
+below = Color(0.14, 0.185, 0.25, 1)
+haze = 0.4
+clouds = 0.9
+cloud_color = Color(0.17, 0.26, 0.32, 1)
+sun_glow = Color(0.62, 0.72, 1.0, 1)
+sun_glow_strength = 0.05
+sun_size = 1.3
+sky_light = 2.0
+city_glow = Color(0.32, 0.58, 0.85, 1)
+city_glow_strength = 0.16
+city_glow_height = 0.2
+sun_side = 74.0
+sun_height = 48.0
+sun_color = Color(0.66, 0.8, 0.97, 1)
+sun_energy = 0.45
+fog = 0.1
+fog_color = Color(0.13, 0.215, 0.27, 1)
+mist = 0.0
+mist_height = 7.0
+sun_scatter = 0.02
+room_haze = 0.0
+motes = 0
+mote_color = Color(0.85, 0.85, 1.0, 1)
+lamp_color = Color(1.0, 0.84, 0.66, 1)
+lamp_energy = 4.0
+lamp_bars = false
+glow_energy = 7.0
+least_light = 0.11
+shadow_tint = Color(0.477, 0.496, 0.526, 1)
+bright_tint = Color(0.515, 0.5, 0.5, 1)
+contrast = 1.05
+saturation = 1.06
+player_light = 3.5
+player_rim = 1.9
+bloom = 0.48
+bloom_spread = 1.0
+bloom_from = 1.7
+bloom_ease = 2.5
+bloom_sizes = PackedFloat32Array(0.6, 1, 1, 0.75, 0.5, 0.25, 0)
+beams = 1.05
+ambience = &"neon_rain"
+ambience_volume = -16.0
+wetness = 0.85
+rain = 1.0

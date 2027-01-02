@@ -1439,25 +1439,6 @@ def street():
     thing(g, "HouseSigns", house_signs)
 
 
-shell()
-viaduct()
-thing("Train", "Train", train)
-noodle_house()
-gate()
-home()
-market()
-ridge()
-tenement()
-alley()
-street()
-
-m.flat = {"asphalt", "cast_floor", "road_paint", "street_tiles", "posters", "screen", "sign_square", "sign_tall", "sign_wide", "hologram", "glass", "window_warm", "glow_red", "glow_blue",
-          "lamp", "lamp_cold", "lamp_warm", "neon_amber", "neon_cyan", "neon_green", "neon_pink", "neon_violet"}
-m.save("neon")
-m.rough().save("neon_mirror")
-home_spawns = [(-5.4, FIRST, 50), (4.6, FIRST, 50.6), (16.4, 0, 45.4), (-24.0, 0, 45.4), (20.6, 0, 50.6), (-20.6, 0, 50.6)]
-spawns = [(-2.2, FIRST, 21.6), (-4.4, FIRST, 50), (16.4, 0, 44.8), (-24.4, 0, 46.4), (24.4, 0, 23.4), (16.0, FIRST, 30.8), (-18.6, 0, 21), (-25.6, FIRST, 25.8)]
-hills = [(0, 0, 0), (0, FIRST, 26), (0, FIRST, -26), (22, PLATFORM, 1.6), (-22, PLATFORM, -1.6)]
 def strongest(glows, most=45):
     """Lights of one colour that stand close together become one. Keeps the strongest of
     one half, and the same for the other."""
@@ -1474,5 +1455,25 @@ def strongest(glows, most=45):
     return [g for at, color, strong in kept for g in ((at, color, strong), (at * vec(-1, 1, -1), color, strong))]
 
 
-k.save(["neon", "neon_skyline"], (0, FIRST, 26), spawns, home_spawns, hills, (0, 0, HOOP[2]), HOOP, (X + 1, Z + 1), glows=strongest(m.glows), scenes=[("Traffic", "world/neon_traffic.tscn")],
-       targets=[("Stationary", (-4, .01, 8), 1, ""), ("Strafing", (-9.5, .01, 30), 1, "strafes = true\n"), ("Shooting", (0, FIRST + .01, -26), 2, "rotation_degrees = Vector3(0, 180, 0)\n")])
+if __name__ == "__main__":  # neon_open.py takes parts from here.
+    shell()
+    viaduct()
+    thing("Train", "Train", train)
+    noodle_house()
+    gate()
+    home()
+    market()
+    ridge()
+    tenement()
+    alley()
+    street()
+
+    m.flat = {"asphalt", "cast_floor", "road_paint", "street_tiles", "posters", "screen", "sign_square", "sign_tall", "sign_wide", "hologram", "glass", "window_warm", "glow_red", "glow_blue",
+              "lamp", "lamp_cold", "lamp_warm", "neon_amber", "neon_cyan", "neon_green", "neon_pink", "neon_violet"}
+    m.save("neon")
+    m.rough().save("neon_mirror")
+    home_spawns = [(-5.4, FIRST, 50), (4.6, FIRST, 50.6), (16.4, 0, 45.4), (-24.0, 0, 45.4), (20.6, 0, 50.6), (-20.6, 0, 50.6)]
+    spawns = [(-2.2, FIRST, 21.6), (-4.4, FIRST, 50), (16.4, 0, 44.8), (-24.4, 0, 46.4), (24.4, 0, 23.4), (16.0, FIRST, 30.8), (-18.6, 0, 21), (-25.6, FIRST, 25.8)]
+    hills = [(0, 0, 0), (0, FIRST, 26), (0, FIRST, -26), (22, PLATFORM, 1.6), (-22, PLATFORM, -1.6)]
+    k.save(["neon", "neon_skyline"], (0, FIRST, 26), spawns, home_spawns, hills, (0, 0, HOOP[2]), HOOP, (X + 1, Z + 1), glows=strongest(m.glows), scenes=[("Traffic", "world/neon_traffic.tscn")],
+           targets=[("Stationary", (-4, .01, 8), 1, ""), ("Strafing", (-9.5, .01, 30), 1, "strafes = true\n"), ("Shooting", (0, FIRST + .01, -26), 2, "rotation_degrees = Vector3(0, 180, 0)\n")])
