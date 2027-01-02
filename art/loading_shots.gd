@@ -54,7 +54,7 @@ const SHOTS: Dictionary[String, Dictionary] = {
 	"neon": {from = Vector3(5, 7.5, 32), at = Vector3(-4, 7.5, -10), pose = "dash", color = 1, night = true},
 	"sunken": {from = Vector3(11, 5, 24), at = Vector3(-3, 5, 0), pose = "grapple"},
 	"thornwick_open": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "rifle"},
-	"thornwick_bomb": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "aim"},
+	"thornwick_bomb": {from = Vector3(-1.2, 4.6, 19), at = Vector3(-4.2, 8.5, -6), pose = "aim"},
 	"brutal_open": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "shotgun"},
 	"brutal_bomb": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "sniper"},
 	"neon_open": {from = Vector3(11, 6, 24), at = Vector3(-3, 5, 0), pose = "dash", color = 1, night = true},
